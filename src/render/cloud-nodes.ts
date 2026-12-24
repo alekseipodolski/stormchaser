@@ -173,7 +173,7 @@ export function createCloudNodes() {
     body.assign(join(body, lowered, wallCloud.merge));
 
     const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
-    const spread = upright.sub(rainy.min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
+    const spread = upright.sub(rainy.add(blend).min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const icy = rainy.sub(flat).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
     const heads = ease(downwind.div(anvil.radius.max(1)).sub(rimFrom).div(rimTo - rimFrom)).mul(ease(rim.div(rimDepth).add(1))).mul(rimHeads).toVar();

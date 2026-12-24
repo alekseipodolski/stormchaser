@@ -474,7 +474,8 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   body = cut(body, -gap, clearSlot.edge);
   body = join(body, wallDistance(frame, east, north, z), wallCloud.merge);
 
-  const spread = clamp(0.5 + (upright - Math.min(rainy, flat)) / (2 * cloudDetail.mix), 0, 1);
+  // The heads of the tower go on until it is inside the cloud over the rain, and fade out along the surface of that one.
+  const spread = clamp(0.5 + (upright - Math.min(rainy + cloudDetail.mix, flat)) / (2 * cloudDetail.mix), 0, 1);
   const icy = clamp(0.5 + (rainy - flat) / (2 * cloudDetail.mix), 0, 1);
   const sheet = cloudDensity.flank + (top.density - cloudDensity.flank) * icy;
   const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth } = cloudDetail;

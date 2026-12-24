@@ -5,7 +5,9 @@ import { interpolate } from '../src/atmosphere/numeric';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
-import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, createCloudField } from '../src/storm/cloud';
+import {
+  cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField,
+} from '../src/storm/cloud';
 import type { CloudFrame } from '../src/storm/cloud';
 import { createPhases } from '../src/storm/phases';
 import { createPrecipitationField, finishMap, readMap, startMap } from '../src/storm/precipitation';
@@ -356,6 +358,42 @@ describe('the cloud over time', () => {
       .toSorted((a, b) => a.sum - b.sum);
     expect(mismatch[0]?.shift).toBeGreaterThan(0);
     expect(mismatch[0]?.shift).toBeLessThan(12);
+  });
+});
+
+describe('the joint between the tower and the cloud over the rain', () => {
+  // Where the detail of the rain cloud began too early, the side of the tower was smooth and ended in a straight edge.
+  it.each(days)('keeps the heads of the tower on its side up to the surface of the rain cloud on the day $name', (day) => {
+    const { field } = day;
+    const out = new Float64Array(5);
+    const depth = field.top - field.base;
+    let near = 0;
+    for (const change of [{ rfd: 0 }, { phase: 'organizing', phaseProgress: 0.5, mesoV: 15, rfd: 0 }] satisfies Partial<StormState>[]) {
+      const frame = cloudFrame(field, stateOf(day, change));
+      const { tower } = frame;
+      const rainCloud = { ...frame, tower: { ...tower, radius: -20_000 }, line: frame.line.map((value, i) => i % 4 === 2 ? -20_000 : value) };
+      const withoutRain = { ...frame, flank: { ...frame.flank, radius: -20_000 } };
+      for (const up of range(0.1 * depth, 0.35 * depth, 0.025 * depth)) {
+        if (up > depth - field.anvilThickness - 1500) break; // the look of the anvil begins 1500 m from it
+        for (const angle of range(0, 2 * Math.PI, Math.PI / 360)) {
+          const p: Vec3 = [
+            frame.pos[0] + tower.x + field.lean[0] * up + tower.radius * Math.cos(angle),
+            frame.pos[1] + tower.y + field.lean[1] * up + tower.radius * Math.sin(angle), field.base + up,
+          ];
+          const distanceTo = (one: CloudFrame) => {
+            cloudShapeAt(one, ...p, out);
+            return out[cloudShape.distance] ?? NaN;
+          };
+          const toRainCloud = distanceTo(rainCloud);
+          // Higher up the side bends into the top.
+          if (toRainCloud < 0 || toRainCloud > 1000 || Math.abs(distanceTo(withoutRain)) > 50) continue;
+          near++;
+          cloudShapeAt(frame, ...p, out);
+          expect(out[cloudShape.spread]).toBeLessThan(0.1);
+        }
+      }
+    }
+    expect(near).toBeGreaterThan(10);
   });
 });
 
