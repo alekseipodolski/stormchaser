@@ -1,0 +1,8 @@
+{
+  // The simulation has to run without a browser, so it is checked again without the DOM types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext"]
+  },
+  "include": ["src/atmosphere", "src/storm"]
+}

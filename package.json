@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.5.0",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json"
+  },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",
     "three": "0.188.0"
