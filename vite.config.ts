@@ -8,5 +8,7 @@ export default defineConfig(({ command }) => ({
   define: { BUILD_INFO: JSON.stringify({ ...describeCommit(), devServer: command === 'serve' }) },
   test: {
     include: ['tests/**/*.test.ts'],
+    // Some tests play thousands of storms. The machines of GitHub need several times longer for that than a Mac.
+    testTimeout: 30_000,
   },
 }));
