@@ -96,7 +96,7 @@ export class NearRain {
     this.object.visible = isWet;
     // Light rain hides next to nothing over this short way. Then the curtains begin at the camera.
     const reach = config.layers.at(-1) ?? 0;
-    const extinction = isWet ? rainExtinction(rain, hail) * this.#rain.veil.value : 0;
+    const extinction = isWet ? this.#rain.drawnNear(rainExtinction(rain, hail)) : 0;
     this.#layers.visible = extinction * reach > config.leastHidden;
     this.#rain.nearReach.value = this.#layers.visible ? reach : 0;
     this.#rain.atCamera.value = extinction;

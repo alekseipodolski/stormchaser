@@ -28,6 +28,8 @@ export const rainDrawing = {
   veil: 1 / 3, // TUNE
   /** Shares of the height of the base between which it becomes all of it: above, the rain hides the far side of the storm. */
   veilTop: [0.55, 1.1], // TUNE
+  /** 1/m, the same for the extinction: the core of about 50 mm/h and more stays a wall. */
+  veilCore: [2.5e-3, 4.5e-3], // TUNE
   steps: 40, // TUNE, the most steps of a ray
   coarse: 900, // TUNE, m, the longest step; for long ways it grows to a `share` of them
   share: 1 / 24, // TUNE
