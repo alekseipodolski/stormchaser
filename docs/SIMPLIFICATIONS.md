@@ -221,4 +221,6 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - One streak stands for many drops and is much more visible than a single one.
 - The rate of lightning depends only on the CAPE and the phase of the mesocyclone. There is no charge, no jump of the rate before a tornado, and no lightning in the anvil far from the tower. The light is about 100 times too strong for a picture of 1/60 s.
 - There are never two flashes in half a second, and what is on the screen is limited for people with epilepsy. A real storm flickers more.
-- A channel is a random line. It does not look for high objects, and its light on the cloud comes from two points, not from its whole length. The cloud and the rain throw no shadows in it.
+- A branch that comes out of the cloud where its beginning is hidden is not drawn, though one can see such branches in photographs. In rain a line gets paler, but not wider.
+- A stone of hail is a lit ball with a wavy outline. It is not a shape in space, throws no shadow, and turns with a constant speed.
+- A channel is a random line. All of it appears at once, without the leader that comes before it. It has always the same brightness on the screen, some times that of white, though a real one is much brighter by night than what is around it. It does not look for high objects, and its light on the cloud comes from two points, not from its whole length. The cloud and the rain throw no shadows in it.
