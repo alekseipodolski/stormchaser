@@ -1,5 +1,7 @@
+import { Color } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { crops, land } from '../src/config/field';
+import { crops, division, land, surface } from '../src/config/field';
+import { groundAlbedo } from '../src/config/sky';
 import { cellSize, createDetailNoise, createGroundMap, cropNames, mapCell, mapSize, pick } from '../src/render/ground-map';
 
 const map = createGroundMap();
@@ -68,4 +70,23 @@ describe('the repeating noise', () => {
     const inside = Math.max(...Array.from({ length: size - 1 }, (_, x) => steps(x)));
     expect(steps(size - 1)).toBeLessThanOrEqual(inside);
   });
+});
+
+const mix = (from: Color, to: Color, amount: number) => from.clone().lerp(to, amount);
+
+it('has the mean color that the sky takes for the ground', () => {
+  const soil = mix(new Color(surface.soil[0]), new Color(surface.soil[1]), 0.5);
+  const [first, second] = crops.pasture.colors.map((hex) => new Color(hex));
+  if (!first || !second) throw new Error('The pasture has no colors');
+  const pasture = mix(soil, mix(first, second, 0.4), crops.pasture.cover);
+  const circle = Math.PI / 4 * division.pivotRadius ** 2;
+  const mean = new Color(0, 0, 0);
+  for (const [cell, index] of map.crop.entries()) {
+    const { colors: [from, to], cover } = crops[cropNames[index] ?? 'pasture'];
+    const plants = mix(new Color(from), new Color(to), map.tint[cell] ?? 0).multiplyScalar(map.shade[cell] ?? 1);
+    const field = mix(soil, plants, cover);
+    mean.add(mix(pasture, field, map.pivot[cell] ? circle : 1).multiplyScalar(1 / map.crop.length));
+  }
+  // The strips along the section lines, 2% of the land, are left out.
+  for (const [i, value] of mean.toArray().entries()) expect(Math.abs(value / (groundAlbedo[i] ?? NaN) - 1)).toBeLessThan(0.03);
 });

@@ -51,9 +51,10 @@ export const air = {
 
 /**
  * Mean color of the ground from far away. The light that it reflects brightens the sky from below, and beyond the
- * edge of the ground it is drawn as part of the sky. Has to stay close to the mean color of src/render/ground.ts.
+ * edge of the ground it is drawn as part of the sky. This is the mean color of src/config/field.ts,
+ * and tests/ground-map.test.ts checks that it still is.
  */
-export const groundAlbedo: Rgb = [0.155, 0.202, 0.066]; // TUNE
+export const groundAlbedo: Rgb = [0.142, 0.154, 0.056]; // TUNE
 
 export const sun = {
   /**
