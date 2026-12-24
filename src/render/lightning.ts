@@ -13,6 +13,7 @@ import { channelOf, createLightning, lightOf, longestFlash } from '../storm/ligh
 import type { Flash, Lightning } from '../storm/lightning';
 import type { StormMoment, StormRun } from '../storm/moment';
 import type { Cloud } from './cloud';
+import { FlashGuard } from './flash-guard';
 import type { Sky } from './sky';
 
 // Draws the lightning of src/storm/lightning.ts, docs/SPEC.md section 10, task 2.7: the light of the flashes for the cloud, the
@@ -26,6 +27,8 @@ const counts = { inside: 2 * config.most, below: config.most };
 
 /** Light of the flashes for shaders. A `place` is [east, north, up] in m from the mesocyclone. */
 export interface LightningNodes {
+  /** Whether there is a flash now. Without one the rest is 0. */
+  readonly isLit: Node<'bool'>;
   /** Light that a place deep in the cloud sends out in every direction, kcd/m². */
   inCloud(place: Vector3Node): Vector3Node;
   /** The same for a drop of rain or a bit of haze in the open air. */
@@ -40,58 +43,26 @@ const tint = vec3(...config.color);
 
 const clip = (place: Vector3Node) => cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(place, 1)));
 
-/** Lets a flash through only if fewer than `most` new ones were let through in the last second of real time. */
-export class FlashGuard {
-  readonly #most: number;
-  #clock = 0;                   // s of real time
-  #admitted: number[] = [];     // when, on this clock
-  readonly #known = new Map<number, boolean>();
-
-  constructor(most: number = config.most) {
-    this.#most = most;
-  }
-
-  /**
-   * The storm itself has no more than that, but a storm that is played faster or jumps can bring them closer together. Then
-   * the flash is left out from its start to its end. `seconds` have passed since the last call.
-   */
-  admit<T extends { readonly slot: number }>(flashes: readonly T[], seconds: number): T[] {
-    this.#clock += seconds;
-    this.#admitted = this.#admitted.filter((time) => this.#clock - time <= 1);
-    const present = new Set(flashes.map(({ slot }) => slot));
-    for (const slot of this.#known.keys()) if (!present.has(slot)) this.#known.delete(slot);
-    return flashes.filter(({ slot }) => {
-      let isShown = this.#known.get(slot);
-      if (isShown === undefined) {
-        isShown = this.#admitted.length < this.#most;
-        if (isShown) this.#admitted.push(this.#clock);
-        this.#known.set(slot, isShown);
-      }
-      return isShown;
-    });
-  }
-}
-
 export class LightningLight implements LightningNodes {
   readonly #inside = Array.from({ length: counts.inside }, () => new Vector4());
   readonly #below = Array.from({ length: counts.below }, () => new Vector4());
   readonly #insideNode = uniformArray<'vec4'>(this.#inside, 'vec4').setGroup(renderGroup);
   readonly #belowNode = uniformArray<'vec4'>(this.#below, 'vec4').setGroup(renderGroup);
   readonly #active = uniform(0).setGroup(renderGroup);
+  readonly isLit = this.#active.greaterThan(0);
   readonly #guard = new FlashGuard();
   #run: StormRun | null = null;
   #lightning: Lightning | null = null;
   /** What is shown now, with the light of each. */
   shown: { readonly flash: Flash; readonly channel: number; readonly first: number }[] = [];
 
-  /** Sums over lights that are on. `share` gets the vector to the light and its power, klm. */
-  #sum(lights: Lights, count: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
+  /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
+  #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
     const sum = float(0).toVar();
-    If(this.#active.greaterThan(0), () => {
-      for (let i = 0; i < count; i++) {
-        const light = vec4(lights.element(i)).toVar();
-        sum.addAssign(share(light.xyz.sub(place).toVar(), light.w));
-      }
+    // A loop, and not one term for each light: nearly always there is no flash, and then this has to cost nothing.
+    Loop({ start: int(0), end: int(this.#active.mul(each)), type: 'int', condition: '<' }, ({ i }) => {
+      const light = vec4(lights.element(i)).toVar();
+      sum.addAssign(share(light.xyz.sub(place).toVar(), light.w));
     });
     return sum;
   }
@@ -102,7 +73,7 @@ export class LightningLight implements LightningNodes {
    */
   inCloud(place: Vector3Node): Vector3Node {
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
-    return this.#sum(this.#insideNode, counts.inside, (to, power) => {
+    return this.#sum(this.#insideNode, 2, (to, power) => {
       const r = to.dot(to).add(config.spread.inCloud ** 2).sqrt().toVar();
       return power.mul(3 * s).div(r).mul(exp(r.div(-config.reach)));
     }, place).div(16 * Math.PI ** 2).mul(tint);
@@ -114,8 +85,8 @@ export class LightningLight implements LightningNodes {
       const rSquared = to.dot(to).add(config.spread.open ** 2).toVar();
       return power.div(rSquared.mul(4 * Math.PI)).mul(share(to, rSquared));
     };
-    return this.#sum(this.#belowNode, counts.below, free, place)
-      .add(this.#sum(this.#insideNode, counts.inside, free, place).mul(config.throughBase));
+    return this.#sum(this.#belowNode, 1, free, place)
+      .add(this.#sum(this.#insideNode, 2, free, place).mul(config.throughBase));
   }
 
   inAir(place: Vector3Node): Vector3Node {

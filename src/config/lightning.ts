@@ -74,10 +74,10 @@ export const flashLight = {
 export const channelShape = {
   segment: 70, // TUNE, m, about the length of the straight pieces of the main channel
   roughness: 0.17, // TUNE, how far a middle moves, as a share of the length of the piece
-  smoother: 0.92, // TUNE, the same from one round to the next
+  smoother: 1, // TUNE, the same from one round to the next
   branches: { toGround: 9, inCloud: 6, cloudToCloud: 12 }, // TUNE
   branchLength: [0.12, 0.4], // TUNE, share of the length of the main channel
   branchAngle: [15, 50], // TUNE, degrees
-  branchStrength: 0.4, // TUNE
+  branchStrength: 0.05, // TUNE
   twigs: 2, // TUNE, branches of a branch
 } as const;
