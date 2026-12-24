@@ -14,6 +14,17 @@ for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] a
     expect(await page.locator('#app').getAttribute('data-backend')).toBe(backend);
     await expect(page).toHaveScreenshot('cloud.png');
   });
+
+  // Its shape is checked in storm-nodes.spec.ts.
+  test(`draws the funnel and the dust on ${backend}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 360 });
+    // 2 km southeast of the tornado when it is strongest.
+    await page.goto(`./?panel=off&grass=0&storm=1230&pause&camera=13433,5420,2,315,12${search}`);
+    await page.addStyleTag({ content: '#hint { display: none }' });
+    await page.locator('#app[data-backend][data-storm]').waitFor();
+    await expect(page.locator('#problem')).toHaveCount(0);
+    await expect(page).toHaveScreenshot('tornado.png');
+  });
 }
 
 for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] as const) {

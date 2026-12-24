@@ -463,7 +463,8 @@ export async function compareFunnel(forceWebGL: boolean) {
       const p: Vec3 = [x + origin[0] - cloud.pos[0], origin[1] - z - cloud.pos[1], up];
       const [depth = NaN, dust = NaN, , radius = NaN] = pixels.subarray(4 * i);
       const [atDepth, atDust] = [funnelDepthAt(frame, p), dustAt(frame, p)];
-      const atRadius = funnelRadius(up, frame.base, frame.vm, frame.rm);
+      // The nodes end it at the wall cloud, as the funnel does.
+      const atRadius = Math.min(funnelRadius(up, frame.base, frame.vm, frame.rm), frame.reach);
       if (atDepth > 0) met.inside++;
       if (Math.abs(atDepth) < 20) met.surface++;
       if (atDust > 0.1) met.dust++;

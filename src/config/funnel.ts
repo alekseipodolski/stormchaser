@@ -15,7 +15,7 @@ export const funnel = {
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not
    * know this strip: its lowest direction is 28 degrees up. On an upright wall it is the brightest light there is.
    */
-  horizon: 5, // TUNE
+  horizon: 4, // TUNE
   toWall: [30, 150], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
@@ -42,8 +42,8 @@ export const dust = {
    */
   threshold: 20, // TUNE
   fullSpeed: 60, // TUNE, m/s, at which the dust has its full density; it follows the flux of B. White (1979)
-  extinction: 0.012, // TUNE, 1/m, where it is densest
-  heightPerSpeed: 3, // TUNE, m of height for every m/s over the threshold
+  extinction: 0.007, // TUNE, 1/m, where it is densest
+  heightPerSpeed: 2.5, // TUNE, m of height for every m/s over the threshold
   mostHeight: 250, // TUNE, m
   widest: 3, // TUNE, in `rm`: the dust ends where the wind falls below the threshold, but not farther out
   spread: 0.5, // TUNE, how much wider it is above than at the ground
@@ -52,6 +52,8 @@ export const dust = {
   edge: [0.05, 0.75], // TUNE, density without the detail at which the dust begins and at which it is complete
   smallShare: 0.5, // TUNE, as in `swirl`
   stretch: 0.8, // TUNE, as in `swirl`
+  shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
+  lucid: 0.5, // TUNE, share of the light at the horizon behind the dust that comes through to this side
   lightness: 2, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
 } as const;
 

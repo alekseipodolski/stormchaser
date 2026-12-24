@@ -314,11 +314,14 @@ export function createFunnelNodes(cloud: CloudNodes) {
                 .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {
-              // Dust is lit as a matte body that is round like its cloud, a little darker away from the sun and in its creases.
+              // Dust is lit as a matte body that is round like its cloud, darker in its creases. It lets some of the light from
+              // behind it through.
               const out = vec3(q.div(r.max(1)).mul(0.75), 0.66).toVar();
               const facing = vec3(out.x, out.z, out.y.negate());
-              const shade = billows.mul(0.35).add(0.75).clamp(0.4, 1.1);
-              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(horizonLight(out)))
+              const [mean, most] = dustConfig.shade;
+              const shade = billows.mul(most).add(mean).clamp(mean - most, mean + most);
+              const strip = horizonLight(out).add(horizonLight(out.mul(vec3(-1, -1, 1))).mul(dustConfig.lucid));
+              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(strip))
                 .mul(shade).mul(dustLoss).div(PI));
             });
             const passed = exp(loss.mul(step).negate()).toVar();
