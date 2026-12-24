@@ -1,0 +1,456 @@
+# Tornado chasing game plan
+
+December 24, 2026 · Aleksei
+
+## What we are building
+
+A browser semi-simulator of tornado chasing. The player reads the forecast, picks an area, finds a supercell, gets into position, films the tornado or deploys instruments, and gets away in time.
+
+The main principle: everything visible in the sky, on radar, and in the behavior of the vehicle comes from a single atmospheric state. That is why knowing meteorology gives the player a real advantage.
+
+**Decisions made**
+
+- **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
+- **Location:** a 40×40 km area in central Kansas with real terrain and roads.
+- **Run:** 20–30 minutes. The chase happens in real time; waiting can be sped up.
+- **Data:** open US datasets. Nothing from Google Maps goes into the game.
+- **Technology:** TypeScript, three.js on WebGPU, Rapier physics.
+- **Mode:** single-player. The storm simulation is deterministic so that a shared "storm of the day" and multiplayer can be added later.
+
+**Not in the first version**
+
+- multiplayer;
+- phones;
+- moving on foot inside buildings;
+- a full fluid dynamics simulation of the cloud.
+
+## Weather model
+
+The storm is assembled from equations and simplified physical models. A browser cannot run a full simulation of the air motion inside a cloud in real time, so the places where we simplify are stated explicitly below.
+
+| Phenomenon | What it follows from | Where we simplify |
+| --- | --- | --- |
+| Cloud base and top height, updraft strength | Lifting an air parcel through the temperature and moisture profile: CAPE, CIN, LCL, LFC, EL | The parcel rises from the ground and does not mix with dry air |
+| Storm speed and heading | Winds aloft, [the Bunkers method](https://spc.noaa.gov/exper/soundings/help/vectors.html) | The vector is constant within a storm phase |
+| Chance of a tornado | [The STP index](https://www.spc.noaa.gov/exper/soundings/help/stp.html): instability, inflow vorticity, wind shear, cloud base height | We convert the index to a probability; the seed decides the outcome |
+| Rain, hail, radar echo | Trajectories of particles that fall and drift with the wind | The hook is built with a separate precipitation source |
+| Cloud shape | Base at the LCL, anvil at the EL, anvil drift with the wind at that height | The overall shape is defined by formulas; noise adds the fine detail |
+| Funnel | The vortex pressure field: cloud is visible where pressure has dropped to the condensation point | Condensation is instantaneous, although [in reality it lags](https://ojs.library.okstate.edu/osu/index.php/OAS/article/view/5104/4773) |
+| Dust and debris | Near-ground wind above the lofting threshold, motion of objects with air drag | Debris does not affect the flow |
+| Lightning and thunder | Updraft strength, sound delay of 1 second per 343 meters | The flash rate is tuned, not calculated |
+
+**Glossary**
+
+- **CAPE:** the energy that rising air gains. **CIN:** the barrier it has to overcome.
+- **LCL:** the cloud base height. **LFC:** the height above which air rises on its own. **EL:** the anvil level.
+- **Mesocyclone:** a rotating updraft. **Wall cloud:** a lowering of the base beneath it.
+- **RFD:** the downdraft at the rear of the storm. **Hook:** the curved radar echo around the mesocyclone.
+- **Seed:** the number from which all random outcomes of a run are derived.
+
+### One wind for everything
+
+At any point the wind is the sum of six parts: the height-dependent background, the inflow, the mesocyclone, the tornado, the rear-flank downdraft (RFD), and gusts. The same function moves the grass, the rain, the vehicle, the debris, and the radar data.
+
+The tornado travels with the storm, so the wind is stronger to the right of its direction of travel than to the left. The player can use this when choosing a position.
+
+### Life of a storm
+
+1. **Tower.** A cloud with a flat dark base grows, and an anvil appears next to it.
+2. **Organization.** A wall cloud lowers beneath the base, and the inflow pulls dust and grass toward the storm.
+3. **RFD.** A bright clear slot opens in the clouds near the mesocyclone. This is the main visual cue for the player.
+4. **Touchdown.** First dust at the ground, then the funnel. The tornado is dangerous even before the funnel reaches the ground.
+5. **Maturity.** Width and strength change; a wide vortex develops subvortices.
+6. **Decay.** The vortex narrows, tilts, and stretches into a rope.
+7. **New cycle.** The next mesocyclone may form farther east.
+
+Transitions depend on the storm state and the seed, not on a scenario timer.
+
+### Busts
+
+[At least 75% of supercells](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf) do not produce a tornado. We keep this uncertainty, but a chase without a tornado must not be a wasted one: storm structure, hail, lightning, and a correctly read forecast all earn points.
+
+### Where the weather comes from
+
+- **Generated days:** the Weisman and Klemp profile with adjustable moisture and wind. Suitable for the "storm of the day".
+- **Historical days:** soundings from the [Iowa State archive](https://mesonet.agron.iastate.edu/archive/raob). The player gets the atmosphere of a real day, but not an exact copy of the tornado that occurred.
+
+## What the trial calculation showed
+
+Four ideas were tested with a separate script on December 24, 2026. Three gave results usable in the game; the precipitation model worked only partially. The formulas were checked against MetPy 1.7: CAPE differs by no more than 2%, cloud base by 4 m, and SRH matches. The model has not yet been checked against real storms; that is stage 1.
+
+### Moisture controls the storm
+
+| Moisture at the ground, g/kg | CAPE, J/kg | Cloud base, m | Top, km |
+| --- | --- | --- | --- |
+| 12 | 920 | 1300 | 9.9 |
+| 14 | 1890 | 1000 | 11.4 |
+| 16 | 3070 | 730 | 12.2 |
+
+A difference of 2 g/kg changes both the strength of the storm and the look of the sky. So the moisture forecast gives the player useful information.
+
+### You cannot simply chase down a strong storm
+
+| Environment | Wind shear 0–6 km, m/s | STP at 14 g/kg | Storm, km/h | Needed on the road grid, km/h |
+| --- | --- | --- | --- | --- |
+| Weak | 13 | 0.1 | 22 | 23 |
+| Moderate | 23 | 0.7 | 40 | 55 |
+| Strong | 32 | 1.7 | 61 | 86 |
+| Extreme | 35 | 2.3 | 71 | 100 |
+
+The stronger the environment, the closer the storm's heading is to the northeast diagonal, while the roads run along the cardinal directions. That makes interception the main skill: get ahead of the storm and let it come to you. The weather environment itself sets the difficulty.
+
+### The funnel comes from pressure
+
+| Base height under the mesocyclone, m | Wind at which the funnel reaches the ground, m/s |
+| --- | --- |
+| 400 | 48 |
+| 600 | 59 |
+| 800 | 68 |
+| 1000 | 76 |
+
+These are values for a Burgers–Rott vortex. For a Rankine profile they are 30% higher, so the vortex profile must be tuned against records of real tornadoes. The takeaway for the game: on a moist day the funnel is visible earlier, while on a dry day a dangerous vortex may be given away only by dust.
+
+### The radar hook did not appear on its own
+
+Ice that falls slowly and drifts with the wind produced a correct elongated rain area to the northeast of the storm. The hook and the precipitation-free zone under the updraft did not form even with strong rotation. We make them with a separate precipitation source that is wrapped around by the mesocyclone and the RFD, and check them against real radar images.
+
+## Gameplay
+
+The player is always solving one problem: getting close enough for the footage while keeping an escape road open.
+
+### One run
+
+1. **Forecast.** A map of moisture, instability, and wind. The player chooses the starting town and departure time.
+2. **Target selection.** 2–4 storms grow on the map. Not every one will become a supercell.
+3. **Interception.** Using radar and the sky, the player picks an intersection ahead of the storm, usually southeast of the mesocyclone.
+4. **Work.** Filming or deploying instruments while watching the rain, the wind, and the tornado's path.
+5. **Escape.** Most often south or east, along a road chosen in advance.
+6. **Debrief.** The tornado's actual path overlaid on the player's route, with scores for the shots, measurements, and forecast.
+
+### Mechanics
+
+| Mechanic | What the player does | What a mistake costs |
+| --- | --- | --- |
+| Reading the sky | Looks for the base, the wall cloud, the bright RFD clear slot, the motion of cloud fragments | The tornado appears somewhere unexpected |
+| Delayed radar | Compares the image with the sky and mentally shifts the echo forward | In 4.6 minutes a strong storm travels about 5 km |
+| Road surface | Chooses between asphalt, gravel, and dirt | On wet dirt the vehicle loses speed or gets stuck |
+| Hail | Goes around the core or takes shelter under a canopy | Cracks block the view, a window may be knocked out |
+| Crosswind | Holds the lane, parks nose into the wind | Being pushed off the road, rollover |
+| Filming | Chooses the spot, light, focal length, and shutter speed | Motion blur, a rain-wrapped tornado, a missed moment |
+| Instruments | Places a probe on the expected path and drives away | No data, or no time to escape |
+| Signal and fuel | Downloads the map and refuels in advance | Left without radar or unable to move |
+
+We take the radar delay from the [NEXRAD scan modes](https://www.roc.noaa.gov/public-documents/operations-branch/VCP_Info_Sheet.pdf): a volume scan takes from 3 to 6 minutes. Radar also looks above the ground, so it shows a distant tornado only as rotation in the cloud.
+
+### Danger
+
+There is no health bar. Condition is made up of the windows, tires, engine, visibility, and traction. The run ends if the vehicle is lofted, rolled over, or pierced by debris. Footage shot before that is partially kept.
+
+### Scoring
+
+- **Shot:** visible structure, contrast, composition, tornado stage, sharpness.
+- **Science:** the probe's distance from the center, the duration and completeness of the recording.
+- **Forecast:** how accurately the area and time were chosen.
+- **Safety:** whether at least one escape route was available at all times.
+
+Proximity alone earns no points. Otherwise the best tactic would be to drive into the tornado.
+
+### Progression
+
+Money unlocks instruments, optics, tires, window protection, and a second vehicle. The main growth stays with the player: a journal collects the phenomena they have seen and explains them in short articles.
+
+### Help for beginners
+
+In "Mentor" mode a partner points out what matters in words: "rotation has started under the base", "rain is closing in on us from the north". In "Field" mode only the sky, the radar, and the instruments remain.
+
+### Controls and sound
+
+- Keyboard and mouse or a gamepad, with cab and exterior views.
+- Instruments are built into the cab: a tablet with radar, a two-way radio, an anemometer.
+- Thunder arrives with a physical delay. The roar of the tornado and the pounding of hail help with orientation when there is no visibility.
+
+## Map and data
+
+We build the map in advance from open US data and serve it as our own files. The [Google Map Tiles](https://developers.google.com/maps/documentation/tile/policies) terms forbid caching the content, tracing objects from the imagery, and building terrain from it. So Google Maps remains only a tool for looking over the area.
+
+| Layer | Source | Terms | Use |
+| --- | --- | --- | --- |
+| Terrain | USGS 3DEP | [Public domain](https://registry.opendata.aws/usgs-lidar/) | Elevations at 10 m spacing, finer near roads |
+| Aerial imagery | USDA NAIP | [Free, with source attribution](https://registry.opendata.aws/naip) | Distant view and the base for field color |
+| Crops | [USDA Cropland Data Layer](https://www.nass.usda.gov/Research_and_Science/Cropland/SARS1a.php), 10 m grid | Terms are not stated on the page, to be clarified | Wheat, corn, and pasture in their real places |
+| Roads, buildings, poles | OpenStreetMap | [ODbL](https://www.openstreetmap.org/copyright): attribution and the same license for derived data | Road graph, settlements, power lines |
+
+### Building the map
+
+1. Choose the area: a regular road grid, one town, a grain elevator, a few dirt roads and creeks.
+2. Bring all layers into a single local coordinate system in meters.
+3. Cut into 1×1 km tiles with several levels of detail.
+4. Build the road graph: surface, width, intersections, dead ends, bridges.
+5. Place trees, poles, farms, and crops by seed-driven rules.
+6. Manually check the roads and the places where the vehicle could get stuck.
+
+### What to keep in mind
+
+- NAIP imagery is taken during the growing season, often in summer. Field colors will have to be shifted toward May, when the wheat is still green.
+- We keep OpenStreetMap data in a separate file so that the same-license condition does not affect the other materials.
+- We do not carry over real residents' names, house numbers, or signs.
+
+### Download size
+
+Target: up to 50 MB before the game starts and up to 150 MB per run. Elevations for the whole area at 10 m spacing take 32 MB uncompressed. An image at 2.5 m resolution is 256 megapixels, roughly 16 MB at 0.5 bits per pixel. That is why we draw the close-up view procedurally.
+
+## Graphics
+
+Realism rests on the sky, light, rain, and scale, so the storm gets the largest share of frame time.
+
+| Part | How we do it |
+| --- | --- |
+| Cloud | Volumetric raymarching at reduced resolution with frame accumulation. Lighting is precomputed into a 3D texture and updated in parts |
+| Tornado and dust | A separate pass with a fine step inside a cylinder around the vortex. The shape comes from the pressure field |
+| Rain and hail | From a distance, curtains from the same precipitation map the radar uses. Up close, particles, drops, and cracks on the glass |
+| Sky | Light scattering based on the real position of the sun over Kansas. Candidate for a ready-made solution: `@takram/three-atmosphere` |
+| Ground | Aerial imagery in the distance, fields by crop type up close, wet soil and cloud shadows |
+| Grass and crops | Instances around the camera, bending with the shared wind field |
+| Debris | Up to 3000 simple particles; large nearby objects take part in the physics |
+| Vehicle and buildings | Ready-made models with a suitable license. There is no point in drawing them in code |
+
+We are not using the ready-made clouds from [`@takram/three-clouds`](https://cdn.jsdelivr.net/npm/@takram/three-clouds@0.7.4/README.md): they are designed for layers, four at most, and do not work with WebGPU. Its accumulation and shadow techniques are useful; the license is MIT.
+
+### Frame budget
+
+Target: 60 frames per second at 1080p on an RTX 3060-class GPU, that is, 16.7 ms per frame. On integrated graphics, 30 frames with a simplified sky is enough. These are target numbers; there are no measurements yet.
+
+| Part | Budget, ms |
+| --- | --- |
+| Cloud | 5.0 |
+| Tornado and dust | 2.0 |
+| Ground and roads | 2.0 |
+| Grass and crops | 1.5 |
+| Shadows | 1.5 |
+| Rain and particles | 1.0 |
+| Post-processing | 1.5 |
+| Reserve | 2.2 |
+
+If a frame does not fit, we first lower the cloud resolution, then the step count and the grass distance. Storm behavior does not depend on the quality settings.
+
+## Code architecture
+
+The weather simulation knows nothing about graphics. It can be run in tests without a browser and checked against meteorological calculations.
+
+```mermaid
+flowchart TD
+  P["Atmospheric profile"] --> I["Day indices: CAPE, LCL, STP, heading"]
+  I --> S["Storm state, 10 times per second"]
+  R["Seed"] --> S
+  S --> F["Shared fields: wind, precipitation, cloud and pressure"]
+  F --> C["Vehicle"]
+  F --> V["Picture"]
+  F --> D["Radar"]
+  F --> A["Sound"]
+  F --> G["Scoring"]
+```
+
+Atmospheric profile · heat, moisture, wind\
+Day indices · CAPE, LCL, STP, heading\
+Seed · random outcomes\
+Storm state · phase, position, strength, 10 times per second\
+Shared fields · Wind · from background to tornado · Precipitation · rain, hail, hook · Cloud and pressure · base, tower, funnel\
+Vehicle · drift, traction, · damage · Picture · sky, rain, · grass, dust · Radar · echo, rotation, · delay · Sound · wind, thunder, · hail · Scoring · shot, measurements, · forecast
+
+### Modules
+
+| Module | Responsible for | Depends on |
+| --- | --- | --- |
+| `atmosphere` | Profile, parcel ascent, hodograph, indices | Nothing |
+| `storm` | Phases, motion, wind, precipitation, vortex pressure | `atmosphere` |
+| `world` | Tiles, terrain, road graph, surface | Prebuilt map data |
+| `vehicle` | Suspension, traction, drift, damage | `storm`, `world`, Rapier |
+| `radar` | Delayed volume scan, beam height, echo, velocity | `storm` |
+| `render` | Sky, storm, ground, particles | `storm`, `world`, three.js |
+| `audio` | Wind, thunder, hail, two-way radio | `storm`, `vehicle` |
+| `game` | Forecast, objectives, scoring, progress, saves | All simulation modules |
+| `tools/map` | Building the map from source data | Python, GDAL |
+
+### Rules
+
+- **Time step.** The storm is computed 10 times per second in a separate thread, the vehicle 60 times, and the picture smooths the gaps.
+- **Wind in two places.** Both the CPU and the GPU need the function. An automated test compares the two versions at the same points.
+- **Repeatability.** Randomness comes only from the seed. Functions such as `Math.sin` may give different last digits in different browsers, so the "storm of the day" calculation has to run on our own tables or in WASM.
+- **Vehicle physics.** The regular Rapier build is repeatable only on the same machine. For comparing runs between computers there is [a separate deterministic build](https://app.unpkg.com/@dimforge/rapier3d@0.17.3/files/README.md).
+- **Shaders.** We write in TSL from the start: `WebGPURenderer` [does not support](https://threejs.org/manual/en/webgpurenderer) `ShaderMaterial` and `EffectComposer`.
+- **Versions.** We pin the three.js version and update it as a separate task with screenshot comparison.
+
+## Stages
+
+First we test the two main risks: whether a beautiful storm is achievable in a browser and whether the chase is fun. We do the map and content only after that.
+
+```mermaid
+flowchart LR
+  E0["0. Skeleton"] --> E1["1. Atmosphere"]
+  E1 --> E2["2. Storm"]
+  E1 --> E3["3. Chase"]
+  E2 --> G1{"Beautiful and fun?"}
+  E3 --> G1
+  G1 -->|no| X["Change the concept"]
+  G1 -->|yes| E4["4. Complete run 10×10 km"]
+  E4 --> G2{"Holds 60 FPS?"}
+  G2 -->|no| Y["Simplify the sky"] --> E4
+  G2 -->|yes| E5["5. Full game 40×40 km"]
+  E5 --> E6["6. Release"]
+```
+
+0\. Skeleton · build and measurements\
+1\. Atmosphere · calculation and verification\
+2\. Storm · sky and tornado\
+3\. Chase · vehicle and radar\
+Beautiful and · fun? · no: change the concept · yes\
+4\. Complete run · 10×10 km map\
+Holds · 60 FPS? · no: simplify the sky · yes\
+5\. Full game · 40×40 km map\
+6\. Release · tutorial, quality
+
+### Stage 0. Skeleton
+
+- [ ] Repository: TypeScript, Vite, type checking, tests, automated build
+- [ ] Empty scene on `WebGPURenderer` with a WebGL 2 fallback
+- [ ] Debug panel: frame time per pass, seed, atmosphere sliders
+- [ ] Test scene for measurements and screenshot comparison
+
+**Done when** the scene opens from a link and the time of each pass is written to a report.
+
+### Stage 1. Atmosphere without graphics
+
+- [ ] Weisman and Klemp profile, reading real soundings
+- [ ] CAPE, CIN, LCL, LFC, EL, wind shear, SRH, Bunkers motion, STP
+- [ ] Storm phases and seed-driven tornado probability
+- [ ] Shared wind function and vortex pressure
+- [ ] Precipitation trajectories, separate hook source
+- [ ] 2D viewer: radar, wind, tornado path
+
+**Done when** the tests pass on the reference numbers from the golden.json file. On 20 real soundings, CAPE and SRH differ from MetPy by no more than 5%, LCL by no more than 50 m, and storm motion by no more than 1 m/s. The same seed always gives the same storm.
+
+### Stage 2. Storm prototype
+
+- [ ] Cloud: tower, base, anvil, wall cloud, RFD clear slot
+- [ ] Funnel from pressure, dust, rope stage
+- [ ] Rain curtains, light by time of day, lightning
+- [ ] Field, grass in the wind, free camera
+- [ ] Two quality levels
+
+**Done when** a frame fits into 16.7 ms on the target GPU. A person familiar with storms should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10.
+
+### Stage 3. Chase prototype
+
+- [ ] Flat map with a one-mile road grid, three surface types
+- [ ] Vehicle on Rapier: traction, crosswind, rollover
+- [ ] Radar with delay and signal loss
+- [ ] The storm from stage 1 as simple shapes
+- [ ] Rough filming and run scoring
+
+**Done when** at least three out of five players start a second run on their own and can explain why the previous one succeeded or failed.
+
+### Stage 4. Complete run
+
+- [ ] Building a real 10×10 km area
+- [ ] The storm from stage 2 and the chase from stage 3 in one scene
+- [ ] Cab, windows, rain, hail, damage
+- [ ] Forecast before departure and debrief afterward
+- [ ] Sound: wind, thunder, hail, engine, two-way radio
+
+**Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
+
+### Stage 5. Full game
+
+- [ ] 40×40 km map with tile streaming
+- [ ] Multiple storms, busts, repeat tornadoes
+- [ ] Probes, building destruction, debris on roads
+- [ ] Money, equipment, journal of phenomena
+- [ ] At least 10 historical days and a day generator
+
+**Done when** five runs in a row require different decisions and memory does not grow from run to run.
+
+### Stage 6. Release
+
+- [ ] Tutorial and "Mentor" mode
+- [ ] Settings for quality, controls, subtitles, and camera shake
+- [ ] "Storm of the day" and a leaderboard
+- [ ] Attribution of data and model authors
+- [ ] Testing in Chrome, Edge, Safari, and Firefox
+
+**Done when** a beginner completes the first run without outside hints and understands what happened in it.
+
+## How the agent works
+
+The code is written by an agent in Claude Code. Aleksei accepts the stages, decides the fate of the concept, and checks what the agent cannot see.
+
+**The agent stops and waits for a decision**
+
+- at the end of every stage and at both decision points in the diagram;
+- if a calculation disagrees with the reference and the cause has not been found;
+- before changing a library, a data license, or the rules of the game;
+- before buying models, sounds, or paid services.
+
+**Only a human checks**
+
+- speed on a real GPU: the agent prepares the benchmark scene, Aleksei takes the numbers;
+- whether the sky looks like a real storm;
+- whether the game is fun to play.
+
+**What is in the repository package**
+
+- `CLAUDE.md`: rules for the agent's work;
+- `docs/PLAN.md`: this plan;
+- `docs/SPEC.md`: formulas, interfaces, initial values, and tasks for stages 0 and 1;
+- `reference/`: the reference calculation of the atmosphere and precipitation, `golden.json` for tests.
+
+The agent breaks down the tasks of stages 2–6 itself when it reaches each stage, and shows the list before starting work. If the plan and `SPEC.md` disagree, the formulas and numbers in `SPEC.md` are correct.
+
+## Risks
+
+The biggest risk is that the volumetric storm will not fit into the frame budget. That is why it is tested in stage 2, before work on the map.
+
+| Risk | How we will notice | What we do |
+| --- | --- | --- |
+| The sky is too heavy | The cloud takes more than 7 ms | Lower the resolution, prerender the distant layers into a panorama |
+| `WebGPURenderer` is [still experimental](https://threejs.org/manual/en/webgpurenderer) | Errors after an update or in a particular browser | Pin the version, compare screenshots, keep a fallback mode |
+| Realism makes the game boring | Players wait more than three minutes with no decisions to make | Speed up the waiting, add a second storm, but do not change the physics |
+| The rules are unclear to a beginner | The player cannot explain a failure | Run debrief, partner, journal |
+| The hook and rain look implausible | The radar does not resemble real images | Tune the precipitation source against several well-known storms |
+| Too few differences from OUTBRK | Players compare us unfavorably | Emphasize launching from a link, short runs, and visible meteorology |
+
+[OUTBRK](https://store.steampowered.com/app/1107320/OUTBRK/) already offers a 625 km² map, scenarios based on real weather, and co-op play. At the same time, it asks for 60 GB of disk space and a GTX 970 or better. Competing with it on the amount of content is not worthwhile.
+
+## What still needs deciding
+
+- [ ] How many hours a week are available for checks and decisions? The timeline depends on this.
+- [ ] Which computer do we measure speed on? For now the plan assumes a notional RTX 3060.
+- [ ] Should the first release be in English, Russian, or both languages?
+- [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
+- [ ] Which people who know storms will look at the sky prototype?
+- [ ] What is the game called?
+
+## Sources
+
+**Meteorology**
+
+- [NOAA SPC: the STP index](https://www.spc.noaa.gov/exper/soundings/help/stp.html)
+- [NOAA SPC: Bunkers storm motion](https://spc.noaa.gov/exper/soundings/help/vectors.html)
+- [NOAA: wind profile and tornado occurrence, share of supercells without tornadoes](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf)
+- [The visible funnel and the condensation surface](https://ojs.library.okstate.edu/osu/index.php/OAS/article/view/5104/4773)
+- [NOAA ROC: NEXRAD scan modes](https://www.roc.noaa.gov/public-documents/operations-branch/VCP_Info_Sheet.pdf)
+- [Iowa State sounding archive](https://mesonet.agron.iastate.edu/archive/raob)
+
+**Map data**
+
+- [Google Map Tiles policies](https://developers.google.com/maps/documentation/tile/policies)
+- [USGS 3DEP](https://registry.opendata.aws/usgs-lidar/), [USDA NAIP](https://registry.opendata.aws/naip), [USDA Cropland Data Layer](https://www.nass.usda.gov/Research_and_Science/Cropland/SARS1a.php)
+- [OpenStreetMap license](https://www.openstreetmap.org/copyright)
+
+**Technology and market**
+
+- [three.js: WebGPURenderer](https://threejs.org/manual/en/webgpurenderer)
+- [Rapier: builds and repeatability](https://app.unpkg.com/@dimforge/rapier3d@0.17.3/files/README.md)
+- [@takram/three-clouds](https://cdn.jsdelivr.net/npm/@takram/three-clouds@0.7.4/README.md)
+- [OUTBRK on Steam](https://store.steampowered.com/app/1107320/OUTBRK/)
+
+The Weisman and Klemp profile was checked against [a paper containing its formulas](https://arxiv.org/pdf/2004.11636). Temperature matched. The exponent for moisture is written inconsistently there, 3/4 and 5/4; the calculation uses 5/4. The Burgers–Rott and Rankine vortex formulas were taken from memory and need to be verified in stage 1.

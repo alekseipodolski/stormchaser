@@ -1,0 +1,299 @@
+# Specification
+
+Needed for stages 0 and 1; also defines the shared interfaces. Tags next to numbers:
+
+- **[physics]** a formula or constant from the literature;
+- **[reference]** verified by the script `reference/met_reference.py`;
+- **[TUNE]** an initial game value. Tuned, not measured; may be changed.
+
+## 1. Versions
+
+Checked on 2026-12-24: they install together, and `tsc`, `vite build`, and `vitest` pass on an empty project. Rendering with these versions has not been tested.
+
+| Package | Version |
+| --- | --- |
+| three, @types/three | 0.188.0 |
+| @dimforge/rapier3d | 0.21.0 |
+| typescript | 7.1.2 |
+| vite | 8.4.6 |
+| vitest | 5.1.2 |
+| @playwright/test | 1.66.1 |
+
+For the Python reference: numpy, matplotlib, metpy 1.7.1.
+
+## 2. Structure
+
+```text
+src/
+  atmosphere/   profile, parcel ascent, hodograph, indices
+  storm/        phases, wind, precipitation, vortex
+  world/        tiles, roads, surface
+  vehicle/      vehicle
+  radar/        delayed volume scan
+  render/       three.js and TSL
+  audio/
+  game/         forecast, scoring, progress
+  config/       all values tagged TUNE
+  debug/        panel and 2D viewer
+tests/
+tools/map/      map building (Python, GDAL)
+reference/      reference, do not edit by hand
+docs/
+```
+
+Dependencies go one way: `atmosphere` → `storm` → `vehicle`, `radar`, `render`, `audio` → `game`. The `world` module does not depend on the weather. A linter rule catches violations.
+
+## 3. Interfaces
+
+```ts
+type Vec2 = readonly [east: number, north: number];
+type Vec3 = readonly [east: number, north: number, up: number];
+
+interface Sounding {            // arrays of equal length, height increases
+  z: Float64Array;              // m above ground
+  p: Float64Array;              // Pa
+  t: Float64Array;              // K
+  qv: Float64Array;             // kg/kg
+  u: Float64Array;              // m/s
+  v: Float64Array;              // m/s
+}
+
+interface DayIndices {
+  cape: number; cin: number;    // J/kg, cin is negative
+  lcl: number; lfc: number | null; el: number | null;   // m
+  shear6: number;               // m/s
+  srh1: number; srh3: number;   // m²/s²
+  motion: Vec2;                 // m/s
+  stp: number;
+}
+
+type Phase = 'tower' | 'organizing' | 'rfd' | 'tornado' | 'rope' | 'decay';
+
+interface TornadoState {
+  pos: Vec2;                    // point at the ground
+  topOffset: Vec2;              // offset of the top relative to the bottom
+  vm: number;                   // max tangential speed, m/s
+  rm: number;                   // its radius, m
+  base: number;                 // base height under the mesocyclone, m
+}
+
+interface StormState {
+  time: number;                 // s from scenario start
+  phase: Phase;
+  phaseProgress: number;        // 0..1
+  pos: Vec2;                    // mesocyclone center
+  motion: Vec2;
+  mesoV: number; mesoR: number;
+  rfd: number;                  // 0..1
+  tornado: TornadoState | null;
+}
+
+interface StormSim {
+  readonly indices: DayIndices;
+  step(dt: number): void;       // dt is always 0.1 s
+  state(): StormState;
+  windAt(p: Vec3, out: Float64Array): void;   // wind relative to the ground
+  pressureDeficitAt(p: Vec3): number;         // Pa
+  precipAt(p: Vec3): { rain: number; hail: number };   // mm/h; diameter, mm
+}
+
+declare function createStorm(sounding: Sounding, seed: number): StormSim;
+```
+
+## 4. Atmosphere
+
+### Constants [reference]
+
+`g = 9.81`, `Rd = 287.04`, `Rv = 461.5`, `cp = 1005`, `Lv = 2.5e6`, `eps = Rd / Rv`, `p0 = 1e5`.
+
+### Moisture [physics]
+
+```text
+es(T)  = 611.2 * exp(17.67 * (T - 273.15) / (T - 29.65))     Bolton (1980)
+qs(T,p)= eps * es / (p - es)
+Tv     = T * (1 + q/eps) / (1 + q)
+```
+
+### Generated Weisman and Klemp profile [physics]
+
+```text
+s      = min(z / 12000, 1) ^ 1.25
+theta  = 300 + 43 * s                                  z <= 12000
+theta  = 343 * exp(g * (z - 12000) / (cp * 213))       z >  12000
+RH     = 1 - 0.75 * s, above 12000: 0.25
+qv     = min(qv0, RH * qs)
+```
+
+Pressure: hydrostatics via the Exner function, `d(pi)/dz = -g / (cp * theta_v)`. Step 50 m up to 15 km. The moisture exponent is written inconsistently in [the paper with the formulas](https://arxiv.org/pdf/2004.11636) (3/4 and 5/4). Here it is 5/4: check against Weisman and Klemp (1982).
+
+### Parcel ascent [reference]
+
+1. The parcel is taken at the ground. The LCL is found exactly, by bisection on pressure.
+2. Dry ascent up to the LCL, pseudoadiabat above it, RK4 with a step of no more than 200 Pa.
+3. Buoyancy `B = g * (Tv_parcel / Tv_env - 1)`.
+4. LFC: the first height not below the LCL where `B > 0`. EL: the last such height.
+5. CAPE: the sum of positive `B` from LFC to EL. CIN: the sum of negative `B` below the LFC. Before summing, `B` is interpolated to a 5 m step.
+
+Do not round the LCL to a grid node. With a 50 m step this overestimated CAPE by 6–17%.
+
+### Hodograph for generated days
+
+```text
+a = clamp(z/2000, 0, 1) * PI/2;   k = clamp((z-2000)/4000, 0, 1.5)
+u = u0 + L * (1 - cos a) + S * k
+v = v0 + L * sin a
+```
+
+| Name | u0, v0 | L | S |
+| --- | --- | --- | --- |
+| weak | -1, 4 | 4 | 8 |
+| moderate | -2, 6 | 8 | 14 |
+| strong | -3, 8 | 12 | 18 |
+| extreme | -4, 8 | 15 | 17 |
+
+### Motion and indices [physics]
+
+- **Bunkers, right-moving storm:** the 0–6 km mean wind plus 7.5 m/s to the right of the shear. Shear: the 5.5–6 km mean wind minus the 0–0.5 km mean. All means are pressure-weighted, [as at SPC](https://spc.noaa.gov/exper/soundings/help/vectors.html). MetPy weights slightly differently, with a difference of up to 0.5 m/s.
+- **SRH:** `sum(ur[i+1]*vr[i] - ur[i]*vr[i+1])`, where `ur, vr` is the storm-relative wind.
+- **STP, fixed layer variant,** [SPC](https://spc.noaa.gov/exper/mesoanalysis/help/help_stor.html):
+
+```text
+STP = CAPE/1500 * clamp((2000-LCL)/1000, 0, 1) * SRH1/150
+      * shearTerm * clamp((200+CIN)/150, 0, 1)
+shearTerm = 0 when shear6 < 12.5, otherwise min(shear6, 30)/20
+```
+
+### Reference values [reference]
+
+| qv0, g/kg | CAPE | CIN | LCL, m | LFC, m | EL, m |
+| --- | --- | --- | --- | --- | --- |
+| 12 | 920 | -93 | 1299 | 2265 | 9855 |
+| 14 | 1894 | -47 | 997 | 1595 | 11390 |
+| 16 | 3067 | -22 | 731 | 1090 | 12215 |
+
+| Hodograph, qv0 = 14 | shear6 | SRH1 | SRH3 | motion | STP |
+| --- | --- | --- | --- | --- | --- |
+| weak | 12.6 | 26 | 69 | 6.09, 0.15 | 0.14 |
+| moderate | 23.4 | 73 | 164 | 9.77, 5.56 | 0.72 |
+| strong | 32.3 | 136 | 278 | 12.94, 10.98 | 1.72 |
+| extreme | 35.3 | 186 | 357 | 14.21, 13.63 | 2.35 |
+
+The full numbers are in `reference/golden.json`. Tolerance for the `ours` fields: 0.5% or 5 m. For the `metpy` fields: 2.5% for CAPE and SRH, 10 m for LCL, 0.6 m/s for motion.
+
+## 5. Storm
+
+### Phases [TUNE]
+
+| Phase | Duration, min | What changes |
+| --- | --- | --- |
+| tower | 5–10 | Cloud and precipitation grow |
+| organizing | 5–10 | mesoV from 10 to 20–30 m/s, the wall cloud lowers |
+| rfd | 3–6 | rfd from 0 to 1, the outcome is decided |
+| tornado | 3–20 | vm and rm change smoothly |
+| rope | 1–4 | rm and vm fall, tilt increases |
+| decay | 5–10 | Either the end or a new organizing phase farther east |
+
+Tornado probability at the end of `rfd` [TUNE]: `min(0.8, 0.08 + 0.22 * STP)`. When `mesoV < 15` the probability is zero. This is a game formula: STP was not designed as a probability. Benchmark: [at least 75% of supercells](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf) do not produce a tornado.
+
+Tornado strength [TUNE]: `vm` from 30 to 100 m/s, lognormal, median `35 + 12 * STP`. `rm` from 30 to 500 m, weakly correlated with `vm`. Base under the mesocyclone: `0.7 * LCL`, because the inflow is rain-cooled.
+
+### Vortex [reference]
+
+```text
+A    = 1.2564312,  x = r / rm
+V(x) = vm * (1 + 1/(2A)) * (1 - exp(-A x²)) / x
+F(x) = integral from x to infinity of (V/vm)² / x' dx'      table, 512 points
+dp(r)= rho * vm² * F(x),  rho = 1.1,  F(0) = 1.702
+```
+
+Check: `V(1) = vm`; `F(1) = 0.796`; `F(2) = 0.244`.
+
+**Funnel.** Cloud exists where `vm² * F(r/rm) > g * (base - z)`. This gives the funnel radius at each height. It reaches the ground when `vm > sqrt(g * base / 1.702)`:
+
+| base, m | vm, m/s |
+| --- | --- |
+| 400 | 48 |
+| 600 | 59 |
+| 800 | 68 |
+| 1000 | 76 |
+
+Example: base 600, vm 70, rm 100. The radius at heights 0, 200, 400, and 500 m: 64, 99, 155, and 221 m. Closer to the base the radius grows quickly; there the funnel merges into the wall cloud.
+
+When `rm > 250`, add 2–5 subvortices at a radius of about `rm` [TUNE].
+
+### Wind relative to the ground
+
+Components:
+
+1. **Background:** the hodograph. Below 50 m, a multiplier of `ln((z+0.05)/0.05) / ln(50.05/0.05)`.
+2. **Inflow:** toward the mesocyclone, peaking at 12 m/s at 5 km, fading out by a height of 1.5 km [TUNE].
+3. **Mesocyclone:** the vortex formula, `mesoR` 2–3 km, unchanged up to 7 km, falling to zero by 10 km.
+4. **Tornado:** the tangential part follows the vortex formula. Radial: `-0.5 * V * exp(-z/60)`. Vertical: `0.7 * vm * exp(-x²) * min(1, z/100)` [TUNE].
+5. **RFD:** outflow spreading from a point 2–3 km behind the mesocyclone, up to 15–35 m/s [TUNE].
+6. **Gusts:** seeded noise, 15–25% of the local speed [TUNE].
+
+Inside the tornado the background is replaced by the tornado's translation velocity: weight `exp(-(r/(3*rm))²)`. That is why the wind is stronger to the right of the direction of travel.
+
+### Precipitation
+
+The working scheme is in `reference/precip_reference.py`, the expected look in `precip_reference.png`. Particles start at a height of 4.5–11 km. Above 4 km they fall as ice (`1 + 1.1*D` m/s), below that as rain. Hail falls at a speed of `4.5*sqrt(D)`, with `D` in millimeters.
+
+What the scheme gives: a forward flank elongated to the northeast that changes with the wind shear.
+
+What it does **not** give: a hook and a precipitation-free zone under the updraft. Add them as follows [TUNE]:
+
+- forbid fallout inside a circle with a radius of about 2.5 km around the mesocyclone, on the inflow side;
+- add a second particle source to the northwest of the mesocyclone at a height of 2–4 km. The mesocyclone and the RFD wrap it around;
+- tie the strength of the second source to `rfd`.
+
+The precipitation map is computed in a separate thread in parts and stored in storm coordinates: 128×128×16 cells. It is used by the radar, the picture, the sound, and the traction model.
+
+## 6. Radar
+
+- One volume scan every 4.6 minutes. The player sees the start of the previous scan and its time.
+- Beam height: `h = r²/(2 * 4/3 * 6371000) + r*sin(0.5°)`. At 20, 60, and 100 km this is 198, 735, and 1461 m.
+- Velocity: the projection of the wind onto the beam. Reflectivity: from the precipitation map.
+
+## 7. Vehicle [TUNE]
+
+Initial values for a pickup truck: mass 2300 kg, side area 8 m², coefficient 1.1, center of mass 0.95 m, track width 1.7 m.
+
+Estimate for a crosswind on a stationary vehicle, lift not included:
+
+- sliding on wet dirt (friction 0.3) from 37 m/s;
+- sliding on wet asphalt (0.6) from 53 m/s;
+- rollover from 65 m/s.
+
+A real vehicle is more vulnerable because of lift and gusts.
+
+## 8. Stage 0 tasks
+
+| No. | Task | Done when |
+| --- | --- | --- |
+| 0.1 | Project, strict TypeScript, linter, vitest, CI | All checks run with a single command |
+| 0.2 | Dependency direction rule | Importing three in `storm` fails the check |
+| 0.3 | Scene: a plane, a single-color sky, a free camera, WebGPU and `forceWebGL` | Playwright takes a screenshot in fallback mode |
+| 0.4 | Debug panel and pass timings | Frame time, seed, and the selected mode are visible |
+| 0.5 | Benchmark page: a 30-second flyover, JSON report | Aleksei runs it on his machine and sends the file |
+
+Aleksei chooses the hosting for the link. Ask him in task 0.3.
+
+## 9. Stage 1 tasks
+
+| No. | Task | Done when |
+| --- | --- | --- |
+| 1.1 | Seeded random number generator, integer-based | The first 1000 values match in Node and the browser |
+| 1.2 | Profile, moisture, parcel ascent | The `thermo` block from `golden.json` is within tolerance |
+| 1.3 | Hodograph, Bunkers, SRH, STP | The `wind` block is within tolerance |
+| 1.4 | Vortex, pressure, funnel radius | The `vortex`, `funnel`, `funnelShape` blocks are within tolerance |
+| 1.5 | Reading [Iowa State](https://mesonet.agron.iastate.edu/archive/raob) soundings | 20 soundings checked against MetPy within the plan's criterion |
+| 1.6 | Storm phases | One seed gives one course of events. Over 10,000 seeds the share of tornadoes differs from the formula by no more than 2 percentage points |
+| 1.7 | Wind | Tests: stronger to the right of the direction of travel, velocity at the vortex center equals its motion, no discontinuities in the field |
+| 1.8 | Precipitation with a hook | The forward flank is elongated downwind, it is clear under the updraft, the hook is visible on the map |
+| 1.9 | 2D viewer | Radar, wind, and the tornado path with time scrubbing |
+
+The soundings have speed in knots and height above sea level, and gaps are common. Convert the units, subtract the station elevation, and discard incomplete soundings with a message. Check the archive's terms of use before publishing the data in the game.
+
+In task 1.5, use well-known days with severe storms as well as ordinary days. Agree on the list of days with Aleksei.
+
+Stop after stage 1. Aleksei looks at the 2D viewer and decides whether the storm resembles a real one.
