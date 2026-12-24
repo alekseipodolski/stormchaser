@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Break, exp, float, Fn, If, int, Loop, max, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
+import { Break, exp, float, Fn, If, int, Loop, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
 import { cloudOptics } from '../config/cloud-drawing';
 import { rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
 import { noiseSize } from '../storm/cloud-noise';
@@ -63,7 +63,7 @@ type Visit = (t: Float, place: Vector3Node, extinction: Float, step: Float, befo
 export class RainNodes {
   /** Distance from the camera at which the curtains begin, m. Closer to it near-rain.ts draws the rain. */
   readonly nearReach = uniform(0).setGroup(renderGroup);
-  /** Extinction of the rain at the camera, 1/m, 0 where none is drawn near it. */
+  /** Extinction of the rain at the camera as it is drawn, 1/m, 0 where none is drawn near it. */
   readonly atCamera = uniform(0).setGroup(renderGroup);
   readonly #storm: StormNodes;
   readonly #cloud: CloudNodes;
@@ -75,6 +75,8 @@ export class RainNodes {
   readonly #lean = uniform(new Vector2()).setGroup(renderGroup);  // m sideways for every m of the fall, without the mesocyclone
   readonly #turn = uniform(new Vector2(0, 1)).setGroup(renderGroup);  // the same from the mesocyclone: 1/m at its axis, and its radius, m
   readonly #fallen = shafts.tiles.map(() => uniform(0).setGroup(renderGroup));
+  /** Share of the extinction that is drawn. 1 for comparisons with the map. */
+  readonly veil = uniform(config.veil).setGroup(renderGroup);
   /** 0 leaves out the shafts, for comparisons with the map. */
   readonly shaftShare = uniform(1).setGroup(renderGroup);
   #pair: MapPair | null = null;
@@ -124,9 +126,14 @@ export class RainNodes {
     return noise.add(shafts.balance).mul(shafts.contrast).mul(this.shaftShare).add(1).max(shafts.least);
   }
 
-  /** Extinction of rain and hail at a place, 1/m. Has to be called inside `Fn`. */
+  /** Share of the extinction that is drawn at a height. */
+  #veilAt(height: Float): Float {
+    return mix(this.veil, 1, height.div(this.#cloud.bottom.max(1)).smoothstep(...config.veilTop));
+  }
+
+  /** Extinction of rain and hail at a place as it is drawn, 1/m. Has to be called inside `Fn`. */
   extinctionAt(place: Vector3Node): Float {
-    const smooth = extinctionOf(this.#storm.rainAround(place)).toVar();
+    const smooth = extinctionOf(this.#storm.rainAround(place)).mul(this.#veilAt(place.z)).toVar();
     If(smooth.greaterThan(1e-6), () => { smooth.mulAssign(this.#shaft(place)); });
     return smooth;
   }
@@ -139,7 +146,7 @@ export class RainNodes {
   lightParts(place: Vector3Node, extinction: Float): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
     const { sunThickness, sky, ground } = this.#light.sample(place);
-    const own = extinction.mul(config.ownShadow).toVar(); // the rain around takes light too
+    const own = extinction.div(this.#veilAt(place.z)).mul(config.ownShadow).toVar(); // the rain around takes light too, all of it
     const thickness = sunThickness.add(own).toVar();
     const { above, below } = this.#sky.ambient(place.z);
     const sunlight = this.#sky.sunlight(place.z).toVar();
