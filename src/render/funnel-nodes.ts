@@ -239,6 +239,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const density = float(0).toVar();
           const normal = vec3(0, 0, -1).toVar();
           const open = float(1).toVar();
+          const isWall = float(0).toVar();
           If(bound.lessThan(1), () => {
             const shape = shapeAt(place, q);
             const aside = r.sub(radiusFor(bound).max(seen)).sub(move).toVar();
@@ -254,6 +255,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
             const surface = isThin.select(r.sub(seen), shape.depth.negate().div(steep)).toVar();
             const edge = drawn.mul(config.edgeShare).clamp(...config.edge).toVar();
             const toWall = shape.lowered.smoothstep(...config.toWall).oneMinus().toVar();
+            isWall.assign(toWall);
             const most = mix(move, float(45).div(steep), toWall).toVar();
             If(surface.sub(most).lessThan(edge.mul(0.5)), () => {
               const detail = float(0).toVar();
@@ -299,12 +301,13 @@ export function createFunnelNodes(cloud: CloudNodes) {
             first.assign(0);
             const source = vec3(0).toVar();
             If(cloudLoss.greaterThan(1e-4), () => {
-              // The way of the sunlight in the funnel is that in a cylinder. Farther on the cloud is in the grid of the light.
+              // The way of the sunlight in the funnel is that in a cylinder. Farther on, and where
+              // the funnel is only the base of the wall cloud, the cloud is in the grid of the light.
               const sunWay = toSun.xy.sub(slopeAt(z).mul(toSun.z)).toVar();
               const sunSquare = sunWay.dot(sunWay).max(1e-4).toVar();
               const across = q.dot(sunWay).toVar();
               const chord = sqrt(across.mul(across).sub(sunSquare.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(across).div(sunSquare)
-                .clamp(0, 2000).toVar();
+                .clamp(0, 2000).mul(isWall.oneMinus()).toVar();
               const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
               const beyond = light.sample(place.add(toSun.mul(chord.min(400))).add(outward).toVar()).sunThickness;
               const thickness = chord.mul(cloudLoss).add(beyond).toVar();
