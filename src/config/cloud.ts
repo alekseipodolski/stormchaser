@@ -1,0 +1,128 @@
+// The shape of the cloud, docs/SPEC.md section 10, "Shape of the cloud". Sizes given "in mesoR" are shares of the radius of
+// the mesocyclone, 2 to 3 km. The published sizes are listed in that section.
+
+/** The tower: the updraft of the storm, which stands on the flat base without rain. */
+export const tower = {
+  radius: 1.8, // TUNE, in mesoR
+  ahead: 0.4, // TUNE, in mesoR, from the mesocyclone forward to the middle of the tower: the rotation is at its rear edge
+  startRadius: 0.35, // TUNE, share of the full radius when the phase `tower` begins
+  startDepth: -800, // TUNE, m, height of the top over the base at that moment, so far below 0 that the sky is empty
+  shoulder: 1.3, // TUNE, in radii of the tower, over which the side bends into the top
+  overshootShare: 0.3, // TUNE, share of the greatest speed the parcel could have that is left at the EL
+  stability: 0.02, // 1/s, buoyancy frequency of the lower stratosphere, a common textbook value
+  maxOvershoot: 2000, // m, highest measured over the anvil, https://www.ssec.wisc.edu/~jasono/papers/bedka_jamc_feb2010.pdf
+  leanShare: 0.5, // TUNE, lean = this * mean wind relative to the storm / greatest speed of the parcel
+  maxLean: 0.5, // TUNE, m sideways for every m up
+} as const;
+
+/** The flat top that spreads downwind at the EL. */
+export const anvil = {
+  thickness: 2500, // TUNE, m, near the tower
+  newThickness: 0.3, // TUNE, share of the thickness when it appears
+  thicknessShare: 0.3, // TUNE, at most this share of the height of the storm
+  thinning: 40_000, // TUNE, m downwind over which the thickness halves
+  edge: 8000, // TUNE, m from the rim inward to the full thickness
+  spread: 8000, // TUNE, m, how far it reaches beyond the tower on all sides when it is new
+  ageSpread: 7000, // TUNE, m, the same added with time
+  ageTime: 1200, // TUNE, s, over which that happens
+  drift: 120, // TUNE, s, the wind moves its middle this far from the tower
+  start: 300, // TUNE, s from the start of the run, when it begins to stretch downwind: the shortest phase `tower`
+  opening: 0.85, // TUNE, share of the growth of the tower at which it appears
+  maxLength: 70_000, // TUNE, m, that it approaches; real ones reach 300 km
+  widening: 0.25, // TUNE, m to each side for every m downwind
+  overRain: 0.2, // TUNE, how far it covers the cloud over the rain, 1 for all of it
+  flare: 1500, // TUNE, m, over which tower and anvil merge
+  remnant: 0.6, // TUNE, share of its density and thickness that stays when the storm has ended
+} as const;
+
+/**
+ * The cloud above the rain, ahead and to the left of the updraft. Its place, direction and size are fitted to the rain of the
+ * day; these values say how. Its underside rises outward and downwind from the heaviest rain. Heights are shares of the
+ * height of the body, from the LCL to the middle of the anvil.
+ */
+export const forwardFlank = {
+  rain: 1, // TUNE, mm/h at the ground; there is cloud wherever it rains more
+  heavyRain: 10, // TUNE, mm/h; where it rains more the cloud is low
+  mesoSpeeds: [2.5, 5, 10, 20, 30], // TUNE, m/s, `mesoV` for which the rain is computed
+  mesoRadius: 2500, // the middle of the range in src/config/storm.ts
+  margin: 1800, // TUNE, m, how much farther it reaches than the rain
+  rise: 0.5, // TUNE, height of the underside over the farthest rain; it grows with the square of the distance
+  heavyHeight: 0.25, // TUNE, height by which it covers the heavy rain, beside that
+  fullHeight: 0.45, // TUNE, height by which it covers all of the rain, beside that
+  shoulder: 0.3, // TUNE, in heights of the body, over which its side bends into its top
+} as const;
+
+/** The lower base under the mesocyclone. */
+export const wallCloud = {
+  radius: 0.45, // TUNE, in mesoR, at the bottom
+  slope: 0.35, // TUNE, m outward for every m up
+  above: 300, // TUNE, m, how far it reaches into the cloud above the base
+  merge: 200, // TUNE, m
+  collarRadius: 3, // TUNE, in `rm`: the lowering that carries the top of the tornado when it leaves the wall cloud
+  minCollar: 250, // TUNE, m
+  collarSpeed: 20, // TUNE, m/s, `vm` from which the collar has its full depth
+} as const;
+
+/** The gap that the RFD clears behind the wall cloud. */
+export const clearSlot = {
+  distance: 0.95, // TUNE, in mesoR, from the center of the mesocyclone to the middle of the gap
+  halfWidth: 0.4, // TUNE, in mesoR
+  startWidth: 0.9, // TUNE, share of the width with which it begins
+  from: -35, // TUNE, degrees counterclockwise from the rear: the end that stays
+  to: 95, // TUNE, degrees, where the other end arrives with rfd = 1
+  depth: 3000, // TUNE, m above the base
+  depthShare: 0.4, // TUNE, at most this share of the height of the storm
+  deepening: 1.75, // TUNE, how fast it gets deeper at first; 1 is an even rate
+  edge: 250, // TUNE, m, rounding
+} as const;
+
+/** Smaller towers that grow to the right rear and are drawn into the main one. */
+export const flankingLine = {
+  towers: 4, // TUNE
+  length: 9000, // TUNE, m, from the middle of the main tower to where they begin
+  period: 480, // TUNE, s, between two of them
+  height: 0.6, // TUNE, share of the height of the storm that they would reach at the main tower
+  heightSpread: 0.3, // TUNE, how much lower than that the lowest can be
+  radius: [0.3, 0.65], // TUNE, in mesoR, at the far end and at the main tower
+  growth: 0.3, // TUNE, share of the way over which they grow to that radius
+  fullMesoSpeed: 15, // TUNE, m/s, `mesoV` from which the line is complete
+  merge: 500, // TUNE, m
+} as const;
+
+/** The small cumulus of a day without an LFC. */
+export const cumulus = {
+  depth: 700, // TUNE, m
+  radius: 900, // TUNE, m
+} as const;
+
+/** The fine detail: noise that moves the surface in and out. `lumps` is the furthest it gets, m. */
+export const cloudDetail = {
+  towerLumps: 800, // TUNE, m
+  flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
+  anvilLumps: 250, // TUNE, m
+  fullDepth: 8000, // TUNE, m, height of a storm from which the lumps have their full size
+  baseLumps: 40, // TUNE, m, on the flat base and the wall cloud
+  endLumps: 800, // TUNE, m, on the underside while the cloud dissolves from below
+  baseDepth: 700, // TUNE, m above the base, over which the lumps of the tower grow
+  flankDepth: 300, // TUNE, m, the same for the cloud over the rain
+  coarseTile: 12_800, // TUNE, m, after which the large lumps repeat; the largest are an eighth of it
+  fineTile: 2900, // TUNE, m, the same for the small ones
+  fineShare: 0.3, // TUNE, of the lumps
+  streaks: 3, // TUNE, how much longer the detail of the anvil is along the wind
+  rise: 8, // TUNE, m/s, at which the lumps climb the tower
+  towerTurn: 0.004, // TUNE, rad/s, counterclockwise
+  wallTurn: 0.015, // TUNE, rad/s: 25 m/s in 2.5 km give 0.018 at the center
+  turningEdge: 2000, // TUNE, m, width of the ring around the tower over which the turning ends
+  mix: 1500, // TUNE, m, over which the look of the tower changes into that of the anvil
+} as const;
+
+/** How dense the cloud is, 1 for the tower, and over how many meters it gets there from the surface. */
+export const cloudDensity = {
+  anvil: 0.3, // TUNE
+  flank: 0.7, // TUNE
+  towerEdge: 200, // TUNE, m
+  leastScale: 0.5, // TUNE, the share of it that a low storm keeps
+  flankEdge: 900, // TUNE, m
+  thinEdge: 0.1, // TUNE, for `flankEdge` at most this share of the height of the body
+  anvilEdge: 500, // TUNE, m
+} as const;
