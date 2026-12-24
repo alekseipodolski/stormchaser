@@ -159,7 +159,10 @@ export class Cloud {
       const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
       const { sunThickness, sky } = this.light.sample(place);
       const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
-      if (this.#lightning) left.y.addAssign(this.#lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5)));
+      const lightning = this.#lightning;
+      if (lightning) {
+        If(lightning.isLit, () => { left.y.addAssign(lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5))); });
+      }
       return left;
     })().toVar();
     return { sun: both.x, sky: both.y };
@@ -230,6 +233,10 @@ export class Cloud {
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const climb = direction.z.max(1e-4).toVar();
+      // The end of the way: the ground, or far away in the sky.
+      const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
+      const ray = { eye, direction, last, random };
+      this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
@@ -298,9 +305,7 @@ export class Cloud {
         through.assign(0);
       });
 
-      // The end of the way: the ground, or far away in the sky.
-      const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
-      this.rain?.addTo({ gathered, through, seenAt }, { eye, direction, last, random }, phases);
+      this.rain?.addTo({ gathered, through, seenAt }, ray, phases);
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
       const air = sky.hazeAlong(inScene, distance);

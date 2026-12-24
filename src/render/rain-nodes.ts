@@ -50,6 +50,8 @@ export interface Ray {
 export class RainNodes {
   /** Distance from the camera at which the curtains begin, m. Closer to it near-rain.ts draws the rain. */
   readonly nearReach = uniform(0).setGroup(renderGroup);
+  /** Extinction of the rain at the camera, 1/m, 0 where none is drawn near it. */
+  readonly atCamera = uniform(0).setGroup(renderGroup);
   readonly #storm: StormNodes;
   readonly #cloud: CloudNodes;
   readonly #light: CloudLight;
@@ -106,7 +108,7 @@ export class RainNodes {
       const at = vec3(landing.div(tile), place.z.div(tile * shafts.stretch).add(this.#fallen[i] ?? 0)).add(0.5 / noiseSize);
       return this.#cloud.noise.sample(at).level(int(0)).y.mul(2).sub(1).mul(shafts.shares[i] ?? 0);
     }).reduce((sum, part) => sum.add(part));
-    return noise.mul(shafts.contrast).mul(this.shaftShare).add(1).max(shafts.least);
+    return noise.add(shafts.balance).mul(shafts.contrast).mul(this.shaftShare).add(1).max(shafts.least);
   }
 
   /** Extinction of rain and hail at a place, 1/m. Has to be called inside `Fn`. */
@@ -176,6 +178,15 @@ export class RainNodes {
   /** Share of the light that rain and hail let through along a ray. For the comparison with the CPU. */
   throughAlong(ray: Ray): Float {
     return this.#march(ray, () => {});
+  }
+
+  /** When it rains hard at the camera: ends a ray, a variable, where the rain hides everything. The rest of the cloud is not needed. */
+  limit(end: Float, ray: Ray): void {
+    If(this.atCamera.greaterThan(config.hiding), () => {
+      const hiddenAt = float(1e7).toVar();
+      const passed = this.#march(ray, (t) => { hiddenAt.assign(t); });
+      If(passed.equal(0), () => { end.assign(end.min(hiddenAt)); });
+    });
   }
 
   /** Puts the rain along a ray before and behind the cloud that the ray has gathered. */

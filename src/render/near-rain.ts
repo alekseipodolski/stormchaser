@@ -39,10 +39,10 @@ const wrap = (value: number, period: number) => value - Math.floor(value / perio
 export class NearRain {
   /** Has to be in the scene, after the cloud. */
   readonly object = new Object3D();
+  readonly #layers = new Object3D();
   readonly #rain: RainNodes;
   readonly #cloud: Cloud;
   readonly #sky: Sky;
-  readonly #extinction = uniform(0).setGroup(renderGroup);
   readonly #hailSize = uniform(0).setGroup(renderGroup); // m
   readonly #time = uniform(0).setGroup(renderGroup);     // of the fall, s
   readonly #wind = uniform(new Vector3()).setGroup(renderGroup);     // around the camera, m/s, axes of the scene
@@ -59,7 +59,8 @@ export class NearRain {
     this.#rain = rain;
     this.#sky = sky;
     this.object.name = 'near rain';
-    for (let i = 1; i < config.layers.length; i++) this.object.add(this.#createLayer(config.layers[i - 1] ?? 0, config.layers[i] ?? 0));
+    for (let i = 1; i < config.layers.length; i++) this.#layers.add(this.#createLayer(config.layers[i - 1] ?? 0, config.layers[i] ?? 0));
+    this.object.add(this.#layers);
     const { drops, hail } = config;
     this.#drops = this.#createFalling('drops', drops, (random) => {
       const diameter = mix(float(drops.sizes[0]), drops.sizes[1], random.mul(random)).toVar();
@@ -82,7 +83,12 @@ export class NearRain {
     // It fades in from the least rain on, so that nothing appears at once.
     const isWet = rain > config.least || hail > 1;
     this.object.visible = isWet;
-    this.#rain.nearReach.value = isWet ? config.layers.at(-1) ?? 0 : 0;
+    // Light rain hides next to nothing over this short way. Then the curtains begin at the camera.
+    const reach = config.layers.at(-1) ?? 0;
+    const extinction = isWet ? rainExtinction(rain, hail) : 0;
+    this.#layers.visible = extinction * reach > config.leastHidden;
+    this.#rain.nearReach.value = this.#layers.visible ? reach : 0;
+    this.#rain.atCamera.value = extinction;
 
     const last = this.#last;
     this.#last = { time: state.time, run, camera: camera.position.clone() };
@@ -94,7 +100,6 @@ export class NearRain {
     if (!isWet) return;
 
     renderer.getDrawingBufferSize(this.#size.value);
-    this.#extinction.value = rainExtinction(rain, hail);
     this.#hailSize.value = hail / 1000;
     windAt(windFrame(run.wind, state), [east, north, up], this.#velocity);
     const [u = 0, v = 0, w = 0] = this.#velocity;
@@ -122,7 +127,7 @@ export class NearRain {
   /** Light of the rain at the camera in a direction, kcd/m². The place is the same everywhere, so the vertices are enough. */
   #light(direction: Vector3Node): Vector3Node {
     const parts = (name: 'once' | 'again' | 'even') => varying(Fn(() =>
-      this.#rain.lightParts(this.#cloud.nodes.placeOf(cameraPosition).toVar(), this.#extinction)[name])());
+      this.#rain.lightParts(this.#cloud.nodes.placeOf(cameraPosition).toVar(), this.#rain.atCamera)[name])());
     const cosine = direction.dot(this.#sky.toSun).toVar();
     const { asymmetry, second } = cloudOptics;
     return parts('once').mul(henyeyGreenstein(cosine, asymmetry))
@@ -139,7 +144,7 @@ export class NearRain {
     /** Distance of the ground, m. */
     const ground = ray.y.lessThan(-1e-5).select(cameraPosition.y.div(ray.y.min(-1e-5).negate()).mul(length), 1e6);
     material.fragmentNode = Fn(() => {
-      const hidden = exp(this.#extinction.mul(ground.clamp(from, to).sub(from)).negate()).oneMinus().toVar();
+      const hidden = exp(this.#rain.atCamera.mul(ground.clamp(from, to).sub(from)).negate()).oneMinus().toVar();
       return vec4(this.#light(ray.div(length)).mul(hidden), hidden);
     })();
     material.depthNode = Fn(() => {

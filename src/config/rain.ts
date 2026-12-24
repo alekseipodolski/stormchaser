@@ -26,6 +26,7 @@ export const rainDrawing = {
   least: 60, // TUNE, m, the shortest step
   depthPerStep: 0.45, // TUNE, optical thickness
   opaque: 0.005, // TUNE, a ray ends when less than this share of the light would pass
+  hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
   ownShadow: 1800, // TUNE
@@ -37,7 +38,12 @@ export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
   shares: [0.55, 0.45], // TUNE
   stretch: 9, // TUNE, how much longer they are along their fall
-  contrast: 2.2, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  contrast: 2, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  /**
+   * Added to the noise. 0.037 makes its mean 0. The rest is there because gaps let through more light than shafts take away:
+   * with it the curtains let through as much as the smooth rain of the map, and have about a tenth more rain than it.
+   */
+  balance: 0.09, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean
@@ -47,7 +53,8 @@ export const rainShafts = {
 /** Rain and hail around the camera. */
 export const nearRain = {
   /** Layers in front of the camera that hide what is behind them, m. The curtains begin where the last one ends. */
-  layers: [0, 25, 60, 120], // TUNE
+  layers: [0, 12, 28, 55, 100], // TUNE
+  leastHidden: 0.03, // TUNE, share that they have to hide to be drawn
   least: 0.05, // TUNE, mm/h, with less rain than this around the camera nothing is drawn near it
   /** Streaks fill a box around the camera and come in again on the other side. */
   drops: {
@@ -100,7 +107,7 @@ export const lightningDrawing = {
     halo: 7, // TUNE, times the width, how far the glare around it reaches
     haloShare: 0.05, // TUNE
     mostPieces: 6000, // straight pieces of all channels at the same time
-    steps: 28, // TUNE, to find out how much cloud and rain is in front of it
+    steps: 18, // TUNE, to find out how much cloud and rain is in front of it
   },
   most: 3, // flashes whose light is added at the same time, and new ones in a second of real time
 } as const;
