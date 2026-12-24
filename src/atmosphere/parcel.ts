@@ -4,7 +4,7 @@ import { at, interpolate } from './numeric';
 import type { DayIndices, Sounding } from './types';
 
 const pressureStep = 200; // Pa along the pseudoadiabat; real steps are up to twice as long, as in the reference
-const heightStep = 5; // m, step of the buoyancy sums
+export const heightStep = 5; // m, step of the buoyancy sums
 
 /** Temperature of unsaturated air moved from pressure `p` to `pNew`, K: Poisson's equation. */
 function dryLift(t: number, p: number, pNew: number): number {
