@@ -231,7 +231,7 @@ Realism rests on the sky, light, rain, and scale, so the storm gets the largest 
 | Cloud | Volumetric raymarching at reduced resolution with frame accumulation. Lighting is precomputed into a 3D texture and updated in parts |
 | Tornado and dust | A separate pass with a fine step inside a cylinder around the vortex. The shape comes from the pressure field |
 | Rain and hail | From a distance, curtains from the same precipitation map the radar uses. Up close, particles, drops, and cracks on the glass |
-| Sky | Light scattering based on the real position of the sun over Kansas. Candidate for a ready-made solution: `@takram/three-atmosphere` |
+| Sky | Light scattering based on the real position of the sun over Kansas. Our own code, built on the best published methods. `@takram/three-atmosphere` 0.19.1 has a WebGPU version, but it requires React and several more libraries |
 | Ground | Aerial imagery in the distance, fields by crop type up close, wet soil and cloud shadows |
 | Grass and crops | Instances around the camera, bending with the shared wind field |
 | Debris | Up to 3000 simple particles; large nearby objects take part in the physics |
@@ -242,6 +242,8 @@ We are not using the ready-made clouds from [`@takram/three-clouds`](https://cdn
 ### Frame budget
 
 Target: 60 frames per second at 1080p on an RTX 3060-class GPU, that is, 16.7 ms per frame. On integrated graphics, 30 frames with a simplified sky is enough. These are target numbers; there are no measurements yet.
+
+Decided by Aleksei on 2026-12-24: for now speed is measured on Macs, his M4 Max, an M2, and an M5. This says nothing about an RTX 3060, so that target stays unchecked until there is a computer with a similar GPU.
 
 | Part | Budget, ms |
 | --- | --- |
@@ -360,6 +362,8 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [ ] Field, grass in the wind, free camera
 - [ ] Two quality levels
 
+The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
+
 **Done when** a frame fits into 16.7 ms on the target GPU. A person familiar with storms should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10.
 
 ### Stage 3. Chase prototype
@@ -424,7 +428,7 @@ The code is written by an agent in Claude Code. Aleksei accepts the stages, deci
 
 - `CLAUDE.md`: rules for the agent's work;
 - `docs/PLAN.md`: this plan;
-- `docs/SPEC.md`: formulas, interfaces, initial values, and tasks for stages 0 and 1;
+- `docs/SPEC.md`: formulas, interfaces, initial values, and tasks for stages 0 to 2;
 - `docs/ASSETS.md`: list of models, licenses, and preparation;
 - `reference/`: the reference calculation of the atmosphere and precipitation, `golden.json` for tests.
 
@@ -448,10 +452,10 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 ## What still needs deciding
 
 - [ ] How many hours a week are available for checks and decisions? The timeline depends on this.
-- [ ] Which computer do we measure speed on? For now the plan assumes a notional RTX 3060.
+- [x] Which computer do we measure speed on? For now on Macs: M4 Max, M2, and M5. A computer close to an RTX 3060 is still to be found.
 - [ ] Should the first release be in English, Russian, or both languages?
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
-- [ ] Which people who know storms will look at the sky prototype?
+- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so another way is needed before task 2.9.
 - [ ] What is the game called?
 - [ ] Where do we keep the model source files: Git LFS or separate storage?
 

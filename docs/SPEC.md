@@ -1,6 +1,6 @@
 # Specification
 
-Needed for stages 0 and 1; also defines the shared interfaces. Tags next to numbers:
+Needed for stages 0 to 2; also defines the shared interfaces. Tags next to numbers:
 
 - **[physics]** a formula or constant from the literature;
 - **[reference]** verified by the script `reference/met_reference.py`;
@@ -441,3 +441,28 @@ KDDC 2016-05-25 at 00 UTC is not in the archive. In its place is the sounding of
 On these days the parcel curves agree within 0.1 K at every level up to EL. The difference is where `cape_cin` of MetPy 1.7.1 starts to add up. In 2014 the parcel already rises at the LCL, so the LFC is the LCL and not a crossing of the curves; `cape_cin` then starts at the next reported level, about 500 m higher. In 2015 the parcel rises from the LCL to 2.3 km, is held back by a weak cap, and rises again from 2.7 km; `cape_cin` starts at 2.7 km. The last column is the positive area of MetPy's own curve from the LCL up, `capeFromLcl` in the reference.
 
 Stop after stage 1. Aleksei looks at the 2D viewer and decides whether the storm resembles a real one.
+
+## 10. Stage 2 tasks
+
+Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920×1080. They are goals, not measurements.
+
+| No. | Task | Done when |
+| --- | --- | --- |
+| 2.1 | The storm in a separate thread, wind and precipitation on the GPU | The CPU and the GPU give the same wind at the same points, within a tolerance set before the comparison. A jump in time does not block the page |
+| 2.2 | Sky and sun by date and time in Kansas | The position of the sun agrees with published data. There are pictures of morning, noon, and sunset |
+| 2.3 | Shape of the cloud: tower, base, anvil, wall cloud, RFD clear slot | Tests without graphics: the base is at the LCL, the anvil at the EL, the clear slot opens with `rfd` |
+| 2.4 | Drawing the cloud with light and shadows | The time of the pass is measured, goal 5 ms |
+| 2.5 | Field and grass in the wind, cloud shadows | The grass bends with the shared wind. Goals: 2 ms for the ground, 1.5 ms for the grass |
+| 2.6 | Funnel, dust, rope stage | The funnel has the shape calculated in task 1.4, goal 2 ms |
+| 2.7 | Rain curtains, hail, lightning | Rain is seen where the radar shows it. The same seed gives the same lightning. Goal 1 ms |
+| 2.8 | Everything in one scene: time scrubbing in 3D, two quality levels | The quality does not change the storm. The simple level also works on WebGL 2 |
+| 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
+
+**Order:**
+
+1. In parallel: 2.1, 2.2, 2.3, and the ground with grass from 2.5. The wind and the cloud shadows are connected to it later.
+2. 2.4, then a stop: Aleksei sees the pictures and the measurements. If the pass takes more than 7 ms, the cloud is simplified first, as in the risks of the plan.
+3. In parallel: 2.6 and 2.7.
+4. 2.8, then 2.9.
+
+**The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
