@@ -287,6 +287,19 @@ Components:
 
 Inside the tornado the background is replaced by the tornado's translation velocity: weight `exp(-(r/(3*rm))²)`. That is why the wind is stronger to the right of the direction of travel.
 
+The code is in `src/storm/wind.ts` and `src/storm/gusts.ts`, the values in `src/config/wind.ts`. `createWindField(sounding, seed)` prepares what does not change during a run. `windFrame(field, state)` computes once per step what does not depend on the place. `windAt(frame, p, out)` and `pressureDeficitAt(frame, p)` have no memory and create no objects. What the list leaves open [TUNE]:
+
+- **Near the ground** the multiplier applies to the wind of the sounding at 50 m, and also to the inflow, the mesocyclone, and the RFD. It does not apply to the tornado and its translation, which are at full strength at `z = 0`.
+- **At the axis** everything but the tornado is replaced by the translation velocity, not only the background: also the inflow, the mesocyclone, the RFD, and the gusts. So the horizontal wind there equals `motion` exactly, gusts included, from the ground to the base. The weight is multiplied by `min(1, vm / 15)`, because `vm` starts and ends at 0 and `rm` does not. While `vm` is below 15 m/s, the axis has a mixture of `motion` and the wind of the storm.
+- **Height of the tornado:** the axis is a straight line from `pos` to `pos + topOffset` at the base, and vertical above it. From the base to 1 km above it `vm` falls to 0 as `1 - x² (3 - 2x)`, in the wind and in the pressure.
+- **Mesocyclone:** its axis is vertical, at `pos`. From 7 to 10 km its speed falls linearly.
+- **Inflow:** `12 * 2x / (1 + x²)`, `x = r / 5000`, times `min(1, mesoV / 20)`: no mesocyclone, no inflow. With height it falls as `1 - x² (3 - 2x)`.
+- **RFD:** "behind" is opposite to `motion`. The air spreads from a point 2.5 km behind the center with the speed `rfd * peak * x * exp((1 - x²) / 2)`, `x = r / 2000`, and ends at a height of 1 km. `peak` is drawn for each cycle, evenly from 15 to 35 m/s. Below 1 m/s of `motion` the point moves to the center.
+- **Gusts:** two horizontal components, each a smooth noise with independent values 100 m apart, times the local horizontal speed. Their root mean square is 20% of that speed, from 16 to 23% depending on the height within a cell of the noise; single gusts reach about 50%. The pattern moves with the wind of the sounding at 50 m and sinks at 3 m/s. The random values are computed once for a run and repeat after 6.4 km (1.6 km vertically), so the GPU can read them from a texture.
+- **Subvortices:** equal and evenly spaced on a circle of the radius `rm`, so at the axis their winds cancel out. Each is a small tornado with `0.4 * vm` and `0.15 * rm`, and has the radial and vertical wind as well. They grow from nothing at `rm = 250` to full speed at 350 m and circle at 0.1 rad/s. Their number and first angle depend on the seed and the cycle. They come on top of `vm`. The highest horizontal speed relative to the moving tornado is 1.6 `vm` at the ground with two of them and 1.74 `vm` with five, higher up 1.42 and 1.55 `vm`. A tornado without them has 1.12 `vm` at the ground because of the radial wind. The translation adds to all of these on the right side.
+- **Pressure:** the sum of the deficits of the tornado and its subvortices. The mesocyclone is not included, so the funnel of `funnelRadius` agrees with it as long as there are no subvortices.
+- **Randomness:** the stream `gusts` for the noise and `wind` for the RFD and the subvortices, both through `randomAt`. `StormState.cycle` tells the cycles apart.
+
 ### Precipitation
 
 The working scheme is in `reference/precip_reference.py`, the expected look in `precip_reference.png`. Particles start at a height of 4.5–11 km. Above 4 km they fall as ice (`1 + 1.1*D` m/s), below that as rain. Hail falls at a speed of `4.5*sqrt(D)`, with `D` in millimeters.
