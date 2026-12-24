@@ -44,8 +44,8 @@ def read(path):
 
 
 def cape_from_lcl(P, T, Td, parcel, pl):
-    """Positive area of the same parcel curve from the LCL up, J/kg. Not the value of the criterion: it shows what cape_cin
-    leaves out. That starts at the first level above the LFC when the LFC is not a crossing of the curves, and at the first
+    """Positive area of the same parcel curve from the LCL up, J/kg: the value our CAPE is compared with. cape_cin leaves
+    a part out. It starts at the first level above the LFC when the LFC is not a crossing of the curves, and at the first
     crossing above the LCL when the parcel already rises at the LCL."""
     q = np.where(P > pl, mc.saturation_mixing_ratio(P[0], Td[0]).m, mc.saturation_mixing_ratio(P, parcel).m)
     excess = (mc.virtual_temperature(parcel, q * U('')) - mc.virtual_temperature_from_dewpoint(P, T, Td)).m_as('delta_degC')

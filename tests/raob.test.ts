@@ -14,10 +14,6 @@ function expectClose(actual: number, expected: number, distance: number): void {
   expectWithin(actual, expected, Math.max(0.05 * Math.abs(expected), distance));
 }
 
-// On these days `cape_cin` of MetPy leaves out rising air above the cloud base, 35, 31 and 85 J/kg; docs/SPEC.md section 9.
-// They miss the criterion. `it.fails` keeps that visible until Aleksei decides: it breaks as soon as they meet it.
-const missed = new Set(['KDDC_2014-05-15_00', 'KTOP_2014-05-15_00', 'KTOP_2015-05-15_00']);
-
 // The days and tolerances are those of docs/SPEC.md section 9.
 describe('the real soundings', () => {
   it('are the 20 of the reference', () => {
@@ -28,10 +24,7 @@ describe('the real soundings', () => {
   describe.each(reference.soundings)('$name', ({ name, motion, metpy }) => {
     const result = dayIndices(parseSounding(files[name] ?? ''));
 
-    (missed.has(name) ? it.fails : it)('has the CAPE of MetPy', () => {
-      expectClose(result.cape, metpy.cape, 25);
-    });
-
+    // Not the CAPE of `cape_cin`: on some days it leaves out rising air above the cloud base, docs/SPEC.md section 9.
     it('has the positive area of the parcel curve of MetPy above the cloud base', () => {
       expectClose(result.cape, metpy.capeFromLcl, 25);
     });

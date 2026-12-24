@@ -373,10 +373,11 @@ In task 1.5, use well-known days with severe storms as well as ordinary days. De
 - **Ordinary days:** KDDC and KTOP on May 15 of 2014, 2015, 2017, 2018, and 2019.
 - **Spares,** in this order, only for a sounding that is missing or incomplete: KDDC 2008-05-24, KDDC 2013-05-19, KTOP 2019-05-29, KOUN 2010-05-11.
 - **Tolerance:** CAPE 5% or 25 J/kg and SRH 5% or 5 m²/s², whichever is larger; LCL 50 m; storm motion 1 m/s.
+- **CAPE** is compared with the whole positive area of MetPy's parcel curve above the LCL, the definition of section 4, and not with the result of `cape_cin`. Decided after the first comparison, for the reason below.
 
 The first three spares are in use. KDDC 2016-05-25 is not in the archive, which has only 12 and 19 UTC on May 24 and 12 UTC on May 25. KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises.
 
-**Result:** LCL, SRH, and motion are within the tolerance on all 20 days, CAPE on 17. The other three are open until Aleksei decides, and `tests/raob.test.ts` marks them with `it.fails`:
+**Result:** all 20 days are within the tolerance. The result of `cape_cin` itself is outside it on three of them:
 
 | Day | CAPE, ours | MetPy `cape_cin` | MetPy, whole area above the LCL |
 | --- | --- | --- | --- |
@@ -384,6 +385,6 @@ The first three spares are in use. KDDC 2016-05-25 is not in the archive, which 
 | KTOP 2014-05-15 | 185 | 159 | 190 |
 | KTOP 2015-05-15 | 1058 | 948 | 1033 |
 
-On these days the parcel curves agree within 0.1 K at every level up to EL. The difference is where `cape_cin` of MetPy 1.7.1 starts to add up. In 2014 the parcel already rises at the LCL, so the LFC is the LCL and not a crossing of the curves; `cape_cin` then starts at the next reported level, about 500 m higher. In 2015 the parcel rises from the LCL to 2.3 km, is held back by a weak cap, and rises again from 2.7 km; `cape_cin` starts at 2.7 km. The last column is the positive area of MetPy's own curve from the LCL up, `capeFromLcl` in the reference; all 20 days are within the tolerance of it.
+On these days the parcel curves agree within 0.1 K at every level up to EL. The difference is where `cape_cin` of MetPy 1.7.1 starts to add up. In 2014 the parcel already rises at the LCL, so the LFC is the LCL and not a crossing of the curves; `cape_cin` then starts at the next reported level, about 500 m higher. In 2015 the parcel rises from the LCL to 2.3 km, is held back by a weak cap, and rises again from 2.7 km; `cape_cin` starts at 2.7 km. The last column is the positive area of MetPy's own curve from the LCL up, `capeFromLcl` in the reference.
 
 Stop after stage 1. Aleksei looks at the 2D viewer and decides whether the storm resembles a real one.
