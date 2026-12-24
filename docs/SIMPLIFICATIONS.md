@@ -44,3 +44,17 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Between levels, wind and pressure change linearly with height. On widely spaced levels this cuts the curve of the hodograph and makes SRH smaller.
 - A sounding that does not reach from the ground to 6 km gives no indices but an error. The missing wind is not guessed.
 - STP uses the air at the ground and is never negative. With a hodograph that turns the other way it is 0.
+
+## Vortex and funnel
+
+`src/storm/vortex.ts`
+
+- The vortex is steady, round and the same at every height. Two-celled vortices, with sinking air and weak rotation in the middle, have another profile.
+- Far from the core the speed falls as 1/r. Measured profiles often fall more slowly, and then the pressure in the middle is lower.
+- The central deficit of this profile is 1.70 `rho * vm²`. [Dergarabedian and Fendell](https://ntrs.nasa.gov/citations/19770021749) (eq. 24) found that about 1.0 agrees well with wind speeds measured on films of tornadoes. With that value the funnel reaches the ground only at speeds 30% higher.
+- The pressure balances the rotation alone (cyclostrophic balance), down to the ground. In the lowest tens of meters friction breaks this balance.
+- The air density is 1.1 kg/m³ everywhere. The generated days have 1.15 at the ground and less above, and in a strong vortex the density falls together with the pressure. The shape of the funnel does not depend on the density.
+- All air below the base is taken to be equally warm and moist, and to cool without exchanging heat. So it condenses at one pressure, that of the base. Drier or rain-cooled air drawn in at the ground would change the funnel there.
+- The funnel ignores the energy of the rising air. With the updraft of the game, 0.7 of the maximum speed, a funnel that does not reach the ground would hang up to 14% longer.
+- Cloud appears at once where the pressure is low enough. Droplets need about a second or more to grow, so a real funnel can be narrower by tens of meters.
+- Water does not leave the funnel, and dust and debris do not weigh on the air.
