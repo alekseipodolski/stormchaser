@@ -1,7 +1,7 @@
 import { Color, PerspectiveCamera, Scene } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { camera as cameraConfig, scene as sceneConfig } from '../config/view';
-import { headingToYaw, toScene } from './coordinates';
+import { placeCamera } from './coordinates';
 import { createGround } from './ground';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
@@ -38,10 +38,8 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   scene.background = new Color(sceneConfig.sky);
   scene.add(createGround());
 
-  const { start } = cameraConfig;
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
-  toScene(start.position, camera.position);
-  camera.rotation.set(start.pitch, headingToYaw(start.heading), 0, 'YXZ');
+  placeCamera(camera, cameraConfig.start);
 
   let size = '';
   const resize = () => {
