@@ -83,3 +83,21 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The tilt is a straight offset of the top. It does not follow from the wind.
 - The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex narrows and weakens at the same time.
 - Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
+
+## Wind
+
+`src/storm/wind.ts`, `src/storm/gusts.ts`
+
+- The wind is a sum of separate flows and does not conserve mass: air flows in and out without the vertical wind that this would need. Only the tornado has vertical wind. The updraft of the storm and the downdraft of the RFD are missing.
+- The flows do not act on each other. The RFD does not wrap around the mesocyclone, and does not weaken the inflow where the two meet. Where the mesocyclone, the RFD and the background blow in the same direction their speeds simply add up. With the highest values this gives gusts of about 65 m/s at 10 m above the ground without a tornado.
+- The mesocyclone is as strong at 50 m as at 7 km. In real storms the rotation is often weaker near the ground.
+- Friction has one form everywhere: a logarithmic profile over open land with a roughness of 5 cm. It only slows the wind and does not turn it. It does not act on the tornado, whose wind is strongest at the ground, where a real one is zero.
+- The lowest value of a real sounding is measured at 10 m, but is taken as the wind at the ground.
+- The wind of the sounding is read from a table with a step of 10 m. Between closely spaced levels of real soundings this differs by up to 1.4 m/s.
+- The axis of the tornado has the velocity of the storm at every height. In the rope stage the upper part of the axis also moves because the tilt grows, by up to tens of m/s, and the wind does not show this.
+- The tornado is tilted by moving its horizontal cross sections. The wind circles horizontally, not around the tilted axis.
+- Gusts are a pattern that is carried along without changing its shape, everywhere with the same wind, also inside the storm. They have one size, 100 m, no vertical component, and the same share of the speed at every height. In the core of the tornado there are almost none.
+- The subvortices are equal and evenly spaced, and circle at a constant rate that does not depend on the speed of the tornado. Real ones appear and vanish one by one.
+- Subvortices add to the rotation of the tornado, so far from it the wind is 12 to 30% stronger than without them.
+- Pressure deficits are added, although the pressure depends on the square of the total speed. The funnel does not take the subvortices into account.
+- The pressure deficit of the mesocyclone is left out.
