@@ -1,3 +1,4 @@
+import { ease } from '../atmosphere/numeric';
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength } from '../config/storm';
 import { createRandom, streams } from './random';
@@ -22,11 +23,6 @@ interface TornadoPlan {
   vm: number; rm: number;       // highest values, m/s and m
   vmPeak: number; rmPeak: number;   // when they are reached, share of the phase `tornado`
   tilt: Vec2;                   // unit vector
-}
-
-/** From 0 to 1 while x goes from 0 to 1, with zero slope at both ends. */
-function ease(x: number): number {
-  return x * x * (3 - 2 * x);
 }
 
 function blend(from: number, to: number, x: number): number {

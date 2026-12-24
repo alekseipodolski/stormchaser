@@ -12,3 +12,9 @@ export function interpolate(x: number, xs: Float64Array, ys: Float64Array): numb
   const y0 = at(ys, next - 1);
   return y0 + (at(ys, next) - y0) * (x - x0) / (at(xs, next) - x0);
 }
+
+/** From 0 to 1 while x goes from 0 to 1, with zero slope at both ends. Constant outside. */
+export function ease(x: number): number {
+  const share = Math.min(Math.max(x, 0), 1);
+  return share * share * (3 - 2 * share);
+}
