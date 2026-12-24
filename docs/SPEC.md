@@ -944,7 +944,7 @@ cloud.throughTornado(distance)                   // share of the light from this
 - So rain is before the tornado, between it and the cloud, and behind both. A step of the rain ends at the tornado. Without this a step of 900 m and more took rain from behind the dust to its front.
 - Rays that end at the tornado have a short way, so they had shorter steps than their neighbors, found more of the narrow shafts, and drew a bright rim around the dust. Now each ray decides by chance whether it takes the short steps up to the tornado, more often the more the tornado hides. Where there is no tornado the steps of the rain are those of 2.7.
 - A channel of lightning is multiplied by `throughTornado`, so one behind the tornado does not shine through it.
-- The bright line at the horizon, which the rain does not hide would cross the dust. Where the dust hides more than half, the layer of the cloud comes before the ground within two pixels of the horizon. Beside the dust the line goes on.
+- The ground at the horizon would be a bright line under the dust. How that is avoided everywhere is in 2.7, "The horizon in rain".
 
 **Debris.** 900 plates of 0.3 to 2.5 m fly from `vm` = 35 m/s on [TUNE]. The path of each is a formula of its number and the time in the vertex shader. They are drawn between the ground and the cloud, and without a pass of their own: that cost 0.3 ms even while nothing flew. Beyond about 1 km they are smaller than two pixels.
 
@@ -1007,7 +1007,7 @@ At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust f
 
 ### 2.7 Rain, hail and lightning
 
-Files: `src/storm/lightning.ts`, `src/storm/rain-optics.ts`, `src/config/{lightning,rain}.ts`, `src/render/{rain-nodes,near-rain,lightning,flash-guard,weather}.ts`. The curtains and the light of the flashes are in the rays of `Cloud`, the near rain and the channels are in the pass `rain and particles`. `cloud=0` leaves out all of it.
+Files: `src/storm/lightning.ts`, `src/storm/rain-optics.ts`, `src/config/{lightning,rain}.ts`, `src/render/{rain-nodes,near-rain,lightning,lightning-channels,flash-guard,weather}.ts`. The curtains and the light of the flashes are in the rays of `Cloud`, the near rain and the channels are in the pass `rain and particles`. `cloud=0` leaves out all of it.
 
 ```ts
 const lightning = createLightning(run);         // run: StormRun; without three.js
@@ -1015,7 +1015,8 @@ lightning.flashesBetween(from, to)              // Flash[] that begin in [from, 
 lightning.rateAt(time)                          // flashes per minute
 // Flash: { slot, time, kind: 'inCloud' | 'cloudToCloud' | 'toGround', start, end, strokes: { delay, strength }[], strength }
 //        start and end are [east, north, up] in m like `StormState.pos`; the end of a flash to the ground is on the ground
-channelOf(seed, flash)                          // the pieces of the channel with its branches, for thunder from its whole length
+channelPaths(seed, flash)                       // its lines: points, brightness at each, and the line and point where a branch begins
+channelOf(seed, flash)                          // the same as straight pieces, for thunder from the whole length
 lightOf(flash, age)                             // how bright it is `age` s after its beginning
 rainExtinction(rain, hail)                      // 1/m, from mm/h and mm
 storm.rainAround(place)                         // precipAt in a shader, for a place around the mesocyclone
@@ -1029,7 +1030,7 @@ new Cloud(sky, { storm, lightning })            // without the second argument t
 
 **Curtains.** After the loop of the cloud each ray goes through the box around all wet cells in up to 40 steps with an optical thickness of about 0.45 each. Rain before the cloud covers it, rain behind it is seen through what the cloud lets pass. Its light is that of the cloud: `cloud.light.sample`, the phase functions, and a share of the light of the sky and the ground. The shafts are noise that moves down at 8 m/s, is stretched 9 times along the fall and leans with the wind at 900 m and the rotation of the mesocyclone. They change the rain by a factor that is 1 in the mean of what the eye sees, see `balance`. The radar does not have them. When it rains hard at the camera, the rays of the cloud end where the rain hides everything.
 
-**Near the camera.** In dense rain the first 100 m are four transparent layers with their own depths, so that blades of grass and later objects fade in the right order. Up to 14,000 streaks and 2600 stones fall in a box around the camera, with the wind there and the fall speeds of section 5. One streak stands for many drops. After a jump in time they begin anew, so a paused picture is always the same.
+**Near the camera.** In dense rain the first 100 m are four transparent layers with their own depths, so that blades of grass and later objects fade in the right order. Up to 14,000 streaks and 2600 stones fall in a box around the camera, with the wind there and the fall speeds of section 5. One streak stands for many drops. A stone is a ball whose surface goes in and out by up to a quarter of its radius, turns 0.7 to 3 times a second and is smeared along its way by at most 0.2 of its diameter [TUNE]. After a jump in time they begin anew, so a paused picture is always the same.
 
 **Lightning.** Time is divided into slots of 0.5 s. For each slot the seed alone decides, from the stream `lightning` (7), so a jump changes nothing.
 
@@ -1037,7 +1038,32 @@ new Cloud(sky, { storm, lightning })            // without the second argument t
 - 20% go to the ground, 20% run from cloud to cloud, the rest stay inside [TUNE]. Flashes to the ground have 4 strokes in the mean, 3 to 5 is typical: V. Rakov and M. Uman (2003), quoted in https://link.springer.com/article/10.1007/s00703-019-00702-8. 60 ms between them is known from memory only.
 - The light in the cloud spreads like heat, P · 3σ(1−g) / (4πr), and fades over 3.5 km [TUNE]. Below the base it falls with 1/r². The power is about 100 times that of a real flash in a picture of 1/60 s, or nothing would be seen by day [TUNE].
 
-**Flashes and epilepsy.** WCAG 2.3.1 allows three general flashes in any second; one is a pair of changes of the relative luminance by 10% or more. (1) A slot has at most one flash and it begins in the first 0.15 s of it, so two are at least 0.35 s apart and no second has more than three. (2) Strokes change only the thin channel by much. The light on the cloud, the rain and the ground sinks by at most 30% between them, and it is limited by the exposure (`glowLimit`). (3) `FlashGuard` lets at most three new flashes through in a second of real time, also when the storm runs faster or jumps. Checked with frames of 1/60 s in 64×36 cells from 4 places at 18:30, 20:30 and 21:18: no cell had more than 3 a second because of lightning. By day one or two of the 2304 cells at the sunlit edge of the cloud had 11 to 15 small changes, and exactly the same without this task. This is a check by calculation, not a certificate.
+**Channels** (2.7a). A line between two points is halved again and again, and each middle moves sideways by up to 17% of the piece, the same at every size. Pieces are up to 16 m long below 2 km and 60 m above. The brightness changes along a line between 0.45 and 1.25. A flash to the ground has 12 branches with 4 twigs each, others have 7 to 14; they begin with 5 to 35% of the light of the line they leave and fade out toward the tip. All of these are [TUNE]. A flash has fewer than 2500 pieces.
+
+- *On the screen* a line is 1.5 pixels to each side (at 1080 rows), or 2.6 m wide where that is more. Its brightness is 9 times what the exposure shows as white, by day and at night, because a real channel is far beyond both. Every point of the line gives the light (1 − r²/R²)² around it, and a quad for each piece gets the integral of this over the piece. So pieces that meet add up without gaps or bright joints, however short they are. The glare is the same with R = 8 and 26 pixels, only for strong lines.
+- *Behind the cloud.* All points are in a texture of 128×64. A first pass goes from each point to the camera through cloud and rain in 24 steps. A second one takes the mean over 160 m along the line, so that it fades into the cloud, and goes back from a branch to the main channel: a branch is drawn as far as its way from there can be seen, and a part of the main channel only if about 200 m or more of 500 m are visible. Rain first has to hide 80 times the white before a line gets paler. The two tables are drawn when a flash begins and when the camera has moved 5 m, not in every frame: the corners of the whole scene wait for a pass that one of them reads, and that cost 1 ms.
+- The flashes, their times, places and strokes are those of 2.7, compared for seeds 1 and 2 over an hour.
+
+**The horizon in rain** (2.7a). There was a bright line along it, with three causes in `Cloud`:
+
+1. A pixel just above the horizon also took rays from below it. Those end at the ground after a short way, meet little rain, and let the bright sky through. Now a pixel takes the rays of its own side. One that is partly sky counts as sky.
+2. From row to row below the horizon the distance of the ground changes by a factor of 2 and more, so the ray of the next row had met too much or too little rain and air: a bright row and a black one. Now a ray is changed to the distance of the pixel, its transmittance T to T^(ratio of the distances) and its light in the same proportion. Only for 16 rows and cameras below 500 m [TUNE]. These rows have a loop of their own, because the questions cost about 0.3 ms when every pixel asked them.
+3. The ground in a pixel at the horizon was in front of the rain. Now the layer of the cloud is placed before the nearest ground in that pixel.
+
+Checked with 120 frames of a camera that drives 25 m/s and turns 10° a second. Share of the columns in which one of the seven rows at the horizon is more than 10 of 255 levels brighter than both the sky and the ground 12 rows away:
+
+| View | Before | Now, WebGPU | Now, WebGL 2 |
+| --- | --- | --- | --- |
+| Rain and a tornado at 3 km | 100% | 7.7% | 7.7% |
+| Hail | 61% | 1.8% | 2.0% |
+| Northeast of the tornado | 93% | 5.4% | 5.4% |
+| The same place without a tornado, storm at 900 s | 83% | 6.2% | 6.2% |
+
+What the rest is was not looked into for each column. Drops, stones and lightning cross these rows too. Single pixels of the row at the horizon are darker than their neighbors.
+
+The third replaces the special case for the dust in 2.6. A solid object more than about 2 km away (for a camera at 2 m) has one row at the horizon behind the rain.
+
+**Flashes and epilepsy.** WCAG 2.3.1 allows three general flashes in any second; one is a pair of changes of the relative luminance by 10% or more. (1) A slot has at most one flash and it begins in the first 0.15 s of it, so two are at least 0.35 s apart and no second has more than three. (2) Strokes change only the thin channel by much. The light on the cloud, the rain and the ground sinks by at most 30% between them, and it is limited by the exposure (`glowLimit`). (3) `FlashGuard` lets at most three new flashes through in a second of real time, also when the storm runs faster or jumps. Checked with frames of 1/60 s in 64×36 cells from 4 places at 18:30, 20:30 and 21:18: no cell had more than 3 a second because of lightning. By day one or two of the 2304 cells at the sunlit edge of the cloud had 11 to 15 small changes, and exactly the same without this task. Repeated in 2.7a with a tornado in view: 5 places 1.5 to 9 km from it, 18:30, 20:30, 20:45 and 21:12, 20 s each from 1244 s of the storm. The most in any cell was 3 a second, and no cell had more. This is a check by calculation, not a certificate.
 
 The exposure is computed on the CPU from the shape of the cloud, so it does not react to lightning. It does not know the rain either.
 
@@ -1064,3 +1090,19 @@ The ends of the rays were changed from 1.5% to 0.5% of the light, and the contra
 | In the core, 85 mm/h | −1.9 | −1.7 |
 
 The goal of 1 ms is kept from afar and in the core and missed by up to 0.3 ms at the hook, in hail, below the base on WebGL 2 and during a flash. The noise is about ±0.3 ms.
+
+**Measured after 2.7a** on the M4 Max at 1920×1080, while other programs used the GPU. Main before 2.7a was opened twice, so that the noise can be seen. The pages were opened anew 5 to 8 times, 40 blocks of 4 frames each in a random order. Mean difference to the first main and its standard error, ms:
+
+| View | 2.7a | Main a second time |
+| --- | --- | --- |
+| Below the base, WebGPU | −0.10 ± 0.16 | 0.00 ± 0.13 |
+| In hail, WebGPU | +0.04 ± 0.25 | 0.00 ± 0.30 |
+| Flash at 3 km, WebGPU | −0.03 ± 0.66 | +0.55 ± 0.54 |
+| Flash at 1.3 km, WebGPU | −0.46 ± 0.27 | −0.66 ± 0.24 |
+| Flash from cloud to cloud, WebGPU | +0.25 ± 0.28 | +0.51 ± 0.30 |
+| Flash at 1.3 km, WebGL 2 | −0.01 ± 0.27 | −0.11 ± 0.20 |
+| Below the base, WebGL 2 | +0.20 ± 0.31 | +0.31 ± 0.24 |
+
+No difference can be seen, but the limit of 0.1 ms is smaller than the noise, so this does not prove that it is kept. The frame in which a flash begins was not measured on its own: it draws the two tables and computes the lines, about 0.3 ms on the CPU against 0.1 ms before.
+
+**Compared with photographs** after 2.7a: [NOAA, wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg) and two others on Wikimedia Commons, of a strike and of a flash from cloud to cloud. In the photographs, which are exposed for long, the main channel is wider and brighter and has fewer branches. Some of our branches run nearly parallel, some bend upward, and a flash seen from its end is a knot of lines. In front of a sky that is already white, as at 20:30 near the sun, a channel cannot be seen.
