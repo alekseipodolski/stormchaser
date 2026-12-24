@@ -27,6 +27,13 @@ type Float = Node<'float'>;
 type Vector3Node = Node<'vec3'>;
 type Falling = typeof config.drops | typeof config.hail;
 
+/** How wide a drop or a stone is, m, how fast it falls, m/s, and for how long it is smeared along its way, s. */
+interface FallingShape {
+  readonly width: Float;
+  readonly fall: Float;
+  readonly exposure: (speed: Float) => Float;
+}
+
 /** s after which the fall begins anew. Every drop falls through its box a whole number of times in it, so nothing jumps. */
 const cycle = 64;
 const fastestCamera = 40; // m/s, streaks do not get longer when the free camera flies faster
@@ -65,12 +72,16 @@ export class NearRain {
     this.#drops = this.#createFalling('drops', drops, (random) => {
       const diameter = mix(float(drops.sizes[0]), drops.sizes[1], random.mul(random)).toVar();
       // Atlas et al. (1973), as in src/storm/precipitation.ts.
-      return { width: float(drops.width), fall: exp(diameter.mul(-0.6)).mul(-10.3).add(9.65) };
+      return { width: float(drops.width), fall: exp(diameter.mul(-0.6)).mul(-10.3).add(9.65), exposure: () => float(drops.exposure) };
     });
     this.#hail = this.#createFalling('hail', hail, (random) => {
       const diameter = this.#hailSize.mul(mix(float(hail.sizes[0]), hail.sizes[1], random)).toVar();
-      return { width: diameter, fall: diameter.mul(1000).max(1).sqrt().mul(4.5) }; // docs/SPEC.md section 5
-    });
+      return {
+        width: diameter,
+        fall: diameter.mul(1000).max(1).sqrt().mul(4.5), // docs/SPEC.md section 5
+        exposure: (speed) => diameter.mul(hail.longest).div(speed.max(1)).min(hail.exposure),
+      };
+    }, (across) => this.#stone(across));
     this.object.add(this.#drops.mesh, this.#hail.mesh);
     this.object.visible = false;
   }
@@ -159,8 +170,32 @@ export class NearRain {
     return mesh;
   }
 
-  /** Streaks as long as the way of a drop while the picture is taken. */
-  #createFalling(name: string, falling: Falling, shape: (random: Float) => { width: Float; fall: Float }) {
+  /** A tumbling lump of ice, see `#createFalling`: a ball whose surface goes in and out. */
+  #stone(across: Node<'vec2'>): Node<'vec2'> {
+    const { turns, lumps, shade } = config.hail;
+    // How it lies at first and around which axis it turns. It turns a whole number of times in a cycle.
+    const [first, second] = [varying(cellRandom(ivec2(int(instanceIndex), 0), uint(13))), varying(cellRandom(ivec2(int(instanceIndex), 0), uint(14)))];
+    const rate = mix(float(turns[0]), turns[1], second.x).mul(cycle).round().mul(2 * Math.PI / cycle);
+    const angle = this.#time.mul(rate).add(first.x.mul(2 * Math.PI)).toVar();
+    const height = second.y.mul(2).sub(1).toVar();
+    const around = first.y.mul(2 * Math.PI).toVar();
+    const axis = vec3(vec2(around.cos(), around.sin()).mul(height.mul(height).oneMinus().max(0).sqrt()), height).toVar();
+    // The point of the ball that is seen here, before it was turned.
+    const r = across.length().toVar();
+    const seen = vec3(across.div(r.max(1)), r.mul(r).oneMinus().max(0).sqrt()).toVar();
+    const [c, s] = [angle.cos().toVar(), angle.sin().toVar()];
+    const own = seen.mul(c).add(axis.cross(seen).mul(s)).add(axis.mul(axis.dot(seen).mul(c.oneMinus()))).toVar();
+    const waves = own.mul(vec3(3.1, 2.6, 3.7)).add(second.mul(20)).sin().add(own.yzx.mul(vec3(6.3, 7.1, 5.6)).add(first.mul(20)).sin().mul(0.5));
+    const lump = waves.x.add(waves.y).add(waves.z).div(4.5).toVar(); // -1 to 1
+    const upward = across.y.clamp(-1, 1).mul(0.5).add(0.5);
+    return vec2(lump.add(1).mul(lumps).negate().add(1), mix(float(1 - shade), 1, upward).mul(lump.mul(-0.5).add(1)));
+  }
+
+  /**
+   * Streaks as long as the way of a drop while the picture is taken. `surface` gets a point of the picture from the middle of the
+   * streak, in halves of its width with y up, and gives the radius there and how bright it is.
+   */
+  #createFalling(name: string, falling: Falling, shape: (random: Float) => FallingShape, surface?: (across: Node<'vec2'>) => Node<'vec2'>) {
     const geometry = new InstancedBufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
@@ -170,12 +205,13 @@ export class NearRain {
     const box = vec3(bx, by, bz);
 
     const random = cellRandom(ivec2(int(instanceIndex), 0), uint(11)).toVar();
-    const { width, fall: exactFall } = shape(cellRandom(ivec2(int(instanceIndex), 1), uint(12)).x);
+    const { width, fall: exactFall, exposure } = shape(cellRandom(ivec2(int(instanceIndex), 1), uint(12)).x);
     const fall = exactFall.mul(cycle / by).round().max(1).mul(by / cycle).toVar();
     const share = random.add(offsetNode).sub(vec3(0, fall.mul(this.#time).div(by), 0)).fract().toVar();
     const at = share.sub(0.5).mul(box).toVar(); // from the camera
     const velocity = this.#wind.sub(vec3(0, fall, 0)).sub(this.#cameraSpeed);
-    const tail = at.sub(velocity.mul(falling.exposure)).toVar();
+    const blur = velocity.mul(exposure(velocity.length())).toVar(); // m
+    const tail = at.sub(blur).toVar();
 
     const material = createMaterial(name);
     const distance = at.length().toVar();
@@ -185,7 +221,7 @@ export class NearRain {
     const seen = width.mul(pixels).toVar();
     const shown = max(seen, float(config.leastPixels)).toVar();
     // A streak hides only for the time in which the drop is in front of a point.
-    const way = velocity.length().mul(falling.exposure).max(width);
+    const way = blur.length().max(width);
     const alpha = varying(fade.mul(seen.div(shown)).mul(width.div(way).mul(falling.strength).min(0.85)));
     const light = varying(this.#light(at.div(distance)).mul(falling.brightness));
 
@@ -194,8 +230,9 @@ export class NearRain {
     const along = b.xy.div(b.w.max(1e-3)).sub(a.xy.div(a.w.max(1e-3))).mul(half).toVar();
     /** Half its length, in halves of its width, and half its width in pixels. */
     const size = vec2(along.length().div(shown), shown.div(2).max(1));
+    const unit = along.div(along.length().max(1e-3)).toVar();
+    const corner = unit.mul(positionGeometry.x.mul(2).sub(1).mul(size.x.add(1))).add(vec2(unit.y.negate(), unit.x).mul(positionGeometry.y));
     material.vertexNode = Fn(() => {
-      const unit = along.div(along.length().max(1e-3)).toVar();
       const own = mix(a, b, positionGeometry.x).toVar();
       const across = vec2(unit.y.negate(), unit.x).mul(positionGeometry.y);
       const further = unit.mul(positionGeometry.x.mul(2).sub(1)); // round stones need room at both ends
@@ -207,8 +244,13 @@ export class NearRain {
       const long = varying(size.x);
       const beyond = varying(positionGeometry.x.mul(2).sub(1).mul(size.x.add(1))).abs().sub(long).max(0);
       const r = vec2(beyond, varying(positionGeometry.y)).length();
-      const covered = alpha.mul(r.oneMinus().mul(varying(size.y)).clamp(0, 1));
-      return vec4(light.mul(covered), covered);
+      if (!surface) {
+        const covered = alpha.mul(r.oneMinus().mul(varying(size.y)).clamp(0, 1));
+        return vec4(light.mul(covered), covered);
+      }
+      const lump = surface(varying(corner)).toVar();
+      const covered = alpha.mul(lump.x.sub(r).mul(varying(size.y)).clamp(0, 1));
+      return vec4(light.mul(lump.y).mul(covered), covered);
     })();
     const mesh = new Mesh(geometry, material);
     mesh.name = name;

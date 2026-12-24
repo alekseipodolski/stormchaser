@@ -112,7 +112,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
-    ...weather ? [{ name: 'rain and particles', object: weather.object }] : [],
+    ...weather ? [{ name: 'rain and particles', object: weather.object, prepare: () => weather.render(renderer) }] : [],
   ]);
   // Solid like the ground, so it comes before the cloud. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
   if (cloud && debris) debris.object.renderOrder = cloud.object.renderOrder - 0.5;

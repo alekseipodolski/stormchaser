@@ -387,12 +387,23 @@ export class Cloud {
       // tornado the pixels on one side of this line take little from the rays on the other.
       const { place: eye, right, down } = this.#eye;
       const seenBy = this.#direction(pixel.add(0.5).div(this.#full)).toVar();
+      const pixelSlope = down.length().mul(2).div(this.#full.y).toVar(); // of a direction, from one row to the next
       const toFoot = this.funnel.foot.sub(eye.xy).length();
       const overLine = seenBy.z.mul(toFoot).add(eye.z.mul(seenBy.xy.length())).toVar();
       // How this changes with the pixels.
       const change = vec2(right.z, down.z).mul(toFoot.mul(2)).div(this.#full).toVar();
-      const isCovered = this.#funnelRays.coversColumn(pixel.x.add(0.5).div(this.#full.x));
+      // Not where that line is less than a pixel below the horizon, because no ray goes between the two.
+      const isCovered = this.#funnelRays.coversColumn(pixel.x.add(0.5).div(this.#full.x)).and(eye.z.greaterThan(toFoot.mul(pixelSlope)));
       const side = isCovered.select(overLine.greaterThan(0).select(float(1), -1), 0).toVar();
+      // The same at the horizon everywhere: a ray just below it ends at the ground after a short way through the rain, and its
+      // pixels would let the bright sky shine through the rain above. A pixel that is partly sky takes the rays above too.
+      const horizon = vec2(right.z, down.z).mul(2).div(this.#full).toVar();
+      const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5)).toVar();
+      // And below it: from row to row the ground is several times as far away, with as much more rain and air before it. What a
+      // ray has met is changed to the distance of the pixel. From high up nothing changes so fast.
+      const isNear = seenBy.z.abs().lessThan(pixelSlope.mul(config.horizonRows)).toVar();
+      const isSteep = isSky.not().and(eye.z.lessThan(config.horizonHeight)).toVar();
+      const groundAt = (slope: Float) => eye.z.div(slope.max(1e-6)).min(config.hazeReach);
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
       const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
@@ -406,10 +417,22 @@ export class Cloud {
         for (const x of [-1, 0, 1]) {
           const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
           const value = ray(cell).toVar();
+          const toRay = off.sub(vec2(x, y).mul(config.scale)).toVar();
+          const sameSide = float(1).toVar();
+          If(isNear, () => {
+            const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
+            sameSide.assign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
+            If(isSteep.and(climb.lessThan(0)), () => {
+              const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
+              const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
+              const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
+              value.assign(vec4(value.xyz.mul(more), passed));
+            });
+          });
           const away = cell.sub(inRays).toVar();
           const weight = exp(away.dot(away).mul(-2.5)).toVar();
-          const isOther = overLine.sub(change.dot(off.sub(vec2(x, y).mul(config.scale)))).mul(side).lessThan(0);
-          weight.mulAssign(isOther.select(float(1e-3), 1));
+          const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
+          weight.mulAssign(isOther.select(float(1e-3), 1).mul(sameSide));
           sum.addAssign(value.mul(weight));
           weights.addAssign(weight);
           mean.addAssign(value.div(9));
@@ -456,15 +479,11 @@ export class Cloud {
       const distance = vec4(texture(depths, screenUV).level(int(0))).x.mul(1000);
       // In front of the ground, on which the shadow in the air is drawn too. The ray belongs to a pixel next to this one, and
       // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
-      const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6).toVar();
-      // A pixel at the horizon is partly ground. The dust of a tornado has to hide this part too, or it is a bright line under it.
-      const twoPixels = this.#eye.down.length().mul(4).div(this.#full.y).toVar();
-      If(direction.z.abs().lessThan(twoPixels), () => {
-        // What the tornado hides just above the horizon.
-        const above = this.#funnelRays.read(screenUV.mul(this.#small).floor().sub(vec2(0, 2)));
-        const nearer = ground.min(this.#eye.place.z.div(direction.z.negate().max(0).add(twoPixels)));
-        ground.assign(above.through.lessThan(0.5).select(nearer, ground));
-      });
+      // A pixel at the horizon is partly ground, also when its middle is above. That part is as far away as the haze is dense
+      // and would be a bright line in front of the rain and the dust, so the nearest ground in the pixel counts.
+      const pixel = this.#eye.down.length().mul(2).div(this.#full.y);
+      const below = direction.z.negate().max(0).add(pixel.mul(0.6));
+      const ground = direction.z.lessThan(pixel.mul(0.6)).select(this.#eye.place.z.div(below), 1e6);
       const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);
       const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();
       return this.toDepth(clip.z.div(clip.w));
