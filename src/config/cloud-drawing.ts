@@ -34,8 +34,39 @@ export const cloudLight = {
   sunSteps: 20, // TUNE
   skySteps: 7, // TUNE
   groundSteps: 4, // TUNE
-  sideSteps: 3, // TUNE
-  sideElevation: 3, // TUNE, degrees, of the way to the strip of open sky under the base
+  sideSteps: 8, // TUNE
+  sideElevation: 3, // TUNE, degrees, of the way to the strip of open sky under the base, see also `lowSun`
+} as const;
+
+/**
+ * An artistic light, agreed with Aleksei on 2026-12-25: when the sun is low, more of its light comes in under the storm from its
+ * side than the cloud would let through. It has the direction of the sun, and the cloud still throws shadows in it.
+ */
+export const lowSun = {
+  /** Degrees above the horizon: it begins with the first, is complete from the second to the third and ends with the last. */
+  elevations: [-1, 3, 27, 45], // TUNE
+  strength: 0.16, // TUNE, share of the sunlight
+  /**
+   * Share of the real sunlight that is left on the underside of the storm when the sun is low. Near sunset all of it would come in
+   * flat under the base and make it as orange as the sky, so nothing would be in the shadow.
+   */
+  real: 0.2, // TUNE
+  /** The same for the rain up there, between these shares of the height of the base. Below it glows. */
+  rainFrom: [0.2, 1.2], // TUNE
+  relief: 0.3, // TUNE, how much the lumps of the base turn their surface to it and away, 1 would be their real slope
+  around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
+  onField: 0.5, // TUNE, share of it that plants and soil get, because it comes in flat
+  inRain: 0.6, // TUNE
+  tint: [1.15, 0.94, 0.66], // TUNE, warmer than the light of a sun that is still high
+  /** Degrees, how steeply it comes in. It decides how far it reaches under the base: 1 km / tan(8°) = 7 km. */
+  slant: 8, // TUNE
+  /**
+   * Color of the light of the sky and the ground in the shadow of the storm, slate blue against the warm side: it keeps its
+   * brightness, and its own color by the share `own`.
+   */
+  shade: { color: [0.76, 1, 1.32], own: 0.35 }, // TUNE
+  /** The light of the sky on the field under the storm is at least this share of that outside, or its shadows would be black. */
+  leastOnField: 0.05, // TUNE
 } as const;
 
 export const cloudDrawing = {

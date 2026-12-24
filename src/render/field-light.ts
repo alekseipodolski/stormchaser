@@ -1,5 +1,6 @@
 import type { Node } from 'three/webgpu';
 import { float, vec3 } from 'three/tsl';
+import { lowSun } from '../config/cloud-drawing';
 import { canopy as config } from '../config/field';
 import type { Cloud } from './cloud';
 import type { Sky } from './sky';
@@ -7,13 +8,17 @@ import type { Sky } from './sky';
 /** Light on the ground and the grass, from the sky of docs/SPEC.md section 10. Offsets are from the camera, m, scene axes. */
 export interface FieldLight {
   readonly sky: Sky;
-  /** What the clouds leave of the sunlight and of the light of the sky at an offset from the camera, 0..1. */
-  readonly shares: (offset: Node<'vec3'>) => { readonly sun: Node<'float'>; readonly sky: Node<'float'> };
+  /** What the clouds leave of the sunlight and of the light of the sky at an offset from the camera, 0..1, and `Cloud.shares` for `low`. */
+  readonly shares: (offset: Node<'vec3'>) => { readonly sun: Node<'float'>; readonly sky: Node<'float'>; readonly low: Node<'vec3'> };
 }
 
 /** Without a cloud the light is that of a clear day. */
 export function createFieldLight(sky: Sky, cloud: Cloud | null): FieldLight {
-  return { sky, shares: (offset) => cloud ? cloud.shares(offset) : { sun: float(1), sky: float(1) } };
+  return { sky, shares: (offset) => cloud ? onField(cloud.shares(offset)) : { sun: float(1), sky: float(1), low: vec3(0) } };
+}
+
+function onField({ sun, sky, low }: ReturnType<Cloud['shares']>): ReturnType<FieldLight['shares']> {
+  return { sun, sky: sky.add(sky.oneMinus().max(0).mul(lowSun.leastOnField)), low: low.mul(lowSun.onField) };
 }
 
 const up = vec3(0, 1, 0);
@@ -38,7 +43,7 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
   const toCamera = offset.normalize().negate().toVar();
   const facing = toCamera.dot(sky.toSun).toVar(); // 1 with the sun behind the viewer, -1 against it
   const phase = facing.mul(config.opposition).add(1).add(facing.negate().max(0).pow(4).mul(config.glow));
-  const diffuse = albedo.mul(sky.irradiance(up, ground, share.sun.mul(phase), share.sky));
+  const diffuse = albedo.mul(sky.irradiance(up, ground, share.sun.mul(phase), share.sky).add(share.low.mul(phase)));
   // Leaning blades show their smooth sides. They mirror the sky, and near one direction the sun.
   // Not with the vector halfway between the two (Blinn), which jumps to the other side where one looks against a low sun.
   const mirror = sky.toSun.negate().reflect(normal).dot(toCamera).max(0).pow(config.sheenSharpness / 4);
@@ -50,7 +55,7 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
 /** Light from bare soil or a road, kcd/m². */
 export function soilLight({ sky, shares }: FieldLight, albedo: Node<'vec3'>, offset: Node<'vec3'>): Node<'vec3'> {
   const share = shares(offset);
-  return albedo.mul(sky.irradiance(up, ground, share.sun, share.sky)).div(Math.PI);
+  return albedo.mul(sky.irradiance(up, ground, share.sun, share.sky).add(share.low.mul(0.5))).div(Math.PI);
 }
 
 /**

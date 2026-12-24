@@ -1,7 +1,8 @@
-import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
+import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget, Vector2 } from 'three/webgpu';
 import type { Node, WebGPURenderer } from 'three/webgpu';
-import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
-import { cloudLight as config, cloudOptics } from '../config/cloud-drawing';
+import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { cloudDrawing, cloudLight as config, cloudOptics, lowSun } from '../config/cloud-drawing';
+import { ease } from '../atmosphere/numeric';
 import type { CloudFrame } from '../storm/cloud';
 import type { CloudNodes } from './cloud-nodes';
 import type { Sky } from './sky';
@@ -72,6 +73,15 @@ export class CloudLight {
   readonly #part = uniform(0);
   readonly #parts = uniform(1);
   readonly #top = uniform(15_000);
+  readonly #sky: Sky;
+  /** Strength of the light of `lowSun` for this height of the sun, 0..1. */
+  readonly #low = uniform(0);
+  /** Cosine and sine of the elevation of the way whose open part is `side`. */
+  readonly #slant = uniform(new Vector2(1, 0));
+  /** Light of the low sun on a surface that faces it, klx, where `side` is 1. */
+  readonly lowLight: Vector3Node;
+  /** Light of the strip of sky at the horizon toward `toOpen` on a surface that faces it, klx. The same for all rays. */
+  readonly #strip: Vector3Node;
   readonly #quad: QuadMesh;
   readonly #cloud: CloudNodes;
   /** Unit vector to the sun as a place. */
@@ -81,6 +91,12 @@ export class CloudLight {
   constructor(cloud: CloudNodes, sky: Sky) {
     this.#cloud = cloud;
     this.#toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
+    this.#sky = sky;
+    const angle = cloudDrawing.horizon * Math.PI / 180;
+    const { x: openX, y: openY } = cloud.toOpen;
+    const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
+    this.#strip = varying(sky.radiance(middle).mul(2 * angle));
+    this.lowLight = sky.sunlight(float(0)).mul(vec3(...lowSun.tint)).mul(this.#low.mul(lowSun.strength));
     const material = new NodeMaterial();
     material.name = 'light of the cloud';
     material.fragmentNode = this.#draw(sky);
@@ -92,6 +108,40 @@ export class CloudLight {
   /** Call when the storm has a new moment. */
   update({ field }: CloudFrame): void {
     this.#top.value = field.top + field.overshoot + config.headroom;
+    const { azimuth, apparentElevation } = this.#sky.sun;
+    const [from, full, until, end] = lowSun.elevations.map((x) => x * Math.PI / 180) as [number, number, number, number];
+    const low = ease((apparentElevation - from) / (full - from)) * ease((end - apparentElevation) / (end - until));
+    this.#low.value = low;
+    // Then the open side is that of the sun. In between it turns from the one to the other.
+    const [east, north] = field.inflow;
+    const inflow = Math.atan2(east, north);
+    const turn = Math.atan2(Math.sin(azimuth - inflow), Math.cos(azimuth - inflow));
+    this.#cloud.toOpen.value.set(Math.sin(inflow + low * turn), Math.cos(inflow + low * turn));
+    const slant = (config.sideElevation + low * (lowSun.slant - config.sideElevation)) * Math.PI / 180;
+    this.#slant.value.set(Math.cos(slant), Math.sin(slant));
+  }
+
+  /**
+   * Light from the horizon toward `toOpen` on the underside of the storm, klx: of the strip of sky there and of the low sun.
+   * `smooth` is the slope of the large shape in that direction, `rough` that of the lumps, and `side` as in `CloudLightSample`.
+   */
+  fromHorizon(smooth: Float, rough: Float, side: Float): Vector3Node {
+    const { horizonBack } = cloudDrawing;
+    const facing = smooth.add(rough).toVar();
+    const share = facing.div(facing.mul(facing).add(1).sqrt()).max(0).mul(1 - horizonBack).add(horizonBack);
+    const low = this.lowLight.mul(smooth.add(rough.mul(lowSun.relief)).smoothstep(...lowSun.around));
+    return this.#strip.mul(share).add(low).mul(side);
+  }
+
+  /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */
+  direct(under: Float): Float {
+    return under.mul(this.#low).mul(1 - lowSun.real).oneMinus();
+  }
+
+  /** The light from the sky and the ground where the cloud leaves this share of the sky, in the color of the shadow. */
+  shade(light: Vector3Node, sky: Float): Vector3Node {
+    const { color, own } = lowSun.shade;
+    return mix(vec3(...color).mul(light.dot(vec3(0.2126, 0.7152, 0.0722))), light, sky.max(own));
   }
 
   /** Computes a part of the cells, or all of them, for example after a jump. The picture changes when all of them are done. */
@@ -213,8 +263,7 @@ export class CloudLight {
           const onGround = this.#read(this.#turn(vec3(place.xy.add(vec2(x, y).mul(place.z.div(up))), 0)).toVar()).toVar();
           below.addAssign(down.mul(weight).mul(mix(onGround.y, onGround.x, sunPart)));
         }
-        const elevation = config.sideElevation * Math.PI / 180;
-        const toSide = vec3(cloud.toOpen.mul(Math.cos(elevation)), Math.sin(elevation));
+        const toSide = vec3(cloud.toOpen.mul(this.#slant.x), this.#slant.y).toVar();
         const side = passing(thickness(toSide, config.sideSteps, 40_000, false));
         result.assign(vec4(sun, above, below, side));
       });

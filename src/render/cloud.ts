@@ -5,7 +5,7 @@ import {
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
   Break, cameraProjectionMatrix, exp, float, Fn, If, int, interleavedGradientNoise, Loop, mix, outputStruct, positionGeometry,
-  property, screenUV, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4,
+  property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
@@ -176,20 +176,22 @@ export class Cloud {
 
   /**
    * What the cloud leaves of the light of a clear day on a level surface, 0..1, at an offset from the camera in the axes of
-   * the scene, m. Lightning adds its light to that of the sky, which can be more than 1 then.
+   * the scene, m, and `low`, the light of the low sun that comes in under the storm, klx. Lightning adds its light to that of the sky, which can be more than 1 then.
    */
-  shares(offset: Vector3Node): { sun: Float; sky: Float } {
+  shares(offset: Vector3Node): { sun: Float; sky: Float; low: Vector3Node } {
+    const side = float(0).toVar();
     const both = Fn(() => {
       const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
-      const { sunThickness, sky } = this.light.sample(place);
+      const { sunThickness, sky, side: open } = this.light.sample(place);
       const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
+      side.assign(open.mul(left.x.oneMinus()));
       const lightning = this.#lightning;
       if (lightning) {
         If(lightning.isLit, () => { left.y.addAssign(lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5))); });
       }
       return left;
     })().toVar();
-    return { sun: both.x, sky: both.y };
+    return { sun: both.x, sky: both.y, low: this.light.lowLight.mul(side) };
   }
 
   /** Share of the light from a distance, m, that the funnel and the dust let through at this pixel. Has to be called inside `Fn`. */
@@ -255,10 +257,6 @@ export class Cloud {
     const sky = this.#sky;
     const { extinction, deepCosine } = cloudOptics;
     const depth = property('vec4', 'cloudRayDepth');
-    // Light of the strip of sky at the horizon on a surface that faces it, klx. The same for all rays.
-    const angle = config.horizon * PI / 180;
-    const { x: openX, y: openY } = nodes.toOpen;
-    const strip = varying(sky.radiance(vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)))).mul(2 * angle));
     const spans = uniformArray<'vec2'>(sunSpans.map(({ ahead, length }) => new Vector2(ahead, length)), 'vec2');
     const color = Fn(() => {
       const pixel = uv().mul(this.#small).floor().toVar();
@@ -344,13 +342,13 @@ export class Cloud {
               const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
               const scattered = scatteredSun(phases, thickness, cosine);
               const { above, below } = sky.ambient(place.z);
-              const everywhere = above.mul(around.sky).add(below.mul(around.ground)).toVar();
-              const low = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().mul(around.side).toVar();
+              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky).toVar();
+              const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
+              const low = under.mul(around.side).toVar();
               If(low.greaterThan(0.01), () => {
-                const facing = normal.xy.dot(nodes.toOpen).sub(rising.mul(shape.lumps)).toVar();
-                everywhere.addAssign(strip.mul(low).mul(facing.div(facing.mul(facing).add(1).sqrt()).max(0).mul(1 - config.horizonBack).add(config.horizonBack)));
+                everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low));
               });
-              source.assign(sky.sunlight(place.z).mul(scattered).add(everywhere.mul(open).div(PI)));
+              source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under))).add(everywhere.mul(open).div(PI)));
               if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
             });
 

@@ -394,7 +394,7 @@ export function createCloudNodes() {
     pos,
     anvilWind: anvilWind as Vector2Node,
     /** Unit vector to the side from which the air flows in, where no rain hides the horizon. */
-    toOpen: toOpen as Vector2Node,
+    toOpen,
     /** Height of the flat base, m. */
     bottom: bottom as Float,
     /** The box outside of which there is no cloud, as places. */

@@ -253,6 +253,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const density = float(0).toVar();
           const normal = vec3(0, 0, -1).toVar();
           const open = float(1).toVar();
+          const rising = float(0).toVar(); // the slope of the lumps of the wall cloud toward the light
           isWall.assign(0);
           If(bound.lessThan(1), () => {
             const shape = shapeAt(place, q);
@@ -275,7 +276,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const smooth = surface.toVar();
               const detail = float(0).toVar();
               If(toWall.lessThan(1), () => { detail.addAssign(detailOf(turning(q, z, swirl.stretch), swirl.smallShare).mul(toWall.oneMinus())); });
-              If(toWall.greaterThan(0), () => { detail.addAssign(cloud.detailAt(place, float(0)).mul(toWall)); });
+              If(toWall.greaterThan(0), () => { detail.addAssign(cloud.detailAt(place, float(0), { reach: t, rising }).mul(toWall)); });
               surface.subAssign(most.mul(detail));
               const thin = radius.div(seen.max(1e-3)).min(1);
               const [none, all] = config.leastDepth;
@@ -329,8 +330,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const thickness = chord.mul(cloudLoss).add(beyond).toVar();
               const cosine = mix(open.mul(cloudOptics.deepCosine), normal.dot(toSun).max(0), exp(thickness.div(-10)));
               const near = light.sample(place.add(outward).toVar());
-              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine))
-                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).add(inCloud(place).mul(open)).mul(cloudLoss));
+              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine).mul(light.direct(isWall)))
+                .add(light.shade(fromSky.mul(near.sky).add(fromGround.mul(near.ground)), near.sky.max(isWall.oneMinus()))
+                  .add(mix(horizonLight(normal), light.fromHorizon(normal.xy.dot(cloud.toOpen), rising.mul(-45), near.side), isWall)).mul(open).div(PI)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {
               // Dust is lit as a matte body that is round like its cloud, darker in its creases. It lets some of the light from

@@ -1,7 +1,7 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { Break, exp, float, Fn, If, int, Loop, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
-import { cloudOptics } from '../config/cloud-drawing';
+import { cloudOptics, lowSun } from '../config/cloud-drawing';
 import { rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
@@ -145,16 +145,18 @@ export class RainNodes {
    */
   lightParts(place: Vector3Node, extinction: Float): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
-    const { sunThickness, sky, ground } = this.#light.sample(place);
+    const { sunThickness, sky, ground, side } = this.#light.sample(place);
     const own = extinction.div(this.#veilAt(place.z)).mul(config.ownShadow).toVar(); // the rain around takes light too, all of it
     const thickness = sunThickness.add(own).toVar();
     const { above, below } = this.#sky.ambient(place.z);
-    const sunlight = this.#sky.sunlight(place.z).toVar();
+    const high = place.z.div(this.#cloud.bottom.max(1)).smoothstep(...lowSun.rainFrom);
+    const sunlight = this.#sky.sunlight(place.z).mul(this.#light.direct(high)).toVar();
+    const low = this.#light.lowLight.mul(side.mul(lowSun.inRain)).mul(exp(own.mul(-second.attenuation))).toVar();
     return {
       once: sunlight.mul(exp(thickness.negate())),
-      again: sunlight.mul(exp(thickness.mul(-second.attenuation))),
+      again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
-        .add(above.mul(sky).add(below.mul(ground)).mul(passing(own)).mul(config.ambient / Math.PI))
+        .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))
         .add(this.#lightning.inAir(place)),
     };
   }
