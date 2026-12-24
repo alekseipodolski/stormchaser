@@ -80,7 +80,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - New cycles always appear exactly to the east, and the storm otherwise moves in a straight line at a constant speed.
 - The mesocyclone keeps its radius, and its speed does not change while there is a tornado.
 - The tornado stands exactly under the center of the mesocyclone and moves with it. Real ones often stand near its edge, and in the rope stage they fall behind the storm and turn off its path.
-- The tilt is a straight offset of the top. It does not follow from the wind.
+- The tilt is an offset of the top. It does not follow from the wind. A rope also bends to one side, by a tuned curve.
 - The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex narrows and weakens at the same time.
 - Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
 
@@ -99,7 +99,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Gusts are a pattern that is carried along without changing its shape, everywhere with the same wind, also inside the storm. They have one size, 100 m, no vertical component, and the same share of the speed at every height. In the core of the tornado there are almost none.
 - The subvortices are equal and evenly spaced, and circle at a constant rate that does not depend on the speed of the tornado. Real ones appear and vanish one by one.
 - Subvortices add to the rotation of the tornado, so far from it the wind is 12 to 30% stronger than without them.
-- Pressure deficits are added, although the pressure depends on the square of the total speed. The funnel does not take the subvortices into account.
+- Pressure deficits are added, although the pressure depends on the square of the total speed. The funnel adds them in the same way.
 - The pressure deficit of the mesocyclone is left out.
 
 ## Precipitation
@@ -194,6 +194,20 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+
+## Funnel, dust and debris
+
+`src/storm/funnel.ts`, `src/render/funnel-nodes.ts`, `src/render/funnel-rays.ts`, `src/render/debris.ts`, `src/config/funnel.ts`
+
+- The bend of a rope is always the same S, only larger or smaller. It does not move like a wave.
+- The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
+- Dust has the color of bare soil everywhere, also over a dense crop, and one threshold of the wind for all fields. Rain does not hold it down.
+- The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.
+- The funnel and the dust throw no shadow on the ground, on the cloud or on each other. The funnel shades only itself, as a cylinder.
+- The light of the sky at the horizon is added with one tuned height of the strip, also where rain or the cloud hides it. Light that goes through the dust is a tuned share of it.
+- Light, haze and the share of the sun on the dust are taken once for a ray, in the middle of its way through the tornado.
+- For a ray that goes up the funnel is before the cloud, and for one that goes down behind it. Pieces of cloud below the base in front of the funnel are drawn behind it.
+- Debris is flat plates of three colors on tuned paths. They hit nothing, come from nowhere in particular and leave nothing on the ground. The dust has one distance for each pixel: a piece nearer than that is not covered by dust at all, and one farther away is behind all of it.
 
 ## Rain, hail and lightning in the picture
 
