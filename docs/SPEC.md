@@ -372,7 +372,7 @@ A real vehicle is more vulnerable because of lift and gusts.
 | 0.4 | Debug panel and pass timings | Frame time, seed, and the selected mode are visible |
 | 0.5 | Benchmark page: a 30-second flyover, JSON report | Aleksei runs it on his machine and sends the file |
 
-Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/.
+Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. All tests run locally with `bun run check` before a merge into `main` (Aleksei's decision of 2026-12-24).
 
 The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
 

@@ -7,14 +7,13 @@ on:
 permissions:
   contents: read
 
-# Together the jobs `check` and `browser` run everything that `bun run check` does.
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # Vite and vitest run on Node even when Bun starts them.
+      # Vite runs on Node even when Bun starts it.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -22,47 +21,69 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run test
-
-  # The machines have no graphics card and draw every pixel on the processor, so the tests are divided between several.
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.5.0
-      - run: bun install --frozen-lockfile
-      # Chromium runs without the packages of `--with-deps`: they are fonts, and the mirror once took 15 minutes for them.
-      - run: bunx playwright install --only-shell chromium
-        timeout-minutes: 5
-      # One test at a time: a single one already uses all cores.
-      - run: bun run test:browser --workers=1 --shard=${{ matrix.part }}/8
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: test-results-${{ matrix.part }}
-          path: test-results
-          if-no-files-found: ignore
-      # The same build that the browser tests check. Every part makes it from the same commit.
+      - run: bun run build
       - uses: actions/upload-pages-artifact@v5
-        if: matrix.part == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
+  # The tests are switched off here for now, Aleksei's decision of 2026-12-24: `bun run check` runs all of them on his Mac
+  # before every merge. To switch them on again, uncomment both jobs, delete `build` and let `deploy` need [check, browser].
+  #
+  # check:
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 10
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     # Vite and vitest run on Node even when Bun starts them.
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: 24
+  #     - uses: oven-sh/setup-bun@v2
+  #       with:
+  #         bun-version: 1.5.0
+  #     - run: bun install --frozen-lockfile
+  #     - run: bun run typecheck
+  #     - run: bun run lint
+  #     - run: bun run test
+  #
+  # # The machines have no graphics card and draw every pixel on the processor, so the tests are divided between several.
+  # browser:
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+  #   strategy:
+  #     fail-fast: false
+  #     matrix:
+  #       part: [1, 2, 3, 4, 5, 6, 7, 8]
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: actions/setup-node@v7
+  #       with:
+  #         node-version: 24
+  #     - uses: oven-sh/setup-bun@v2
+  #       with:
+  #         bun-version: 1.5.0
+  #     - run: bun install --frozen-lockfile
+  #     # Chromium runs without the packages of `--with-deps`: they are fonts, and the mirror once took 15 minutes for them.
+  #     - run: bunx playwright install --only-shell chromium
+  #       timeout-minutes: 5
+  #     # One test at a time: a single one already uses all cores.
+  #     - run: bun run test:browser --workers=1 --shard=${{ matrix.part }}/8
+  #     - uses: actions/upload-artifact@v7
+  #       if: failure()
+  #       with:
+  #         name: test-results-${{ matrix.part }}
+  #         path: test-results
+  #         if-no-files-found: ignore
+  #     # The same build that the browser tests check. Every part makes it from the same commit.
+  #     - uses: actions/upload-pages-artifact@v5
+  #       if: matrix.part == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #       with:
+  #         path: dist
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, browser]
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
