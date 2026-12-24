@@ -361,6 +361,77 @@ describe('the cloud over time', () => {
   });
 });
 
+// The limits were set before the first run.
+describe('the relief of the underside', () => {
+  const { field, indices: { lcl } } = strong;
+  const at = (time: number) => cloudFrame(field, stateOf(strong, { time, rfd: 0 }));
+  const frame = at(3000);
+  /** Height at which the cloud reaches a quarter of its density over a place relative to the mesocyclone, m. */
+  const bottomAt = (one: CloudFrame, x: number, y: number) => {
+    for (const z of range(0.4 * lcl, lcl + 300, 4)) if (cloudAt(one, [one.pos[0] + x, one.pos[1] + y, z]) > 0.25) return z;
+    return NaN;
+  };
+  const deviation = (values: number[]) => {
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+  };
+  /** The bottom along the rim of the wall cloud, every 25 m of it. */
+  const rim = (one: CloudFrame) => {
+    const { radius } = one.wall;
+    return [...range(0, 2 * Math.PI, 25 / radius)].map((angle) => bottomAt(one, 0.9 * radius * Math.cos(angle), 0.9 * radius * Math.sin(angle)));
+  };
+  /** Mean change between neighbours. */
+  const roughness = (values: number[]) => values.slice(1).reduce((sum, value, i) => sum + Math.abs(value - (values[i] ?? NaN)), 0) / (values.length - 1);
+
+  it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
+    const heights = [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(frame, frame.tower.x + x, frame.tower.y + side * 3200)));
+    const smooth = (values: number[], width: number) => {
+      const reach = width / 2 / 10;
+      return values.slice(50, -50).map((_, i) => {
+        const near = values.slice(Math.round(50 + i - reach), Math.round(50 + i + reach) + 1);
+        return near.reduce((sum, value) => sum + value, 0) / near.length;
+      });
+    };
+    for (const [[small, large], least] of [[[0, 100], 2], [[100, 400], 4], [[400, 1000], 2]] as const) {
+      const sizes = heights.map((line) => {
+        const blurred = smooth(line, large);
+        return deviation(smooth(line, small).map((value, i) => value - (blurred[i] ?? NaN)));
+      });
+      for (const size of sizes) expect(size, `${small} to ${large} m`).toBeGreaterThan(least);
+    }
+  });
+
+  it('has a torn and lopsided rim of the wall cloud, which turns without winding up', () => {
+    const first = rim(frame);
+    expect(Math.max(...first) - Math.min(...first)).toBeGreaterThan(80);
+    expect(roughness(first)).toBeGreaterThan(5);
+    const later = roughness(rim(at(6000)));
+    expect(later / roughness(first)).toBeGreaterThan(0.5);
+    expect(later / roughness(first)).toBeLessThan(2);
+    const radii = Array.from({ length: 72 }, (_, i) => {
+      const angle = i * Math.PI / 36;
+      return Math.max(...[...range(300, 2500, 10)].filter((r) => cloudAt(frame, [frame.pos[0] + r * Math.cos(angle), frame.pos[1] + r * Math.sin(angle), 0.8 * lcl]) > 0.25));
+    });
+    expect(Math.max(...radii) / Math.min(...radii)).toBeGreaterThan(1.2);
+  });
+
+  it('has no jumps at the wall cloud, from place to place and in time', () => {
+    const next = at(3000.1);
+    let [inEdge, inPlace, inTime] = [0, 0, 0];
+    for (let i = 0; i < 20_000; i++) {
+      const [x, y, z] = [-1800 + i * 7919.3 % 3600, -1800 + i * 104_729.7 % 3600, lcl * (0.5 + i * 0.618034 % 0.6)];
+      const density = (one: CloudFrame, dx = 0, dz = 0) => cloudAt(one, [one.pos[0] + x + dx, one.pos[1] + y, z + dz]);
+      const here = density(frame);
+      if (here > 0 && here < 1) inEdge++;
+      inPlace = Math.max(inPlace, Math.abs(density(frame, 5) - here), Math.abs(density(frame, 0, 5) - here));
+      inTime = Math.max(inTime, Math.abs(density(next) - here));
+    }
+    expect(inEdge).toBeGreaterThan(1000);
+    expect(inPlace).toBeLessThan(0.15);
+    expect(inTime).toBeLessThan(0.05);
+  });
+});
+
 describe('the joint between the tower and the cloud over the rain', () => {
   // Where the detail of the rain cloud began too early, the side of the tower was smooth and ended in a straight edge.
   it.each(days)('keeps the heads of the tower on its side up to the surface of the rain cloud on the day $name', (day) => {

@@ -61,6 +61,13 @@ export const wallCloud = {
   collarRadius: 3, // TUNE, in `rm`: the lowering that carries the top of the tornado when it leaves the wall cloud
   minCollar: 250, // TUNE, m
   collarSpeed: 20, // TUNE, m/s, `vm` from which the collar has its full depth
+  // It is lopsided: its radius changes along the rim by these shares, once and twice around it, and its bottom is tilted.
+  lopsided: [0.16, 0.1], // TUNE
+  tilt: 0.25, // TUNE, how much lower the bottom is at one side of the rim, as a share of its depth under the base
+  mostTilt: 100, // TUNE, m
+  lumps: 170, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
+  lumpsShare: 0.6, // TUNE, at most this share of its depth
+  lumpsFrom: [0.4, 0.8], // TUNE, in radii from its middle, where it has the lumps of the base, to where these are complete
 } as const;
 
 /** The gap that the RFD clears behind the wall cloud. */
@@ -101,7 +108,7 @@ export const cloudDetail = {
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 250, // TUNE, m
   fullDepth: 8000, // TUNE, m, height of a storm from which the lumps have their full size
-  baseLumps: 40, // TUNE, m, on the flat base and the wall cloud
+  baseLumps: 60, // TUNE, m, on the flat base and the middle of the wall cloud
   endLumps: 800, // TUNE, m, on the underside while the cloud dissolves from below
   baseDepth: 700, // TUNE, m above the base, over which the lumps of the tower grow
   flankDepth: 300, // TUNE, m, the same for the cloud over the rain
@@ -113,6 +120,22 @@ export const cloudDetail = {
   rimFrom: 0.5, // TUNE, in radii of the anvil downwind from its upwind end, where these heads begin
   rimTo: -0.6, // TUNE, the same, from where on there is nothing else
   rimDepth: 6000, // TUNE, m from the rim inward over which they end; the middle of the anvil is smooth
+  /**
+   * The underside has a third size of lumps, and shares of its own for the large, the small and these. The first two are drawn
+   * out to bands that curve inward counterclockwise, like the air that flows in: the middle is turned by `spiral` radians
+   * against the surroundings, half of them within `spiralFrom`.
+   */
+  baseTile: 1100, // TUNE, m, after which the smallest lumps repeat; the largest of them are an eighth of it
+  baseShares: [0.2, 0.45, 0.35], // TUNE
+  baseRise: 3, // TUNE, m/s, at which the smallest climb
+  spiral: 2.6, // TUNE
+  spiralFrom: 2000, // TUNE, m from the middle
+  wallRing: [1.4, 1.9], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
+  // Only the picture has these: they are too small for the light and for the CPU.
+  finestTile: 320, // TUNE, m, the same for the smallest scraps
+  finestShare: 0.25, // TUNE, in lumps of the base, how far they are cut into the surface
+  finestReach: [2500, 7000], // TUNE, m from the eye, over which they fade out before they are smaller than the rays
+  smallestReach: [14_000, 30_000], // TUNE, m, the same for the lumps of `baseTile`
   streaks: 3, // TUNE, how much longer the detail of the anvil is along the wind
   rise: 8, // TUNE, m/s, at which the lumps climb the tower
   towerTurn: 0.004, // TUNE, rad/s, counterclockwise
@@ -127,6 +150,7 @@ export const cloudDensity = {
   flank: 0.7, // TUNE
   towerEdge: 150, // TUNE, m
   leastScale: 0.5, // TUNE, the share of it that a low storm keeps
+  baseEdge: 0.75, // TUNE, the share of it at the base, whose lumps are small
   flankEdge: 900, // TUNE, m
   thinEdge: 0.1, // TUNE, for `flankEdge` at most this share of the height of the body
   anvilEdge: 500, // TUNE, m

@@ -34,6 +34,8 @@ export const cloudLight = {
   sunSteps: 20, // TUNE
   skySteps: 7, // TUNE
   groundSteps: 4, // TUNE
+  sideSteps: 3, // TUNE
+  sideElevation: 3, // TUNE, degrees, of the way to the strip of open sky under the base
 } as const;
 
 export const cloudDrawing = {
@@ -48,9 +50,19 @@ export const cloudDrawing = {
   surfaceShare: 0.55, // TUNE, a step in front of the surface as a share of the distance to it, which the lumps make inexact
   depthPerStep: 0.6, // TUNE, optical thickness
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
+  deepShadow: 50, // TUNE, optical thickness of the cloud toward the sun from which these are not read
+  uneven: 8000, // TUNE, m, up to which the shortest steps have random lengths, or their ends are seen as lines on the relief
   crevice: 0.35, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface
   creaseContrast: 1.2, // TUNE, 0.5 would keep that share for the lowest value of the noise, which hardly ever occurs
+  /**
+   * The strip of sky at the horizon that is open under the base on the side without rain. It comes from the side, so it shows the
+   * relief of the base. The grid of the light keeps how much of it arrives.
+   */
+  horizon: 5, // TUNE, degrees, its height as a light
+  horizonBack: 0.15, // TUNE, share of it on a surface that faces the other way
+  horizonDepth: 1200, // TUNE, m above the base, over which it ends: higher up the light of the whole sky contains it
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
+  lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hazeSteps: 8, // TUNE, places along a ray where the shadow on the haze is read
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed

@@ -56,6 +56,8 @@ export interface CloudLightSample {
   readonly sky: Float;
   /** Share of the light of the ground on a level surface that faces down, 0..1. */
   readonly ground: Float;
+  /** Share of the light of the strip of sky under the base, toward `toOpen` of the cloud, 0..1. */
+  readonly side: Float;
 }
 
 export class CloudLight {
@@ -144,6 +146,7 @@ export class CloudLight {
       sunThickness: hits.select(thicknessOf(sunlit), 0).toVar(),
       sky: mix(here.y, 1, away).toVar(),
       ground: mix(here.z, 1, away).toVar(),
+      side: mix(here.w, 1, away).toVar(),
     };
   }
 
@@ -191,7 +194,7 @@ export class CloudLight {
               const stride = q.mul(q).sub(p.mul(p)).mul(length).toVar();
               const at = place.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
               const shape = cloud.shapeAt(at);
-              const surface = detailed ? cloud.surfaceAt(at, shape) : shape.distance;
+              const surface = detailed ? cloud.surfaceAt(at, shape, { isRough: true }) : shape.distance;
               sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
             });
           });
@@ -210,7 +213,10 @@ export class CloudLight {
           const onGround = this.#read(this.#turn(vec3(place.xy.add(vec2(x, y).mul(place.z.div(up))), 0)).toVar()).toVar();
           below.addAssign(down.mul(weight).mul(mix(onGround.y, onGround.x, sunPart)));
         }
-        result.assign(vec4(sun, above, below, 1));
+        const elevation = config.sideElevation * Math.PI / 180;
+        const toSide = vec3(cloud.toOpen.mul(Math.cos(elevation)), Math.sin(elevation));
+        const side = passing(thickness(toSide, config.sideSteps, 40_000, false));
+        result.assign(vec4(sun, above, below, side));
       });
       return result;
     })();

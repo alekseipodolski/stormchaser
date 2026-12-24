@@ -5,7 +5,7 @@ import {
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
   Break, cameraProjectionMatrix, exp, float, Fn, If, int, interleavedGradientNoise, Loop, mix, outputStruct, positionGeometry,
-  property, screenUV, texture, uniform, uv, vec2, vec3, vec4,
+  property, screenUV, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
@@ -49,6 +49,14 @@ export function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
 function createEye() {
   return { place: uniform(new Vector3()), forward: uniform(new Vector3()), right: uniform(new Vector3()), down: uniform(new Vector3()) };
 }
+
+/** The places toward the sun where the density is read, and the way that each stands for, m. */
+const sunSpans = config.sunSteps.map((ahead, i, all) => {
+  const middle = (j: number) => ((all[j] ?? 0) + (all[j + 1] ?? 0)) / 2;
+  const from = i === 0 ? 0 : middle(i - 1);
+  const to = i === all.length - 1 ? 2 * ahead - from : middle(i);
+  return { ahead, to, length: to - from };
+});
 
 /** What else the rays meet. Without it the cloud is drawn alone, for tests. */
 export interface CloudWeather {
@@ -247,6 +255,11 @@ export class Cloud {
     const sky = this.#sky;
     const { extinction, deepCosine } = cloudOptics;
     const depth = property('vec4', 'cloudRayDepth');
+    // Light of the strip of sky at the horizon on a surface that faces it, klx. The same for all rays.
+    const angle = config.horizon * PI / 180;
+    const { x: openX, y: openY } = nodes.toOpen;
+    const strip = varying(sky.radiance(vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)))).mul(2 * angle));
+    const spans = uniformArray<'vec2'>(sunSpans.map(({ ahead, length }) => new Vector2(ahead, length)), 'vec2');
     const color = Fn(() => {
       const pixel = uv().mul(this.#small).floor().toVar();
       const ray = this.#rayAt(pixel);
@@ -268,6 +281,8 @@ export class Cloud {
       If(vortexFirst.and(vortex.through.lessThan(config.opaque)), () => { end.assign(-1); });
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
+      const source = vec3(0).toVar();
+      const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
       this.rain?.limit(end, ray);
 
@@ -279,47 +294,65 @@ export class Cloud {
         const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
         const step = shape.clear.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
-          const surface = nodes.surfaceAt(place, shape);
+          rising.assign(0);
+          const surface = nodes.surfaceAt(place, shape, { reach: t, rising });
+          // Steps of the same length would show their ends as lines on the relief of the base.
           step.assign(surface.mul(config.surfaceShare).max(least));
+          If(surface.mul(config.surfaceShare).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const density = nodes.densityFrom(surface, shape).toVar();
           If(density.greaterThan(1e-3), () => {
             const loss = density.mul(extinction).toVar();
             step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
-            // The large shape says where the outside is. Once for a ray is enough.
-            If(normal.dot(normal).equal(0), () => {
-              const [toEast, toNorth, up] = [vec3(300, 0, 0), vec3(0, 300, 0), vec3(0, 0, 300)] // m
-                .map((offset) => nodes.shapeAt(place.add(offset).toVar()).distance.sub(shape.distance));
-              normal.assign(vec3(toEast ?? 0, toNorth ?? 0, up ?? 0).add(1e-3));
-              normal.divAssign(normal.length());
+            // Behind most of the cloud that a ray sees its light may be that of the last place.
+            If(through.greaterThan(config.lastLight), () => {
+              // The large shape says where the outside is. Once for a ray is enough.
+              If(normal.dot(normal).equal(0), () => {
+                Loop({ start: int(0), end: int(3), type: 'int', condition: '<' }, ({ i }) => {
+                  const axis = vec3(i.equal(0).select(float(1), 0), i.equal(1).select(float(1), 0), i.equal(2).select(float(1), 0)).toVar();
+                  normal.addAssign(axis.mul(nodes.shapeAt(place.add(axis.mul(300)).toVar()).distance.sub(shape.distance))); // m
+                });
+                normal.addAssign(1e-3);
+                normal.divAssign(normal.length());
+              });
+
+              // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out.
+              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
+              const beyond = sunSpans.at(-1)?.to ?? 0;
+              const thickness = light.sample(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
+              const slope = float(0).toVar();
+              // Deep in the shadow the lumps on the way to the sun change next to nothing: there the surface is taken as a plane.
+              const isShaded = thickness.greaterThan(config.deepShadow).toVar();
+              If(isShaded, () => {
+                const outside = normal.dot(toSun).toVar();
+                for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(ahead)), shape).mul(length * extinction));
+              }).Else(() => {
+                // A loop and not the same code three times, which makes every ray slower.
+                Loop({ start: int(0), end: int(sunSpans.length), type: 'int', condition: '<' }, ({ i }) => {
+                  const span = spans.element(i).toVar(); // its place and its length
+                  const there = place.add(toSun.mul(span.x)).toVar();
+                  const shapeThere = nodes.shapeAt(there);
+                  const surfaceThere = nodes.surfaceAt(there, shapeThere, { isRough: true }).toVar();
+                  thickness.addAssign(nodes.densityFrom(surfaceThere, shapeThere).mul(span.y.mul(extinction)));
+                  If(i.equal(config.slopeStep), () => { slope.assign(surfaceThere.sub(surface).div(span.x.mul(1.3)).clamp(0, 1)); });
+                });
+              });
+              const around = light.sample(place.add(outward).toVar());
+
+              // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
+              const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
+              const open = mix(float(config.crevice), 1, crease).toVar();
+              const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
+              const scattered = scatteredSun(phases, thickness, cosine);
+              const { above, below } = sky.ambient(place.z);
+              const everywhere = above.mul(around.sky).add(below.mul(around.ground)).toVar();
+              const low = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().mul(around.side).toVar();
+              If(low.greaterThan(0.01), () => {
+                const facing = normal.xy.dot(nodes.toOpen).sub(rising.mul(shape.lumps)).toVar();
+                everywhere.addAssign(strip.mul(low).mul(facing.div(facing.mul(facing).add(1).sqrt()).max(0).mul(1 - config.horizonBack).add(config.horizonBack)));
+              });
+              source.assign(sky.sunlight(place.z).mul(scattered).add(everywhere.mul(open).div(PI)));
+              if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
             });
-
-            const thickness = float(0).toVar();
-            const slope = float(0).toVar();
-            let from = 0;
-            for (const [i, ahead] of config.sunSteps.entries()) {
-              const next = config.sunSteps[i + 1];
-              const to = next === undefined ? 2 * ahead - from : (ahead + next) / 2;
-              const there = place.add(toSun.mul(ahead)).toVar();
-              const shapeThere = nodes.shapeAt(there);
-              const surfaceThere = nodes.surfaceAt(there, shapeThere).toVar();
-              thickness.addAssign(nodes.densityFrom(surfaceThere, shapeThere).mul((to - from) * extinction));
-              if (i === config.slopeStep) slope.assign(surfaceThere.sub(surface).div(ahead * 1.3).clamp(0, 1));
-              from = to;
-            }
-            // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out.
-            const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
-            thickness.addAssign(light.sample(place.add(toSun.mul(from)).add(outward).toVar()).sunThickness);
-            const around = light.sample(place.add(outward).toVar());
-
-            // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
-            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
-            const open = mix(float(config.crevice), 1, crease).toVar();
-            const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
-            const scattered = scatteredSun(phases, thickness, cosine);
-            const { above, below } = sky.ambient(place.z);
-            const source = sky.sunlight(place.z).mul(scattered)
-              .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI)).toVar();
-            if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
 
             const passed = exp(loss.mul(step).negate()).toVar();
             const weight = through.mul(passed.oneMinus()).toVar();
