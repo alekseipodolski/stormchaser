@@ -382,6 +382,7 @@ Address parameters, which can be combined:
 | `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
+| `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |
 | `seconds=2` | With `benchmark`: flies the same path in less than 30 s, to try the page out. The report is marked `shortened` |
 
 Times come from `FrameTimer` in `src/render/timing.ts`, one record per frame. GPU time is measured with `timestamp-query` on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2. Without them it is `null`, never CPU time. Passes may overlap on the GPU, so their WebGPU times do not have to add up to the time of the frame.
@@ -405,6 +406,15 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 | 1.7 | Wind | Tests: stronger to the right of the direction of travel, velocity at the vortex center equals its motion, no discontinuities in the field |
 | 1.8 | Precipitation with a hook | The forward flank is elongated downwind, it is clear under the updraft, the hook is visible on the map |
 | 1.9 | 2D viewer | Radar, wind, and the tornado path with time scrubbing |
+
+**The viewer** is at https://alekseipodolski.github.io/stormchaser/?viewer, also linked from the hint at the bottom of the scene. It shows one storm from above, north up. The code is in `src/debug/viewer.ts` and the files it imports, the values are in `src/config/viewer.ts`.
+
+- **Everything on the map belongs to one moment and one height above the ground**, which the page names. The storm does not step until a picture is complete. Jumping back plays the storm again from the start, so a moment looks the same however it was reached.
+- **Reflectivity** comes straight from the precipitation of the model, in the usual colors of the US weather service. It has no delay, no beam height, and no beam width; those belong to section 6 and stage 3. The dotted square is the edge of the precipitation map; outside it there is never an echo.
+- **Radial velocity** is the horizontal wind along the line from a radar. The radar stands 50 km south of the middle of the path and can be moved. The beam height is not included either.
+- **Each cell of 4 pixels** is one value at its center, not a mean. Gusts smaller than a cell therefore look like grain in a wide view.
+- **The time line** is found by playing the phases once (`buildTimeline`). A phase or a tornado is found up to 1 s after it began. A run is cut off after 8 hours, and the page says so.
+- **The funnel** is `funnelRadius` at the chosen height, without subvortices. The dashed circle has the radius `rm`.
 
 The soundings have speed in knots and height above sea level, and gaps are common. Convert the units, subtract the station elevation, and discard incomplete soundings with a message. Check the archive's terms of use before publishing the data in the game.
 
