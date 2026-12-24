@@ -109,6 +109,16 @@ interface StormSim {
 declare function createStorm(sounding: Sounding, seed: number): StormSim;
 ```
 
+The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
+
+```ts
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3 };   // append only, never renumber
+declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
+declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
+```
+
+Drawing more numbers from one stream does not change the others. `randomAt` has no state; it is meant for noise that depends on position and time.
+
 ## 4. Atmosphere
 
 ### Constants [reference]
