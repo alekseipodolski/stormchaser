@@ -5,6 +5,7 @@ import type { RunSettings } from '../game/run';
 import type { Backend } from '../render/renderer';
 import type { FrameTimer, FrameTiming } from '../render/timing';
 import { observedStep, summarize } from '../render/timing-summary';
+import { element } from './element';
 
 export interface DebugPanelOptions {
   /** The panel changes it in place. */
@@ -18,16 +19,6 @@ export interface DebugPanelOptions {
 /** `?panel=off` opens the page without the panel. */
 export function isPanelHidden(search: string): boolean {
   return new URLSearchParams(search).get('panel') === 'off';
-}
-
-function element<Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag,
-  properties: Partial<HTMLElementTagNameMap[Tag]> = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[Tag] {
-  const created = Object.assign(document.createElement(tag), properties);
-  created.append(...children);
-  return created;
 }
 
 const milliseconds = (time: number | null) => time === null ? 'no data' : `${time.toFixed(2)} ms`;
