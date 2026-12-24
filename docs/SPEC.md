@@ -225,7 +225,9 @@ F(x) = integral from x to infinity of (V/vm)² / x' dx'      table, 512 points
 dp(r)= rho * vm² * F(x),  rho = 1.1,  F(0) = 1.702
 ```
 
-Check: `V(1) = vm`; `F(1) = 0.796`; `F(2) = 0.244`.
+Check: `V(1) = vm`; `F(1) = 0.796`; `F(2) = 0.244`. Exactly, `F(0) = (1 + 1/(2A))² * A * ln 2`.
+
+The table covers `x` from 0 to 5 in equal steps and is read with linear interpolation. Beyond it the exponential no longer matters, and `F(x) = (1 + 1/(2A))² / (2x²)`. The code is in `src/storm/vortex.ts`, with the sources.
 
 **Funnel.** Cloud exists where `vm² * F(r/rm) > g * (base - z)`. This gives the funnel radius at each height. It reaches the ground when `vm > sqrt(g * base / 1.702)`:
 
@@ -236,7 +238,7 @@ Check: `V(1) = vm`; `F(1) = 0.796`; `F(2) = 0.244`.
 | 800 | 68 |
 | 1000 | 76 |
 
-Example: base 600, vm 70, rm 100. The radius at heights 0, 200, 400, and 500 m: 64, 99, 155, and 221 m. Closer to the base the radius grows quickly; there the funnel merges into the wall cloud.
+Example: base 600, vm 70, rm 100. The radius at heights 0, 200, 400, and 500 m: 64, 99, 155, and 221 m. Closer to the base the radius grows quickly; there the funnel merges into the wall cloud. At the base and above it the condition holds everywhere, and `funnelRadius` returns `Infinity`: whoever draws the funnel limits it with the radius of the wall cloud.
 
 When `rm > 250`, add 2–5 subvortices at a radius of about `rm` [TUNE].
 
