@@ -1,4 +1,4 @@
-// Values of the placeholder scene. All of them are TUNE.
+// Values of the free camera and the placeholder scene. All of them are TUNE.
 
 const degree = Math.PI / 180;
 
@@ -12,6 +12,18 @@ export const camera = {
     heading: 20 * degree, // TUNE, clockwise from north
     pitch: -8 * degree, // TUNE
   },
+} as const;
+
+export const flight = {
+  startSpeed: 20, // TUNE, m/s
+  minSpeed: 1.5, // TUNE, m/s, walking pace
+  maxSpeed: 1000, // TUNE, m/s, crosses the 40 km game area in 40 s
+  boost: 4, // TUNE, speed multiplier while Shift is held
+  wheelRate: 0.002, // TUNE, change of ln(speed) per wheel pixel
+  lookRate: 0.003, // TUNE, radians per pixel of dragging
+  maxPitch: 89 * degree, // TUNE
+  minHeight: 1.7, // TUNE, m, eye level
+  maxStep: 0.1, // TUNE, s, limits the jump after a pause in rendering
 } as const;
 
 export const scene = {

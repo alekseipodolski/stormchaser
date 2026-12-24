@@ -1,3 +1,4 @@
+import { FreeCamera } from './render/free-camera';
 import { isWebGLForced, NoBackendError } from './render/renderer';
 import { createView } from './render/view';
 
@@ -6,6 +7,9 @@ if (!app) throw new Error('index.html has no #app element');
 
 try {
   const view = await createView(app, { forceWebGL: isWebGLForced(location.search) });
+  const freeCamera = new FreeCamera(view.camera);
+  freeCamera.connect(view.canvas);
+  view.onFrame((dt) => freeCamera.update(dt));
   // Set after the first frame: the browser tests wait for it.
   app.dataset['backend'] = view.backend;
 } catch (error) {

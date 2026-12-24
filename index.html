@@ -9,10 +9,13 @@
       body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
       #app { position: fixed; inset: 0; overflow: hidden; }
       #app canvas { display: block; }
+      #hint { position: fixed; left: 12px; bottom: 12px; margin: 0; pointer-events: none; }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <p id="hint">WASD: fly · E/Q: up/down · Shift: faster · wheel: speed · drag: look around</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
