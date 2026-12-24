@@ -179,7 +179,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       If(fine.greaterThan(0), () => {
         both.assign(mix(both, noiseAt(place.mul(swirl.finer).add(vec3(0, large.y, large.x).mul(swirl.warp))).x, fine));
       });
-      sum.addAssign(vec2(both, large.y).mul(weight));
+      sum.addAssign(vec2(both.mul(large.y.mul(swirl.patches).add(1)).add(large.y.mul(swirl.broad)), large.y).mul(weight));
       squares.addAssign(weight.mul(weight));
     }
     // Where both are seen, their mean is flatter than one of them.
@@ -415,10 +415,11 @@ export function createFunnelNodes(cloud: CloudNodes) {
               // Along the ray, the funnel behind this point.
               const straight = q.dot(way).toVar();
               const rest = sqrt(straight.mul(straight).sub(square.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(straight).div(square).max(0);
+              // The dust around the foot takes away the light from the side.
               const inDust = exp(dustLoss.mul(dust.radius).mul(-1.2)).toVar();
               const glow = exp(rest.mul(cloudLoss).mul(-2 * reflection)).mul(isWall.oneMinus()).mul(inDust).mul(0.6);
-              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine))
-                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).mul(open).div(PI))
+              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust)
+                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).mul(open).div(PI))
                 .add(behind.mul(glow)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {

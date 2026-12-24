@@ -166,7 +166,7 @@ export function swirlAt(frame: FunnelFrame, noise: CloudNoise, place: Vec3, { st
       noise, channel, (at[0] * scale + dx) * noiseSize - 0.5, (at[1] * scale + dy) * noiseSize - 0.5, (at[2] * scale + dz) * noiseSize - 0.5);
     const [lumps, wisps] = [read(noiseChannels.lumps, 1, [0, 0, 0]), read(noiseChannels.wisps, 1, [0, 0, 0])];
     const small = read(noiseChannels.lumps, swirl.finer, [0, wisps * swirl.warp, lumps * swirl.warp]);
-    sum += (lumps + (small - lumps) * smallShare) * weight;
+    sum += ((lumps + (small - lumps) * smallShare) * (1 + swirl.patches * wisps) + swirl.broad * wisps) * weight;
     squares += weight * weight;
   }
   return Math.min(Math.max(sum / Math.sqrt(squares), -1), 1);
