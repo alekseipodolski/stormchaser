@@ -15,8 +15,8 @@ export interface StormState {
   phase: Phase;
   phaseProgress: number;        // 0..1
   pos: Vec2;                    // mesocyclone center
-  motion: Vec2;
-  mesoV: number; mesoR: number;
+  motion: Vec2;                 // velocity of pos and of the tornado, m/s
+  mesoV: number; mesoR: number; // max tangential speed, m/s; its radius, m
   rfd: number;                  // 0..1
   tornado: TornadoState | null;
 }
