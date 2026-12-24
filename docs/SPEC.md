@@ -914,25 +914,32 @@ The code: `src/storm/funnel.ts` has the shape for the CPU, `src/render/funnel-no
 
 ```ts
 const frame = funnelFrame(cloudFrame, windFrame, state);  // null without a tornado and while it is too weak to be seen
-funnelDepthAt(frame, place)                      // m inside the funnel, less than 0 outside; place as in cloudAt, from the mesocyclone
+funnelDepthAt(frame, place)                      // m inside the drawn funnel, less than 0 outside; place as in cloudAt, from the mesocyclone
+drawnRadius(z, frame)                            // m, funnelRadius with the stretch down to the ground
+swirlAt(frame, noise, place)                     // detail of the surface, -1..1
 dustAt(frame, place)                             // shape of the dust, 0..1; its density is this times frame.dust.strength
 cloud.funnel.probe(place)                        // the same in a shader
 cloud.funnel.shown                               // the frame on the screen
 ```
 
-**Shape of the funnel.** The vortex lowers the base of the cloud by `sum(vm² F(r / rm)) / g`, with `F` from section 6 and the sum over the tornado and its subvortices. So a tornado alone has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 to 25 m the wall cloud alone is drawn.
+**Shape of the funnel.** The vortex lowers the base of the cloud by `sum(vm² F(r / rm)) / g`, with `F` from section 6 and the sum over the tornado and its subvortices. So by its pressure a tornado alone has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 m there is no funnel, and between 20 and 70 m the drawn funnel gives way in scraps to the base of the cloud with its own relief.
+
+**Down to the ground.** Decision of Aleksei, 2026-12-25: a mature tornado visibly stands on the ground. The pressure alone does not do this for most of them: seed 1 ended 49 m above the field at 61 m/s. So the picture, and only the picture, stretches the lower part. A lowering `d` is drawn at the depth `d / (1 - s d)`, which is `d` near the cloud. `s = max(g / (vm² F(0.25)) - 1 / base, 0)` gives the column a radius of 0.25 `rm` at the ground. `s` grows with a smooth step from 0 at `vm` = 30 m/s to all of this at 44 m/s [TUNE], and is 0 where the pressure does it alone, so strong tornadoes keep their shape. While the rope dies `s` stays as it was at the beginning of its stage, so the tip draws back evenly. The wind, the pressure, the danger, `funnelRadius`, `touchdownSpeed` and `golden.json` do not change. The debug panel and the map of the viewer still show the length from the pressure.
+
+- Five tornadoes needed 10 to 53 s from two thirds of the base height down to the ground. Seed 1 of the moderate day: 18 s, down at 1146 s.
+- One with a `vm` below about 40 m/s stays in the air. A thin column of dust winds up to its tip once it hangs down by about 140 to 230 m.
 
 **Rope.** `axisAt` in `src/storm/wind.ts` adds three bows to the tilted axis, `sin(k pi z / base)` with `k` = 1, 2, 3, of 0.14, 0.11 and 0.05 base heights [TUNE]. The direction of each is drawn for every cycle and turns by 0.02 rad/s, so ropes have different shapes and move slowly. The bows are 0 at the usual tilt of 0.15 and complete at the tilt of 1.2. They move neither the foot nor the top. The wind, the pressure, the funnel, the debris and the map of the viewer have the same axis. The wind at the ground does not change. The shaders compute the bows with a series (`bowsAt` in `src/render/wind-nodes.ts`): the sine of SwiftShader was too coarse for a core of 22 m, 1.27 times the limit in the table below.
 
-**How long the rope is** follows from `phases`, section 5, which was changed for this in task 1.4a. On the day of the start (seed 1) the stage begins with `vm` = 55 m/s. The funnel hangs 526 m below the base of 698 m for 70% of the stage, over a thin column of dust, and is 42 m wide in the middle from the half of the stage on. The top is at most 0.75 of the radius of the wall cloud from its center. Farther out the lowering of the base ends (see above), and a rope would be cut in the middle.
+**How long the rope is** follows from `phases`, section 5, which was changed for this in task 1.4a. On the day of the start (seed 1) the stage begins with `vm` = 55 m/s. By its pressure the funnel hangs 526 m below the base of 698 m for 70% of the stage. It is drawn down to the ground for this time, and is 42 m wide in the middle from the half of the stage on. The top is at most 0.75 of the radius of the wall cloud from its center. Farther out the lowering of the base ends (see above), and a rope would be cut in the middle.
 
-**Dust.** The wind of the tornado at the ground, with the inflow, is `vm * 1.12`. From 20 m/s on it lifts dust [TUNE]. The strength is the square root of the flux of soil after B. White (1979), `u³ (1 + t/u) (1 - t²/u²)`, relative to that at 60 m/s. The formula and the thresholds of Gillette et al. (1980) are quoted from memory and were not checked against the papers. The cloud reaches as far as the wind is above the threshold, at most 3 `rm`, gets 2.5 m higher for every m/s, at most 250 m, and opens upward. A thin part climbs around the vortex.
+**Dust.** The wind of the tornado at the ground, with the inflow, is `vm * 1.12`. From 20 m/s on it lifts dust [TUNE]. The strength is the power 0.45 of the flux of soil after B. White (1979), `u³ (1 + t/u) (1 - t²/u²)`, relative to that at 95 m/s [TUNE], so the dust of a moderate tornado is thin and that of a strong one thick. The formula and the thresholds of Gillette et al. (1980) are quoted from memory and were not checked against the papers. The cloud reaches as far as the wind is above the threshold, at most 3 `rm`, gets 1.7 m higher for every m/s, at most 250 m, and opens upward. A part climbs around the vortex. In the picture waves and tongues that turn with the vortex make its height and density uneven.
 
-**Detail.** Two patterns of the noise of the cloud turn with the wind at their radius, each for 8 s and half of that apart. Each begins anew while the other one is seen, at a place drawn from the seed and the number of its life. So nothing winds up or jumps, and a jump in time gives the same picture.
+**Detail.** Two patterns of the noise of the cloud turn with the wind at their radius, each for 8 s and half of that apart. Each begins anew while the other one is seen, at a place drawn from the seed and the number of its life. So nothing winds up or jumps, and a jump in time gives the same picture. The noise is wound around the axis in long strands that climb with the wind, with a finer copy of itself and two waves that push the strands together and apart (`swirl`). It moves the surface by up to a tenth of the radius on the column, less near the ground, and by up to 40 m up and down where the funnel leaves the cloud. Slow waves make the column lopsided and oval, within the limit of the outline below. That limit also keeps the outline of the column fairly straight: more sway would need another axis, also for the wind. Outside the surface there are thin scraps.
 
 **The ray.** `clear` and `cloudBox` do not know the funnel, unlike planned in 2.4. Down to the ground the box would have made the cells of the light grid larger and so changed the accepted light of the cloud. Instead there is a pass before the rays of the cloud, only in the rectangle of the picture that contains the tornado. Its rays go through an upright cylinder around the leaning axis with at most 96 steps of 2 to 12 m or more. In the second half the steps are long enough to reach the end. `#trace` puts the result before the cloud if the ray goes up and behind it if it goes down. In heavy rain at the camera `rain.limit` ends these rays too. A funnel thinner than 0.6 of the distance between two rays is drawn this wide and more transparent, so a thin rope gets fainter instead of breaking into pieces.
 
-**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with twice the color of the soil, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
+**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. For the style that Aleksei chose there is a light without a physical source, `funnel.key` [TUNE]: a share of the sunlight from the side of the sun and of the brightest horizon, also where the cloud hides the sun. It makes one side of the funnel and the dust cream. The other side keeps about half of the light of the sky and turns slate blue. Thin ropes and young funnels get less of it. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with three times the color of the soil, made a little grayer, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
 
 **With the rain.** `RainNodes.between` replaces `addTo` of 2.7. It gets the cloud and the tornado, each with its own mean distance, and gives the light of the rain and what the rain before each of them lets through:
 
@@ -953,9 +960,9 @@ cloud.throughTornado(distance)                   // share of the light from this
 | Check | Limit | Result |
 | --- | --- | --- |
 | Depth in the funnel, GPU against CPU, 23 moments, about 4000 points each | 0.2 m + 0.5% | 45% of that |
-| Radius against `funnelRadius`, from 0.1 `rm` on | 0.2 m + 3% | 10% of that |
+| Radius against `drawnRadius`, from 0.1 `rm` on | 0.2 m + 3% | 10% of that |
 | Density of the dust | 0.01 | 1% of that |
-| Outline in the picture against `funnelRadius`, 1, 3, 6 and 15 km, 3 directions | detail and edge, 3 m + 5% and one ray | no ray outside |
+| Outline in the picture against `drawnRadius`, 1, 3, 6 and 15 km, 3 directions | detail and edge, 3 m + 5% and one ray | no ray outside |
 | Opacity of a rope of `rm` 7.5, 12 and 25 m along its axis, relative to that of its thickness | 0.5 to 2 | 0.93 to 1.55 |
 | Rope of 3 days with 25 seeds each, every second: in one piece from its tip to the base; until 70% of the stage at least 90% of its first length; from 50% on at most 100 m wide and a fifth of its length; the tip never goes down; the top in the middle of the collar | | Within the limits |
 | Rays from 2 to 1500 m up to the axis that see through the funnel | 0 | 0; 23 of 500 in the worst view before the steps were changed |
@@ -963,13 +970,17 @@ cloud.throughTornado(distance)                   // share of the light from this
 | Rain before a tornado and a cloud at 3.3 and 7.1 km, in both orders, against the map of the radar, 1600 rays: mean difference | 0.03, as in 2.7 | 0.019 |
 | The same, 95th percentile | 0.1, as in 2.7 | 0.081; 0.101 before the shorter steps |
 
+The decision to draw the funnel down to the ground changed these tests, and no limit: the outline, the radius on the GPU, the width of the rope and the places of the detail use `drawnRadius`; "has the radius that follows from the pressure" runs without the stretch against `funnelRadius` and with it against `drawnRadius`; "is at the ground when vm > sqrt(g base / 1.702)" runs without it. New: the foot is at least 0.24 `rm` wide from 44 m/s on, a funnel of up to 35 m/s ends above 0.3 of the base, the way down takes 8 to 60 s with less than 5 m in 0.1 s, the tip stays at the ground until the last 30% of the rope and then only rises, by less than 15 m in 0.1 s. New for the detail: several sizes, longer along the wind, not wound up after half an hour, no jump. The numbers in this table are those of the first version of 2.6; all these checks pass with the new look.
+
 The check of the rays through the funnel was added after the fault was seen in a picture. Its first limit, 10% of the light, was wrong for a rope: 24 to 30 m of cloud let 10 to 16% pass. It now uses the opacity of the line above it.
 
 `rm` = 7.5 m, the thinnest rope of task 1.4a, was added to the test before the first run. It found a stretch of 40 m that let 80% of the light pass from 6 km in one direction: far from the axis the detail of the wall cloud could move the surface away, and the ray stepped over the rope. Now the way to the surface without the detail limits the step too.
 
-**In motion.** In six pictures 0.5 s apart from 1.5 km the detail on the near side moves by 18 to 23 pixels to the right each time, about 58 to 74 m/s, with `vm` = 61 m/s. In 3 of 15 places the comparison found the opposite direction, with a weak match. Nobody has watched it on a screen yet.
+**In motion,** before the new look. In six pictures 0.5 s apart from 1.5 km the detail on the near side moves by 18 to 23 pixels to the right each time, about 58 to 74 m/s, with `vm` = 61 m/s. In 3 of 15 places the comparison found the opposite direction, with a weak match. Nobody has watched it on a screen yet.
 
-**Measured** on an Apple M4 Max in headless Chromium, 1920×1080, seed 1 at 1230 s, against the version with rain and without the tornado, in turn, 21 pairs of 30 frames drawn in a row. "Added" is the median of the differences, "whole frame" the median with everything in it: sky, field, cloud, rain, tornado.
+**Cost of the new look: not settled.** Other work used the GPU all the time, so the numbers scatter by more than 1 ms. In turns with the same version without a tornado, 1920×1080, WebGPU, seed 1 at 1230 s, medians of the differences in several runs: 3.1 to 4.0 ms at 500 m, 1.8 to 4.4 ms at 1.5 km, 1.0 ms at 3 km. So the goal of 2 ms is probably missed at 500 m and 1.5 km. In one run the ray with a single step cost as much as the whole ray (4.1 and 4.4 ms at 1.5 km), so most of it may lie outside of its steps. This and WebGL 2 belong to the task of the optimization.
+
+**Measured before the new look,** on an Apple M4 Max in headless Chromium, 1920×1080, seed 1 at 1230 s, against the version with rain and without the tornado, in turn, 21 pairs of 30 frames drawn in a row. "Added" is the median of the differences, "whole frame" the median with everything in it: sky, field, cloud, rain, tornado.
 
 | View | Added, WebGPU | Whole frame, WebGPU | Added, WebGL 2 | Whole frame, WebGL 2 |
 | --- | --- | --- | --- | --- |
@@ -984,7 +995,7 @@ The check of the rays through the funnel was added after the fault was seen in a
 
 Close by, the cloud and the rain behind the funnel are not followed, which saves about as much as the funnel costs. The goal of 2 ms is met here. Two equal versions differ by up to 0.15 ms, and other work ran on the machine at the same time.
 
-**Seen in the rain,** seed 1 at the strongest moment, 18:30, `vm` = 61 m/s. The number is the largest difference to the same picture without the tornado, steps of 255, over blocks of 8×8 pixels. Whether it stands out was judged by looking at the pictures.
+**Seen in the rain, before the new look,** seed 1 at the strongest moment, 18:30, `vm` = 61 m/s. The number is the largest difference to the same picture without the tornado, steps of 255, over blocks of 8×8 pixels. Whether it stands out was judged by looking at the pictures.
 
 | From | 1.5 and 3 km | 6 km | 15 km |
 | --- | --- | --- | --- |
@@ -999,7 +1010,7 @@ Close by, the cloud and the rain behind the funnel are not followed, which saves
 
 At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust from 1.5 km as a faint low strip. These pictures and those of the rope stage were taken before task 1.4a.
 
-**Compared with photos** on Wikimedia Commons, which were only looked at:
+**Compared with photos, before the new look,** on Wikimedia Commons, which were only looked at:
 
 - [Elie, 2007](https://commons.wikimedia.org/wiki/File:F5_tornado_Elie_Manitoba_2007.jpg): also a funnel brighter than the cloud behind it over a low, wide patch of dust. The real one is much slimmer, ragged at the top, and its dust is thinner and lets the bright sky through.
 - [Dimmitt, 1995](https://commons.wikimedia.org/wiki/File:Dimmitt_Tornado1_-_NOAA.jpg): against the light the funnel and the dust are one black shape, and dust climbs along the whole funnel. Ours keeps a bright funnel over dark dust, and its dust stays low.

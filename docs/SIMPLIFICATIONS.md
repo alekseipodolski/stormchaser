@@ -203,6 +203,9 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 `src/storm/funnel.ts`, `src/render/funnel-nodes.ts`, `src/render/funnel-rays.ts`, `src/render/debris.ts`, `src/config/funnel.ts`
 
+- In the picture the funnel is longer than its pressure allows: from `vm` = 44 m/s on it always stands on the ground. Moist air from the ground explains only a part of this. The wind, the pressure and the danger keep the calculated values, so the funnel does not show exactly where the pressure is low.
+- A sunlit side of the funnel and the dust is painted with a tuned light, also where the cloud hides the sun and on days when the sun is behind the storm. The dark side is tuned too.
+- The strands, scraps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust has the color of bare soil everywhere, also over a dense crop, and one threshold of the wind for all fields. Rain does not hold it down.

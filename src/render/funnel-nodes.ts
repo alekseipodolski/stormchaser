@@ -410,7 +410,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const { winds, winding, dusty, young } = config.foot;
               const turn = z.div(winding).sub(waves.x).toVar();
               const besides = q.sub(vec2(cos(turn), sin(turn)).mul(thick.mul(winds))).length();
-              column.assign(exp(squared(besides.div(thick)).negate()).mul(frays.mul(frays)).mul(reaches.oneMinus()).mul(depth.smoothstep(...young)).mul(dust.strength.smoothstep(0, 0.3)).mul(dusty));
+              column.assign(exp(squared(besides.div(thick)).negate()).mul(frays.mul(frays)).mul(reaches.oneMinus()).mul(depth.smoothstep(...young)).mul(dust.strength.smoothstep(0, 0.3)).mul(thick.reciprocal().mul(16).clamp(1, 3)).mul(dusty)); // a thin one would not be seen
               density.assign(density.max(exp(squared(r.div(thick)).negate()).mul(ease(under.max(0).div(15))).mul(reaches).mul(frays).mul(config.foot.density)));
               normal.assign(vec3(q.div(r.max(1)), 0));
               relief.assign(normal.dot(along));
