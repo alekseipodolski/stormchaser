@@ -245,7 +245,8 @@ export class LightningChannels {
       const away = varying(positionGeometry.y).abs().mul(halo).toVar(); // in halves of the width
       const core = away.mul(away).mul(-1.2).exp();
       const glare = away.div(halo).oneMinus().max(0).pow(2).mul(haloShare);
-      return vec4(tint.mul(light).mul(pale).mul(core.add(glare)).mul(luminance), 1);
+      const behind = cloud.throughTornado(varying(distance));
+      return vec4(tint.mul(light).mul(pale).mul(core.add(glare)).mul(luminance).mul(behind), 1);
     })();
     return material;
   }

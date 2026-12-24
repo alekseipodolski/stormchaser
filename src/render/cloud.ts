@@ -184,6 +184,12 @@ export class Cloud {
     return { sun: both.x, sky: both.y };
   }
 
+  /** Share of the light from a distance, m, that the funnel and the dust let through at this pixel. Has to be called inside `Fn`. */
+  throughTornado(distance: Float): Float {
+    const { through, seenAt } = this.#funnelRays.read(screenUV.mul(this.#small).floor());
+    return seenAt.lessThan(distance.mul(through.oneMinus())).select(through, 1);
+  }
+
   /** From the depth that the projection gives to the one that is written for a pixel. */
   toDepth(projected: Float): Float {
     const between = projected.toVar();

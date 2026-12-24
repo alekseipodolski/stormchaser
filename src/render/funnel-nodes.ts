@@ -217,6 +217,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const dustSun = passing(around.sunThickness).toVar();
         // A flash is a point far away. A white surface that it lights sends out about twice what a drop in the air does.
         const flash = lightning ? lightning.inAir(eye.add(direction.mul(start.add(end).mul(0.5))).toVar()).mul(2).toVar() : vec3(0);
+        // The base around the funnel shines from the inside like the rest of the cloud.
+        const inCloud = (place: Vector3Node) => (lightning ? mix(flash, lightning.inCloud(place), isWall) : flash);
+        const isWall = float(0).toVar();
 
         /** Light of the strip of sky under the base of the storm on a surface, klx: 2 L angle if it is upright. */
         const horizonLight = (normal: Vector3Node): Vector3Node => {
@@ -247,7 +250,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const density = float(0).toVar();
           const normal = vec3(0, 0, -1).toVar();
           const open = float(1).toVar();
-          const isWall = float(0).toVar();
+          isWall.assign(0);
           If(bound.lessThan(1), () => {
             const shape = shapeAt(place, q);
             const aside = r.sub(radiusFor(bound).max(seen)).sub(move).toVar();
@@ -322,7 +325,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const cosine = mix(open.mul(cloudOptics.deepCosine), normal.dot(toSun).max(0), exp(thickness.div(-10)));
               const near = light.sample(place.add(outward).toVar());
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine))
-                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).add(flash.mul(open)).mul(cloudLoss));
+                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {
               // Dust is lit as a matte body that is round like its cloud, darker in its creases. It lets some of the light from
