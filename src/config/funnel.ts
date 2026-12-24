@@ -13,6 +13,7 @@ export const funnel = {
   calm: 0.4, // TUNE, share of the detail that is left on the lowest part of the column
   /** Where the funnel leaves the wall cloud the detail moves the surface up and down by this much, m. */
   flareDetail: 60, // TUNE
+  flareShare: 0.2, // TUNE, but by no more than this share of how far the funnel hangs down
   flare: [50, 120], // TUNE, m below the base over which the first kind of detail gives way to the second
   /** The detail and the waves together move the surface of the column by at most this, m and share of the radius. */
   most: [2.5, 0.145], // TUNE
@@ -56,7 +57,7 @@ export const swirl = {
   broad: 0.45, // TUNE, share of a smooth noise of the size of the large lumps, without which they look like scales
   warp: 0.3, // TUNE, tiles, by which the large detail bends the small one
   climb: 0.3, // TUNE, speed at which it rises, as a share of `vm`
-  leastRadius: 30, // TUNE, m, a thinner vortex keeps the detail of this one
+  leastRadius: 90, // TUNE, m, a thinner vortex keeps the detail of this one
 } as const;
 
 /** Dust that the wind of the tornado lifts from the field. */
@@ -73,17 +74,19 @@ export const dust = {
   mostHeight: 250, // TUNE, m
   widest: 3, // TUNE, in `rm`: the dust ends where the wind falls below the threshold, but not farther out
   spread: 0.5, // TUNE, how much wider it is above than at the ground
-  sheath: { share: 0.6, height: 3.2, width: 0.55 }, // TUNE, the dust that climbs around the vortex: density, height, width in `rm`
+  // TUNE, the dust that climbs around the vortex: density, height as a share of that of the skirt and at most of the base of the
+  // cloud, width in `rm`
+  sheath: { share: 0.6, height: 4, ofBase: 0.9, width: 0.55 },
   strands: { around: 3, up: 1.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
-  billows: 0.55, // TUNE, how much of the density below the detail adds or takes away
+  billows: 0.42, // TUNE, how much of the density below the detail adds or takes away
   uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height
   edge: [0.05, 0.75], // TUNE, density without the detail at which the dust begins and at which it is complete
   smallShare: 0.35, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
   veil: [0.5, 0.4, 0.3], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
-  gray: 0.4, // TUNE, how much paler its color is than that of the soil
-  lightness: 2.8, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
+  gray: 0.3, // TUNE, how much paler its color is than that of the soil
+  lightness: 3.6, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
 } as const;
 
 /** The ray through the funnel and the dust. */

@@ -64,15 +64,15 @@ function soilFlux(speed: number): number {
   return share < 1 ? speed ** 3 * (1 + share) * (1 - share * share) : 0;
 }
 
-/** `inner`: radius of the funnel at the ground, m, around which the dust has to be. */
-function dustFrame(vm: number, rm: number, inner: number): DustFrame {
+function dustFrame(vm: number, rm: number, base: number): DustFrame {
   const { threshold, fullSpeed, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
   const speed = vm * groundShare;
   // Far from the core the speed falls as `scale / x`.
-  const core = Math.max(rm, inner);
+  // The dust has to be around the funnel.
+  const core = Math.max(rm, funnelRadius(0, base, vm, rm));
   const radius = core * Math.min(Math.max(vortexProfile.scale * speed / threshold, 1.1), widest);
   const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight), 1);
-  const top = height * sheath.height;
+  const top = Math.min(height * sheath.height, base * sheath.ofBase);
   return {
     strength: Math.sqrt(Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1)),
     core, radius, height, top, reach: radius * (1 + spread),
@@ -83,7 +83,7 @@ function dustFrame(vm: number, rm: number, inner: number): DustFrame {
 export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, tornado }: StormState): FunnelFrame | null {
   if (!tornado) return null;
   const { vm, rm, base, pos, topOffset } = tornado;
-  const dust = dustFrame(vm, rm, funnelRadius(0, base, vm, rm));
+  const dust = dustFrame(vm, rm, base);
   const depth = vm * vm / g * vortexProfile.centralShare;
   // They are so far apart that at each of them the others add little.
   const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
@@ -183,5 +183,5 @@ export function dustAt(frame: FunnelFrame, place: Vec3): number {
   const { share, width } = dustConfig.sheath;
   const skirt = (1 - ease((r - core) / (radius - core))) * (0.35 + 0.65 * ease(r / core)) * Math.exp(-z / height);
   const climbing = share * Math.exp(-(((r / core - 0.9) / width) ** 2)) * (1 - ease(z / top));
-  return Math.min(skirt + climbing, 1);
+  return Math.min(skirt + climbing, 1) * (1 - ease((z / top - 0.4) / 0.6));
 }
