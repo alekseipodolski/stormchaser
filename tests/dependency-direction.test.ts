@@ -30,6 +30,12 @@ const simulation = ['config', 'atmosphere', 'storm', 'world', 'vehicle', 'radar'
 const importRule = 'eslint(no-restricted-imports)';
 const globalRule = 'eslint(no-restricted-globals)';
 const propertyRule = 'eslint(no-restricted-properties)';
+const variableImportRule = 'import(no-dynamic-require)';
+const inlineTypeRule = 'typescript(consistent-type-imports)';
+const libReferenceRule = 'typescript(triple-slash-reference)';
+const dependencyRules = [
+  importRule, globalRule, propertyRule, variableImportRule, inlineTypeRule, libReferenceRule,
+];
 
 interface Case { name: string; path: string; code: string; rules: string[] }
 
@@ -37,7 +43,8 @@ function check(title: string, cases: Case[]) {
   describe(title, () => {
     const found = lintFiles(Object.fromEntries(cases.map(({ path, code }) => [path, code])));
     it.each(cases)('$name', ({ path, rules }) => {
-      expect(found[path]).toEqual(rules);
+      // Other lint rules may also object to these snippets, and that is not what is tested here.
+      expect(found[path]?.filter((rule) => dependencyRules.includes(rule))).toEqual(rules);
     });
   });
 }
@@ -71,15 +78,16 @@ check('imports inside a module', modules.flatMap((from) => [
 ]));
 
 check('forms of import', [
+  ['side effect', `import 'three';`, importRule],
   ['value', `import { Color } from 'three';\nexport const color = new Color();`, importRule],
   ['namespace', `import * as THREE from 'three';\nexport const color = new THREE.Color();`, importRule],
   ['type', `import type { Color } from 'three';\nexport type Tint = Color;`, importRule],
   ['re-export', `export { Color } from 'three';`, importRule],
   ['type re-export', `export type { Color } from 'three';`, importRule],
   ['dynamic', `export const three = import('three');`, importRule],
-  ['dynamic with a variable', `export const load = (name: string) => import(name);`, 'import(no-dynamic-require)'],
-  ['inline type', `export type Tint = import('three').Color;`, 'typescript(consistent-type-imports)'],
-  ['DOM lib reference', `/// <reference lib="dom" />\nexport const x = 1;`, 'typescript(triple-slash-reference)'],
+  ['dynamic with a variable', `export const load = (name: string) => import(name);`, variableImportRule],
+  ['inline type', `export type Tint = import('three').Color;`, inlineTypeRule],
+  ['DOM lib reference', `/// <reference lib="dom" />\nexport const x = 1;`, libReferenceRule],
 ].map(([name = '', code = '', rule = ''], i) => ({ name, path: `src/storm/${i}.ts`, code: `${code}\n`, rules: [rule] })));
 
 check('clock and randomness', modules.flatMap((from) => [
