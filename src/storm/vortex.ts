@@ -50,6 +50,9 @@ for (let i = cells - 1; i >= 0; i--) {
 }
 const centralShare = at(table, 0);
 
+/** For the same formulas on the GPU, src/render/wind-nodes.ts. */
+export const vortexProfile = { A, scale, rho, table, tableEnd } as const;
+
 /**
  * Pressure deficit as a share of rho * vm²: the integral of (V/vm)² / x from x to infinity. Linear between the points
  * of the table, as a texture lookup on the GPU would be.

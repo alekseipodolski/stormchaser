@@ -8,12 +8,14 @@ import type { StormState, TornadoState } from './types';
 import { angularShare, pressureDeficit } from './vortex';
 
 // The wind relative to the ground, docs/SPEC.md section 5. All positions are [east, north, up] in m, in the frame of
-// `StormState.pos`. The same formulas will run on the GPU: `WindField` is what it needs once, `WindFrame` once per step.
+// `StormState.pos`. src/render/wind-nodes.ts has the same formulas for the GPU, which needs a `WindField` once and a
+// `WindFrame` for every picture. Change both together: tests/browser/storm-nodes.spec.ts compares them.
 //
 // Horizontal flow around, toward or away from a point is written as a rate, 1/s, times the vector from that point. So it
 // needs no unit vector, which does not exist at the point itself.
 
-const spacing = 10; // m, between the values of the background. Real soundings have levels a few meters apart
+/** Distance between the values of the background, m. Real soundings have levels a few meters apart. */
+export const spacing = 10;
 
 /** What does not change during a run. */
 export interface WindField {

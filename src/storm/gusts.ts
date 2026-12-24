@@ -6,11 +6,13 @@ import { randomAt, streams } from './random';
 // eight hashes per point would take longer than the rest of the wind. It repeats, so it can be a texture on the GPU.
 
 /** Points of the lattice before it repeats: 6.4 km horizontally and 1.6 km vertically. Powers of two. */
-const width = 64;
-const height = 16;
+export const latticeSize = { width: 64, height: 16 } as const;
+const { width, height } = latticeSize;
 
 /** Root mean square of the length of the vector [noise, noise]: 2 components, 1/3 at a lattice point, 26/35 per axis from blending. */
 const noiseLength = Math.sqrt(2 / 3 * (26 / 35) ** 3);
+/** From the blended values of a lattice to a share of the local speed. */
+export const gustScale = gusts.share / noiseLength;
 
 /** Two independent lattices with values from -1 to 1. */
 export interface GustLattice {
@@ -55,5 +57,5 @@ export function gustShare(lattice: Float32Array, east: number, north: number, up
   const upper = mix(
     mix(value(lattice, i, j, k + 1), value(lattice, i + 1, j, k + 1), a),
     mix(value(lattice, i, j + 1, k + 1), value(lattice, i + 1, j + 1, k + 1), a), b);
-  return mix(lower, upper, c) * gusts.share / noiseLength;
+  return mix(lower, upper, c) * gustScale;
 }
