@@ -121,8 +121,16 @@ export const opening = {
   skySteps: 10, // TUNE, along the way in each direction of the sky
 } as const;
 
-/** What is added to the AgX tone mapping, see src/render/tone-mapping.ts. 1 and 1 leave it as it is. */
+/**
+ * The style of the picture, agreed with Aleksei on 2026-12-25: what is added to the AgX tone mapping, see
+ * src/render/tone-mapping.ts. All values are for colors as the screen gets them, 0..1.
+ */
 export const toneMapping = {
-  contrast: 1.25, // TUNE, a power
-  saturation: 1.25, // TUNE
+  gain: 1, // TUNE, of the light before AgX
+  contrast: 1.45, // TUNE, how much larger differences get around the pivot
+  pivot: 0.52, // TUNE, the brightness that stays
+  /** For pale colors and for strong ones. `from`: chroma, a share of the brightness, between which one becomes the other. */
+  saturation: { pale: 1.4, strong: 0.85, from: [0.1, 0.8] }, // TUNE
+  /** Shadows get a cool tint and lights a warm one. `between`: brightness where one becomes the other. */
+  split: { shadows: [0.88, 1.01, 1.14], lights: [1.04, 1, 0.92], between: [0.2, 0.75] }, // TUNE
 } as const;
