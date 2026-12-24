@@ -23,7 +23,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `vite preview --port ${port} --strictPort`,
+    // Without --bypass-lock the tests would not start while another preview of the project is open.
+    command: `vite preview --port ${port} --strictPort --bypass-lock`,
     port,
     reuseExistingServer: false,
   },
