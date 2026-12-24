@@ -1,11 +1,12 @@
 import { PerspectiveCamera, Scene } from 'three/webgpu';
-import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import type { WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import { startTime } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
 import { placeCamera } from './coordinates';
-import { createGround } from './ground';
+import { createField } from './field';
+import type { FieldOptions } from './field';
+import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
 import { Sky } from './sky';
@@ -33,6 +34,7 @@ export interface ViewOptions {
   size?: { readonly width: number; readonly height: number };
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
+  field?: FieldOptions;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
@@ -51,9 +53,8 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const sky = new Sky(options.time ?? startTime);
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();
-  const ground = createGround();
-  sky.light(ground.material as MeshBasicNodeMaterial, vec3(0, 1, 0));
-  scene.add(ground, sky.lights);
+  const field = createField(sky, options.field);
+  scene.add(field.grass, field.ground, sky.lights);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
   placeCamera(camera, cameraConfig.start);
@@ -84,23 +85,30 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
 
   const listeners: FrameListener[] = [];
   const timer = new FrameTimer(renderer);
+  const drawer = new SceneDrawer(renderer, scene, [
+    { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
+    { name: 'ground and roads', object: field.ground },
+  ]);
   let previous: number | null = null;
   const frame = (time: number) => {
     const interval = previous === null ? null : time - previous;
     previous = time;
     timer.frame(time, interval, () => {
-      for (const listener of listeners) listener((interval ?? 0) / 1000, time);
+      const dt = (interval ?? 0) / 1000;
+      for (const listener of listeners) listener(dt, time);
       resize();
+      field.update(camera, dt);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
-      timer.pass('scene', () => renderer.render(scene, camera));
+      drawer.draw(camera, timer);
     });
   };
   // The browser draws no frames for a hidden page, and that pause is not a slow frame.
   document.addEventListener('visibilitychange', () => { previous = null; });
 
   resize();
+  field.update(camera, 0);
   sky.update(renderer, camera.position.y);
-  renderer.render(scene, camera);
+  drawer.draw(camera, timer);
   await renderer.setAnimationLoop(frame);
 
   return { renderer, backend, scene, camera, canvas, sky, timer, onFrame: (listener) => void listeners.push(listener) };

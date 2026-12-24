@@ -5,7 +5,7 @@ const degree = Math.PI / 180;
 export const camera = {
   fov: 60, // TUNE, vertical, degrees as in three.js
   near: 0.1, // TUNE, m
-  far: 300_000, // TUNE, m, longer than the diagonal of the ground
+  far: 300_000, // TUNE, m, longer than the radius of the ground
   maxPixelRatio: 2, // TUNE
   start: {
     position: [35, -20, 25], // TUNE, east, north, up, m
@@ -24,19 +24,6 @@ export const flight = {
   maxPitch: 89 * degree, // TUNE
   minHeight: 1.7, // TUNE, m, eye level
   maxStep: 0.1, // TUNE, s, limits the jump after a pause in rendering
-} as const;
-
-export const scene = {
-  ground: 0x6b7a45, // TUNE
-  gridLine: 0xd8d6b0, // TUNE
-  groundSize: 200_000, // TUNE, m, wider than the 40 km game area so that its edge stays near the horizon
-  groundCell: 1000, // TUNE, m, see createGround
-  grid: [
-    { spacing: 1, width: 0.01 }, // TUNE, m
-    { spacing: 10, width: 0.1 }, // TUNE, m
-    { spacing: 100, width: 1 }, // TUNE, m
-    { spacing: 1000, width: 10 }, // TUNE, m
-  ],
 } as const;
 
 export const panel = {

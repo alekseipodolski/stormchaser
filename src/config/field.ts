@@ -57,20 +57,11 @@ export const surface = {
   anisotropy: 16,
 } as const;
 
-/** Light on the field until task 2.2 gives the real one. Sun and sky are the radiance of a white surface facing them. */
-export const placeholderLight = {
-  sunHeading: 235 * Math.PI / 180, // TUNE, clockwise from north
-  sunHeight: 48 * Math.PI / 180, // TUNE
-  sun: [1.75, 1.65, 1.45], // TUNE, linear red, green, blue
-  sky: [0.3, 0.37, 0.48], // TUNE
-  visibility: 45_000, // TUNE, m, distance at which 1/e of the color is left
-} as const;
-
 /** How plants reflect light. The same for the blades and for the ground that stands in for them farther away. */
 export const canopy = {
   opposition: 0.22, // TUNE, brighter with the sun behind the viewer, darker toward it, because shadows get visible
   glow: 0.35, // TUNE, light that shines through the blades toward a viewer who looks at the sun
-  sheen: 1.3, // TUNE, sky and sun reflected by the sides of leaning blades: this makes the gusts visible
+  sheen: 1, // TUNE, sky and sun reflected by the sides of leaning blades: this makes the gusts visible
   sheenSharpness: 6, // TUNE, exponent
   rootShade: 0.32, // TUNE, brightness at the foot of a blade relative to its tip
 } as const;

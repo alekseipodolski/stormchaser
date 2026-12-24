@@ -9,7 +9,7 @@ async function openPanel(page: Page, search = ''): Promise<Locator> {
   return panel;
 }
 
-const passRow = (panel: Locator) => panel.getByRole('row', { name: /^scene/ }).getByRole('cell');
+const passRow = (panel: Locator) => panel.getByRole('row', { name: /^ground and roads/ }).getByRole('cell');
 
 for (const { name, search, renderer, timer } of [
   { name: 'WebGPU', search: '', renderer: 'WebGPU', timer: 'timestamp-query' },
@@ -117,7 +117,7 @@ test('is hidden by the address and by P', async ({ page }) => {
 });
 
 test('shares the keyboard with the camera', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl');
+  const panel = await openPanel(page, 'renderer=webgl&time=20'); // the grass has to stand still
   const height = page.viewportSize()?.height ?? 0;
   // The corner without the panel, the hint and the numbers.
   const picture = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: height - 60 } })).toString('base64');

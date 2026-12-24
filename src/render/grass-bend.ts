@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { float, vec2 } from 'three/tsl';
+import { float, mix, vec2, vec3 } from 'three/tsl';
 import { bend as config } from '../config/field';
 
 // The shape of a blade in the wind, twice: in TypeScript for tests and for the CPU, and in TSL for the picture.
@@ -98,4 +98,13 @@ function sineAndCosine(angle: Node<'float'>): Node<'vec2'> {
     return float(1).sub(square.div(n * (n + 1)).mul(inner));
   }, float(1));
   return vec2(angle.mul(series(2)), series(1));
+}
+
+/** How a whole stand leans, for the light: the sine of the angle and the normal of the upper sides, in scene axes. */
+export function standNode(wind: Node<'vec2'>, bendSpeed: Node<'float'>): { lean: Node<'float'>; normal: Node<'vec3'> } {
+  const { direction, foot, tip } = bendBladeNode(wind, vec2(0), bendSpeed);
+  const angle = mix(foot, tip, 0.7).toVar();
+  const lean = angle.sin().toVar();
+  const flat = angle.cos();
+  return { lean, normal: vec3(direction.x.mul(flat).negate(), lean, direction.y.mul(flat)).toVar() };
 }

@@ -1,6 +1,7 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
 import { parseCamera } from './debug/camera-pose';
+import { parseFieldOptions } from './debug/field-options';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
 import { skyFields } from './debug/sky-fields';
@@ -39,6 +40,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     const view = await createView(container, {
       time,
       forceWebGL: webGLForced,
+      field: parseFieldOptions(location.search),
       onProblem: showProblem,
     });
     const freeCamera = new FreeCamera(view.camera);

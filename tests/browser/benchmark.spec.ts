@@ -14,6 +14,9 @@ const distribution = {
   mean: expect.any(Number), median: expect.any(Number), p95: expect.any(Number), p99: expect.any(Number), max: expect.any(Number),
 };
 
+/** With the budget of docs/PLAN.md in ms. */
+const drawn = [['sky', null], ['scene', null], ['grass and crops', 1.5], ['ground and roads', 2], ['post-processing', 1.5]] as const;
+
 for (const { backend, search, method } of [
   { backend: 'webgpu', search: '', method: 'timestamp-query' },
   { backend: 'webgl', search: 'renderer=webgl', method: 'EXT_disjoint_timer_query_webgl2' },
@@ -46,14 +49,15 @@ for (const { backend, search, method } of [
     });
     // The tables of the sky are drawn only in frames in which the camera has gone up or down.
     const passes = Object.fromEntries(report.passes.map((pass: { name: string }) => [pass.name, pass]));
-    const measured = { budget: null, cpu: distribution, gpu: distribution, lostGpuSamples: 0 };
-    expect(passes).toEqual({ scene: { name: 'scene', ...measured }, sky: { name: 'sky', ...measured } });
+    expect(passes).toEqual(Object.fromEntries(drawn.map(([name, budget]) =>
+      [name, { name, budget, cpu: distribution, gpu: distribution, lostGpuSamples: 0 }])));
     expect(report.display.refreshRateHz).toBeGreaterThan(0);
     expect(report.adapter.vendor).not.toBe('');
     // A software renderer needs time for every pixel, so a zero would mean that nothing was measured.
-    expect(passes['scene'].gpu.median).toBeGreaterThan(0);
+    for (const [name] of drawn) expect(passes[name].gpu.median).toBeGreaterThan(0);
 
-    expect(Object.keys(raw).toSorted()).toEqual(['cpu', 'interval', 'scene cpu', 'scene gpu', 'sky cpu', 'sky gpu', 'time']);
+    expect(Object.keys(raw).toSorted()).toEqual(
+      ['cpu', 'interval', 'time', ...drawn.flatMap(([name]) => [`${name} cpu`, `${name} gpu`])].toSorted());
     for (const values of Object.values(raw)) expect(values).toHaveLength(report.frameCount);
     expect(raw.time[0]).toBe(0);
     // The last frame starts before the end, but its time is rounded in the report: 999.99999 becomes 1000.
