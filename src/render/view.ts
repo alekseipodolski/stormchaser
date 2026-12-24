@@ -1,8 +1,10 @@
 import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
+import type { Vec2 } from '../atmosphere/types';
 import { startTime } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
+import type { StormMoment } from '../storm/moment';
 import { placeCamera } from './coordinates';
 import { createField } from './field';
 import type { FieldOptions } from './field';
@@ -10,6 +12,8 @@ import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
 import { Sky } from './sky';
+import { createStormNodes } from './storm-nodes';
+import type { StormNodes } from './storm-nodes';
 import { FrameTimer } from './timing';
 import { setToneMapping } from './tone-mapping';
 
@@ -21,7 +25,10 @@ export interface View {
   readonly camera: PerspectiveCamera;
   readonly canvas: HTMLCanvasElement;
   readonly sky: Sky;
+  readonly storm: StormNodes;
   readonly timer: FrameTimer;
+  /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
+  show(moment: StormMoment, origin?: Vec2): void;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
   onFrame(listener: FrameListener): void;
 }
@@ -53,7 +60,8 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const sky = new Sky(options.time ?? startTime);
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();
-  const field = createField(sky, options.field);
+  const storm = createStormNodes();
+  const field = createField(sky, storm, options.field);
   scene.add(field.grass, field.ground, sky.lights);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
@@ -89,15 +97,15 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
   ]);
+  let stormTime = 0;
   let previous: number | null = null;
   const frame = (time: number) => {
     const interval = previous === null ? null : time - previous;
     previous = time;
     timer.frame(time, interval, () => {
-      const dt = (interval ?? 0) / 1000;
-      for (const listener of listeners) listener(dt, time);
+      for (const listener of listeners) listener((interval ?? 0) / 1000, time);
       resize();
-      field.update(camera, dt);
+      field.update(camera, stormTime);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       drawer.draw(camera, timer);
     });
@@ -111,5 +119,12 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   drawer.draw(camera, timer);
   await renderer.setAnimationLoop(frame);
 
-  return { renderer, backend, scene, camera, canvas, sky, timer, onFrame: (listener) => void listeners.push(listener) };
+  return {
+    renderer, backend, scene, camera, canvas, sky, storm, timer,
+    show(moment, origin) {
+      storm.update(moment, origin);
+      stormTime = moment.state.time;
+    },
+    onFrame: (listener) => void listeners.push(listener),
+  };
 }

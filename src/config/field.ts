@@ -105,9 +105,8 @@ export const windMap = {
   height: 1, // TUNE, m above the ground, about the top of the wheat
 } as const;
 
-/** Wind until task 2.1 gives the real one. */
-export const placeholderWind = {
-  speed: 7, // TUNE, m/s at `windMap.height`
+/** The wind of `?wind=`, the same everywhere, for tests and pictures. */
+export const evenWind = {
   heading: 20 * Math.PI / 180, // TUNE, where it blows to, clockwise from north
   gusts: [{ size: 95, share: 0.35 }, { size: 27, share: 0.25 }], // TUNE, m, share of the speed
 } as const;

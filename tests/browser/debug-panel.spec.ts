@@ -75,7 +75,6 @@ test('keeps an edited seed in the address', async ({ page }) => {
 
 test('sets the atmosphere with presets and sliders', async ({ page }) => {
   const panel = await openPanel(page, 'renderer=webgl');
-  await expect(panel).toContainText('Not connected yet');
   await expect(panel.getByLabel('qv0')).toHaveValue('14');
   await expect(panel.getByRole('button', { name: 'moderate' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -84,6 +83,30 @@ test('sets the atmosphere with presets and sliders', async ({ page }) => {
   await panel.getByLabel('L, m/s').press('ArrowRight');
   await expect(panel.locator('label', { hasText: 'L, m/s' }).locator('output')).toHaveText('15.5');
   await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
+});
+
+test('plays the storm, stops it, jumps and begins another run', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl&storm=300&pause');
+  await page.locator('#app[data-storm]').waitFor();
+  const time = panel.locator('label', { hasText: 'Storm time' }).locator('output');
+  await expect(time).toHaveText('0:05:00');
+  const picture = async () => (await page.screenshot({ clip: { x: 0, y: 250, width: 400, height: 200 } })).toString('base64');
+  const before = await picture();
+
+  await panel.getByLabel('Storm time').fill('600');
+  await expect(time).toHaveText('0:10:00');
+  await expect.poll(picture).not.toBe(before);
+  const later = await picture();
+  await panel.getByRole('button', { name: 'extreme' }).click();
+  await expect(time).toHaveText('0:10:00'); // the same moment on another day
+  await expect.poll(picture).not.toBe(later);
+
+  await panel.getByRole('button', { name: 'Play' }).click();
+  await expect(time).toHaveText(/^0:10:0[1-9]$/);
+  await panel.getByRole('button', { name: 'Pause' }).click();
+  const stopped = await time.textContent();
+  await page.waitForTimeout(1200);
+  await expect(time).toHaveText(stopped ?? '');
 });
 
 test('moves the sun and keeps the time in the address', async ({ page }) => {
@@ -117,7 +140,8 @@ test('is hidden by the address and by P', async ({ page }) => {
 });
 
 test('shares the keyboard with the camera', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&time=20'); // the grass has to stand still
+  const panel = await openPanel(page, 'renderer=webgl&pause'); // the grass has to stand still
+  await page.locator('#app[data-storm]').waitFor();
   const height = page.viewportSize()?.height ?? 0;
   // The corner without the panel, the hint and the numbers.
   const picture = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: height - 60 } })).toString('base64');

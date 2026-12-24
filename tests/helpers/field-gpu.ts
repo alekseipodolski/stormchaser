@@ -70,11 +70,11 @@ export async function bladesOnGpu(
   return results;
 }
 
-/** East and north wind from the map around the camera for a wind of (10 + 5 sin(east / 200), 5 sin(north / 300)) m/s. */
+/** East and north wind from the map around the camera for a wind of (10 + 5 sin(east / 200), 5 sin(north / 300)) m/s, given in scene axes. */
 export function windOnGpu(
   renderer: WebGPURenderer, camera: readonly [x: number, z: number], offsets: readonly (readonly [x: number, z: number])[],
 ): Promise<number[][]> {
-  const wind = new WindMap((position) => vec3(sin(position.x.div(200)).mul(5).add(10), sin(position.y.div(300)).mul(5), 0));
+  const wind = new WindMap((position) => vec3(sin(position.x.div(200)).mul(5).add(10), 0, sin(position.z.div(300)).mul(5)));
   wind.update({ x: camera[0], z: camera[1] });
   wind.render(renderer);
   const places = uniformArray(offsets.map((offset) => new Vector2(...offset)));

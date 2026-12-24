@@ -7,8 +7,9 @@ import { element } from './element';
 import { dayFields, seedField } from './run-fields';
 
 export interface DebugPanelOptions {
-  /** The panel changes it in place. */
+  /** The panel changes it in place and then calls `onRunChange`. */
   readonly run: RunSettings;
+  readonly onRunChange: () => void;
   readonly timer: FrameTimer;
   /** What the renderer really runs on. */
   readonly backend: Backend;
@@ -46,12 +47,11 @@ export class DebugPanel {
 
   constructor(options: DebugPanelOptions) {
     this.#options = options;
-    const { moisture, presets, wind } = dayFields(options.run.day);
+    const { moisture, presets, wind } = dayFields(options.run.day, options.onRunChange);
     this.element.append(
       this.#timings,
-      element('h2', {}, 'Run'), seedField(options.run).element,
+      element('h2', {}, 'Run'), seedField(options.run, options.onRunChange).element,
       element('h2', {}, 'Atmosphere'),
-      element('p', { className: 'note' }, 'Not connected yet: moving these sliders changes nothing in the scene.'),
       moisture, presets, ...wind,
     );
     this.#showTimings();
