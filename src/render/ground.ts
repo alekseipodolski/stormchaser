@@ -75,14 +75,17 @@ export function createGround({ anchor, surface, wind, light, grid: withGrid }: G
     const texture = surface.detail(place, footprint).toVar();
     const streaks = surface.streaks(place, northSouth).mul(worked).toVar();
 
-    // Between the blades close by one sees their shaded feet, and between the rows the soil.
+    const stand = standNode(wind.at(place), ground.bendSpeed);
+    // Between the blades close by one sees their shaded feet, unless the wind lays the blades over them, and between the rows
+    // the soil.
     const [together, alike] = grass.blend;
     const close = offset.length().smoothstep(together, alike).oneMinus().toVar();
-    const between = close.mul(ground.height.div(0.3).saturate()).mul(1 - canopy.rootShade);
+    const between = close.mul(ground.height.div(0.3).saturate()).mul(1 - canopy.rootShade)
+      .mul(stand.lean.mul(stand.lean).oneMinus());
     const cover = ground.cover.mul(mix(float(1), inRows.mul(close.oneMinus()), rows)).mul(tracks.oneMinus()).saturate();
     const plants = plantLight(light, {
       albedo: ground.plant.mul(texture.mul(0.6).add(streaks).add(1)),
-      ...standNode(wind.at(place), ground.bendSpeed),
+      ...stand,
       offset,
     }).mul(between.oneMinus());
     const soil = soilLight(light, ground.soil.mul(texture.add(streaks).add(1).max(0.2)), offset);

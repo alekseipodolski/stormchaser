@@ -164,8 +164,8 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
       const width = mix(blade, ear, ground.ears).mul(layer.width).max(pixel.mul(config.minPixels));
       point.addAssign(widthWay.mul(side.mul(width).mul(0.5)));
 
-      const normal = cross(along, widthWay).normalize().toVar();
-      const upper = normal.mul(normal.y.lessThan(0).select(float(-1), 1)).toVar();
+      // Only the lean decides the light. That the blade is turned toward the camera must not make it brighter.
+      const upper = lean.mul(angle.cos().negate()).add(vec3(0, angle.sin(), 0)).toVar();
       const [together, alike] = config.blend;
       const far = away.smoothstep(together, alike).toVar();
       const near = far.oneMinus().toVar();
