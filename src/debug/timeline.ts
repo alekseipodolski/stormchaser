@@ -1,12 +1,12 @@
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { viewer as config } from '../config/viewer';
-import { createPhases } from '../storm/phases';
+import { createPhases, stepsPerSecond } from '../storm/phases';
 import type { Phase, StormState } from '../storm/types';
 
 // What happens during a whole run, found by playing its phases once from the start. Times are counted in steps of the
 // storm, because whole numbers do not drift.
 
-export const stepsPerSecond = 10;
+export { stepsPerSecond };
 export const stepLength = 1 / stepsPerSecond; // s
 /** Phases last at least a minute, so looking once a second misses none. A phase is found up to a second after it began. */
 const phaseCheck = stepsPerSecond;

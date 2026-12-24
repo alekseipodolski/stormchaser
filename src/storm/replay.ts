@@ -1,6 +1,6 @@
 import type { Sounding } from '../atmosphere/types';
-import type { CreateStorm, StormSim } from '../storm/types';
-import { stepLength } from './timeline';
+import { stepsPerSecond } from './phases';
+import type { CreateStorm, StormSim } from './types';
 
 const stepsBetweenChecks = 200;
 
@@ -24,7 +24,7 @@ export class Replay {
     }
     while (this.step < this.target) {
       const until = Math.min(this.step + stepsBetweenChecks, this.target);
-      for (; this.step < until; this.step++) this.storm.step(stepLength);
+      for (; this.step < until; this.step++) this.storm.step(1 / stepsPerSecond);
       if (isLate()) break;
     }
     return this.step === this.target;

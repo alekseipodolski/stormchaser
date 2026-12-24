@@ -10,7 +10,8 @@ import type { Phase, StormSim, StormState, TornadoState } from './types';
 type Random = () => number;
 type Range = readonly [lowest: number, highest: number];
 
-const stepsPerSecond = 10;
+/** The storm takes steps of 0.1 s. */
+export const stepsPerSecond = 10;
 
 /** What a phase changes gradually. A phase begins with the values that the one before it ended with. */
 interface Levels {
