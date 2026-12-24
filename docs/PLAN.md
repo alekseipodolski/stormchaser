@@ -343,12 +343,12 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 ### Stage 1. Atmosphere without graphics
 
-- [ ] Weisman and Klemp profile, reading real soundings
-- [ ] CAPE, CIN, LCL, LFC, EL, wind shear, SRH, Bunkers motion, STP
-- [ ] Storm phases and seed-driven tornado probability
-- [ ] Shared wind function and vortex pressure
-- [ ] Precipitation trajectories, separate hook source
-- [ ] 2D viewer: radar, wind, tornado path
+- [x] Weisman and Klemp profile, reading real soundings
+- [x] CAPE, CIN, LCL, LFC, EL, wind shear, SRH, Bunkers motion, STP
+- [x] Storm phases and seed-driven tornado probability
+- [x] Shared wind function and vortex pressure
+- [x] Precipitation trajectories, separate hook source
+- [x] 2D viewer: radar, wind, tornado path
 
 **Done when** the tests pass on the reference numbers from the golden.json file. On 20 real soundings, CAPE and SRH differ from MetPy by no more than 5%, LCL by no more than 50 m, and storm motion by no more than 1 m/s. The same seed always gives the same storm.
 
