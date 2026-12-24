@@ -367,7 +367,7 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 
 The soundings have speed in knots and height above sea level, and gaps are common. Convert the units, subtract the station elevation, and discard incomplete soundings with a message. Check the archive's terms of use before publishing the data in the game.
 
-In task 1.5, use well-known days with severe storms as well as ordinary days. Decided by Aleksei on 2026-12-24, all at 00 UTC, the evening of the day before in local time:
+In task 1.5, use well-known days with severe storms as well as ordinary days. Decided by Aleksei on 2026-12-24, at 00 UTC, the evening of the day before in local time:
 
 - **Days with strong tornadoes:** KTOP 2003-05-05, KABR 2003-06-25, KOAX 2004-05-23, KDDC 2007-05-05, KSGF 2011-05-23, KDDC 2012-04-15, KOUN 2013-05-21, KOUN 2013-06-01, KOAX 2014-06-17, KDDC 2016-05-25.
 - **Ordinary days:** KDDC and KTOP on May 15 of 2014, 2015, 2017, 2018, and 2019.
@@ -375,7 +375,7 @@ In task 1.5, use well-known days with severe storms as well as ordinary days. De
 - **Tolerance:** CAPE 5% or 25 J/kg and SRH 5% or 5 m²/s², whichever is larger; LCL 50 m; storm motion 1 m/s.
 - **CAPE** is compared with the whole positive area of MetPy's parcel curve above the LCL, the definition of section 4, and not with the result of `cape_cin`. Decided after the first comparison, for the reason below.
 
-The first three spares are in use. KDDC 2016-05-25 is not in the archive, which has only 12 and 19 UTC on May 24 and 12 UTC on May 25. KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises.
+KDDC 2016-05-25 at 00 UTC is not in the archive. In its place is the sounding of 19 UTC on May 24, five hours earlier, which Aleksei downloaded by hand. The first two spares are in use, because KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises. A second download of KTOP gave the same short file.
 
 **Result:** all 20 days are within the tolerance. The result of `cape_cin` itself is outside it on three of them:
 
