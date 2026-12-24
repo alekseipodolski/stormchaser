@@ -73,9 +73,13 @@ export const nearRain = {
     most: 2600, // TUNE
     full: 25, // TUNE, mm, with this diameter all of them are drawn
     exposure: 1 / 500, // TUNE, s, shorter than for drops, so that the stones can be told from them
+    longest: 0.2, // TUNE, a stone is smeared by at most this share of its diameter, or it looks like a rod
     sizes: [0.6, 1.4], // TUNE, of the diameter of the map
     strength: 3, // TUNE
     brightness: 3.2, // TUNE
+    lumps: 0.24, // TUNE, how far the surface goes in and out, as a share of the radius
+    shade: 0.5, // TUNE, how much darker the lower side is than the upper one
+    turns: [0.7, 3], // TUNE, times a second that a stone turns around its axis
   },
   leastPixels: 1.1, // TUNE, a thinner streak gets this width and is paler
   jumpTime: 5, // TUNE, s of the storm between two frames after which the drops begin anew
