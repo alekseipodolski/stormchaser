@@ -1,8 +1,11 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
+import { parseCamera } from './debug/camera-pose';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
+import { skyFields } from './debug/sky-fields';
 import { isViewer, openViewer } from './debug/viewer';
+import { parseTime } from './game/clock';
 import { createRun } from './game/run';
 import { placeCamera } from './render/coordinates';
 import { FreeCamera } from './render/free-camera';
@@ -32,16 +35,20 @@ const webGLForced = isWebGLForced(location.search);
 
 async function openScene(container: HTMLElement): Promise<void> {
   try {
+    const time = parseTime(location.search);
     const view = await createView(container, {
+      time,
       forceWebGL: webGLForced,
       onProblem: showProblem,
     });
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
-    if (stop !== null) placeCamera(view.camera, flyover(stop));
+    const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));
+    if (pose) placeCamera(view.camera, pose);
     freeCamera.connect(view.canvas);
     view.onFrame((dt) => freeCamera.update(dt));
     const panel = new DebugPanel({ run, timer: view.timer, backend: view.backend, webGLForced });
+    panel.addSection(skyFields(view.sky, time));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);
     // Set after the first frame: the browser tests wait for it.

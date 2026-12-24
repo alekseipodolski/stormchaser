@@ -86,6 +86,22 @@ test('sets the atmosphere with presets and sliders', async ({ page }) => {
   await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
 });
 
+test('moves the sun and keeps the time in the address', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl&date=2016-05-24&time=18:00');
+  await expect(panel).toContainText('Sky, 2016-05-24 in Kansas');
+  // The Naval Observatory has 30.34° and 273.69° for this moment.
+  await expect(panel).toContainText('Sun: azimuth 273.7°, elevation 30.4°');
+  const picture = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 300 } })).toString('base64');
+  const before = await picture();
+
+  await panel.getByLabel('Time of day').press('ArrowRight');
+  await expect(panel.locator('label', { hasText: 'Time of day' }).locator('output')).toHaveText('18:05');
+  await expect(page).toHaveURL(/date=2016-05-24&time=18:05$/);
+  await panel.getByLabel('Time of day').fill('1240');
+  await expect(page).toHaveURL(/time=20:40$/);
+  await expect.poll(picture).not.toBe(before);
+});
+
 test('is hidden by the address and by P', async ({ page }) => {
   await page.goto('./?renderer=webgl&panel=off');
   await page.locator('#app[data-backend]').waitFor();

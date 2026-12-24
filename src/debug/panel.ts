@@ -63,6 +63,11 @@ export class DebugPanel {
     });
   }
 
+  /** Adds the fields of another part of the scene at the end. */
+  addSection(elements: readonly HTMLElement[]): void {
+    this.element.append(...elements);
+  }
+
   get visible(): boolean {
     return !this.element.hidden;
   }
