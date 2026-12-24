@@ -10,6 +10,7 @@ import { placeCamera } from './coordinates';
 import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
+import { LightningLight } from './lightning';
 import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
@@ -17,6 +18,7 @@ import { Sky } from './sky';
 import { createStormNodes } from './storm-nodes';
 import type { StormNodes } from './storm-nodes';
 import { FrameTimer } from './timing';
+import { Weather } from './weather';
 import { setToneMapping } from './tone-mapping';
 
 export interface View {
@@ -46,7 +48,7 @@ export interface ViewOptions {
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
   field?: FieldOptions;
-  /** false leaves out the cloud with its shadows, for pictures and tests of something else. */
+  /** false leaves out the cloud with its shadows, the rain and the lightning, for pictures and tests of something else. */
   cloud?: boolean;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
@@ -67,10 +69,13 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();
   const storm = createStormNodes();
-  const cloud = options.cloud === false ? null : new Cloud(sky);
+  const lightning = new LightningLight();
+  const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning });
+  const weather = cloud && new Weather(sky, cloud, lightning);
   const field = createField(sky, cloud, storm, options.field);
   scene.add(field.grass, field.ground, sky.lights);
   if (cloud) scene.add(cloud.object);
+  if (weather) scene.add(weather.object);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
   placeCamera(camera, cameraConfig.start);
@@ -105,6 +110,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
+    ...weather ? [{ name: 'rain and particles', object: weather.object }] : [],
   ]);
   const exposure = new Exposure(sky, cloud);
   let stormTime = 0;
@@ -117,6 +123,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       resize();
       field.update(camera, stormTime);
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
+      weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       drawer.draw(camera, timer);
     });

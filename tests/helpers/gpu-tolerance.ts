@@ -46,3 +46,20 @@ export const cloudShadow = { mean: 0.04, p90: 0.15 } as const;
  * for the first time. 0.1% are 1 to 10 pixels of the small picture: single rays may miss, a slit may not appear.
  */
 export const cloudHoles = 0.001;
+
+/**
+ * The same for the share of the light that the rain lets through along a ray, set before the first comparison. The CPU adds up
+ * the map of the radar every 25 m, the GPU takes up to 40 steps. One step may hold a thickness of about 0.5, so single rays that
+ * touch the edge of a shaft are off by some hundredths.
+ */
+export const rainAlongRays = {
+  mean: 0.03,
+  p95: 0.1,
+  /** Mean difference of the thickness as a share of it, for rays with a thickness of 0.2 to 4. Of single rays, not of their sum. */
+  thickness: 0.1,
+  /** Where the CPU finds less than this thickness the picture may hide at most `hidden` of what is behind. */
+  dry: 0.005,
+  hidden: 0.01,
+  /** The shafts move rain from one place to another. The mean over all rays that are neither clear nor opaque changes by this. */
+  meanWithShafts: 0.05,
+} as const;

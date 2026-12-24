@@ -53,7 +53,7 @@ export function createWindField({ z, u, v }: Sounding, seed: number): WindField 
 }
 
 /** Linear between the values, constant above the last one. `z` is not negative. */
-function background(values: Float64Array, z: number): number {
+export function background(values: Float64Array, z: number): number {
   const position = z / spacing;
   const i = Math.floor(position);
   if (i >= values.length - 1) return at(values, values.length - 1);

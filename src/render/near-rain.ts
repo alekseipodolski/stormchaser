@@ -1,0 +1,220 @@
+import {
+  BufferGeometry, CustomBlending, Float32BufferAttribute, Group, InstancedBufferGeometry, Mesh, NodeMaterial, OneFactor,
+  OneMinusSrcAlphaFactor, Vector2, Vector3,
+} from 'three/webgpu';
+import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
+import {
+  cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, exp, float, Fn, instanceIndex, int, ivec2, max, mix,
+  positionGeometry, renderGroup, smoothstep, uint, uniform, varying, vec2, vec3, vec4,
+} from 'three/tsl';
+import type { Vec2, Vec3 } from '../atmosphere/types';
+import { cloudOptics } from '../config/cloud-drawing';
+import { nearRain as config } from '../config/rain';
+import type { StormMoment } from '../storm/moment';
+import { rainExtinction, readPair } from '../storm/rain-optics';
+import { windAt, windFrame } from '../storm/wind';
+import { henyeyGreenstein } from './cloud';
+import type { Cloud } from './cloud';
+import { fromScene } from './coordinates';
+import { cellRandom } from './noise';
+import type { RainNodes } from './rain-nodes';
+import type { Sky } from './sky';
+
+// Rain and hail around the camera, docs/SPEC.md section 10, task 2.7: layers that hide what is behind them, and single drops
+// and stones that fall past. It all disappears where it does not rain. The rest of the rain is in the rays of the cloud.
+
+type Float = Node<'float'>;
+type Vector3Node = Node<'vec3'>;
+type Falling = typeof config.drops | typeof config.hail;
+
+/** s after which the fall begins anew. Every drop falls through its box a whole number of times in it, so nothing jumps. */
+const cycle = 64;
+const fastestCamera = 40; // m/s, streaks do not get longer when the free camera flies faster
+
+/** Of a place given from the camera. */
+const clip = (offset: Vector3Node) => cameraProjectionMatrix.mul(vec4(cameraViewMatrix.mul(vec4(offset, 0)).xyz, 1));
+
+const wrap = (value: number, period: number) => value - Math.floor(value / period) * period;
+
+export class NearRain {
+  /** Has to be in the scene, after the cloud. */
+  readonly object = new Group();
+  readonly #rain: RainNodes;
+  readonly #cloud: Cloud;
+  readonly #sky: Sky;
+  readonly #extinction = uniform(0).setGroup(renderGroup);
+  readonly #hailSize = uniform(0).setGroup(renderGroup); // m
+  readonly #time = uniform(0).setGroup(renderGroup);     // of the fall, s
+  readonly #wind = uniform(new Vector3()).setGroup(renderGroup);     // around the camera, m/s, axes of the scene
+  readonly #cameraSpeed = uniform(new Vector3()).setGroup(renderGroup);
+  readonly #size = uniform(new Vector2(1, 1)).setGroup(renderGroup);
+  readonly #drops: { mesh: Mesh<InstancedBufferGeometry>; offset: Vector3; box: Vec3 };
+  readonly #hail: { mesh: Mesh<InstancedBufferGeometry>; offset: Vector3; box: Vec3 };
+  readonly #drift: [east: number, north: number] = [0, 0]; // how far the wind has carried everything, m
+  readonly #velocity = new Float64Array(3);
+  #last: { time: number; run: StormMoment['run']; camera: Vector3 } | null = null;
+
+  constructor(cloud: Cloud, rain: RainNodes, sky: Sky) {
+    this.#cloud = cloud;
+    this.#rain = rain;
+    this.#sky = sky;
+    this.object.name = 'near rain';
+    for (let i = 1; i < config.layers.length; i++) this.object.add(this.#createLayer(config.layers[i - 1] ?? 0, config.layers[i] ?? 0));
+    const { drops, hail } = config;
+    this.#drops = this.#createFalling('drops', drops, (random) => {
+      const diameter = mix(float(drops.sizes[0]), drops.sizes[1], random.mul(random)).toVar();
+      // Atlas et al. (1973), as in src/storm/precipitation.ts.
+      return { width: float(drops.width), fall: exp(diameter.mul(-0.6)).mul(-10.3).add(9.65) };
+    });
+    this.#hail = this.#createFalling('hail', hail, (random) => {
+      const diameter = this.#hailSize.mul(mix(float(hail.sizes[0]), hail.sizes[1], random)).toVar();
+      return { width: diameter, fall: diameter.mul(1000).max(1).sqrt().mul(4.5) }; // docs/SPEC.md section 5
+    });
+    this.object.add(this.#drops.mesh, this.#hail.mesh);
+    this.object.visible = false;
+  }
+
+  /** Call once a frame, when the camera has its place. `origin` as in `StormNodes.update`, `seconds` of real time since the last frame. */
+  update(renderer: WebGPURenderer, camera: PerspectiveCamera, { run, state, maps, mapShare }: StormMoment, origin: Vec2, seconds: number): void {
+    const [x, y, up] = fromScene(camera.position);
+    const [east, north] = [x + origin[0], y + origin[1]];
+    const { rain, hail } = readPair(maps, mapShare, [east - state.pos[0], north - state.pos[1], up]);
+    // It fades in from the least rain on, so that nothing appears at once.
+    const isWet = rain > config.least || hail > 1;
+    this.object.visible = isWet;
+    this.#rain.nearReach.value = isWet ? config.layers.at(-1) ?? 0 : 0;
+
+    const last = this.#last;
+    this.#last = { time: state.time, run, camera: camera.position.clone() };
+    const passed = last ? state.time - last.time : 0;
+    if (!last || last.run !== run || passed < 0 || passed > config.jumpTime) {
+      this.#drift.fill(0);
+      this.#time.value = 0;
+    }
+    if (!isWet) return;
+
+    renderer.getDrawingBufferSize(this.#size.value);
+    this.#extinction.value = rainExtinction(rain, hail);
+    this.#hailSize.value = hail / 1000;
+    windAt(windFrame(run.wind, state), [east, north, up], this.#velocity);
+    const [u = 0, v = 0, w = 0] = this.#velocity;
+    this.#wind.value.set(u, w, -v);
+    if (last && passed > 0 && passed <= config.jumpTime) {
+      this.#drift[0] += u * passed;
+      this.#drift[1] += v * passed;
+      this.#time.value = wrap(this.#time.value + passed, cycle);
+    }
+    // Rain comes toward the windshield. Standing still, or after a jump, there is no such wind.
+    const speed = this.#cameraSpeed.value;
+    if (last && seconds > 0) speed.subVectors(camera.position, last.camera).divideScalar(seconds);
+    else speed.set(0, 0, 0);
+    if (speed.length() > fastestCamera) speed.setLength(speed.length() > 1000 ? 0 : fastestCamera);
+
+    for (const { offset, box } of [this.#drops, this.#hail]) {
+      const place = [this.#drift[0] - x, -up, -this.#drift[1] + y];
+      offset.set(...place.map((value, i) => wrap(value / (box[i] ?? 1), 1)) as unknown as Vec3);
+    }
+    const { drops, hail: stones } = config;
+    this.#drops.mesh.geometry.instanceCount = Math.round(drops.most * Math.min((rain / drops.full) ** drops.power, 1));
+    this.#hail.mesh.geometry.instanceCount = Math.round(stones.most * Math.min((hail / stones.full) ** 2, 1));
+  }
+
+  /** Light of the rain at the camera in a direction, kcd/m². The place is the same everywhere, so the vertices are enough. */
+  #light(direction: Vector3Node): Vector3Node {
+    const parts = (name: 'once' | 'again' | 'even') => varying(Fn(() =>
+      this.#rain.lightParts(this.#cloud.nodes.placeOf(cameraPosition).toVar(), this.#extinction)[name])());
+    const cosine = direction.dot(this.#sky.toSun).toVar();
+    const { asymmetry, second } = cloudOptics;
+    return parts('once').mul(henyeyGreenstein(cosine, asymmetry))
+      .add(parts('again').mul(henyeyGreenstein(cosine, asymmetry * second.asymmetry))).add(parts('even'));
+  }
+
+  /** The rain between two distances from the camera, m, as one picture in front of what is behind it. */
+  #createLayer(from: number, to: number): Mesh {
+    const material = createMaterial('near rain');
+    const scale = vec2(cameraProjectionMatrix.mul(vec4(1, 0, 0, 0)).x, cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y);
+    const ray = varying(cameraWorldMatrix.mul(vec4(positionGeometry.xy.div(scale), -1, 0)).xyz); // its part along the view is 1
+    material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
+    const length = ray.length();
+    /** Distance of the ground, m. */
+    const ground = ray.y.lessThan(-1e-5).select(cameraPosition.y.div(ray.y.min(-1e-5).negate()).mul(length), 1e6);
+    material.fragmentNode = Fn(() => {
+      const hidden = exp(this.#extinction.mul(ground.clamp(from, to).sub(from)).negate()).oneMinus().toVar();
+      return vec4(this.#light(ray.div(length)).mul(hidden), hidden);
+    })();
+    material.depthNode = Fn(() => {
+      const at = cameraProjectionMatrix.mul(vec4(0, 0, ground.mul(0.8).min((from + to) / 2).div(length).negate(), 1)).toVar();
+      return this.#cloud.toDepth(at.z.div(at.w));
+    })();
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    const mesh = new Mesh(geometry, material);
+    mesh.name = 'near rain';
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  /** Streaks as long as the way of a drop while the picture is taken. */
+  #createFalling(name: string, falling: Falling, shape: (random: Float) => { width: Float; fall: Float }) {
+    const geometry = new InstancedBufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    geometry.instanceCount = 0;
+    const offsetNode = uniform(new Vector3()).setGroup(renderGroup);
+    const [bx, by, bz] = falling.box;
+    const box = vec3(bx, by, bz);
+
+    const random = cellRandom(ivec2(int(instanceIndex), 0), uint(11)).toVar();
+    const { width, fall: exactFall } = shape(cellRandom(ivec2(int(instanceIndex), 1), uint(12)).x);
+    const fall = exactFall.mul(cycle / by).round().max(1).mul(by / cycle).toVar();
+    const share = random.add(offsetNode).sub(vec3(0, fall.mul(this.#time).div(by), 0)).fract().toVar();
+    const at = share.sub(0.5).mul(box).toVar(); // from the camera
+    const velocity = this.#wind.sub(vec3(0, fall, 0)).sub(this.#cameraSpeed);
+    const tail = at.sub(velocity.mul(falling.exposure)).toVar();
+
+    const material = createMaterial(name);
+    const distance = at.length().toVar();
+    const edge = at.abs().div(box.mul(0.5));
+    const fade = smoothstep(1, 0.75, max(edge.x, max(edge.y, edge.z))).mul(smoothstep(0.5, 1.2, distance));
+    const pixels = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(this.#size.y).div(2).div(distance);
+    const seen = width.mul(pixels).toVar();
+    const shown = max(seen, float(config.leastPixels)).toVar();
+    // A streak hides only for the time in which the drop is in front of a point.
+    const way = velocity.length().mul(falling.exposure).max(width);
+    const alpha = varying(fade.mul(seen.div(shown)).mul(width.div(way).mul(name === 'hail' ? 3 : 8).min(1)));
+    const light = varying(this.#light(at.div(distance)).mul(falling.brightness));
+
+    material.vertexNode = Fn(() => {
+      const [a, b] = [clip(at).toVar(), clip(tail).toVar()];
+      const half = this.#size.mul(0.5);
+      const along = b.xy.div(b.w.max(1e-3)).sub(a.xy.div(a.w.max(1e-3))).mul(half).toVar();
+      const unit = along.div(along.length().max(1e-3)).toVar();
+      const own = mix(a, b, positionGeometry.x).toVar();
+      const across = vec2(unit.y.negate(), unit.x).mul(positionGeometry.y);
+      const further = unit.mul(positionGeometry.x.mul(2).sub(1)); // round stones need room at both ends
+      const placed = vec4(own.xy.add(across.add(further).mul(shown).div(2).div(half).mul(own.w)), own.zw);
+      return a.w.min(b.w).lessThan(0.3).select(vec4(0, 0, -2, 1), placed);
+    })();
+    material.fragmentNode = Fn(() => {
+      const side = varying(positionGeometry.y);
+      const covered = alpha.mul(side.mul(side).oneMinus().max(0).sqrt());
+      return vec4(light.mul(covered), covered);
+    })();
+    const mesh = new Mesh(geometry, material);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    return { mesh, offset: offsetNode.value, box: falling.box as Vec3 };
+  }
+}
+
+function createMaterial(name: string): NodeMaterial {
+  const material = new NodeMaterial();
+  material.name = name;
+  material.fog = false;
+  material.transparent = true;
+  material.depthWrite = false;
+  material.blending = CustomBlending;
+  material.blendSrc = OneFactor;
+  material.blendDst = OneMinusSrcAlphaFactor;
+  return material;
+}

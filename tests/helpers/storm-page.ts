@@ -14,6 +14,7 @@ import type { CloudFrame } from '../../src/storm/cloud';
 import type { MapPair, StormMoment, StormRun } from '../../src/storm/moment';
 import { createPhases, stepsPerSecond } from '../../src/storm/phases';
 import { createPrecipitationField, finishMap, packMaps, readMap, startMap } from '../../src/storm/precipitation';
+import { rainExtinction } from '../../src/storm/rain-optics';
 import { createStormRun, stepsPerPair } from '../../src/storm/playback';
 import { createRandom, streams } from '../../src/storm/random';
 import { Replay } from '../../src/storm/replay';
@@ -26,17 +27,18 @@ import {
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, varying, vec4,
+  float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, uniform, varying, vec3, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
 import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
 import { fromScene, placeCamera } from '../../src/render/coordinates';
 import { createDisc } from '../../src/render/ground';
+import { LightningLight } from '../../src/render/lightning';
 import { Sky } from '../../src/render/sky';
 import { createStormNodes } from '../../src/render/storm-nodes';
 import type { Tolerance } from './gpu-tolerance';
-import { tolerances } from './gpu-tolerance';
+import { rainAlongRays, tolerances } from './gpu-tolerance';
 
 // Runs in the browser tests of the storm. It is built by storm-page-build.ts and served by the test itself, because the
 // built page of the game gives no access to the storm.
@@ -319,6 +321,84 @@ export async function compareCloud(forceWebGL: boolean) {
     results.push({ name, points: places.length, inEdge, worst, largest, mean: sum / places.length });
   }
   return { backend, adapter: describeAdapter(renderer), results };
+}
+
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/**
+ * Compares what the rain lets through along rays with a sum over the map of the radar in short steps, without the shafts and
+ * with them. The rays start at places from 1 to 40 km away from the storm and in the middle of the rain.
+ */
+export async function compareRain(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { sky } = createCloudScene(renderer);
+  const storm = createStormNodes();
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const { rain } = cloud;
+  if (!rain) throw new Error('There is no rain.');
+  const eye = uniform(new Vector3());
+  const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {
+    const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5);
+    const random = screenCoordinate.x.mul(0.618034).add(screenCoordinate.y.mul(0.754878)).fract();
+    return vec4(rain.throughAlong({ eye: vec3(eye), direction: direction.toVar(), last: last.toVar(), random }), 0, 0, 1);
+  }));
+
+  const run = createStormRun(moderateSounding, dayIndices(moderateSounding), 1);
+  const field = createPrecipitationField(moderateSounding, run.indices, run.wind, 1);
+  const random = createRandom(10, streams.cloud);
+  const eyes: Vec3[] = [[10_600, -10_600, 2], [-9000, -9000, 2], [28_000, -28_000, 2], [-1000, 11_000, 2], [-3000, -7000, 2], [5000, 5000, 1500]];
+  const mapShare = 0.3;
+  const results = [];
+  for (const time of [300, 1230]) {
+    const { state } = momentAt(run, time);
+    const before = finishMap(startMap(field, state));
+    const after = finishMap(startMap(field, { ...state, mesoV: state.mesoV * 0.9 }));
+    const moment: StormMoment = { run, state, maps: { minute: 0, data: packMaps(before, after) }, mapShare } as StormMoment;
+    const read = (kind: 'rain' | 'hail', p: Vec3) => readMap(before[kind], p) * (1 - mapShare) + readMap(after[kind], p) * mapShare;
+    storm.update(moment, state.pos);
+    cloud.show(moment, state.pos);
+    for (const from of eyes) {
+      const directions = Array.from({ length: 400 }, (): Vec3 => {
+        // Half of the rays go to a place in the storm, so that there are enough that meet rain.
+        const azimuth = 2 * Math.PI * random();
+        const elevation = random() < 0.5 ? 0.3 * random() : -0.02 + 1.2 * random() ** 2;
+        return [Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)];
+      });
+      const input = new Float32Array(4 * width * width);
+      for (const [i, direction] of directions.entries()) input.set(direction, 4 * i);
+      eye.value.set(...from);
+      rain.shaftShare.value = 0;
+      const smooth = await probe.read(input);
+      rain.shaftShare.value = 1;
+      const withShafts = await probe.read(input);
+      for (const [i, [x, y, z]] of directions.entries()) {
+        const last = z < 0 ? -from[2] / z : 80_000;
+        const step = 25; // m
+        let thickness = 0;
+        for (let t = step / 2; t < last && from[2] + z * t < 13_000; t += step) {
+          const place: Vec3 = [from[0] + x * t, from[1] + y * t, from[2] + z * t];
+          thickness += rainExtinction(read('rain', place), read('hail', place)) * step;
+        }
+        results.push({ time, from, thickness, gpu: smooth[4 * i] ?? NaN, shafts: withShafts[4 * i] ?? NaN });
+      }
+    }
+  }
+  const differences = results.map(({ thickness, gpu }) => Math.abs(Math.exp(-thickness) - gpu));
+  const between = results.filter(({ thickness }) => thickness > 0.2 && thickness < 4);
+  const dry = results.filter(({ thickness }) => thickness < rainAlongRays.dry);
+  return {
+    backend, rays: results.length, between: between.length, dry: dry.length,
+    opaque: results.filter(({ thickness }) => thickness > 6).length,
+    mean: mean(differences),
+    p95: differences.toSorted((a, b) => a - b)[Math.floor(differences.length * 0.95)] ?? NaN,
+    largest: Math.max(...differences),
+    thickness: mean(between.map(({ thickness, gpu }) => Math.abs(-Math.log(gpu) - thickness) / thickness)),
+    hiddenDry: Math.max(...dry.flatMap(({ gpu, shafts }) => [1 - gpu, 1 - shafts])),
+    leastOpaque: Math.max(...results.filter(({ thickness }) => thickness > 8).map(({ gpu }) => gpu)),
+    withShafts: Math.abs(mean(between.map(({ shafts, thickness }) => shafts - Math.exp(-thickness)))),
+    // The shafts have changed something.
+    byShafts: mean(between.map(({ shafts, gpu }) => Math.abs(shafts - gpu))),
+  };
 }
 
 /** The generated day of the page at a time of its storm, s. The maps of the rain are not needed for the cloud. */
@@ -717,4 +797,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });

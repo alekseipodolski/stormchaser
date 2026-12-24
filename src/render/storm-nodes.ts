@@ -19,6 +19,8 @@ export interface StormNodes {
   pressureDeficitAt(position: Node<'vec3'>): Node<'float'>;
   /** Rain in mm/h and the diameter of hail in mm, `precipAt` on the CPU. */
   precipAt(position: Node<'vec3'>): Node<'vec2'>;
+  /** The same at a place around the mesocyclone: east, north, up, m. */
+  rainAround(place: Node<'vec3'>): Node<'vec2'>;
   /**
    * Shows this moment from the next picture on. Call it once per frame. `origin` is the point of the storm's coordinates,
    * east and north, that lies at the zero point of the scene.
@@ -46,6 +48,11 @@ export function createStormNodes(): StormNodes {
   maps.needsUpdate = true;
   const mapsNode = texture3D(maps);
   let shown: MapPair | null = null;
+  const rainAround = Fn(([from]: [Node<'vec3'>]) => {
+    const cell = vec3(from.xy.sub(vec2(west, south)).div(spacing), from.z.max(0).div(levelSpacing));
+    const values = vec4(mapsNode.sample(cell.add(0.5).div(vec3(cells, cells, packedLevels))).level(int(0))).toVar();
+    return mix(values.xy, values.zw, mapShare);
+  });
 
   return {
     windAt: Fn(([position]: [Node<'vec3'>]) => {
@@ -53,11 +60,8 @@ export function createStormNodes(): StormNodes {
       return vec3(east, up, north.negate());
     }),
     pressureDeficitAt: (position) => wind.pressureDeficit(place(position), position.y),
-    precipAt: Fn(([position]: [Node<'vec3'>]) => {
-      const cell = vec3(place(position).sub(wind.pos).sub(vec2(west, south)).div(spacing), position.y.max(0).div(levelSpacing));
-      const values = vec4(mapsNode.sample(cell.add(0.5).div(vec3(cells, cells, packedLevels))).level(int(0))).toVar();
-      return mix(values.xy, values.zw, mapShare);
-    }),
+    precipAt: (position) => rainAround(vec3(place(position).sub(wind.pos), position.y)),
+    rainAround,
     update({ run, state, maps: pair, mapShare: share }, origin = [0, 0]) {
       wind.update(run.wind, state, origin);
       mapShare.value = share;

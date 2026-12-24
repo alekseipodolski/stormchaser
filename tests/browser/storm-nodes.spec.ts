@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cloudHoles, cloudShadow, tolerances } from '../helpers/gpu-tolerance';
+import { cloudHoles, cloudShadow, rainAlongRays, tolerances } from '../helpers/gpu-tolerance';
 import type * as StormPage from '../helpers/storm-page';
 import { buildStormPage, openStormPage } from '../helpers/storm-page-build';
 
@@ -52,6 +52,23 @@ for (const backend of ['webgl', 'webgpu']) {
       expect(worst.distance, name).toBeLessThanOrEqual(1);
       expect(inEdge, name).toBeGreaterThan(500); // the points have met the surface of the cloud
     }
+  });
+}
+
+for (const backend of ['webgl', 'webgpu']) {
+  test(`draws the rain of the radar along rays on ${backend}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareRain(forceWebGL), backend === 'webgl');
+    await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    // The rays have met no rain, the edge of it and the core.
+    for (const count of [found.dry, found.between, found.opaque]) expect(count).toBeGreaterThan(300);
+    expect(found.mean).toBeLessThanOrEqual(rainAlongRays.mean);
+    expect(found.p95).toBeLessThanOrEqual(rainAlongRays.p95);
+    expect(found.thickness).toBeLessThanOrEqual(rainAlongRays.thickness);
+    expect(found.hiddenDry).toBeLessThanOrEqual(rainAlongRays.hidden);
+    expect(found.withShafts).toBeLessThanOrEqual(rainAlongRays.meanWithShafts);
+    expect(found.byShafts).toBeGreaterThan(0.02);
   });
 }
 

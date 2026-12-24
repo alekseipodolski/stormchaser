@@ -62,7 +62,7 @@ export const flashLight = {
   rise: 0.035, // TUNE, s, of the light on the cloud, the rain and the ground
   fade: 0.14, // TUNE, s, the same after the last stroke
   /**
-   * How far that light sinks between two strokes. It fills the screen, and with the limit of `glowLimit` in rain-drawing.ts
+   * How far that light sinks between two strokes. It fills the screen, and with the limit of `glowLimit` in rain.ts
    * these changes stay below the 10% that WCAG 2.3.1 begins to count.
    */
   ripple: 0.3, // TUNE

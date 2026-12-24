@@ -1,0 +1,100 @@
+// How rain, hail and lightning are drawn, docs/SPEC.md section 10, task 2.7. How much of them falls is in precipitation.ts.
+
+/** What rain and hail do to light. Both only scatter it: water and ice absorb almost nothing of the visible light. */
+export const rainOptics = {
+  /**
+   * Sizes of raindrops: J. S. Marshall and W. M. Palmer (1948), J. Meteor. 5, 165-166, N(D) = 8000 exp(-4.1 R^-0.21 D) per m³
+   * and mm, with D in mm and R in mm/h (textbook values, the paper was not read again).
+   */
+  drops: { number: 8000, slope: 4.1, power: -0.21 },
+  /**
+   * mm/h. The distribution was measured for more rain than this. Below it the drops keep their sizes and there are fewer of
+   * them, or a trace of rain that no radar shows would hide the horizon.
+   */
+  least: 1, // TUNE
+  /** A drop much larger than the wavelength takes away twice the light that falls on it: half of that by diffraction. */
+  efficiency: 2,
+  /** mm, smaller ice is not called hail, by the definition of the World Meteorological Organization. */
+  leastHail: 5,
+} as const;
+
+/** The curtains: rain that a ray through the cloud meets on its way. */
+export const rainDrawing = {
+  steps: 40, // TUNE, the most steps of a ray
+  coarse: 900, // TUNE, m, the longest step; for long ways it grows to a `share` of them
+  share: 1 / 24, // TUNE
+  least: 60, // TUNE, m, the shortest step
+  depthPerStep: 0.45, // TUNE, optical thickness
+  opaque: 0.005, // TUNE, a ray ends when less than this share of the light would pass
+  wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
+  /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
+  ownShadow: 1800, // TUNE
+  ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions
+} as const;
+
+/** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
+export const rainShafts = {
+  tiles: [8200, 2300], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
+  shares: [0.65, 0.35], // TUNE
+  stretch: 7, // TUNE, how much longer they are along their fall
+  contrast: 1.5, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  least: 0.12, // TUNE, share of the rain that is left between two shafts
+  speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
+  windHeight: 900, // TUNE, m, the wind of this height makes them lean
+  leanTop: 1600, // TUNE, m, above this height they do not lean any further
+} as const;
+
+/** Rain and hail around the camera. */
+export const nearRain = {
+  /** Layers in front of the camera that hide what is behind them, m. The curtains begin where the last one ends. */
+  layers: [0, 25, 60, 120], // TUNE
+  least: 0.05, // TUNE, mm/h, with less rain than this around the camera nothing is drawn near it
+  /** Streaks fill a box around the camera and come in again on the other side. */
+  drops: {
+    box: [34, 18, 34], // TUNE, m
+    most: 9000, // TUNE
+    full: 90, // TUNE, mm/h, with this much rain all of them are drawn
+    power: 0.6, // TUNE, how their number falls with less rain
+    exposure: 1 / 45, // TUNE, s, a streak is as long as the way of a drop in this time
+    width: 0.0022, // m, about the size of a large drop
+    sizes: [1.2, 4], // TUNE, mm
+    brightness: 2.6, // TUNE, a drop shows the bright sky, upside down, and is brighter than the rain behind it
+  },
+  hail: {
+    box: [40, 20, 40], // TUNE, m
+    most: 2600, // TUNE
+    full: 25, // TUNE, mm, with this diameter all of them are drawn
+    exposure: 1 / 160, // TUNE, s, shorter than for drops, so that the stones can be told from them
+    sizes: [0.6, 1.4], // TUNE, of the diameter of the map
+    brightness: 3.2, // TUNE
+  },
+  leastPixels: 1.1, // TUNE, a thinner streak gets this width and is paler
+  jumpTime: 5, // TUNE, s of the storm between two frames after which the drops begin anew
+} as const;
+
+/** Light of a flash of lightning. */
+export const lightningDrawing = {
+  /**
+   * klm at the brightest moment, of the light in the cloud and of the channel below it. First strokes have a peak of about
+   * 2.3e9 W in the visible and near infrared: C. Guo and E. P. Krider (1982), J. Geophys. Res. 87, 8913 (abstract), but only for
+   * about 0.1 ms. A picture of 1/60 s would get about 1e6 klm of it. By day nothing of that could be seen, so it is more here.
+   */
+  power: { inCloud: 1.6e8, below: 5e7 }, // TUNE
+  /** m, in the cloud the light has gone astray so often that it is even; it fades over this distance. */
+  reach: 1500, // TUNE
+  core: 350, // TUNE, m, closer to the light it does not get brighter: a channel is long
+  throughBase: 0.12, // TUNE, share of the light in the cloud that comes out below
+  color: [0.86, 0.95, 1.25], // TUNE, bluish white
+  /** The highest light on the ground, in units of the light that the exposure shows as white. See `flashLight.ripple`. */
+  glowLimit: 0.5, // TUNE
+  channel: {
+    luminance: 900, // TUNE, kcd/m², of the channel with this width
+    width: 3, // TUNE, m, with its glare
+    pixels: 1.7, // TUNE, the least width on the screen
+    halo: 7, // TUNE, times the width, how far the glare around it reaches
+    haloShare: 0.05, // TUNE
+    mostPieces: 6000, // straight pieces of all channels at the same time
+    steps: 28, // TUNE, to find out how much cloud and rain is in front of it
+  },
+  most: 3, // flashes whose light is added at the same time, and new ones in a second of real time
+} as const;

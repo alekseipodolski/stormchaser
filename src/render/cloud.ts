@@ -13,7 +13,10 @@ import type { CloudFrame } from '../storm/cloud';
 import type { StormMoment } from '../storm/moment';
 import { CloudLight, passing } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
+import type { LightningNodes } from './lightning';
+import { RainNodes } from './rain-nodes';
 import type { Sky } from './sky';
+import type { StormNodes } from './storm-nodes';
 
 // Draws the cloud, docs/SPEC.md section 10, "Drawing the cloud". Each frame sends one ray for a square of pixels and builds the
 // picture from the last frames. The result is one flat picture with a depth, which the scene draws over the ground.
@@ -32,7 +35,7 @@ export function squareOrder(scale: number): Vec2[] {
 }
 
 /** Phase function of L. Henyey and J. Greenstein (1941), 1/sr. `cosine` is 1 where the light goes straight on. */
-function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
+export function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
   const g = asymmetry;
   return cosine.mul(-2 * g).add(1 + g * g).pow(-1.5).mul((1 - g * g) / (4 * PI));
 }
@@ -42,11 +45,20 @@ function createEye() {
   return { place: uniform(new Vector3()), forward: uniform(new Vector3()), right: uniform(new Vector3()), down: uniform(new Vector3()) };
 }
 
+/** What else the rays meet. Without it the cloud is drawn alone, for tests. */
+export interface CloudWeather {
+  readonly storm: StormNodes;
+  readonly lightning: LightningNodes;
+}
+
 export class Cloud {
   /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
   readonly object: Mesh;
   readonly nodes = createCloudNodes();
   readonly light: CloudLight;
+  /** The curtains of rain in the rays. */
+  readonly rain: RainNodes | null;
+  readonly #lightning: LightningNodes | null;
   readonly #sky: Sky;
   readonly #eye = createEye();
   readonly #before = createEye();       // the same in the previous frame
@@ -71,9 +83,11 @@ export class Cloud {
   #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
-  constructor(sky: Sky) {
+  constructor(sky: Sky, weather?: CloudWeather) {
     this.#sky = sky;
     this.light = new CloudLight(this.nodes, sky);
+    this.#lightning = weather?.lightning ?? null;
+    this.rain = weather ? new RainNodes(sky, this.nodes, this.light, weather.storm, weather.lightning) : null;
     const [color, depth] = this.#rays.textures;
     if (!color || !depth) throw new Error('The rays need two textures.');
     color.name = 'cloud';
@@ -90,6 +104,7 @@ export class Cloud {
     this.#origin = origin;
     this.#shape = this.nodes.update(moment.run.cloud, moment.state, origin);
     this.light.update(this.#shape);
+    this.rain?.update(moment);
     this.object.visible = true;
   }
 
@@ -137,15 +152,23 @@ export class Cloud {
 
   /**
    * What the cloud leaves of the light of a clear day on a level surface, 0..1, at an offset from the camera in the axes of
-   * the scene, m.
+   * the scene, m. Lightning adds its light to that of the sky, which can be more than 1 then.
    */
   shares(offset: Vector3Node): { sun: Float; sky: Float } {
     const both = Fn(() => {
       const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
       const { sunThickness, sky } = this.light.sample(place);
-      return mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present);
+      const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
+      if (this.#lightning) left.y.addAssign(this.#lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5)));
+      return left;
     })().toVar();
     return { sun: both.x, sky: both.y };
+  }
+
+  /** From the depth that the projection gives to the one that is written for a pixel. */
+  toDepth(projected: Float): Float {
+    const between = projected.toVar();
+    return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);
   }
 
   #resize(renderer: WebGPURenderer): void {
@@ -256,7 +279,8 @@ export class Cloud {
               .add(cosine.mul(diffuse.strength / (4 * PI)).div(thickness.mul(diffuse.fading).add(1)));
             const { above, below } = sky.ambient(place.z);
             const source = sky.sunlight(place.z).mul(scattered)
-              .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI));
+              .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI)).toVar();
+            if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
 
             const passed = exp(loss.mul(step).negate()).toVar();
             const weight = through.mul(passed.oneMinus()).toVar();
@@ -276,6 +300,7 @@ export class Cloud {
 
       // The end of the way: the ground, or far away in the sky.
       const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
+      this.rain?.addTo({ gathered, through, seenAt }, { eye, direction, last, random }, phases);
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
       const air = sky.hazeAlong(inScene, distance);
@@ -379,8 +404,7 @@ export class Cloud {
       const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6);
       const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);
       const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();
-      const between = clip.z.div(clip.w).toVar();
-      return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);
+      return this.toDepth(clip.z.div(clip.w));
     })();
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));

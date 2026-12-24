@@ -267,6 +267,8 @@ export function createCloudNodes() {
     from: from as Vector3Node,
     to: to as Vector3Node,
     present: present as Float,
+    /** `createCloudNoise`: a tile is 1 wide. */
+    noise,
     placeOf,
     shapeAt,
     surfaceAt,
