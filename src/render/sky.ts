@@ -42,6 +42,7 @@ export class Sky {
   readonly #skyLight = new HemisphereLight();
   #sun: SunPosition = { azimuth: 0, elevation: 0, apparentElevation: 0 };
   #exposure = 1;
+  #daylight = { level: 0, sunPart: 0 };
   #isCurrent = false;
 
   constructor(time: LocalTime) {
@@ -59,9 +60,14 @@ export class Sky {
     return this.#sun;
   }
 
-  /** What the light is multiplied by before the tone mapping. */
+  /** What the light is multiplied by before the tone mapping on a clear day. Under a cloud it is more, see exposure.ts. */
   get exposure(): number {
     return this.#exposure;
+  }
+
+  /** Light of the clear day on level ground, klx, and how much of it comes straight from the sun, 0..1. */
+  get daylight(): { readonly level: number; readonly sunPart: number } {
+    return this.#daylight;
   }
 
   /** Puts the sun where it is in Kansas at this time. */
@@ -82,8 +88,10 @@ export class Sky {
     this.#skyLight.groundColor.setRGB(...below).multiplyScalar(1 / this.#skyLight.intensity);
 
     const { reference, white, adaptation, darkest } = exposureConfig;
-    const onGround = max(luminance(direct) * max(muSun, 0) + luminance(above), darkest);
-    this.#exposure = white * PI / reference * (reference / onGround) ** adaptation;
+    const fromSun = luminance(direct) * max(muSun, 0);
+    const level = fromSun + luminance(above);
+    this.#daylight = { level, sunPart: level > 0 ? fromSun / level : 0 };
+    this.#exposure = white * PI / reference * (reference / max(level, darkest)) ** adaptation;
     this.#isCurrent = false;
   }
 
@@ -93,11 +101,10 @@ export class Sky {
     return !this.#isCurrent || Math.abs(max(height, 1) - drawn) > tables.heightStep * drawn;
   }
 
-  /** Draws the tables that depend on the camera and the sun, and sets the exposure. Call it before the scene is drawn. */
+  /** Draws the tables that depend on the camera and the sun. Call it before the scene is drawn. */
   update(renderer: WebGPURenderer, height: number): void {
     this.#state.height.value = max(height, 1);
     this.#isCurrent = true;
-    renderer.toneMappingExposure = this.#exposure;
     const previous = renderer.getRenderTarget();
     for (const { quad: mesh, target: into } of this.#quads) {
       renderer.setRenderTarget(into);

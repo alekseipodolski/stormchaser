@@ -22,13 +22,13 @@ const size = { width: across * config.columns, height: along * levels / config.c
  * Share of the light that passes a cloud of an optical thickness and is not sent back, without absorption: 1 / (1 + this *
  * thickness). Two-stream approximation, G. Stephens, lecture notes AT622, section 15, example 15.3, Colorado State University.
  */
-const reflection = (1 - cloudOptics.asymmetry) / 2;
+export const reflection = (1 - cloudOptics.asymmetry) / 2;
 export const passing = (thickness: Float): Float => thickness.mul(reflection).add(1).reciprocal();
 const thicknessOf = (share: Float): Float => share.max(1e-3).reciprocal().sub(1).div(reflection);
 
-/** Directions that stand for the upper half of the sphere, and their shares of the light on a level surface. */
+/** Directions as places that stand for the upper half of the sphere, and their shares of the light on a level surface. */
 const zenith = { vertical: Math.sin(40 * Math.PI / 180) ** 2, tilt: 62 * Math.PI / 180, count: 5 };
-const directions = [
+export const directions = [
   { x: 0, y: 0, up: 1, share: zenith.vertical },
   ...Array.from({ length: zenith.count }, (_, i) => {
     const azimuth = 2 * Math.PI * (i + 0.3) / zenith.count;

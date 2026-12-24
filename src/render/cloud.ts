@@ -9,6 +9,7 @@ import {
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
+import type { CloudFrame } from '../storm/cloud';
 import type { StormMoment } from '../storm/moment';
 import { CloudLight, passing } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
@@ -66,6 +67,7 @@ export class Cloud {
   readonly #size = new Vector2();
   #origin: Vec2 = [0, 0];
   #moment: StormMoment | null = null;
+  #shape: CloudFrame | null = null;
   #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
@@ -86,8 +88,14 @@ export class Cloud {
   show(moment: StormMoment, origin: Vec2 = [0, 0]): void {
     this.#moment = moment;
     this.#origin = origin;
-    this.light.update(this.nodes.update(moment.run.cloud, moment.state, origin));
+    this.#shape = this.nodes.update(moment.run.cloud, moment.state, origin);
+    this.light.update(this.#shape);
     this.object.visible = true;
+  }
+
+  /** What is shown, for the CPU: with `cloudAt` it gives the density. null before the first `show`. */
+  get shown(): { readonly moment: StormMoment; readonly frame: CloudFrame; readonly origin: Vec2 } | null {
+    return this.#moment && this.#shape && { moment: this.#moment, frame: this.#shape, origin: this.#origin };
   }
 
   /** Draws the picture of the cloud. Call it before the scene is drawn, when the camera has its place. */

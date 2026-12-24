@@ -7,6 +7,7 @@ import { camera as cameraConfig } from '../config/view';
 import type { StormMoment } from '../storm/moment';
 import { Cloud } from './cloud';
 import { placeCamera } from './coordinates';
+import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
 import { SceneDrawer } from './passes';
@@ -105,6 +106,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
   ]);
+  const exposure = new Exposure(sky, cloud);
   let stormTime = 0;
   let previous: number | null = null;
   const frame = (time: number) => {
@@ -114,6 +116,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       for (const listener of listeners) listener((interval ?? 0) / 1000, time);
       resize();
       field.update(camera, stormTime);
+      renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       drawer.draw(camera, timer);
     });
@@ -123,6 +126,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
 
   resize();
   field.update(camera, 0);
+  renderer.toneMappingExposure = exposure.follow(camera.position, 0);
   sky.update(renderer, camera.position.y);
   drawer.draw(camera, timer);
   await renderer.setAnimationLoop(frame);

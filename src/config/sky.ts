@@ -90,15 +90,35 @@ export const tables = {
 } as const;
 
 /**
- * One exposure for the whole picture. It follows the light of a clear day on the ground, never the picture itself, so
- * the base of a storm stays dark. An `adaptation` of 1 would make noon and dusk equally bright, 0 would keep the
- * exposure of noon at dusk.
+ * One exposure for the whole picture. It follows the light of a clear day on the ground and, under a cloud, `opening`. It
+ * never follows the picture itself, so the base of a storm stays dark. An `adaptation` of 1 would make noon and dusk
+ * equally bright, 0 would keep the exposure of noon at dusk.
  */
 export const exposure = {
   reference: 100, // TUNE, klx on level ground at which a white surface gets the value `white`
   white: 1.8, // TUNE, before the tone mapping, which still shows differences well above 1
   adaptation: 0.65, // TUNE
   darkest: 0.05, // TUNE, klx, with less light than this the picture gets darker
+} as const;
+
+/**
+ * How much the exposure opens under the cloud, src/render/exposure.ts. It follows the share of the light of a clear day that
+ * reaches the surroundings of the camera, and only in part, so it stays darker there than outside.
+ */
+export const opening = {
+  from: 0.5, // TUNE, share of the light below which it opens. With more light the exposure is that of a clear day
+  adaptation: 0.5, // TUNE, 1 would make the field under the storm as bright as at the share `from`, 0 would leave it dark
+  /**
+   * s until 63% of a change is done. Tunnels are lit so that the eyes of a driver can follow, and the curve for that, CIE 88,
+   * lets the light fall by this much in 2 to 5 s (known from memory). Toward the light eyes are faster.
+   */
+  time: { toDark: 5, toLight: 2 }, // TUNE
+  jumpTime: 20, // TUNE, s of the storm between two frames after which it does not adapt but begins anew
+  jumpDistance: 1000, // TUNE, m, the same for the way of the camera
+  /** Where the light is computed: at the camera and in a ring around it. */
+  ring: { radius: 1500, places: 6 }, // TUNE, m
+  sunSteps: 24, // TUNE, along the way to the sun
+  skySteps: 10, // TUNE, along the way in each direction of the sky
 } as const;
 
 /** What is added to the AgX tone mapping, see src/render/tone-mapping.ts. 1 and 1 leave it as it is. */
