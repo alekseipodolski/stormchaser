@@ -374,14 +374,16 @@ export class Cloud {
       const inRays = pixel.sub(this.#offset).div(config.scale).toVar();
       // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So with a tornado the
       // pixels on one side of this line take little from the rays on the other.
-      const toFoot = this.funnel.foot.sub(this.#eye.place.xy).length().toVar();
-      const isBeyond = (place: Node<'vec2'>) => {
-        const direction = this.#direction(place.add(0.5).div(this.#full)).toVar();
-        return direction.z.mul(toFoot).add(this.#eye.place.z.mul(direction.xy.length())).greaterThan(0).select(float(1), 0);
-      };
-      const pixelIsBeyond = isBeyond(pixel).toVar();
+      const { place: eye, right, down } = this.#eye;
+      const seenBy = this.#direction(pixel.add(0.5).div(this.#full)).toVar();
+      const toFoot = this.funnel.foot.sub(eye.xy).length();
+      const overLine = seenBy.z.mul(toFoot).add(eye.z.mul(seenBy.xy.length())).toVar();
+      // How this changes with the pixels.
+      const change = vec2(right.z, down.z).mul(toFoot.mul(2)).div(this.#full).toVar();
+      const side = overLine.greaterThan(0).select(float(1), -1).mul(this.funnel.present).toVar();
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
+      const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
       const sum = vec4(0).toVar();
       const weights = float(0).toVar();
       const mean = vec4(0).toVar();
@@ -394,8 +396,8 @@ export class Cloud {
           const value = ray(cell).toVar();
           const away = cell.sub(inRays).toVar();
           const weight = exp(away.dot(away).mul(-2.5)).toVar();
-          const isOther = isBeyond(cell.mul(config.scale).add(this.#offset)).sub(pixelIsBeyond).abs().mul(this.funnel.present);
-          weight.mulAssign(isOther.mul(-0.999).add(1));
+          const isOther = overLine.sub(change.dot(off.sub(vec2(x, y).mul(config.scale)))).mul(side).lessThan(0);
+          weight.mulAssign(isOther.select(float(1e-3), 1));
           sum.addAssign(value.mul(weight));
           weights.addAssign(weight);
           mean.addAssign(value.div(9));
@@ -408,17 +410,16 @@ export class Cloud {
       const fresh = sum.div(weights).toVar();
 
       // Where this point of the cloud was in the previous picture. A place moves with the storm, so only the eye has moved.
-      const direction = this.#direction(pixel.add(0.5).div(this.#full)).normalize();
-      const { place, forward, right, down } = this.#before;
-      const seen = this.#eye.place.sub(place).add(direction.mul(kilometers.div(coverage).mul(1000))).toVar();
+      const direction = seenBy.normalize();
+      const { place, forward, right: rightBefore, down: downBefore } = this.#before;
+      const seen = eye.sub(place).add(direction.mul(kilometers.div(coverage).mul(1000))).toVar();
       const ahead = seen.dot(forward).toVar();
-      const across = vec2(seen.dot(right).div(right.dot(right)), seen.dot(down).div(down.dot(down))).div(ahead.max(1e-3));
+      const across = vec2(seen.dot(rightBefore).div(rightBefore.dot(rightBefore)), seen.dot(downBefore).div(downBefore.dot(downBefore))).div(ahead.max(1e-3));
       const point = across.mul(0.5).add(0.5).toVar();
       const isInside = ahead.greaterThan(0).and(point.x.greaterThan(0)).and(point.x.lessThan(1)).and(point.y.greaterThan(0)).and(point.y.lessThan(1));
 
       const deviation = squares.sub(mean.mul(mean)).max(0).sqrt().mul(config.spread).toVar();
       const old = vec4(this.#old.sample(point).level(int(0))).clamp(mean.sub(deviation).min(fresh), mean.add(deviation).max(fresh));
-      const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
       const own = exp(off.dot(off).mul(-2)).mul(config.newest).max(0.02);
       const share = isInside.select(own, 1).max(this.#newOnly);
       return mix(old, fresh, share);
