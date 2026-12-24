@@ -2,22 +2,7 @@ import { describe, expect, it } from 'vitest';
 import golden from '../reference/golden.json';
 import { liftParcel } from '../src/atmosphere/parcel';
 import { weismanKlemp } from '../src/atmosphere/profile';
-import type { Sounding } from '../src/atmosphere/types';
-
-/** Tolerance as a share of the expected value. */
-function expectShare(actual: number, expected: number, share: number): void {
-  expect(Math.abs(actual / expected - 1)).toBeLessThanOrEqual(share);
-}
-
-function expectWithin(actual: number | null, expected: number, distance: number): void {
-  expect(Math.abs((actual ?? NaN) - expected)).toBeLessThanOrEqual(distance);
-}
-
-function keepLevels(sounding: Sounding, keep: (i: number) => boolean): Sounding {
-  const { z, p, t, qv, u, v } = sounding;
-  const pick = (values: Float64Array) => values.filter((_, i) => keep(i));
-  return { z: pick(z), p: pick(p), t: pick(t), qv: pick(qv), u: pick(u), v: pick(v) };
-}
+import { expectShare, expectWithin, keepLevels } from './helpers/soundings';
 
 // The tolerances are those of docs/SPEC.md section 4.
 describe.each(golden.thermo)('liftParcel with $qv0 kg/kg at the ground', ({ qv0, ours, metpy }) => {
