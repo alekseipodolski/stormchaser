@@ -1,0 +1,89 @@
+// Rain and hail, docs/SPEC.md section 5, "Precipitation". A pair is the lowest and the highest value.
+
+/** The map in coordinates of the storm: the mesocyclone is at [0, 0]. It covers the picture of the reference. */
+export const precipitationMap = {
+  cells: 128, // docs/SPEC.md, in each horizontal direction
+  levels: 16, // docs/SPEC.md
+  spacing: 600, // TUNE, m, between the cells
+  levelSpacing: 750, // TUNE, m; the lowest level is the ground
+  west: -23_000, // TUNE, m, the first cell to the east
+  south: -28_000, // TUNE, m, the first cell to the north
+  margin: 3000, // TUNE, m, over which the precipitation fades out toward the edges
+  interval: 60, // TUNE, s, between two maps
+} as const;
+
+/** How the map is computed. More particles give less noise and cost more. */
+export const tracing = {
+  rainParticles: 3000, // TUNE
+  hailParticles: 600, // TUNE
+  hookParticles: 1200, // TUNE
+  particlesPerPart: 40, // TUNE
+  stepLength: 600, // TUNE, m, path of a particle in one step
+  longestStep: 60, // TUNE, s
+  mostSteps: 300, // TUNE, then the particle is given up; it hangs in the updraft
+  smoothing: 1.3, // TUNE, cells, standard deviation
+} as const;
+
+/** How fast particles fall and how the storm carries them. From reference/precip_reference.py. */
+export const particles = {
+  meltingHeight: 4000, // TUNE, m, ice above it, rain below
+  meltingDepth: 800, // TUNE, m
+  updraft: 40, // TUNE, m/s, at the center in the middle of the storm
+  updraftRadius: 2200, // TUNE, m
+  top: 12_000, // TUNE, m, no particle rises higher
+  outflow: 18, // TUNE, m/s, away from the center at the top of the storm
+  outflowRadius: 4000, // TUNE, m, where it is fastest
+  outflowHeight: 10_000, // TUNE, m
+  outflowDepth: 1800, // TUNE, m
+} as const;
+
+/**
+ * Where particles start, m. `ahead` is toward the side from which the storm draws its low-level air, `left` is to the
+ * left of it, both from the center of the mesocyclone to the center of the source.
+ */
+export const sources = {
+  rain: {
+    ahead: 0, left: 4500, // TUNE
+    radius: [1500, 5000], // TUNE, a ring
+    height: [4500, 11_000], // docs/SPEC.md
+    diameter: [0.5, 6], // TUNE, mm
+    meanDiameter: 0.9, // TUNE, mm, scale of the size distribution
+    amount: 3e6, // TUNE, kg/s
+  },
+  hail: {
+    ahead: 0, left: 3500, // TUNE
+    radius: [0, 3500], // TUNE
+    height: [4500, 11_000], // docs/SPEC.md
+    diameter: [8, 45], // TUNE, mm
+    amount: 3e5, // TUNE, kg/s
+  },
+  hook: {
+    ahead: -3000, left: 2000, // TUNE
+    radius: [0, 1500], // TUNE
+    height: [2000, 4000], // docs/SPEC.md
+    diameter: [1, 3], // TUNE, mm
+    amount: 3e5, // TUNE, kg/s, with rfd = 1
+  },
+} as const;
+
+/** The updraft lets nothing fall here. */
+export const weakEcho = {
+  radius: 2500, // docs/SPEC.md, m
+  ahead: 1000, // TUNE, m, from the center of the mesocyclone toward the inflow
+  edge: 1000, // TUNE, m, over which the precipitation returns outside the radius
+  top: 8000, // TUNE, m, closed up to here
+  fade: 3000, // TUNE, m, above it, over which the precipitation returns
+} as const;
+
+export const precipitationAmount = {
+  fullMesoSpeed: 10, // TUNE, m/s, `mesoV` from which the storm has its full precipitation
+  inflowDepth: 2000, // TUNE, m, layer that defines the direction of the inflow
+  minInflow: 1, // TUNE, m/s; with a weaker inflow the sources move to the center, because it has no direction
+  hailFlux: 1, // TUNE, mm/h, ice falling where the hail reaches 63% of its diameter; less gives less, down to 0
+} as const;
+
+export const reflectivity = {
+  rainCap: 53, // dBZ, source in src/storm/reflectivity.ts
+  hailCap: 70, // TUNE, dBZ
+  noEcho: -32, // dBZ, where there is nothing
+} as const;
