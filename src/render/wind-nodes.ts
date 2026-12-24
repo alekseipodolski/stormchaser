@@ -23,6 +23,26 @@ type Vector2Node = Node<'vec2'>;
 /** The bows of a bent axis in `axisAt`: how much the angle of each grows from the ground up to the base. */
 export const bowAngles = vec3(Math.PI, 2 * Math.PI, 3 * Math.PI);
 
+/** 1 / 0! to 1 / 13! */
+const inverseFactorials = Array.from({ length: 13 }).reduce<number[]>((all) => [...all, (all.at(-1) ?? 1) / all.length], [1]);
+
+/**
+ * Sine and cosine of the three angles at a share of the height, 0 to 1. The sine of a shader may be off by 0.0005 and more, 5 cm
+ * for a bow of 100 m, which is too much for a thin rope. These are the first terms of the series, off by less than 1e-7.
+ */
+export function bowsAt(share: Float): { sine: Node<'vec3'>; cosine: Node<'vec3'> } {
+  const angle = share.sub(0.5).mul(Math.PI).toVar();    // from the middle, so at most a quarter of a turn
+  const square = angle.mul(angle).toVar();
+  const series = (first: 0 | 1) => [12, 10, 8, 6, 4, 2].reduce<Float>((sum, power) => (
+    sum.mul(square).negate().add(inverseFactorials[power - 2 + first] ?? NaN)), float(inverseFactorials[12 + first] ?? NaN));
+  const sine = series(0).toVar();
+  const cosine = series(1).mul(angle).negate().toVar();
+  return {
+    sine: vec3(sine, sine.mul(cosine).mul(2), sine.mul(float(3).sub(sine.mul(sine).mul(4)))),
+    cosine: vec3(cosine, cosine.mul(cosine).mul(2).sub(1), cosine.mul(cosine.mul(cosine).mul(4).sub(3))),
+  };
+}
+
 /** The tornado and its subvortices. */
 const mostVortices = 1 + subvortices.count[1];
 
@@ -120,7 +140,7 @@ export function createWindNodes() {
   /** `axisAt` in both directions. */
   const axisAt = (z: Float): Vector2Node => {
     const share = z.div(base).min(1).toVar();
-    const bows = share.mul(bowAngles).sin().toVar();
+    const bows = bowsAt(share).sine.toVar();
     return topOffset.mul(share).add(vec2(bendEast.dot(bows), bendNorth.dot(bows)));
   };
 

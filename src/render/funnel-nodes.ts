@@ -18,7 +18,7 @@ import { CloudLight, passing, scatteredSun } from './cloud-light';
 import type { CloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
-import { angularShare, bowAngles, createDeficitShare } from './wind-nodes';
+import { angularShare, bowAngles, bowsAt, createDeficitShare } from './wind-nodes';
 
 // The funnel and the dust of src/storm/funnel.ts for shaders, the same formulas, with their fine detail and their light. A ray
 // of the cloud goes through them on its own in fine steps, `trace`. Places are those of cloud-nodes.ts: [east, north, up] from
@@ -99,13 +99,13 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   const axisAt = (z: Float): Vector2Node => {
     const share = z.div(base).clamp(0, 1).toVar();
-    const bows = sin(share.mul(bowAngles)).toVar();
+    const bows = bowsAt(share).sine.toVar();
     return foot.add(top.mul(share)).add(vec2(bendEast.dot(bows), bendNorth.dot(bows)));
   };
   /** How far the axis moves sideways for every m up. */
   const slopeAt = (z: Float): Vector2Node => {
     const share = z.div(base).clamp(0, 1).toVar();
-    const bows = cos(share.mul(bowAngles)).mul(bowAngles).toVar();
+    const bows = bowsAt(share).cosine.mul(bowAngles).toVar();
     return z.lessThan(base).select(top.add(vec2(bendEast.dot(bows), bendNorth.dot(bows))).div(base), vec2(0));
   };
 
