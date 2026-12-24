@@ -18,9 +18,14 @@ const scale = 1 + 1 / (2 * A);
 /** Air density, kg/m³. In the generated days p / (Rd Tv) is 1.15 at the ground and 1.03 to 1.08 at the cloud base. */
 const rho = 1.1;
 
+/** `tangentialShare(x) / x` for the square of x. Unlike the speed it needs no direction at the axis, where it is `scale * A`. */
+export function angularShare(xSquared: number): number {
+  return xSquared === 0 ? scale * A : -scale * Math.expm1(-A * xSquared) / xSquared;
+}
+
 /** Tangential speed as a share of its maximum `vm`. */
 export function tangentialShare(x: number): number {
-  return x === 0 ? 0 : -scale * Math.expm1(-A * x * x) / x;
+  return x * angularShare(x * x);
 }
 
 // Beyond the table the factor 1 - exp(-A x²) is taken as 1. At x = 5 it differs from 1 by 2e-14.
