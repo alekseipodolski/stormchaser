@@ -520,7 +520,7 @@ export async function compareFunnel(forceWebGL: boolean) {
     const cloud = nodes.update(run.cloud, state, origin);
     const frame = funnelFrame(cloud, windFrame(run.wind, state), state);
     if (!frame) continue;
-    funnel.update({ run, state } as unknown as StormMoment, cloud);
+    funnel.update({ run, state, maps: { minute: 0, data: new Uint16Array() }, mapShare: 0 }, cloud);
     const input = new Float32Array(4 * width * width);
     const places = funnelPlaces(frame);
     for (const [i, [x, y, up]] of places.entries()) input.set([cloud.pos[0] + x - origin[0], up, origin[1] - cloud.pos[1] - y], 4 * i);

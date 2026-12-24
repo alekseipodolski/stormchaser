@@ -46,6 +46,8 @@ export interface FunnelFrame {
   readonly dust: DustFrame;
   /** Two patterns of detail: s since the middle of the life of each, how much each is seen, where in the noise each begins. */
   readonly swirl: readonly { readonly time: number; readonly weight: number; readonly start: Vec3 }[];
+  /** Angles, radians, of the slow waves of `funnel.waves` that go around the vortex. */
+  readonly waves: Vec3;
 }
 
 /** Wind of the tornado at the ground at the radius `rm`, m/s, with the air that flows in. */
@@ -105,6 +107,8 @@ export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, t
       const start = (axis: number) => randomAt(cloud.field.seed, streams.cloud, number, cycle, i, 10 + axis);
       return { time: (share - 0.5) * swirl.period, weight: 1 - Math.abs(2 * share - 1), start: [start(0), start(1), start(2)] };
     }),
+    waves: funnelConfig.waveTimes.map((seconds, i) =>
+      2 * Math.PI * ((time / seconds + randomAt(cloud.field.seed, streams.cloud, i, cycle, 0, 13)) % 1)) as unknown as Vec3,
   };
 }
 
