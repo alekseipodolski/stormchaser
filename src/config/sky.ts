@@ -77,7 +77,7 @@ export const sun = {
   maxLuminance: 2000, // TUNE
 } as const;
 
-/** Sizes of the tables, TUNE. See src/render/sky-model.ts and src/render/sky-tables.ts. */
+/** Sizes of the tables, TUNE. See src/render/sky-model.ts and src/render/sky-nodes.ts. */
 export const tables = {
   transmittance: { width: 256, height: 64, steps: 40 }, // TUNE, the paper has the same
   scattering: { width: 32, height: 32, steps: 12, zeniths: 8, azimuths: 6 }, // TUNE, `zeniths` × `azimuths` directions
