@@ -1,0 +1,98 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { build } from 'vite';
+import { bendBlade, bladePoint } from '../../src/render/grass-bend';
+import type * as FieldGpu from '../helpers/field-gpu';
+
+/** Builds the helper into a script that puts its exports into the global `fieldGpu`. */
+async function bundle(): Promise<string> {
+  const result = await build({
+    configFile: false,
+    logLevel: 'warn',
+    build: { write: false, lib: { entry: 'tests/helpers/field-gpu.ts', formats: ['iife'], name: 'fieldGpu' } },
+  });
+  const output = [result].flat().flatMap((part) => ('output' in part ? part.output : []));
+  const [chunk] = output;
+  if (chunk?.type !== 'chunk' || output.length !== 1) throw new Error('Expected the bundle to be one script');
+  return chunk.code;
+}
+
+let script = '';
+test.beforeAll(async () => { script = await bundle(); });
+
+type Gpu = { fieldGpu: typeof FieldGpu };
+
+/** WebGPU works only on a page from a server. */
+async function open(page: Page): Promise<void> {
+  await page.goto('./?viewer');
+  await page.addScriptTag({ content: script });
+}
+
+for (const webgl of [false, true]) {
+  const name = webgl ? 'WebGL 2' : 'WebGPU';
+
+  test(`bends the blades on ${name} by the same formula as the CPU`, async ({ page }) => {
+    const cases: FieldGpu.BendCase[] = [];
+    for (const speed of [0, 1, 5, 10, 25, 50, 90, 150]) {
+      for (const [i, t] of [0.25, 0.5, 1].entries()) {
+        const angle = speed + i * 2;
+        const droop = [0.5 * Math.cos(i), 0.5 * Math.sin(i)] as const;
+        cases.push({ wind: [speed * Math.cos(angle), speed * Math.sin(angle)], droop, bendSpeed: 9 + i * 7, t });
+      }
+    }
+    await open(page);
+    const points = await page.evaluate(async ({ forceWebGL, list }) => {
+      const { bendOnGpu, start } = (window as unknown as Gpu).fieldGpu;
+      return bendOnGpu(await start(forceWebGL), list);
+    }, { forceWebGL: webgl, list: cases });
+    for (const [i, { wind, droop, bendSpeed, t }] of cases.entries()) {
+      const bent = bendBlade(wind, droop, bendSpeed);
+      const [along, up] = bladePoint(t, bent);
+      const expected = [bent.direction[0] * along, bent.direction[1] * along, up, bent.tip];
+      // A tenth of a millimeter on a blade of 1 m.
+      for (const [j, value] of expected.entries()) expect(Math.abs((points[i]?.[j] ?? NaN) - value)).toBeLessThan(1e-4);
+    }
+  });
+
+  test(`keeps the blades still on ${name} 30 km from the origin`, async ({ page }) => {
+    const spacing = 0.085;
+    const start = [30_012.345, -30_067.891] as const;
+    // The camera creeps by 0.3 mm at a time, less than the step of a 32-bit float there, and crosses the edge of a tile.
+    const cameras = Array.from({ length: 24 }, (_, i) => [start[0] + i * 3e-4, start[1] + (i % 2) * 1.4] as const);
+    const tile = [Math.floor(start[0] / (spacing * 16)), Math.floor(start[1] / (spacing * 16))] as const;
+    await open(page);
+    const blades = await page.evaluate(async ({ forceWebGL, ...options }) => {
+      const { bladesOnGpu, start: startGpu } = (window as unknown as Gpu).fieldGpu;
+      return bladesOnGpu(await startGpu(forceWebGL), options.cameras, options.spacing, options.tile);
+    }, { forceWebGL: webgl, cameras, spacing, tile });
+
+    const place = (camera: number, blade: number, axis: 0 | 1) =>
+      (blades[camera]?.[blade]?.[axis] ?? NaN) + (cameras[camera]?.[axis] ?? NaN);
+    for (let blade = 0; blade < 16; blade++) {
+      for (let camera = 1; camera < cameras.length; camera++) {
+        // 0.05 mm is a twentieth of a pixel 1 m from the eyes at 1080p.
+        for (const axis of [0, 1] as const) expect(Math.abs(place(camera, blade, axis) - place(0, blade, axis))).toBeLessThan(5e-5);
+        expect(blades[camera]?.[blade]?.slice(2)).toEqual(blades[0]?.[blade]?.slice(2)); // still the same blade
+      }
+    }
+    const numbers = blades[0]?.flatMap((values) => values.slice(2)) ?? [];
+    expect(new Set(numbers).size).toBe(32);
+    for (const value of numbers) expect(value >= 0 && value < 1).toBe(true);
+  });
+
+  test(`reads the given wind from the map on ${name}`, async ({ page }) => {
+    const camera = [30_012.3, -20_067.8] as const;
+    const offsets = [[0, 0], [1, 2], [-37, 80], [200, -310], [-450, 20], [480, 480], [-900, 700], [0, -1000]] as const;
+    await open(page);
+    const winds = await page.evaluate(async ({ forceWebGL, from, places }) => {
+      const { start, windOnGpu } = (window as unknown as Gpu).fieldGpu;
+      return windOnGpu(await start(forceWebGL), from, places);
+    }, { forceWebGL: webgl, from: camera, places: offsets });
+    for (const [i, [x, z]] of offsets.entries()) {
+      const east = 10 + 5 * Math.sin((camera[0] + x) / 200);
+      const north = 5 * Math.sin(-(camera[1] + z) / 300);
+      expect(Math.abs((winds[i]?.[0] ?? NaN) - east)).toBeLessThan(0.03); // m/s
+      expect(Math.abs((winds[i]?.[1] ?? NaN) - north)).toBeLessThan(0.03);
+    }
+  });
+}
