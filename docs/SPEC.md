@@ -671,8 +671,8 @@ cloudBox(frame)                                                          // { fr
 
 - `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStormRun` makes it with the run.
 - **Two steps:** the large shape is a distance in m, negative inside. Noise moves the surface by at most `lumps`, and from there the density grows over `edge`. Beyond `lumps` no noise is read. In a box of 80×80×13 km around the storm that is 85% of the places.
-- **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 40 m under the base. It is divided by `field.steepness`, 1.2 to 1.6, because leaning and sloping surfaces make the distance too large. Below the base there are only the lowerings, so there a ray that rises by `climb` m for every m can go to the base or to the lowerings, whichever is nearer. Without `climb` the distance holds in all directions.
-- **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), and up to eight where the looks of parts blend. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
+- **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 60 m under the base and up to 270 m around the wall cloud. It is divided by `field.steepness`, 1.36 to 1.6, because leaning and sloping surfaces make the distance too large. Below the base there are only the lowerings, so there a ray that rises by `climb` m for every m can go to the base or to the lowerings, whichever is nearer. Without `climb` the distance holds in all directions.
+- **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), at the underside a third (1.1 km), and more where the looks of parts blend. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
 
 **Parts.** Sizes marked TUNE were chosen by looking at pictures.
 
@@ -704,7 +704,14 @@ cloudBox(frame)                                                          // { fr
 
 **Joint of the tower and the cloud over the rain.** `spread` in `cloudShapeAt` says where the detail of the tower gives way to streaks. It began 1.5 km before the surface of the rain cloud, so the side of the tower next to it lost its heads and ended in a straight edge. Now it begins at that surface: the tower keeps its heads until it is inside the rain cloud, and they fade out along the next 1.5 km of the rain cloud. The distance to the surface is the same as before, and so is the change toward the anvil, except where the rain cloud is nearer than the anvil.
 
-**Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s. In the anvil and the rain cloud it moves with the wind at the EL.
+**Relief of the underside, task 2.6b.** Aleksei found the clouds above the tornado too flat. The base and the wall cloud had lumps of 40 m, the smallest of them 180 m wide.
+
+- **Base:** the lumps move it by up to 60 m. They have three sizes, about 1600 and 800 m, 360 and 180 m, 140 and 70 m, with shares of 0.2, 0.45 and 0.35. The first two are drawn out to bands: the pattern is turned by `2.6 r² / (r² + (2 km)²)` radians, so they curve inward counterclockwise. The angle depends on the place and not on the time, so nothing winds up.
+- **Wall cloud:** its radius changes along the rim by 16% once and 10% twice around it, and its bottom is tilted by up to 100 m at the rim. From 0.4 to 0.8 of its radius the lumps grow to 170 m, at most 0.6 of its depth, so the lower edge is torn and pieces come off it. The middle keeps the lumps of the base, because the check of 0.7 LCL allows no more. `wallLumps`, `wallTilt` and `wallSide` of the frame say this.
+- **Edge:** at the base the density grows over 0.75 of the way that it needs at the tower.
+- **Only in the picture:** a fourth size of 40 and 20 m, cut inward by up to a quarter of the lumps, so the bound holds. It fades out from 2.5 to 7 km, the third size from 14 to 30 km. `densityAt` and `cloudAt` do not have it.
+
+**Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s, the third size of the underside at 3 m/s. The base turns with the tower since task 2.6b; one pattern gives way to the other between 1.4 and 1.9 radii of the wall cloud. In the anvil and the rain cloud it moves with the wind at the EL.
 
 **Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.
 
@@ -724,6 +731,11 @@ cloudBox(frame)                                                          // { fr
 | Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.036, four storms |
 | Cloud outside the bound | None | None |
 | Cloud on the way that a nearly level ray can go under the base, 20 days, 4 moments | None | None |
+| Relief of the base 3.2 km beside the middle of the tower, deviation of the sizes up to 100, 100 to 400 and 400 to 1000 m | More than 2, 4 and 2 m | Within the limits |
+| Lower edge of the wall cloud at 0.9 of its radius: range, mean change every 25 m | More than 80 m, 5 m | Within the limits |
+| The same change 50 minutes later, as a share | 0.5 to 2 | Within the limits |
+| Widest against narrowest radius of the wall cloud | More than 1.2 | Within the limit |
+| Change of the density at the wall cloud over 5 m and in 0.1 s, 20,000 places | 0.15 and 0.05 | Within the limits, after its lumps were lowered from 190 to 170 m and its edge was made softer |
 | `spread` on the side of the tower up to 1 km from the rain cloud, 20 days | 0.1 | Within the limit; before the change of the joint it was over the limit on all 20 |
 
 The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It was narrowed after the first results, because the slot removes low cloud on purpose, also where the hook falls.
@@ -763,6 +775,15 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 **Light scattered many times.** With its published values the sum of Wrenninge et al. gave a thick cloud in the sun 2 to 3 times too little light. So our formula was fitted to a simulation of single photons in flat clouds with optical thicknesses of 1, 5, 20 and 100. The light toward the eye for one unit of sunlight, with the thickness τ toward the sun, is `HG(g) e^(-τ) + HG(0.85 g) e^(-0.3 τ) + c · 2.2 / (4π (1 + 0.035 τ))`. `c` is the cosine between the sun and the surface with its lumps, 0.4 deep inside. The typical error against the simulation is a factor of 1.4, without the light that thin clouds send back, which was left out of the fit; there clouds with τ around 5 come out too bright. With the published values the factor was 7.5. The simulation is not in the repository.
 
 **Light from the sky and the ground.** The grid keeps three shares, 0 to 1: of the sunlight, of the light of the sky, and of the light that comes up from the ground, which knows the shadow on the ground. It moves with the storm and reaches from 34 km upwind to 110 km downwind; its cells are 0.4 km wide near the storm, 1.3 km at 35 km and 4 km at the far end, and 0.4 km high. A tenth of it is computed in each frame, all of it after a jump. Creases of the surface get less of this light.
+
+**Light from the horizon, task 2.6b.** Under the base the light of the grid is nearly even, and relief could not be seen. The strip of sky at the horizon that is open under the base on the side of the inflow, where it does not rain, now shines on it as 5° of sky from the direction `nodes.toOpen` [TUNE]. The fourth channel of the grid keeps how much of it arrives: one way 3° up, so it falls toward the middle of the base. The slope of the lumps toward it comes from a second 3D texture, which has the slope of the noise at every texel, 512 KB. A surface that faces away gets 0.15 of it. It ends 1200 m above the base.
+
+**What pays for the relief, task 2.6b:**
+
+- Where the cloud toward the sun has an optical thickness above 50, the three places toward the sun are not read. The surface is taken as a plane there.
+- Light is computed while more than 15% would pass. Deeper in, that of the last place is used.
+- Shader code that is written out several times makes every ray slower, also those that never get to it, probably because the GPU runs out of registers. Written out twice, the pattern of the underside cost about 1.4 ms from every side, also from above. So patterns and places toward the sun are in loops.
+- Within 8 km the shortest steps have random lengths. Steps of 18 m drew lines like the grain of wood on the small lumps.
 
 **Haze.** The cloud has its `fog` off. A ray adds the haze up to the cloud. It also takes away the light that the air in the shadow does not send, in 8 steps before the cloud and 8 behind it, up to 60 km. This is drawn over the ground and the sky too, so the haze under the storm is dark. It costs 16 reads of the grid for a ray, and no new pass. How much of the haze is direct sunlight is a tuned share, 0.6 aside and 0.97 toward the sun.
 
@@ -842,6 +863,18 @@ All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its l
 | From above, 14 km up | 2.7 ms | 4.9 to 5.1 ms | 2.8 ms |
 
 By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. The table was measured before the detail of 2.3 was changed. Both versions were then measured in turn, twice each. The cloud added 3.4 to 3.5 ms at 6 km with the change and 3.4 to 3.5 without it, 3.3 to 3.4 against 3.0 to 3.1 at 15 km, 2.0 to 2.1 against 1.8 at 40 km, 3.2 to 3.3 against 3.1 to 3.2 below the base, 1.1 to 1.2 against 1.0 inside, 2.6 to 2.7 against 2.2 to 2.3 from above, and 2.5 to 2.6 against 2.3 from the west, toward the new heads. The frame without the cloud was 0.1 to 0.2 ms longer in the runs with the change too, which it cannot cause, so differences of this size are not certain. The unchanged version gave up to 0.7 ms less than in the table. The new steps and the new joint were measured in turn with the version before them, three times each, the whole frame with the exposure under the cloud: WebGPU 0.14 ms more below the base, elsewhere between 0.18 ms less and 0.02 ms more; WebGL 2 0.16 ms more below the base, elsewhere up to 0.4 ms less. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
+
+**Task 2.6b against the version before it,** in turn, the whole frame at 1920×1080, WebGPU, M4 Max, headless Chromium, 12 frames in a row, while other work ran on the machine. The first number compares the fastest quarters of the runs, the second is the median of the ratios, with the final values, 16 pairs on WebGPU and 12 on WebGL 2:
+
+| View | WebGPU | WebGL 2 |
+| --- | --- | --- |
+| Below the wall cloud | -0.2, +0.3 ms | +0.5, +0.3 ms |
+| 3 km northeast | -0.2, +0.5 ms | +0.4, +0.2 ms |
+| 6 km east | -0.3, -0.1 ms | not measured |
+| 40 km southwest | -0.3, +0.5 ms | not measured |
+| From above | +0.2, +0.3 ms | -1.4, -0.9 ms |
+
+The limit was 0.6 ms more. Two pages with the same old version differed by about 0.5 ms and in single views by up to 1.9 ms, so these numbers are uncertain by as much. The time of the cloud alone was not measured again.
 
 **Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
 
