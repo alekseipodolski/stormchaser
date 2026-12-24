@@ -16,7 +16,7 @@ import { rainExtinction, readPair } from '../storm/rain-optics';
 import { windFrame } from '../storm/wind';
 import type { Vec2 } from '../atmosphere/types';
 import { g } from '../atmosphere/constants';
-import { CloudLight, passing, reflection, scatteredSun } from './cloud-light';
+import { CloudLight, passing, scatteredSun } from './cloud-light';
 import type { CloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
@@ -94,7 +94,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
   const extra = number();
   const reach = number();
   const ceiling = number();
-  const dust = { strength: number(), core: number(1), radius: number(1), height: number(1), top: number(), reach: number() };
+  const dust = { strength: number(), climbs: number(), core: number(1), radius: number(1), height: number(1), top: number(), reach: number() };
   const patterns = [0, 1].map(() => ({ start: uniform(new Vector3()).setGroup(renderGroup), time: number(), weight: number() }));
   const waves = uniform(new Vector3()).setGroup(renderGroup);
   /** Share of the light at the horizon that no rain hides, by its azimuth: mean, and two waves around the circle. */
@@ -166,7 +166,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     const tile = size.mul(strands.up).toVar();
     const out = r.max(1).div(size).log().div(strands.out).toVar();
     const visible = (smallest: Float) => apart.div(smallest).smoothstep(0.7, 3).oneMinus();
-    const fine = visible(tile.div(16 * swirl.finer)).mul(smallShare).toVar();
+    const fine = smallShare > 0 ? visible(tile.div(16 * swirl.finer)).mul(smallShare).toVar() : null;
     const sum = vec2(0).toVar();
     const squares = float(0).toVar();
     for (const { time, weight, start } of patterns) {
@@ -176,9 +176,11 @@ export function createFunnelNodes(cloud: CloudNodes) {
       ).add(start).toVar();
       const large = noiseAt(place).toVar();
       const both = large.x.toVar();
-      If(fine.greaterThan(0), () => {
-        both.assign(mix(both, noiseAt(place.mul(swirl.finer).add(vec3(0, large.y, large.x).mul(swirl.warp))).x, fine));
-      });
+      if (fine) {
+        If(fine.greaterThan(0), () => {
+          both.assign(mix(both, noiseAt(place.mul(swirl.finer).add(vec3(0, large.y, large.x).mul(swirl.warp))).x, fine));
+        });
+      }
       sum.addAssign(vec2(both.mul(large.y.mul(swirl.patches).add(1)).add(large.y.mul(swirl.broad)), large.y).mul(weight));
       squares.addAssign(weight.mul(weight));
     }
@@ -205,15 +207,18 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   /** `dustAt` */
   function dustAt(r: Float, z: Float): Float {
-    const { share, width } = dustConfig.sheath;
-    const { strength, core, radius, height, top: highest } = dust;
+    const { width } = dustConfig.sheath;
+    const { strength, climbs, core, radius, height, top: highest } = dust;
     const up = z.max(0).toVar();
     const at = r.div(exp(up.div(height).negate()).oneMinus().mul(dustConfig.spread).add(1)).toVar();
-    const skirt = ease(at.sub(core).div(radius.sub(core))).oneMinus().mul(ease(at.div(core)).mul(0.65).add(0.35))
+    const skirt = ease(at.sub(core).div(radius.sub(core))).oneMinus().mul(ease(at.div(core)).oneMinus().mul(dustConfig.hollow).oneMinus())
       .mul(exp(up.div(height).negate()));
-    const climbing = exp(squared(at.div(core).sub(0.9).div(width)).negate()).mul(ease(up.div(highest.max(1))).oneMinus()).mul(share);
+    const climbing = exp(squared(at.div(core).sub(0.9).div(width)).negate()).mul(ease(up.div(highest.max(1))).oneMinus()).mul(climbs);
     return z.lessThan(highest).and(strength.greaterThan(0)).select(skirt.add(climbing).min(1).mul(ease(up.div(highest.max(1)).sub(0.4).div(0.6)).oneMinus()), 0);
   }
+
+  /** The strands without their small detail, for the slope of the surface. */
+  const largeStrands: Strands = { strands: swirl.strands, smallShare: 0 };
 
   const horizon = config.horizon * PI / 180;
   const { r: red, g: green, b: blue } = new Color(crops.soil.colors[0]);
@@ -348,7 +353,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const body = ease(float(0.5).sub(surface.div(soft))).toVar();
               // Toward its tip the funnel gets thin and falls apart.
               const overTip = needed.oneMinus().mul(depth);
-              body.mulAssign(mix(float(config.tip.density), 1, ease(overTip.div(config.tip.height).add(detail.mul(0.3)))));
+              body.mulAssign(mix(float(config.tip.density), 1, ease(overTip.div(config.tip.height).add(detail.mul(config.tip.uneven)))));
               // Scraps that are torn off, outside the surface.
               const { density: thickest, from: begins } = config.scraps;
               const torn = detail.smoothstep(begins, 0.8).mul(ease(smooth.sub(wave).div(reachOut.max(1)).oneMinus())).mul(thickest).mul(depth.smoothstep(10, 80));
@@ -358,12 +363,22 @@ export function createFunnelNodes(cloud: CloudNodes) {
               open.assign(mix(mix(float(config.crevice), cloudDrawing.crevice, toWall), 1, detail.mul(cloudDrawing.creaseContrast).add(0.5).clamp(0, 1)));
               If(body.greaterThan(0.03).and(toWall.lessThan(1)), () => {
                 const beside = q.add(along.xy.mul(ahead)).toVar();
-                const there = detailAt(beside, beside.length().toVar(), z.add(along.z.mul(ahead)).toVar(), swirl, apart).x;
-                const rise = normal.dot(along).sub(there.sub(detail).mul(most).div(ahead)).toVar();
+                const there = detailAt(beside, beside.length().toVar(), z.add(along.z.mul(ahead)).toVar(), largeStrands, apart).y;
+                const rise = normal.dot(along).sub(there.sub(broad).mul(most).mul(mix(...config.rough, flare)).div(ahead)).toVar();
                 relief.assign(rise.div(sqrt(rise.mul(rise).add(1))).mul(1.2).clamp(-1, 1));
               });
               // The detail may move the surface away here but not a little farther on, so the way to the smooth one counts too.
               step.assign(surface.min(smooth).mul(0.6).max(least));
+            });
+            const under = needed.sub(1).mul(depth).toVar(); // m below the tip
+            const thick = rm.mul(config.foot.radius).max(seen).toVar();
+            If(under.greaterThan(0).and(r.lessThan(thick.mul(1.8))), () => {
+              const frays = detailAt(q, r, z, swirl, apart).x.mul(0.6).add(1);
+              const reaches = ease(base.sub(depth).div(config.tip.below).oneMinus());
+              density.assign(density.max(exp(squared(r.div(thick)).negate()).mul(ease(under.div(15))).mul(reaches).mul(frays).mul(config.foot.density)));
+              normal.assign(vec3(q.div(r.max(1)), 0));
+              relief.assign(normal.dot(brightest));
+              step.assign(step.min(thick.mul(0.4).max(least)));
             });
           }).Else(() => {
             // Below its end. Only a ray that goes up can meet it.
@@ -414,15 +429,17 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const near = light.sample(place.add(outward).toVar());
               // The edge of the wall cloud hides the horizon from what is close below it.
               const seenStrip = wall.w.sub(z).div(config.shadow).clamp(0, 1).mul(isWall.oneMinus());
-              const turned = mix(float(config.darkSide), 1, ease(relief.mul(0.5).add(0.5)));
+              const lit = ease(relief.mul(0.5).add(0.5)).toVar();
+              const turned = mix(float(config.darkSide), 1, lit);
+              const shaded = mix(mix(float(config.shaded), 1, lit), 1, isWall);
               // Along the ray, the funnel behind this point.
               const straight = q.dot(way).toVar();
               const rest = sqrt(straight.mul(straight).sub(square.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(straight).div(square).max(0);
               // The dust around the foot takes away the light from the side.
-              const inDust = exp(dustLoss.mul(dust.radius).mul(-0.8)).max(0.15).toVar();
-              const glow = exp(rest.mul(cloudLoss).mul(-2 * reflection)).mul(isWall.oneMinus()).mul(inDust).mul(0.6);
-              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust)
-                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).mul(open).div(PI))
+              const inDust = exp(dustLoss.mul(dust.core).mul(-0.6)).max(0.3).toVar();
+              const glow = exp(rest.mul(cloudLoss).mul(-config.dense)).mul(isWall.oneMinus()).mul(inDust).mul(config.glow);
+              source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded)
+                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).mul(open).div(PI))
                 .add(behind.mul(glow)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {

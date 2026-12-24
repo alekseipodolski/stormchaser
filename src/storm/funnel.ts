@@ -27,6 +27,7 @@ export interface DustFrame {
   readonly core: number;        // m, radius of the vortex that carries it
   readonly radius: number;      // m, where it ends at the ground
   readonly height: number;      // m, over which its skirt gets thin
+  readonly climbs: number;      // 0 to 1, density of what climbs around the vortex
   readonly top: number;         // m, no dust above
   readonly reach: number;       // m, no dust farther from the axis at any height
 }
@@ -65,7 +66,7 @@ function soilFlux(speed: number): number {
 }
 
 function dustFrame(vm: number, rm: number, base: number): DustFrame {
-  const { threshold, fullSpeed, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
+  const { threshold, fullSpeed, fluxPower, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
   const speed = vm * groundShare;
   // Far from the core the speed falls as `scale / x`.
   // The dust has to be around the funnel.
@@ -73,9 +74,9 @@ function dustFrame(vm: number, rm: number, base: number): DustFrame {
   const radius = core * Math.min(Math.max(vortexProfile.scale * speed / threshold, 1.1), widest);
   const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight), 1);
   const top = Math.min(height * sheath.height, base * sheath.ofBase);
+  const strength = Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
-    strength: Math.sqrt(Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1)),
-    core, radius, height, top, reach: radius * (1 + spread),
+    strength, climbs: sheath.share * strength, core, radius, height, top, reach: radius * (1 + spread),
   };
 }
 
@@ -174,14 +175,14 @@ export function swirlAt(frame: FunnelFrame, noise: CloudNoise, place: Vec3, { st
 
 /** Shape of the dust at a place, 0 to 1, without its billows. Its density is this times `strength`. */
 export function dustAt(frame: FunnelFrame, place: Vec3): number {
-  const { strength, core, radius, height, top } = frame.dust;
+  const { strength, climbs, core, radius, height, top } = frame.dust;
   const z = place[2];
   if (strength === 0 || z >= top) return 0;
   const [x, y] = fromAxis(frame, place);
   // The dust is thrown outward while it rises, so the cloud opens upward.
   const r = Math.hypot(x, y) / (1 + dustConfig.spread * (1 - Math.exp(-z / height)));
-  const { share, width } = dustConfig.sheath;
-  const skirt = (1 - ease((r - core) / (radius - core))) * (0.35 + 0.65 * ease(r / core)) * Math.exp(-z / height);
-  const climbing = share * Math.exp(-(((r / core - 0.9) / width) ** 2)) * (1 - ease(z / top));
+  const { width } = dustConfig.sheath;
+  const skirt = (1 - ease((r - core) / (radius - core))) * (1 - dustConfig.hollow * (1 - ease(r / core))) * Math.exp(-z / height);
+  const climbing = climbs * Math.exp(-(((r / core - 0.9) / width) ** 2)) * (1 - ease(z / top));
   return Math.min(skirt + climbing, 1) * (1 - ease((z / top - 0.4) / 0.6));
 }
