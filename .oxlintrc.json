@@ -10,6 +10,98 @@
     "no-var": "error",
     "prefer-const": "error",
     "typescript/no-explicit-any": "error",
-    "typescript/no-non-null-assertion": "error"
-  }
+    "typescript/no-non-null-assertion": "error",
+
+    // These close holes in the dependency rules below: no-restricted-imports does not see
+    // import('three').Vector3 as a type or import(variable), and a lib reference brings back the DOM types.
+    "typescript/consistent-type-imports": "error",
+    "import/no-dynamic-require": ["error", { "esmodule": true }],
+    "typescript/triple-slash-reference": ["error", { "lib": "never", "path": "never", "types": "never" }]
+  },
+  // Who may import whom, from the module table in docs/PLAN.md. tests/dependency-direction.test.ts checks every pair.
+  // Overrides replace each other's options for the same rule, so each module has exactly one block with imports.
+  // The module pattern goes before the package pattern: a "!" match in a group ends the check.
+  "overrides": [
+    {
+      "files": ["src/config/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(atmosphere|storm|world|vehicle|radar|render|audio|game|debug|main)(/|\\.|$)", "message": "config imports no other module." },
+          { "regex": "^[^.]", "message": "config may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/atmosphere/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(storm|world|vehicle|radar|render|audio|game|debug|main)(/|\\.|$)", "message": "atmosphere may import only config." },
+          { "regex": "^[^.]", "message": "atmosphere may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/storm/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(world|vehicle|radar|render|audio|game|debug|main)(/|\\.|$)", "message": "storm may import only atmosphere and config." },
+          { "regex": "^[^.]", "message": "storm may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/world/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(atmosphere|storm|vehicle|radar|render|audio|game|debug|main)(/|\\.|$)", "message": "world may import only config." },
+          { "regex": "^[^.]", "message": "world may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/vehicle/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(radar|render|audio|game|debug|main)(/|\\.|$)", "message": "vehicle may import only storm, world, atmosphere and config." },
+          { "group": ["*", "!.", "!..", "!./**", "!../**", "!@dimforge", "!@dimforge/rapier3d", "!@dimforge/rapier3d/**"], "message": "vehicle may import no package except @dimforge/rapier3d." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/radar/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(world|vehicle|render|audio|game|debug|main)(/|\\.|$)", "message": "radar may import only storm, atmosphere and config." },
+          { "regex": "^[^.]", "message": "radar may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/render/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(vehicle|radar|audio|game|debug|main)(/|\\.|$)", "message": "render may import only storm, world, atmosphere and config." },
+          { "group": ["*", "!.", "!..", "!./**", "!../**", "!three", "!three/**"], "message": "render may import no package except three." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/audio/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(world|radar|render|game|debug|main)(/|\\.|$)", "message": "audio may import only storm, vehicle, atmosphere and config." },
+          { "regex": "^[^.]", "message": "audio may not import packages." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/game/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "regex": "(^|/)\\.\\./(debug|main)(/|\\.|$)", "message": "game must not import debug or the entry point." },
+          { "regex": "^[^.]", "message": "game may not import packages." }
+        ] }]
+      }
+    }
+  ]
 }
