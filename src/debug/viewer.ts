@@ -64,7 +64,8 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   const canvas = element('canvas', { tabIndex: 0 });
   canvas.setAttribute('role', 'application');
   canvas.ariaLabel = 'Map of the storm. The arrow keys move it, plus and minus zoom.';
-  const mapBox = element('div', { className: 'viewer-map' }, canvas);
+  const caption = element('p');
+  const mapBox = element('div', { className: 'viewer-map' }, canvas, caption);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser has no 2D canvas.');
   const layerCanvas = element('canvas');
@@ -318,6 +319,8 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
     const colors = layer && layerScales[layer];
     const detail = `${stormRelative && layer !== 'reflectivity' ? 'relative to the storm ' : ''}at ${formatLength(height)}`;
     legendBox.replaceChildren(colors ? legend(colors, detail) : `No colors. Arrows ${detail}.`);
+    caption.textContent = layer === 'reflectivity' ? 'Precipitation of the model at this moment: no radar delay, no beam height'
+      : layer === 'radial' ? 'Horizontal wind of the model at this moment: no radar delay, no beam height' : '';
     radarButton.hidden = layer !== 'radial';
     layerChoice.update();
     frameChoice.update();

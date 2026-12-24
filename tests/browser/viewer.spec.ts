@@ -39,6 +39,7 @@ test('opens from the scene', async ({ page }) => {
   await finished(page);
   await expect(page.getByRole('heading', { name: 'Storm viewer' })).toBeVisible();
   await expect(page.locator('.viewer-side')).toContainText('Phasetornado');
+  await expect(page.getByText('no radar delay, no beam height')).toBeVisible();
 });
 
 test('shows the same storm again after going back', async ({ page }) => {
