@@ -13,10 +13,9 @@
     "typescript/no-non-null-assertion": "error",
 
     // These close holes in the dependency rules below: no-restricted-imports does not see
-    // import('three').Vector3 as a type or import(variable), and a lib reference brings back the DOM types.
+    // import('three').Vector3 as a type or import(variable).
     "typescript/consistent-type-imports": "error",
-    "import/no-dynamic-require": ["error", { "esmodule": true }],
-    "typescript/triple-slash-reference": ["error", { "lib": "never", "path": "never", "types": "never" }]
+    "import/no-dynamic-require": ["error", { "esmodule": true }]
   },
   // Who may import whom, from the module table in docs/PLAN.md. tests/dependency-direction.test.ts checks every pair.
   // Overrides replace each other's options for the same rule, so each module has exactly one block with imports.
@@ -101,6 +100,13 @@
           { "regex": "(^|/)\\.\\./(debug|main)(/|\\.|$)", "message": "game must not import debug or the entry point." },
           { "regex": "^[^.]", "message": "game may not import packages." }
         ] }]
+      }
+    },
+    {
+      // tsconfig.sim.json checks these without the DOM types, and a lib reference would bring them back.
+      "files": ["src/config/**", "src/atmosphere/**", "src/storm/**"],
+      "rules": {
+        "typescript/triple-slash-reference": ["error", { "lib": "never", "path": "never", "types": "never" }]
       }
     },
     {
