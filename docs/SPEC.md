@@ -384,6 +384,9 @@ Address parameters, which can be combined:
 | `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
 | `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
+| `date=2016-05-24` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here |
+| `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
+| `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
 | `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |
 | `seconds=2` | With `benchmark`: flies the same path in less than 30 s, to try the page out. The report is marked `shortened` |
@@ -532,3 +535,69 @@ On the page `windAt(windFrame(moment.run.wind, moment.state), p, out)` gives the
 | Hail, mm | 0.1 + 1% | 0.009 | 0.036 |
 
 No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same largest differences. The run on the real GPU was made by hand; the test suite uses SwiftShader. The real GPU differs more, because its texture filter has only 256 steps between two cells.
+### 2.2 Sky and sun
+
+**Comparison of the methods.** Read: the papers of [Bruneton and Neyret (2008)](https://inria.hal.science/inria-00288758) and [Hillaire (2020)](https://sebh.github.io/publications/egsr2020.pdf), the code of [Bruneton (2017)](https://github.com/ebruneton/precomputed_atmospheric_scattering) (BSD, 3 clauses) and of [Hillaire](https://github.com/sebh/UnrealEngineSkyAtmosphere) (MIT). The numbers are theirs, on their graphics cards.
+
+| | Bruneton and Neyret, 2017 version | Hillaire |
+| --- | --- | --- |
+| Idea | All scattering is computed ahead for every height, view and sun: a table with 4 dimensions, 256×128×32 texels | Two small tables that do not depend on the view, and two that are drawn again for the camera |
+| Error against a path tracer by day, red, green, blue | 1.4, 2.3, 6.1 · 10⁻³ | 0.9, 1.7, 5.1 · 10⁻³ |
+| Sunset | Good. With the usual compact table the orange of the haze is wrong | Good. Scattering after the second is taken as equal in all directions, so thick haze is less exact |
+| From the ground to 15 km | Yes | Yes |
+| Haze over 100 km | The difference of two values of the table. Hillaire reports errors at the horizon | A table for the camera. The author stops at 32 km, so ours has other distances |
+| Cost per frame | 0.22 ms at 1280×720 on a GTX 1080 | 0.31 ms with all tables |
+| Cost when the haze or another property of the air changes | 250 ms for the tables; the sun is one of their dimensions and may move freely | Nothing extra, the tables are drawn again anyway |
+| Sunlight at every height, for the cloud | A small table | The same table |
+| Light from above and below, for the cloud | From above: a table for every height. From below: none | None, but its table of multiple scattering makes both cheap |
+| WebGL 2 without compute shaders | Yes, the author has a demo. Needs drawing into 3D textures | Yes. The author's code has a compute shader for one table, but a fragment shader can do it too |
+
+Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, because they work only from the ground and have no haze, and simple ray marching for every pixel, because it costs more and leaves out multiple scattering.
+
+**Choice: Hillaire.** It is as exact as the other one, the tables are small enough for the GPU of a laptop, and the haze of the air can later follow the moisture of the day. No code was copied. What we do differently:
+
+- **On the CPU** (`src/render/sky-model.ts`): the tables that never change, for the sunlight and the multiple scattering, and a third one that is ours, for the light from above and from below at every height. This takes about 0.1 s when the page opens. In return the lights and the exposure are known without asking the GPU, and the model runs in tests.
+- **On the GPU** (`src/render/sky-nodes.ts`): the table of the sky, 128×128, and the table of the haze, 32 distances up to 200 km with 32×48 directions each. The directions are relative to the sun and the horizon, not to the picture, so turning the camera changes nothing. Both are drawn only when the height of the camera changes by 0.2% or the sun moves. The haze keeps red, green and blue of the transmittance; the paper has only their mean, and over 100 km that would be wrong for a white cloud.
+- **Colors.** The red and green coefficients of the literature belong to 680 and 550 nm, and red in sRGB is seen closer to 600 nm. Ours were fitted to the same model at 15 wavelengths from 400 to 680 nm, with the spectrum of the sun, the ozone and the eye from Bruneton's code. The comparison has 28 points of the sky and 5 of the sunlight, with the sun from 70° to -3°; the sunlight counts twice. The root mean square of the logarithmic error fell from 0.31 to 0.02 for red and from 0.05 to 0.01 for green. Blue kept its value: for the sky it is within about 9%, but the light of a sun lower than 5° is less exact.
+
+**The sun.** `sunPosition` in `src/atmosphere/sun.ts` has the formulas of Meeus, as the [solar calculator of NOAA](https://gml.noaa.gov/grad/solcalc/) does. The time is an argument. Place: 38.5° N, 98.5° W. Start: May 24, 2016, 18:30 [TUNE].
+
+| Check | Limit, set before | Result |
+| --- | --- | --- |
+| Distance from the position of the [US Naval Observatory](https://aa.usno.navy.mil/data/celnav), 12 moments from 2007 to 2026 | 0.02° | Within the limit |
+| Refraction, 11 moments with the sun at 2° or higher | 0.02° | Within the limit |
+| Sunrise, noon and sunset, 5 days, two of them with a change of the clock | 1 minute | Within the limit |
+| Table of the sky against a sum of 1000 steps on the CPU, 4 times of day, 3 heights, 50 directions | 5% | 1.6% |
+| Light of the haze, up to 100 km | 5% | 2.2% |
+| Transmittance of the haze | 0.02 | 0.004 |
+| Sunlight, light from above and below | 2% | 0.1% |
+
+The last four are the same on WebGPU and WebGL 2. They check the tables, not the model: both sides have the same multiple scattering.
+
+**Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX with more contrast) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and never the picture, so the base of a storm stays dark. At 18:30 a gray surface with 0.1, 0.3, 1, 3, 10 and 30 kcd/m² gets about 14, 37, 80, 132, 189 and 228 of 255 on the screen.
+
+**For other tasks:** `view.sky`, the class `Sky` in `src/render/sky.ts`. All of these return nodes and only read small tables, so they can be used in every material, in the vertex stage, and in a loop.
+
+| Member | Gives |
+| --- | --- |
+| `toSun` | Unit vector to the sun, scene axes |
+| `sunlight(height)` | Sunlight on a surface facing the sun, klx, also after sunset on the ground |
+| `ambient(height)` | `above`: light of the sky on a level surface; `below`: light of the ground and the air under it, klx. Divided by π it is the mean radiance of that half of the sphere |
+| `irradiance(normal, height, sunShare?, skyShare?)` | All the light on a surface, klx. The shares, 0 to 1, are what the clouds leave |
+| `hazeTo(position)`, `hazeAlong(direction, distance)` | `light` that the air in between adds, kcd/m², and its `transmittance`: `color * transmittance + light` |
+| `radiance(direction)` | The clear sky without the disc of the sun, kcd/m² |
+| `light(material, normal)` | Makes an unlit material matte and lit: its `colorNode` becomes the reflectance |
+| `lights` | A directional and a hemisphere light with the same values, for the lit materials of three.js. They are in the scene |
+| `setTime(time)` | Moves the sun, the lights and the exposure |
+
+The haze is `scene.fogNode`, so every material has it unless its `fog` is off. A material that puts the haze in by itself, like the cloud, has to turn it off.
+
+**Measured** on an Apple M4 Max in headless Chromium at 1920×1080, while other programs were running: 8 s of the benchmark flight, median of the GPU time.
+
+| | WebGPU | WebGL 2 |
+| --- | --- | --- |
+| The two tables, pass `sky` | 0.32 ms | 0.36 ms |
+| Pass `scene` before this task | 0.51 ms | 1.36 ms |
+| Pass `scene` with the sky, the haze and the light | 0.87 ms | 1.61 ms |
+
+The GPU lowers its clock when it has little to do. Drawn 40 times in a row, the tables took 0.13 and 0.31 ms. Not measured: the RTX 3060 and other Macs.

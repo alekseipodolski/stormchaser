@@ -127,3 +127,18 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Between two steps of 0.1 s everything moves in a straight line. The subvortices are the exception: their angle follows from the time.
 - When a phase or a tornado begins, the page shows it at the next step, up to 0.1 s of the storm late.
 - The GPU calculates with 32 bits and reads the gusts and the rain through the texture filter. The differences from the CPU are measured in SPEC section 10, task 2.1. Only the CPU decides anything in the game.
+## Sky and sun
+
+`src/atmosphere/sun.ts`, `src/render/sky-model.ts`, `src/render/sky-nodes.ts`, `src/render/sky.ts`
+
+- The whole game area has the sun of one place, 38.5° N, 98.5° W. The present rules of daylight saving time are used for every year.
+- Refraction moves only the position of the sun. Its disc is not flattened, and light goes in straight lines.
+- The air is clear everywhere. The storm does not shade the haze, and does not reflect light into it, so the haze in front of a dark base is too bright. The light from the sky does not know about clouds; whoever draws a surface multiplies it by a share.
+- The haze does not depend on the day. It has one density profile, a visual range of about 100 km at the ground, and no layers, although moist days are hazier. It scatters all colors equally.
+- Light that was scattered more than twice is taken as equal in all directions and as if the surroundings were like the point itself. This is the approximation of the method, and it is least exact in dusk.
+- Light has three colors instead of a spectrum. They were fitted for the sky and the sunlight. Sunlight within a few degrees of the horizon has too much or too little blue.
+- The planet has one ground color. The light that it sends up does not change with the shadows of the clouds or the fields.
+- The ground of the game is flat and the air is round. At a distance of 100 km the round ground would be 800 m lower.
+- After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
+- The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
+- The exposure follows the light of a clear day by a formula. It does not adapt to the dark under a storm.
