@@ -48,6 +48,20 @@ function frictionShare(z: Float): Float {
   return log(z.min(height).add(roughness).div(roughness)).div(Math.log((height + roughness) / roughness));
 }
 
+/** Gusts to the east and to the north as 16-bit floats. The pattern repeats. */
+function gustPattern(noise: Uint16Array<ArrayBuffer>, width: number, height: number): Data3DTexture {
+  const pattern = new Data3DTexture(noise, width, width, height);
+  pattern.format = RGFormat;
+  pattern.type = HalfFloatType;
+  pattern.minFilter = LinearFilter;
+  pattern.magFilter = LinearFilter;
+  pattern.wrapS = RepeatWrapping;
+  pattern.wrapT = RepeatWrapping;
+  pattern.wrapR = RepeatWrapping;
+  pattern.needsUpdate = true;
+  return pattern;
+}
+
 /** Everything that shaders need to know about the wind. `update` puts in a new moment. */
 export function createWindNodes() {
   const pos = shared(uniform(new Vector2()));
@@ -64,9 +78,13 @@ export function createWindNodes() {
   const vortexValues = Array.from({ length: mostVortices }, () => new Vector4(0, 0, 0, 1)); // east, north, vm, rm
   const vortices = uniformArray<'vec4'>(vortexValues, 'vec4');
 
-  const backgroundTable = texture(new DataTexture(new Float32Array(2), 1, 1, RGFormat, FloatType));
+  // Zeros until the first `update`. They are uploaded, because three.js puts a flat texture in the place of one that is not,
+  // which WebGPU refuses for the gusts. They have the format and the filter of the later ones: the shader keeps its first.
+  const noBackground = new DataTexture(new Float32Array(2), 1, 1, RGFormat, FloatType);
+  noBackground.needsUpdate = true;
+  const backgroundTable = texture(noBackground);
   const backgroundLast = shared(uniform(0)); // its highest level
-  const lattice = texture3D(new Data3DTexture(new Uint16Array(2), 1, 1, 1));
+  const lattice = texture3D(gustPattern(new Uint16Array(2), 1, 1));
 
   const deficitTexture = new DataTexture(Float32Array.from(vortexProfile.table), vortexProfile.table.length, 1, RedFormat, FloatType);
   deficitTexture.needsUpdate = true;
@@ -190,15 +208,7 @@ export function createWindNodes() {
       noise[2 * i + 1] = north[i] ?? NaN;
     }
     const { width, height } = latticeSize;
-    const pattern = new Data3DTexture(new Uint16Array(noise.buffer), width, width, height);
-    pattern.format = RGFormat;
-    pattern.type = HalfFloatType;
-    pattern.minFilter = LinearFilter;
-    pattern.magFilter = LinearFilter;
-    pattern.wrapS = RepeatWrapping;
-    pattern.wrapT = RepeatWrapping;
-    pattern.wrapR = RepeatWrapping;
-    pattern.needsUpdate = true;
+    const pattern = gustPattern(new Uint16Array(noise.buffer), width, height);
     lattice.value.dispose();
     lattice.value = pattern;
   }
