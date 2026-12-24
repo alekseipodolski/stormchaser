@@ -14,10 +14,10 @@ export const precipitationMap = {
 
 /** How the map is computed. More particles give less noise and cost more. */
 export const tracing = {
-  rainParticles: 3000, // TUNE
+  rainParticles: 9000, // TUNE
   hailParticles: 600, // TUNE
   hookParticles: 1200, // TUNE
-  particlesPerPart: 40, // TUNE
+  particlesPerPart: 50, // TUNE
   stepLength: 600, // TUNE, m, path of a particle in one step
   longestStep: 60, // TUNE, s
   mostSteps: 300, // TUNE, then the particle is given up; it hangs in the updraft
@@ -43,26 +43,26 @@ export const particles = {
  */
 export const sources = {
   rain: {
-    ahead: 0, left: 4500, // TUNE
-    radius: [1500, 5000], // TUNE, a ring
+    ahead: 1500, left: 6500, // TUNE
+    radius: 4500, // TUNE
     height: [4500, 11_000], // docs/SPEC.md
     diameter: [0.5, 6], // TUNE, mm
     meanDiameter: 0.9, // TUNE, mm, scale of the size distribution
-    amount: 3e6, // TUNE, kg/s
+    amount: 3.6e6, // TUNE, kg/s
   },
   hail: {
-    ahead: 0, left: 3500, // TUNE
-    radius: [0, 3500], // TUNE
+    ahead: 1500, left: 6500, // TUNE
+    radius: 2500, // TUNE
     height: [4500, 11_000], // docs/SPEC.md
-    diameter: [8, 45], // TUNE, mm
-    amount: 3e5, // TUNE, kg/s
+    diameter: [5, 45], // TUNE, mm
+    amount: 2e5, // TUNE, kg/s
   },
   hook: {
-    ahead: -3000, left: 2000, // TUNE
-    radius: [0, 1500], // TUNE
+    ahead: -2500, left: 1200, // TUNE
+    radius: 1000, // TUNE
     height: [2000, 4000], // docs/SPEC.md
-    diameter: [1, 3], // TUNE, mm
-    amount: 3e5, // TUNE, kg/s, with rfd = 1
+    diameter: [1.5, 3.5], // TUNE, mm
+    amount: 5.5e5, // TUNE, kg/s, with rfd = 1
   },
 } as const;
 

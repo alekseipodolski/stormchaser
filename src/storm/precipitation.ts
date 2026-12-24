@@ -1,9 +1,9 @@
-import { ease, interpolate } from '../atmosphere/numeric';
+import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
 import { particles, precipitationAmount, precipitationMap, sources, tracing, weakEcho } from '../config/precipitation';
 import { createRandom, streams } from './random';
 import type { StormState } from './types';
-import { windAt, windFrame } from './wind';
+import { stormWindAt, windFrame } from './wind';
 import type { WindField, WindFrame } from './wind';
 
 // Rain and hail as a map in coordinates of the storm, docs/SPEC.md section 5. Particles start aloft, fall and drift with
@@ -16,6 +16,7 @@ const layer = cells * cells;
 interface Particle {
   readonly x: number; readonly y: number; readonly z: number;   // where it starts, m from the mesocyclone
   readonly diameter: number;                                    // mm
+  readonly speed: number; readonly iceSpeed: number;            // of its fall in dense air, below and above the melting height, m/s
   readonly amount: number;                                      // kg/s
   readonly kind: 'rain' | 'hail' | 'hook';
 }
@@ -45,6 +46,15 @@ export interface MapJob {
   part: number;                 // the next one
 }
 
+/**
+ * Speed of fall in dense air, m/s. Raindrops: Atlas et al. (1973), https://doi.org/10.1029/RG011i001p00001. Ice and hail
+ * are from docs/SPEC.md.
+ */
+function fallSpeeds(kind: Particle['kind'], diameter: number): Pick<Particle, 'speed' | 'iceSpeed'> {
+  if (kind === 'hail') return { speed: 4.5 * Math.sqrt(diameter), iceSpeed: 4.5 * Math.sqrt(diameter) };
+  return { speed: 9.65 - 10.3 * Math.exp(-0.6 * diameter), iceSpeed: 1 + 1.1 * diameter };
+}
+
 function between([lowest, highest]: readonly [number, number], share: number): number {
   return lowest + (highest - lowest) * share;
 }
@@ -63,11 +73,12 @@ function spread(kind: Particle['kind'], count: number, inflow: Vec2, random: () 
   const share = (i: number, axis: 0 | 1 | 2 | 3) => (start[axis] + (i + 1) * root ** -(axis + 1)) % 1;
   const [ax, ay] = inflow;
   const drops = Array.from({ length: count }, (_, i) => {
-    const r = Math.sqrt(between([source.radius[0] ** 2, source.radius[1] ** 2], share(i, 0)));
+    const r = source.radius * Math.sqrt(share(i, 0));
     const angle = 2 * Math.PI * share(i, 1);
     const diameter = between(source.diameter, share(i, 3));
     return {
       kind,
+      ...fallSpeeds(kind, diameter),
       x: source.ahead * ax - source.left * ay + r * Math.cos(angle),
       y: source.ahead * ay + source.left * ax + r * Math.sin(angle),
       z: between(source.height, share(i, 2)),
@@ -94,7 +105,7 @@ export function createPrecipitationField(sounding: Sounding, { motion }: DayIndi
   const inflow: Vec2 = [east / speed, north / speed];
   const random = createRandom(seed, streams.precipitation);
   return {
-    wind: { ...wind, gusts: { east: wind.gusts.east.map(() => 0), north: wind.gusts.north.map(() => 0) } },
+    wind,
     motion,
     inflow,
     particles: [
@@ -139,46 +150,36 @@ export function finishMap(job: MapJob): PrecipitationMap {
   return { rain: job.rain, hail: job.hail };
 }
 
-const wind = new Float64Array(3);
+const velocity = new Float64Array(3);
+const away = 10_000; // m, a particle this far outside the map does not come back
 
-/** Speed of fall, m/s. Raindrops: Atlas et al. (1973), https://doi.org/10.1029/RG011i001p00001. The rest is from docs/SPEC.md. */
-function fallSpeed({ kind, diameter }: Particle, z: number): number {
-  const thinAir = Math.exp(0.4 * z / 9500);
-  if (kind === 'hail') return 4.5 * Math.sqrt(diameter) * thinAir;
-  const ice = Math.min(Math.max((z - particles.meltingHeight) / particles.meltingDepth, 0), 1);
-  return ((9.65 - 10.3 * Math.exp(-0.6 * diameter)) * (1 - ice) + (1 + 1.1 * diameter) * ice) * thinAir;
+/** Writes the velocity of a particle relative to the storm to `velocity`. */
+function move({ field: { motion }, frame }: MapJob, particle: Particle, x: number, y: number, z: number): void {
+  stormWindAt(frame, x, y, Math.max(z, 0), velocity);
+  const { outflow, outflowRadius, outflowHeight, outflowDepth, updraft, updraftRadius, top, meltingHeight, meltingDepth } = particles;
+  const rSquared = x * x + y * y;
+  const spreading = outflow * Math.exp(-(((z - outflowHeight) / outflowDepth) ** 2)) / Math.max(outflowRadius, rSquared / outflowRadius);
+  const ice = Math.min(Math.max((z - meltingHeight) / meltingDepth, 0), 1);
+  const fall = (particle.speed + (particle.iceSpeed - particle.speed) * ice) * Math.exp(0.4 * z / 9500); // faster in thin air
+  velocity[0] = at(velocity, 0) - motion[0] + spreading * x;
+  velocity[1] = at(velocity, 1) - motion[1] + spreading * y;
+  velocity[2] = updraft * Math.exp(-rSquared / updraftRadius ** 2) * Math.sin(Math.PI * Math.min(Math.max(z / top, 0), 1)) - fall;
 }
 
-/** Writes the velocity of a particle relative to the storm to `out`. */
-function velocity({ field: { motion }, frame }: MapJob, particle: Particle, p: Vec3, out: Float64Array): void {
-  const [x, y, z] = p;
-  windAt(frame, p, wind);
-  const r = Math.hypot(x, y);
-  const { outflow, outflowRadius, outflowHeight, outflowDepth, updraft, updraftRadius, top } = particles;
-  const away = outflow * Math.exp(-(((z - outflowHeight) / outflowDepth) ** 2)) / Math.max(outflowRadius, r * r / outflowRadius);
-  out[0] = (wind[0] ?? NaN) - motion[0] + away * x;
-  out[1] = (wind[1] ?? NaN) - motion[1] + away * y;
-  out[2] = updraft * Math.exp(-((r / updraftRadius) ** 2)) * Math.sin(Math.PI * Math.min(z / top, 1)) - fallSpeed(particle, z);
-}
-
-const now = new Float64Array(3);
-const halfway = new Float64Array(3);
-
-/** Follows a particle to the ground, with the midpoint method. */
+/** Follows a particle to the ground or out of the map, with the midpoint method. */
 function trace(job: MapJob, particle: Particle): void {
   const strength = particle.kind === 'hook' ? job.hook : job.strength;
   if (strength === 0) return;
-  const kgPerHour = particle.amount * strength * 3600;
-  const amount = kgPerHour / spacing ** 2; // mm/h if all of it falls into one cell
+  const amount = particle.amount * strength * 3600 / spacing ** 2; // mm/h if all of it falls into one cell
   let { x, y, z } = particle;
   for (let step = 0; step < tracing.mostSteps && z > 0; step++) {
-    velocity(job, particle, [x, y, z], now);
-    const [u = NaN, v = NaN, w = NaN] = now;
-    const dt = Math.min(tracing.stepLength / Math.hypot(u, v, w), tracing.longestStep);
-    velocity(job, particle, [x + u * dt / 2, y + v * dt / 2, Math.min(z + w * dt / 2, particles.top)], halfway);
-    const nextX = x + (halfway[0] ?? NaN) * dt;
-    const nextY = y + (halfway[1] ?? NaN) * dt;
-    const nextZ = Math.min(z + (halfway[2] ?? NaN) * dt, particles.top);
+    move(job, particle, x, y, z);
+    const dt = Math.min(tracing.stepLength / Math.hypot(at(velocity, 0), at(velocity, 1), at(velocity, 2)), tracing.longestStep);
+    const half = dt / 2;
+    move(job, particle, x + at(velocity, 0) * half, y + at(velocity, 1) * half, Math.min(z + at(velocity, 2) * half, particles.top));
+    const nextX = x + at(velocity, 0) * dt;
+    const nextY = y + at(velocity, 1) * dt;
+    const nextZ = Math.min(z + at(velocity, 2) * dt, particles.top);
     for (let level = Math.min(Math.ceil(z / levelSpacing) - 1, levels - 1); level >= 0 && level * levelSpacing >= nextZ; level--) {
       const share = (z - level * levelSpacing) / (z - nextZ);
       const column = (x + (nextX - x) * share - west) / spacing;
@@ -188,7 +189,10 @@ function trace(job: MapJob, particle: Particle): void {
         deposit(job.hailSize, level, column, row, amount * particle.diameter);
       } else deposit(job.rain, level, column, row, amount);
     }
-    [x, y, z] = [nextX, nextY, nextZ];
+    x = nextX;
+    y = nextY;
+    z = nextZ;
+    if (x < west - away || y < south - away || x > west + cells * spacing + away || y > south + cells * spacing + away) return;
   }
 }
 
@@ -207,24 +211,25 @@ function deposit(values: Float32Array, level: number, column: number, row: numbe
 }
 
 const reach = Math.ceil(3 * tracing.smoothing);
-const kernel = Float64Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-0.5 * ((i - reach) / tracing.smoothing) ** 2));
-const kernelSum = kernel.reduce((sum, value) => sum + value, 0);
-const blurred = new Float64Array(layer);
+const bell = Float64Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-0.5 * ((i - reach) / tracing.smoothing) ** 2));
+const kernel = bell.map((value) => value / bell.reduce((sum, other) => sum + other, 0));
+const spreadOut = new Float64Array(layer);
 
-/** Smooths one level with a Gaussian. Beyond the edges there is nothing. */
-function smooth(values: Float32Array, level: number): void {
-  const plane = values.subarray(level * layer, (level + 1) * layer);
-  for (const [stride, across] of [[1, cells], [cells, 1]] as const) {
-    for (let line = 0; line < cells; line++) {
-      for (let i = 0; i < cells; i++) {
-        let sum = 0;
-        for (let k = Math.max(-reach, -i); k <= Math.min(reach, cells - 1 - i); k++) {
-          sum += (kernel[k + reach] ?? NaN) * (plane[line * across + (i + k) * stride] ?? NaN);
-        }
-        blurred[line * across + i * stride] = sum / kernelSum;
+/** Smooths one level with a Gaussian, first along the rows, then along the columns. What leaves the map is lost. */
+function smooth(plane: Float32Array): void {
+  for (const stride of [1, cells]) {
+    spreadOut.fill(0);
+    for (let index = 0; index < layer; index++) {
+      const value = plane[index] ?? NaN;
+      if (value === 0) continue; // most of the map is empty
+      const i = stride === 1 ? index % cells : Math.floor(index / cells);
+      const last = Math.min(reach, cells - 1 - i);
+      for (let k = Math.max(-reach, -i); k <= last; k++) {
+        const to = index + k * stride;
+        spreadOut[to] = at(spreadOut, to) + value * at(kernel, k + reach);
       }
     }
-    plane.set(blurred);
+    plane.set(spreadOut);
   }
 }
 
@@ -235,8 +240,8 @@ function fallout([ax, ay]: Vec2, x: number, y: number, z: number): number {
   return 1 - inside * (1 - ease((z - top) / fade));
 }
 
-function finishLevel({ field, rain, hail, hailSize }: MapJob, level: number): void {
-  for (const values of [rain, hail, hailSize]) smooth(values, level);
+function finishLevel({ field, strength, rain, hail, hailSize }: MapJob, level: number): void {
+  for (const values of [rain, hail, hailSize]) smooth(values.subarray(level * layer, (level + 1) * layer));
   for (let row = 0; row < cells; row++) {
     for (let column = 0; column < cells; column++) {
       const index = level * layer + row * cells + column;
@@ -246,7 +251,9 @@ function finishLevel({ field, rain, hail, hailSize }: MapJob, level: number): vo
       const ice = hail[index] ?? NaN;
       rain[index] = (rain[index] ?? NaN) * share;
       // The mean diameter by mass where there is much ice, less where there is little, so that the hail has no hard edge.
-      hail[index] = ice > 0 ? (hailSize[index] ?? NaN) / ice * share * (1 - Math.exp(-ice / precipitationAmount.hailFlux)) : 0;
+      // A growing or dying storm has smaller stones.
+      const size = ice > 0 ? (hailSize[index] ?? NaN) / ice * (1 - Math.exp(-ice / precipitationAmount.hailFlux)) : 0;
+      hail[index] = size * strength * share;
     }
   }
 }
