@@ -44,7 +44,8 @@ export const cloudDrawing = {
   surfaceShare: 0.4, // TUNE, a step in front of the surface as a share of the distance to it, which the lumps make inexact
   depthPerStep: 0.6, // TUNE, optical thickness
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
-  crevice: 0.55, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface
+  crevice: 0.35, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface
+  creaseContrast: 1.2, // TUNE, 0.5 would keep that share for the lowest value of the noise, which hardly ever occurs
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hazeSteps: 8, // TUNE, places along a ray where the shadow on the haze is read

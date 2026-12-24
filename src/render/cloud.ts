@@ -242,7 +242,7 @@ export class Cloud {
             const scattered = phases.x.mul(exp(thickness.negate())).add(phases.y.mul(exp(thickness.mul(-second.attenuation))))
               .add(cosine.mul(diffuse.strength / (4 * PI)).div(thickness.mul(diffuse.fading).add(1)));
             const { above, below } = sky.ambient(place.z);
-            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(0.5).add(0.5).clamp(0, 1);
+            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
             const open = mix(float(config.crevice), 1, crease);
             const source = sky.sunlight(place.z).mul(scattered)
               .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI));
