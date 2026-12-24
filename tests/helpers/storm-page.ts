@@ -5,16 +5,18 @@ import { hodographs } from '../../src/config/day';
 import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
+import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt } from '../../src/storm/cloud';
 import { stateBetween } from '../../src/storm/moment';
+import type { CloudFrame } from '../../src/storm/cloud';
 import type { MapPair, StormMoment, StormRun } from '../../src/storm/moment';
 import { createPhases, stepsPerSecond } from '../../src/storm/phases';
 import { createPrecipitationField, finishMap, packMaps, readMap, startMap } from '../../src/storm/precipitation';
-import { stepsPerPair } from '../../src/storm/playback';
+import { createStormRun, stepsPerPair } from '../../src/storm/playback';
 import { createRandom, streams } from '../../src/storm/random';
 import { Replay } from '../../src/storm/replay';
 import { createStorm } from '../../src/storm/storm';
 import type { StormState } from '../../src/storm/types';
-import { createWindField, pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
+import { pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
   DataTexture, FloatType, NearestFilter, NodeMaterial, QuadMesh, RenderTarget, RGBAFormat, WebGPURenderer,
 } from 'three/webgpu';
@@ -23,6 +25,7 @@ import {
   float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, varying, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
+import { createCloudNodes } from '../../src/render/cloud-nodes';
 import { createStormNodes } from '../../src/render/storm-nodes';
 import type { Tolerance } from './gpu-tolerance';
 import { tolerances } from './gpu-tolerance';
@@ -30,7 +33,7 @@ import { tolerances } from './gpu-tolerance';
 // Runs in the browser tests of the storm. It is built by storm-page-build.ts and served by the test itself, because the
 // built page of the game gives no access to the storm.
 
-type Quantity = keyof typeof tolerances;
+type Quantity = Exclude<keyof typeof tolerances, 'cloud' | 'cloudDistance'>;
 
 /** The largest difference of a quantity in one case, as a share of what is allowed. */
 interface Worst {
@@ -76,7 +79,7 @@ function* cases(): Generator<Case, void> {
     const sounding = generateSounding({ qv0: 0.014, hodograph });
     const indices = dayIndices(sounding);
     const seed = firstTornadoSeed(indices);
-    const run: StormRun = { seed, indices, wind: createWindField(sounding, seed) };
+    const run = createStormRun(sounding, indices, seed);
     const storm = createPhases(indices, seed);
     const seen = new Set<string>();
     for (let step = 0; seen.size < 6; step++) {
@@ -239,6 +242,77 @@ export async function compare(forceWebGL: boolean) {
   return { backend, adapter: describeAdapter(renderer), results };
 }
 
+/** Places relative to the ground: all over the cloud, around the mesocyclone, and in the thin edge, where an error shows most. */
+function cloudPlaces(frame: CloudFrame): Vec3[] {
+  const random = createRandom(8, streams.cloud);
+  const { from, to } = cloudBox(frame);
+  const [east, north] = frame.pos;
+  const anywhere = (): Vec3 => [0, 1, 2].map((i) => {
+    const [low = NaN, high = NaN] = [from[i], to[i]];
+    return low - 1000 + (high - low + 2000) * random();
+  }) as unknown as Vec3;
+  const near = (): Vec3 => [east - 7000 + 14_000 * random(), north - 7000 + 14_000 * random(), 4000 * random()];
+  const isEdge = (place: Vec3) => {
+    const density = cloudAt(frame, place);
+    return density > 0.02 && density < 0.98;
+  };
+  const places = [...Array.from({ length: 1200 }, anywhere), ...Array.from({ length: 800 }, near)];
+  for (let i = 0; i < 40_000 && places.length < width * width; i++) {
+    const place = i % 2 ? near() : anywhere();
+    if (isEdge(place)) places.push(place);
+  }
+  return places;
+}
+
+/** The difference as a share of what is allowed. */
+function used({ fixed, share }: Tolerance, cpu: number, gpu: number): number {
+  const result = Math.abs(cpu - gpu) / (fixed + share * Math.abs(cpu));
+  return Number.isNaN(result) ? Infinity : result;
+}
+
+/** Compares the cloud on the CPU and on the GPU at the same points. */
+export async function compareCloud(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const nodes = createCloudNodes();
+  const probe = createProbe(renderer, Fn(([position]: [Node<'vec3'>]) => {
+    const shape = nodes.shapeAt(nodes.placeOf(position).toVar());
+    return vec4(nodes.densityAt(position), shape.distance, shape.clear, shape.lumps);
+  }));
+  const results = [];
+  const shape = new Float64Array(5);
+  for (const { name, run, state, origin } of cases()) {
+    if (name.endsWith('narrow') || name.endsWith('wide')) continue; // the same cloud
+    nodes.update(run.cloud, state, origin);
+    const frame = cloudFrame(run.cloud, state);
+    const places = cloudPlaces(frame);
+    const input = new Float32Array(4 * width * width);
+    for (const [i, [east, north, up]] of places.entries()) input.set([east - origin[0], up, origin[1] - north], 4 * i);
+    const pixels = await probe.read(input);
+    const worst = { density: 0, distance: 0 };   // shares of what is allowed
+    let largest = 0;
+    let inEdge = 0;
+    let sum = 0;
+    for (const i of places.keys()) {
+      const [x = NaN, up = NaN, z = NaN] = input.subarray(4 * i);
+      const p: Vec3 = [x + origin[0], origin[1] - z, up];
+      const [density = NaN, distance = NaN, clear = NaN, lumps = NaN] = pixels.subarray(4 * i);
+      const expected = cloudAt(frame, p);
+      cloudShapeAt(frame, ...p, shape);
+      const difference = Math.abs(density - expected);
+      largest = Math.max(largest, difference);
+      sum += difference;
+      if (expected > 0.02 && expected < 0.98) inEdge++;
+      worst.density = Math.max(worst.density, used(tolerances.cloud, expected, density));
+      worst.distance = Math.max(worst.distance,
+        used(tolerances.cloudDistance, shape[cloudShape.distance] ?? NaN, distance),
+        used(tolerances.cloudDistance, cloudDistanceAt(frame, ...p), clear),
+        used(tolerances.cloudDistance, shape[cloudShape.lumps] ?? NaN, lumps));
+    }
+    results.push({ name, points: places.length, inEdge, worst, largest, mean: sum / places.length });
+  }
+  return { backend, adapter: describeAdapter(renderer), results };
+}
+
 /** The wind and the rain at one point, calculated in a vertex shader and in a compute shader, next to those of the CPU. */
 export async function compareStages(forceWebGL: boolean) {
   const { renderer } = await createRenderer(forceWebGL);
@@ -246,7 +320,7 @@ export async function compareStages(forceWebGL: boolean) {
   const storm = createStorm(moderateSounding, 1);
   while (!storm.state().tornado || storm.state().phaseProgress < 0.5) storm.step(1 / stepsPerSecond);
   const state = storm.state();
-  const run: StormRun = { seed: 1, indices: storm.indices, wind: createWindField(moderateSounding, 1) };
+  const run = createStormRun(moderateSounding, storm.indices, 1);
   const { minute, share, before, after } = storm.precipitation();
   nodes.update({ run, state, maps: { minute, data: packMaps(before, after) }, mapShare: share }, state.pos);
   const [x, y, up] = [-2000, 8800, 40];
@@ -433,4 +507,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareStages, checkWorker, replaceJump, measureJumps } });

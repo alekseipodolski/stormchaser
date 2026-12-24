@@ -41,6 +41,21 @@ for (const backend of ['webgl', 'webgpu']) {
 }
 
 for (const backend of ['webgl', 'webgpu']) {
+  test(`gives the same cloud on the CPU and on ${backend}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareCloud(forceWebGL), backend === 'webgl');
+    await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    expect(found.results).toHaveLength(4 * (6 + 1));
+    for (const { name, worst, inEdge } of found.results) {
+      expect(worst.density, name).toBeLessThanOrEqual(1);
+      expect(worst.distance, name).toBeLessThanOrEqual(1);
+      expect(inEdge, name).toBeGreaterThan(500); // the points have met the surface of the cloud
+    }
+  });
+}
+
+for (const backend of ['webgl', 'webgpu']) {
   test(`gives the same values in vertex and compute shaders on ${backend}`, async ({ page }) => {
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareStages(forceWebGL), backend === 'webgl');
     expect(found.cpu[3]).toBeGreaterThan(5);

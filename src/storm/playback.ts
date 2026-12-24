@@ -1,9 +1,10 @@
 import { generateSounding } from '../atmosphere/hodograph';
-import type { GeneratedDay, Sounding } from '../atmosphere/types';
+import type { DayIndices, GeneratedDay, Sounding } from '../atmosphere/types';
 import { precipitationMap } from '../config/precipitation';
+import { createCloudField } from './cloud';
 import type { MapPair, StormRun } from './moment';
 import { stepsPerSecond } from './phases';
-import { packMaps } from './precipitation';
+import { createPrecipitationField, packMaps } from './precipitation';
 import { Replay } from './replay';
 import { createStorm } from './storm';
 import type { StormState } from './types';
@@ -38,6 +39,12 @@ export type StormAnswer = { readonly jump: number } & (
 
 /** `transfer` lists the buffers that the sender does not need any more. */
 export type SendAnswer = (answer: StormAnswer, transfer: ArrayBufferLike[]) => void;
+
+/** What the page has to know about a run. It takes about 0.3 s, nearly all of them for the cloud. */
+export function createStormRun(sounding: Sounding, indices: DayIndices, seed: number): StormRun {
+  const wind = createWindField(sounding, seed);
+  return { seed, indices, wind, cloud: createCloudField(sounding, indices, createPrecipitationField(sounding, indices, wind, seed), seed) };
+}
 
 /** Plays the storm as the page asks for it. */
 export class Playback {
@@ -98,9 +105,10 @@ export class Playback {
   #begin({ seed, day }: RunStart): Replay {
     const sounding = 'hodograph' in day ? generateSounding(day) : day;
     const replay = new Replay(createStorm, sounding, seed);
-    const wind = createWindField(sounding, seed);
-    const buffers = [wind.backgroundU, wind.backgroundV, wind.gusts.east, wind.gusts.north].map(({ buffer }) => buffer);
-    this.#send({ jump: this.#jump, run: { seed, indices: replay.storm.indices, wind } }, buffers);
+    const run = createStormRun(sounding, replay.storm.indices, seed);
+    const { wind, cloud } = run;
+    const buffers = [wind.backgroundU, wind.backgroundV, wind.gusts.east, wind.gusts.north, cloud.noise.data].map(({ buffer }) => buffer);
+    this.#send({ jump: this.#jump, run }, buffers);
     return replay;
   }
 }

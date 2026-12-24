@@ -10,6 +10,7 @@ import { placeBlade } from '../../src/render/grass';
 import { bendBladeNode, bladePointNode } from '../../src/render/grass-bend';
 import { createRenderer } from '../../src/render/renderer';
 import { createStormNodes } from '../../src/render/storm-nodes';
+import { createStormRun } from '../../src/storm/playback';
 import { packMaps } from '../../src/storm/precipitation';
 import { createStorm } from '../../src/storm/storm';
 import { createWindField, windAt, windFrame } from '../../src/storm/wind';
@@ -109,7 +110,7 @@ export async function stormWindOnGpu(renderer: WebGPURenderer, offsets: readonly
     const wind = createWindField(sounding, seed);
     const maps = storm.precipitation();
     const state = storm.state();
-    nodes.update({ run: { seed, indices: storm.indices, wind }, state, maps: { minute: 0, data: packMaps(maps.before, maps.after) }, mapShare: 0 });
+    nodes.update({ run: createStormRun(sounding, storm.indices, seed), state, maps: { minute: 0, data: packMaps(maps.before, maps.after) }, mapShare: 0 });
     const gpu = await read(); // oxlint-disable-line no-await-in-loop
     const frame = windFrame(wind, state);
     const cpu = offsets.map(([x, z]) => {

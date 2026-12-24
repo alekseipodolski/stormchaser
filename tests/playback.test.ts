@@ -5,7 +5,7 @@ import { precipitationMap } from '../src/config/precipitation';
 import { stateBetween } from '../src/storm/moment';
 import type { MapPair, StormRun } from '../src/storm/moment';
 import { createPhases } from '../src/storm/phases';
-import { Playback, stepsPerPair } from '../src/storm/playback';
+import { createStormRun, Playback, stepsPerPair } from '../src/storm/playback';
 import type { StormAnswer } from '../src/storm/playback';
 import { packedLevels, packMaps } from '../src/storm/precipitation';
 import { createStorm } from '../src/storm/storm';
@@ -54,7 +54,7 @@ describe('the playback in the thread of the storm', () => {
     expect(playback.run(never)).toBe(true);
     const { runs, maps, states } = sorted(answers);
     const storm = stormAt(5990);
-    expect(runs).toEqual([{ seed: 3, indices: storm.indices, wind: createWindField(sounding, 3) }]);
+    expect(runs).toEqual([createStormRun(sounding, storm.indices, 3)]);
     expect(maps.map(({ minute }) => minute)).toEqual([9, 10]);
     expect(maps[0]?.data).toEqual(pack(storm));
     expect([...states.keys()]).toEqual(Array.from({ length: 21 }, (_, i) => 5990 + i));

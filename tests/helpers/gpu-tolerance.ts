@@ -10,6 +10,15 @@
 // All of it is far below what a player can see: 1% of the wind is much less than a gust, 1 Pa moves the edge of the
 // funnel by about 10 cm, and 0.3 mm/h is a drizzle.
 
+// The same for the cloud, set before its first comparison:
+//
+// - The noise is read with the texture filter. Two neighboring texels differ by up to about 0.5, and each of the three
+//   weights is off by up to 1/512, together up to 0.003 or 2.3 m of the lumps of 800 m. Where the density grows fastest, over
+//   an edge of 100 to 200 m, that is 0.02 to 0.035 in the worst corner, and much less nearly everywhere.
+// - The large shape has no textures, only the rounding of places up to 100 km away, about 1 cm, added up a few times.
+//
+// 0.03 of the density is invisible: it moves the surface of the cloud by 2 to 4 m.
+
 export interface Tolerance {
   readonly fixed: number;
   /** Share of the value on the CPU, for the wind of the length of its vector. */
@@ -21,4 +30,6 @@ export const tolerances = {
   pressure: { fixed: 1, share: 0.005 },    // Pa
   rain: { fixed: 0.3, share: 0.01 },       // mm/h
   hail: { fixed: 0.1, share: 0.01 },       // mm
+  cloud: { fixed: 0.03, share: 0 },        // density, 0..1
+  cloudDistance: { fixed: 0.2, share: 1e-5 },  // m, of the large shape and of the way that a ray can skip
 } as const satisfies Record<string, Tolerance>;
