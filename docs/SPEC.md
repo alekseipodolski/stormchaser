@@ -330,7 +330,7 @@ The code is in `src/storm/precipitation.ts` and `src/storm/reflectivity.ts`, the
 - **Particles:** 9000 for rain, 600 for hail, and 1200 for the hook, with different weights. They are evenly spread by an additive recurrence, moved by the stream `precipitation`, and the same for all maps of a run. The result is smoothed with a standard deviation of 1.3 cells.
 - **Reflectivity:** `reflectivity(rain, hail)` adds `Z = 300 R^1.4`, at most 53 dBZ, and `Z = 0.19 * 720 * 200 * (D/7)^2.89` for hail, at most 70 dBZ. The second follows from the size distributions in [Carlin and Ryzhkov (2013)](https://ams.confex.com/ams/36Radar/webprogram/Manuscript/Paper228617/extended%20abstract.pdf). Without precipitation it is -32 dBZ.
 
-Checks near the ground, on the four generated days. The limits were set before the values were tuned:
+Checks 500 m above the ground, on the four generated days with `mesoV` 25 m/s, `mesoR` 2500 m, and seed 1. The limits were set before the values were tuned:
 
 | Check | Limit | weak | moderate | strong | extreme |
 | --- | --- | --- | --- | --- | --- |
@@ -338,8 +338,10 @@ Checks near the ground, on the four generated days. The limits were set before t
 | Length of the flank over its width | 1.3 | 1.9 | 2.9 | 3.5 | 3.5 |
 | Rain under the updraft on the inflow side, share of the peak | 10% | 3.9% | 2.1% | 2.0% | 2.3% |
 | Weakest echo of the hook from west to south, 2–7 km from the center | 35 dBZ | 38 | 37 | 36 | 36 |
-| The strongest there from southwest to south with `rfd = 0` | 15 dB less | 15 | -7 | -32 | 17 |
-| Strongest echo toward the inflow up to 10 km | 15 dB less | 17 | 12 | 3 | -7 |
+| How much weaker it is with `rfd = 0`, southwest to south, at least | 15 dB | 29 | 53 | 68 | 23 |
+| How much weaker the echo is toward the inflow, up to 10 km | 15 dB | 21 | 25 | 33 | 43 |
+
+How far the hook reaches depends on `mesoV`, because the drops need about 4 to 12 minutes to fall. Over all `mesoR` and four cycles, an echo of 35 dBZ reaches from the west to 38–6° before south at 20 m/s, to between 12° before and 15° past south at 25 m/s, and to 4–32° past south at 30 m/s. So with 20 m/s the echo exactly south is only 20 to 33 dBZ, below the limit of the table.
 
 ## 6. Radar
 

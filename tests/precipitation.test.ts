@@ -127,6 +127,20 @@ describe.each(days)('the hook on the $name day', ({ field: { inflow: [ax, ay] },
   });
 });
 
+describe('the reach of the hook', () => {
+  it.each(days)('grows with the speed of the mesocyclone, from southwest at least, on the $name day', ({ field }) => {
+    const reach = [20, 25, 30].map((mesoV) => {
+      const map = mapOf(field, { mesoV });
+      let bearing = 180;
+      while (bearing < 360 && strongest(map, bearing) >= 35) bearing += 5;
+      return bearing;
+    });
+    expect(reach[0]).toBeGreaterThan(225);
+    expect(reach).toEqual(reach.toSorted((a, b) => a - b));
+    expect(reach[2]).toBeGreaterThan(270);
+  });
+});
+
 describe('the map', () => {
   const strong = days[2] ?? days[0];
   if (!strong) throw new Error('There are no days.');
