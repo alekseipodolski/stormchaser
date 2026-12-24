@@ -30,7 +30,8 @@ export class FreeCamera {
     addEventListener('keydown', (event) => {
       // macOS sends no keyup for a key released while Cmd is held, so shortcuts must not leave keys pressed.
       if (event.metaKey || event.ctrlKey || event.altKey) this.keys.clear();
-      else if (!(event.target instanceof Element && event.target.matches('input, select, textarea'))) {
+      // A slider uses only the arrows, so the camera still flies right after one was moved.
+      else if (!(event.target instanceof Element && event.target.matches('input:not([type=range]), select, textarea'))) {
         this.keys.add(event.code);
       }
     });
