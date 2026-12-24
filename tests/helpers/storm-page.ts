@@ -10,7 +10,7 @@ import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
 import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt } from '../../src/storm/cloud';
-import { dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../../src/storm/funnel';
+import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../../src/storm/funnel';
 import type { FunnelFrame } from '../../src/storm/funnel';
 import { stateBetween } from '../../src/storm/moment';
 import type { CloudFrame } from '../../src/storm/cloud';
@@ -23,7 +23,6 @@ import { createRandom, streams } from '../../src/storm/random';
 import { Replay } from '../../src/storm/replay';
 import { createStorm } from '../../src/storm/storm';
 import type { StormState } from '../../src/storm/types';
-import { funnelRadius } from '../../src/storm/vortex';
 import { axisAt, pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
   DataTexture, FloatType, Mesh, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, Scene,
@@ -536,7 +535,7 @@ export async function compareFunnel(forceWebGL: boolean) {
       const [depth = NaN, dust = NaN, , radius = NaN] = pixels.subarray(4 * i);
       const [atDepth, atDust] = [funnelDepthAt(frame, p), dustAt(frame, p)];
       // The nodes end it at the wall cloud, as the funnel does.
-      const atRadius = Math.min(funnelRadius(up, frame.base, frame.vm, frame.rm), frame.reach);
+      const atRadius = Math.min(drawnRadius(up, frame), frame.reach);
       // At the axis the smallest error of the place turns the pattern.
       const beside = [0, 1].map((axis) => (p[axis] ?? NaN) - (frame.foot[axis] ?? NaN) - axisAt(up, frame.base, frame.top[axis] ?? NaN, frame.bend[axis as 0 | 1]));
       if (Math.hypot(...beside) > 10) {
@@ -562,7 +561,7 @@ export async function compareFunnel(forceWebGL: boolean) {
 }
 
 /**
- * Follows level rays through the funnel as in a picture 1080 pixels high and compares its outline with `funnelRadius`, for a
+ * Follows level rays through the funnel as in a picture 1080 pixels high and compares its outline with `drawnRadius`, for a
  * thick funnel and for a thin rope that leans and bends. The dust is left out. `gaps` counts rays from above and below to the
  * axis that see through the funnel below the base, where a ray along the base needs the most steps.
  */
@@ -609,7 +608,7 @@ export async function drawFunnel(forceWebGL: boolean) {
     if (!frame) throw new Error('There is no funnel.');
     cloud.funnel.hideDust();
     const heights = Array.from({ length: 300 }, (_, i) => i * (frame.base - 120) / 300)
-      .map((z) => ({ z, radius: funnelRadius(z, frame.base, frame.vm, frame.rm) })).filter(({ radius }) => radius >= 5);
+      .map((z) => ({ z, radius: drawnRadius(z, frame) })).filter(({ radius }) => radius >= 5);
     for (const km of [1, 3, 6, 15]) {
       distance.value = km * 1000;
       for (const angle of [0, 1, 2]) {

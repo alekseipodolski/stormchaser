@@ -7,12 +7,12 @@ import { hodographs } from '../src/config/day';
 import { dust as dustConfig, funnel as config } from '../src/config/funnel';
 import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
-import { dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../src/storm/funnel';
+import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, stretchFor, swirlAt } from '../src/storm/funnel';
 import type { FunnelFrame } from '../src/storm/funnel';
 import { createPhases } from '../src/storm/phases';
 import { createStormRun } from '../src/storm/playback';
 import type { StormState } from '../src/storm/types';
-import { funnelRadius, touchdownSpeed } from '../src/storm/vortex';
+import { deficitShare, funnelRadius, touchdownSpeed } from '../src/storm/vortex';
 import { axisAt, bendReach, windFrame } from '../src/storm/wind';
 
 const runOf = (day: keyof typeof hodographs, qv0: number, seed: number) => {
@@ -42,7 +42,7 @@ function* life(run: Run): Generator<StormState, void> {
 const beside = ({ foot, top, bend, base }: FunnelFrame, r: number, z: number): Vec3 =>
   [foot[0] + axisAt(z, base, top[0], bend[0]) + r, foot[1] + axisAt(z, base, top[1], bend[1]), z];
 
-const moderate = runOf('moderate', 0.014, 1);   // the funnel ends 50 m over the ground
+const moderate = runOf('moderate', 0.014, 1);   // by the pressure alone the funnel would end 50 m over the ground
 const strong = runOf('strong', 0.016, 1);       // it reaches the ground
 const dry = runOf('moderate', 0.012, 5);
 const storms = { moderate, strong, dry };
@@ -59,11 +59,13 @@ const withTornado = (change: Partial<typeof tornado>): FunnelFrame => {
 };
 
 describe('funnel', () => {
-  it('has the radius that follows from the pressure', () => {
+  // Since the decision of Aleksei of 2026-12-25 the column is drawn down to the ground: without this stretch, and with it.
+  it.each([false, true])('has the radius that follows from the pressure, stretched: %s', (isStretched) => {
     for (const vm of [40, 61, 90]) {
-      const frame = withTornado({ vm });
+      const drawn = withTornado({ vm });
+      const frame = isStretched ? drawn : { ...drawn, stretch: 0 };
       for (let z = 20; z < frame.base - 60; z += 40) {
-        const radius = funnelRadius(z, frame.base, vm, frame.rm);
+        const radius = isStretched ? drawnRadius(z, frame) : funnelRadius(z, frame.base, vm, frame.rm);
         // Farther out the lowering ends toward the edge of the wall cloud.
         if (radius === 0 || radius > 250) continue;
         expect(funnelDepthAt(frame, beside(frame, radius, z))).toBeCloseTo(0, 1);
@@ -73,15 +75,34 @@ describe('funnel', () => {
     }
   });
 
-  it('is at the ground when vm > sqrt(g base / 1.702)', () => {
+  it('is at the ground when vm > sqrt(g base / 1.702), without the stretch', () => {
     for (const base of [400, 698, 1100]) {
       const speed = Math.sqrt(g * base / 1.702);
       expect(touchdownSpeed(base)).toBeCloseTo(speed, 1);
       for (const [vm, isDown] of [[speed * 0.99, false], [speed * 1.01, true]] as const) {
         const { wall } = withTornado({});
-        const frame = { ...withTornado({ vm, base }), wall: { ...wall, bottom: base }, collar: { ...wall, bottom: base } };
+        const frame = { ...withTornado({ vm, base }), wall: { ...wall, bottom: base }, collar: { ...wall, bottom: base }, stretch: 0 };
         expect(funnelDepthAt(frame, beside(frame, 0, 0)) > 0).toBe(isDown);
       }
+    }
+  });
+
+  // Limits set on 2026-12-25 before the first run.
+  it('stands on the ground with a narrow foot when it is strong enough, and hangs in the air when it is weak', () => {
+    for (const base of [500, 700, 900]) {
+      for (const vm of [44, 50, 61, 75, 95]) {
+        const shape = { base, vm, rm: 100, stretch: stretchFor(base, vm) };
+        const radius = drawnRadius(0, shape);
+        expect(radius).toBeGreaterThan(24);
+        // What reaches the ground by its pressure keeps its shape.
+        if (g * base < vm * vm * deficitShare(0.25)) expect(radius).toBe(funnelRadius(0, base, vm, 100));
+        else expect(radius).toBeLessThan(26);
+        // It widens upward everywhere, and near the cloud it is the calculated one.
+        for (let z = 20; z < base - 40; z += 20) expect(drawnRadius(z, shape)).toBeGreaterThan(drawnRadius(z - 20, shape));
+        expect(drawnRadius(base - 40, shape) / funnelRadius(base - 40, base, vm, 100)).toBeLessThan(1.15);
+      }
+      for (const vm of [20, 30, 35]) expect(drawnRadius(0.3 * base, { base, vm, rm: 100, stretch: stretchFor(base, vm) })).toBe(0);
+      expect(stretchFor(base, 30)).toBe(0);
     }
   });
 
@@ -152,6 +173,28 @@ describe('life of the funnel and the dust', () => {
         last = frame;
       }
       expect(phases, name).toBe(2);
+    }
+  });
+
+  // Limits set on 2026-12-25 before the first run.
+  it('comes down to the ground within some tens of seconds, stands there, and lets go only in the last part of the rope', () => {
+    for (const name of ['moderate', 'strong'] as const) {
+      const tips = lives[name].flatMap((state) => {
+        const frame = frameOf(storms[name], state);
+        return frame ? [{ state, base: frame.base, tip: Math.max(frame.base - frame.length, 0) }] : [];
+      });
+      const down = tips.findIndex(({ tip }) => tip === 0);
+      const third = tips.findIndex(({ tip, base }) => tip < base * 2 / 3);
+      expect(down - third, name).toBeGreaterThan(80);
+      expect(down - third, name).toBeLessThan(600);
+      for (const [i, { state, tip }] of tips.entries()) {
+        const where = `${name}, ${state.time.toFixed(1)} s`;
+        const moved = tip - (tips[i - 1]?.tip ?? tip);
+        if (i <= down) expect(moved, where).toBeLessThanOrEqual(0);
+        else if (state.phase === 'tornado' || state.phaseProgress < tornadoLife.ropeFall) expect(tip, where).toBe(0);
+        else expect(moved, where).toBeGreaterThanOrEqual(0);
+        expect(Math.abs(moved), where).toBeLessThan(state.phase === 'rope' ? 15 : 5);
+      }
     }
   });
 
@@ -253,7 +296,7 @@ describe('a rope', () => {
         before = tip;
         if (state.phaseProgress < 0.7) expect(length, where).toBeGreaterThan(0.9 * first - 5);
         if (state.phaseProgress > 0.5 && state.phaseProgress < 0.7) {
-          const width = 2 * funnelRadius(frame.base - length / 2, frame.base, frame.vm, frame.rm);
+          const width = 2 * drawnRadius(frame.base - length / 2, frame);
           expect(width, where).toBeLessThan(100);
           if (length > 300) expect(width, where).toBeLessThan(length / 5);
         }
@@ -280,7 +323,7 @@ describe('a rope', () => {
 const around = (frame: FunnelFrame, aside: Vec3): Vec3[] => Array.from({ length: 1500 }, (_, i) => {
   const angle = i * 2.4;
   const z = frame.base * (0.25 + 0.6 * i / 1500);
-  const r = funnelRadius(z, frame.base, frame.vm, frame.rm);
+  const r = drawnRadius(z, frame);
   const [x, y] = beside(frame, 0, z);
   const [out, along, up] = aside;
   const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];

@@ -6,6 +6,7 @@ import { tornadoWind } from '../config/wind';
 import type { CloudFrame, Lowering } from './cloud';
 import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
 import type { CloudNoise, NoiseChannel } from './cloud-noise';
+import { ropeSpeedShare } from './phases';
 import { randomAt, streams } from './random';
 import type { StormState } from './types';
 import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
@@ -18,7 +19,7 @@ import type { Bend, WindFrame } from './wind';
 //
 // The vortex lowers the pressure, and with it the height at which the rising air becomes cloud, by `vm² F(r / rm) / g`. So the
 // funnel is the base of the cloud, lowered by this much. Near the edge of the wall cloud, or of the collar that carries a rope,
-// the lowering ends.
+// the lowering ends. In the picture alone the lower part of a strong enough funnel is stretched down to the ground, `stretchFor`.
 
 interface Disc { readonly x: number; readonly y: number; readonly radius: number; readonly bottom: number }
 
@@ -43,6 +44,9 @@ export interface FunnelFrame {
   readonly wall: Disc;
   readonly collar: Disc;
   readonly depth: number;       // m, how far the tornado alone lowers the base at its axis
+  /** 1/m, how much the deep part of this is drawn deeper, see `stretchFor`, and how deep the tip then hangs, m: more than `base` at the ground. */
+  readonly stretch: number;
+  readonly length: number;
   readonly extra: number;       // m, by which its subvortices can lower it further
   readonly reach: number;       // m, no funnel farther from the axis
   readonly ceiling: number;     // m, the funnel is drawn up to here
@@ -51,6 +55,26 @@ export interface FunnelFrame {
   readonly swirl: readonly { readonly time: number; readonly weight: number; readonly start: Vec3 }[];
   /** Angles, radians, of the slow waves of `funnel.waves` that go around the vortex. */
   readonly waves: Vec3;
+}
+
+/**
+ * The surface is drawn where the pressure lowers the base by `d`, but at the depth `d / (1 - stretch d)`: near the cloud this is the same, and
+ * the farther down, the more it is stretched. The result is the `stretch` with which the column has the radius `touchdown.radius` at the
+ * ground, and less for a slow vortex. 0 for one whose pressure does this alone. The wind, the pressure and the danger do not know it.
+ */
+export function stretchFor(base: number, vm: number): number {
+  const { speeds: [begins, complete], radius } = funnelConfig.touchdown;
+  const share = ease((vm - begins) / (complete - begins));
+  return share === 0 ? 0 : share * Math.max(g / (vm * vm * deficitShare(radius)) - 1 / base, 0);
+}
+
+/** The depth at which a lowering is drawn, m. Far below the ground it stays finite. */
+export const drawnDepth = (lowering: number, stretch: number): number => lowering / Math.max(1 - stretch * lowering, 0.05);
+
+/** `funnelRadius` as it is drawn. */
+export function drawnRadius(z: number, { base, vm, rm, stretch }: Pick<FunnelFrame, 'base' | 'vm' | 'rm' | 'stretch'>): number {
+  const below = base - z;
+  return funnelRadius(base - (below > 0 ? below / (1 + stretch * below) : below), base, vm, rm);
 }
 
 /** Wind of the tornado at the ground at the radius `rm`, m/s, with the air that flows in. */
@@ -81,13 +105,15 @@ function dustFrame(vm: number, rm: number, base: number): DustFrame {
 }
 
 /** null without a tornado, and while it is too weak for a funnel and for dust. */
-export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, tornado }: StormState): FunnelFrame | null {
+export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, phase, phaseProgress, tornado }: StormState): FunnelFrame | null {
   if (!tornado) return null;
   const { vm, rm, base, pos, topOffset } = tornado;
   const dust = dustFrame(vm, rm, base);
   const depth = vm * vm / g * vortexProfile.centralShare;
   // They are so far apart that at each of them the others add little.
   const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
+  // The rope keeps the stretch while its wind dies, so that it draws back from the ground evenly.
+  const stretch = stretchFor(base, phase === 'rope' ? vm / Math.max(ropeSpeedShare(phaseProgress), 1e-6) : vm);
   const [least] = funnelConfig.leastDepth;
   if (depth <= least && dust.strength === 0) return null;
   const disc = ({ east, north, radius, bottom }: Lowering): Disc => ({ x: east - cloud.pos[0], y: north - cloud.pos[1], radius, bottom });
@@ -100,7 +126,7 @@ export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, t
   return {
     foot: [pos[0] - cloud.pos[0], pos[1] - cloud.pos[1]], top: topOffset, bend: wind.bend, base, vm, rm,
     vortices: wind.vortices.map((vortex) => [vortex.east - pos[0], vortex.north - pos[1], vortex.vm, vortex.rm]),
-    wall, collar, depth, extra, dust,
+    wall, collar, depth, stretch, length: drawnDepth(depth, stretch), extra, dust,
     reach: Math.min(Math.max(wide, 1.5 * rm), outer),
     ceiling: Math.max(wall.bottom, collar.bottom) + funnelConfig.overlap,
     swirl: [0, 1].map((i) => {
@@ -125,7 +151,7 @@ const inside = ({ x, y, radius }: Disc, px: number, py: number) => 1 - Math.hypo
 
 /**
  * How deep a place is in the funnel, measured upward from its smooth surface, m: more than 0 inside. Where the wall cloud is not
- * near its edge, it is `(pressureDeficitAt / rho - g (base - z)) / g`.
+ * near its edge, and without `stretch`, it is `(pressureDeficitAt / rho - g (base - z)) / g`.
  */
 export function funnelDepthAt(frame: FunnelFrame, place: Vec3): number {
   const { wall, collar, vortices } = frame;
@@ -136,7 +162,7 @@ export function funnelDepthAt(frame: FunnelFrame, place: Vec3): number {
   for (const [vx, vy, vm, rm] of vortices) depth += vm * vm / g * deficitShare(Math.hypot(x - vx, y - vy) / rm);
   // A rope that dies outside the wall cloud goes up into the cloud with its collar. At the edge the surface goes up too.
   const bottom = collar.bottom + (wall.bottom - collar.bottom) * ease(inWall / 0.2) + 45 * (1 - ease(share / 0.15));
-  return depth * ease(share / funnelConfig.taper) - (bottom - place[2]);
+  return drawnDepth(depth * ease(share / funnelConfig.taper), frame.stretch) - (bottom - place[2]);
 }
 
 /** Windings of the noise around the axis, as in `swirl.strands`. */

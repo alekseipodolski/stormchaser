@@ -7,6 +7,12 @@ export const funnel = {
   leastDepth: [8, 25], // TUNE, m
   rim: [20, 70], // TUNE, m of lowering over which the drawn funnel gives way to the base of the cloud, which has a relief of its own
   tornRim: 0.6, // TUNE, by which share the detail changes this, so that the rim ends in scraps
+  /**
+   * A tornado stands on the ground in the picture, although the pressure of most of them does not lower the cloud that far: decision of Aleksei
+   * of 2026-12-25. Between these speeds `vm`, m/s, the lowering is stretched more and more until the column reaches the ground with this
+   * radius, in `rm`. Part of the reason is real: air from the wet ground and the rain becomes cloud lower than the base.
+   */
+  touchdown: { speeds: [30, 44], radius: 0.25 }, // TUNE
   taper: 0.35, // TUNE, share of the radius of the wall cloud or the collar over which the lowering ends toward its edge
   edge: [2, 12], // TUNE, m, over which the density grows from 0 to 1, half of it on each side of the surface
   edgeShare: 0.15, // TUNE, the same as a share of the radius, between these limits
@@ -27,10 +33,10 @@ export const funnel = {
   scraps: { density: 0.14, reach: 0.3, most: 45, from: 0.1 }, // TUNE, thin cloud outside the surface: density, how far, share of the radius and m, and from which value of the detail
   tip: { density: 0.42, height: 90, uneven: 0.35, below: 100 }, // TUNE, density at the tip, m over which it becomes complete, how much the detail changes that, and how far scraps hang below
   /**
-   * Below a tip that hangs lower than `tip.below` over the ground a narrow foot of thin cloud goes on to the ground: there droplets
-   * come and go. Density, and radius in `rm`.
+   * From a tip above the ground a narrow foot of thin cloud goes on into the dust: there droplets come and go. Radius in `rm`, and density:
+   * when the tip hangs lower than `tip.below`, and when it is far up over complete dust. The latter comes only with a lowering `young`, m.
    */
-  foot: { density: 0.55, radius: 0.15 }, // TUNE
+  foot: { density: 0.55, faint: 0.07, young: [60, 200], radius: 0.15 }, // TUNE
   /**
    * Light of a low sun from the side, which gives the tornado a light and a dark side also where the cloud hides most of the sun.
    * It is there for the picture, not from a calculation: its share of the red, green and blue sunlight, the part of it that no cloud takes away, how
@@ -42,7 +48,7 @@ export const funnel = {
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
-  shaded: [0.38, 0.4, 0.45], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
+  shaded: [0.46, 0.49, 0.55], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
   darkSide: 0.03, // TUNE, share of the light of the horizon that a surface gets which is turned away from its brightest part
   /**
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not
@@ -110,7 +116,7 @@ export const dust = {
   sheath: { share: 0.7, height: 4, ofBase: 0.9, width: 0.55 },
   // Dust around the tip of a funnel that nearly touches the ground: width in `rm`, density, m above the tip where it ends, and the
   // height of the tip, m, from which there is none.
-  pillar: { width: 0.5, density: 2.8, above: 130, reach: 260 }, // TUNE
+  pillar: { width: 0.5, density: 0.7, above: 130, reach: 260 }, // TUNE
   strands: { around: 4, up: 2.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
   billows: 0.36, // TUNE, how much of the density below the detail adds or takes away
   uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height
@@ -118,7 +124,9 @@ export const dust = {
   smallShare: 0, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
-  dark: 0.8, // TUNE, share of the light from all sides on the side turned away from the sun
+  dark: 1, // TUNE, share of the light from all sides on the side turned away from the sun
+  darkKey: 0.12, // TUNE, share of `funnel.key` there: the dust scatters it on, or it would be black under the storm
+  onFunnel: 0.55, // TUNE, share of its light that the funnel gets at least inside the dust
   veil: [0.75, 0.62, 0.5], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
   gray: 0.3, // TUNE, how much paler its color is than that of the soil
   lightness: 3, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
