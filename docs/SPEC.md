@@ -292,8 +292,17 @@ Address parameters, which can be combined:
 | `renderer=webgl` | Forces WebGL 2 |
 | `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
 | `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
+| `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
+| `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
+| `seconds=2` | With `benchmark`: flies the same path in less than 30 s, to try the page out. The report is marked `shortened` |
 
 Times come from `FrameTimer` in `src/render/timing.ts`, one record per frame. GPU time is measured with `timestamp-query` on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2. Without them it is `null`, never CPU time. Passes may overlap on the GPU, so their WebGPU times do not have to add up to the time of the frame.
+
+Benchmark: https://alekseipodolski.github.io/stormchaser/?benchmark, also linked from the hint at the bottom of the scene. After a click on Start it estimates the refresh rate from empty frames, flies the path once in 3 s as a warm-up, then flies it again in 30 s and measures. The camera position depends only on the time since the start. The drawing buffer is always 1920×1080 physical pixels, scaled to the window. The values are in `src/config/benchmark.ts`.
+
+The JSON report is built in `src/debug/benchmark-report.ts` and is only downloaded or copied, never sent. It contains the build commit, date, backend, adapter, browser, drawing buffer size, refresh rate, timer methods with their observed steps, and the mean, median, 95th and 99th percentile and maximum of the frame interval and of the CPU and GPU time of each pass. After these come the raw values of every frame. A pass has a budget in the report only if its name is in the frame budget table of `docs/PLAN.md`. The frame interval cannot show the cost of a frame that fits into one refresh of the display; the pass times can.
+
+There is no report if the tab was hidden, the window was resized or zoomed, or the graphics device was lost or reported an error during the run.
 
 ## 9. Stage 1 tasks
 
