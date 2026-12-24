@@ -157,3 +157,21 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - A blade stands for many real ones: there are about 165 per square meter close to the camera, and wheat has several hundred stalks. All plants of a field have nearly the same height.
 - Farther than 8 km from the camera the ground shows the wind of the edge of the wind map. In the coarse grids gusts smaller than 16 or 64 m are missing.
 - In calm air the field within about 20 m is slightly brighter than beyond, because there one sees single blades.
+
+## Shape of the cloud
+
+`src/storm/cloud.ts`, `src/storm/cloud-noise.ts`
+
+- The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
+- The parts keep their form: the tower is round, the wall cloud is a round cone, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no tail cloud, mammatus, shelf cloud, or scud.
+- Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, and what follows from the state.
+- The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
+- The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
+- The rain falls from the cloud of the same moment. On days with a low EL the particles start above the top of the cloud.
+- When a new cycle begins, the whole cloud moves 3 to 5 km with the mesocyclone. In a real storm a new updraft grows beside the old one.
+- The base of the wall cloud is 0.7 LCL on every day. With an LCL of 5 km it is lowered by 1.5 km, much more than real ones.
+- The detail turns like a solid body at a constant rate, whatever `mesoV` is. In a real mesocyclone the parts at different distances turn at different rates.
+- The detail repeats every 12.8 km, along the wind of the anvil every 38 km. From above the repetition can be seen in the anvil.
+- The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
+- After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
+- A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.

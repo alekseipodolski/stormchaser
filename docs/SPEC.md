@@ -116,7 +116,7 @@ declare function createStorm(sounding: Sounding, seed: number): StormSim;
 The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
 
 ```ts
-const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5 };   // append only, never renumber
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6 };   // append only, never renumber
 declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
 declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
 ```
@@ -652,3 +652,67 @@ All four pass on WebGPU and WebGL 2 with SwiftShader; the first is a test of the
 | The same with the even wind | 0.03 ms |
 
 **The times of the single passes are higher and overlap.** Apple GPUs begin a pass before the one before it has ended, so a pass also contains waiting: `post-processing`, one simple copy, shows as much as the ground before it. At 60 frames per second, where the GPU also lowers its clock, the flight gives 1.8 ms for `grass and crops` with the storm and 2.4 ms with the even wind (the difference is noise), and 1.9 ms for `ground and roads`; the whole frame in one pass takes 2.7 ms. So by these numbers the grass misses its goal of 1.5 ms, and by the difference it is far below. WebGL 2 at 60 frames per second: 3.0 and 4.1 ms, and 3.7 ms for the whole frame. Not measured: the RTX 3060 and other Macs.
+
+### 2.3 Shape of the cloud
+
+**Where the code is.** `src/storm/cloud.ts` and `src/storm/cloud-noise.ts`, values in `src/config/cloud.ts`. Everything is computed from `StormState` and the day, without memory, so any moment can be drawn directly.
+
+```ts
+const field = createCloudField(sounding, indices, precipitation, seed);  // once per run, about 0.3 s
+const frame = cloudFrame(field, state);                                  // once per step
+cloudAt(frame, [east, north, z])                                         // 0..1, how much cloud
+cloudShapeAt(frame, east, north, z, out)                                 // the large shape alone, `cloudShape` names the places
+cloudDistanceAt(frame, east, north, z)                                   // m that a ray can skip, 0 or less near the cloud
+cloudBox(frame)                                                          // { from, to }, no cloud outside
+```
+
+- `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStorm` does not make it yet.
+- **Two steps:** the large shape is a distance in m, negative inside. Noise moves the surface by at most `lumps`, and from there the density grows over `edge`. Beyond `lumps` no noise is read. In a box of 80×80×13 km around the storm that is 85% of the places.
+- **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 40 m under the base. It is divided by `field.steepness`, 1.2 to 1.6, because leaning and sloping surfaces make the distance too large.
+- **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), and up to eight where the looks of parts blend. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
+
+**Parts.** Sizes marked TUNE were chosen by looking at pictures.
+
+| Part | Rule | Published |
+| --- | --- | --- |
+| Tower | Radius 1.8 `mesoR`, its middle 0.4 `mesoR` ahead of the mesocyclone. Grows in `tower` by the rule `p (2 - p)` of the progress. Leans by half the mean wind relative to the storm, divided by √(2 CAPE), at most 0.5 | The mesocyclone has a diameter of 3 to 10 km [1] and lies at the edge between updraft and RFD [2]. A strong updraft is almost upright, a weak one leans [3] |
+| Dome | 0.3 √(2 CAPE) / 0.02 s⁻¹ above the EL, at most 2 km | Up to 2 km [4] |
+| Base | Flat, at the LCL. No rain cloud under the tower | Dark, flat and without rain under the updraft [1] |
+| Wall cloud | Under the mesocyclone, down to 0.7 LCL. Radius 0.45 `mesoR` at the bottom. Lowers with the progress of `organizing`, rises with that of `decay` | A fraction of a mile to almost 5 miles across [5] |
+| Clear slot | An arc 0.95 `mesoR` from the center, 0.8 `mesoR` wide. It begins 35° to the right of the rear and reaches 95° to the other side with `rfd` = 1, 3 km deep. Its angle, depth and width grow with `rfd` | A horseshoe-shaped gap in the base [6], a narrow deep slot that wraps around the place of the tornado [7], on the west or southwest side of the wall cloud [8] |
+| Cloud over the rain | A cone that opens upward, drawn out along the rain. Place, direction and size are fitted to five rain maps of the day, for `mesoV` of 2.5 to 30 m/s. Its underside is lowest over the heaviest rain and rises away from it | Echo at middle heights hangs over 6 to 25 km [3]. No clear base in the rain [1] |
+| Anvil | Top at the EL, 2.5 km thick or 0.3 of the height of the storm. Its middle moves away with the wind at the EL relative to the storm, up to 70 km long | 100 km across and 300 km long [1]. No source for the thickness |
+| Flanking line | 4 smaller towers, 9 km long, between the rear and the right of the inflow. A new one every 8 minutes, and the nearest one goes into the main tower | Small cumulus far out, taller ones close to the updraft, into which they are drawn [1]. On the southwest side [8] |
+| End | In the last `decay` the base rises and breaks up while `mesoV` goes from 10 m/s to 0. A thin anvil stays | The echo top sinks by 2 to 7 km [3] |
+| New cycle | `mesoV` stays at 10 m/s, so tower and rain stay. The wall cloud and the slot go and come again. Everything moves with `pos` | |
+| No LFC | One cumulus 700 m high, which dissolves in `decay` | |
+
+[1] Stull, [Practical Meteorology, chapter 14](https://www.eoas.ubc.ca/books/Practical_Meteorology/prmet102/Ch14-Tstorms-v102.pdf). [2] Lemon and Doswell (1979), Monthly Weather Review 107, 1184–1197; only the abstract was read. [3] [Lemon (1977)](https://repository.library.noaa.gov/view/noaa/6443/noaa_6443_DS1.pdf), NOAA Technical Memorandum. [4] [Bedka et al. (2010)](https://www.ssec.wisc.edu/~jasono/papers/bedka_jamc_feb2010.pdf), known only from a search summary. [5] [Glossary](https://forecast.weather.gov/glossary.php?word=wall+cloud) of the weather service. [6] [Spotter guide](https://www.weather.gov/spotterguide/supercell2) of the weather service. [7] [Davies-Jones](https://ams.confex.com/ams/pdfpapers/104563.pdf), National Severe Storms Laboratory. [8] [Storm Spotter's Dictionary](https://www.weather.gov/media/fwd/skywarn/StormSpottersDictionary.pdf), weather service in Fort Worth.
+
+**Joint with the funnel (task 2.6).** `frame.wall` is the wall cloud: its middle, bottom and radius at the bottom. `funnelRadius` is infinite at the base, so the funnel is limited by this radius. In the rope stage the top of the tornado leaves the wall cloud. Then `frame.collar` is a small lowering of its own around `pos + topOffset`, with a radius of 3 `rm`, at least 250 m. Its depth grows with `vm` up to 20 m/s, so it appears and goes without a jump.
+
+**Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s. In the anvil and the rain cloud it moves with the wind at the EL.
+
+**Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.
+
+| Check | Limit | Result |
+| --- | --- | --- |
+| Base under the tower against the LCL | 100 m | 46 m |
+| Top of the anvil against the EL, median | 300 m | 50 m |
+| Direction of the anvil against the wind at the EL | 15° | 11.6° |
+| Bottom of the wall cloud against 0.7 LCL | 100 m | 67 m |
+| Middle of the wall cloud from the mesocyclone | 300 m | 20 m |
+| Slot with `rfd` = 0: cloud on the arc behind the wall cloud | At least 80% of full | 84% |
+| Slot with `rfd` = 1 | Less than 5% of that | Under 1% |
+| Slot: change for every 0.1 of `rfd` | Never back, at most 25% | Within the limit |
+| Rain of 1 mm/h or more with less than 200 m of cloud above | No place | No place |
+| Rain of 10 mm/h or more with cloud lower than 4 km above the LCL, `rfd` = 0 | 95% | Within the limit |
+| Change of the density over 5 m | 0.15 | Within the limit |
+| Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.044, four storms |
+| Cloud outside the bound | None | None |
+
+The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It was narrowed after the first results, because the slot removes low cloud on purpose, also where the hook falls.
+
+**Cost on the CPU,** M4 Max, one thread, Node 24: `cloudAt` 0.19 µs on average and 0.24 µs where noise is needed, `cloudShapeAt` 0.17 µs, `cloudDistanceAt` 0.20 µs, `cloudFrame` 0.5 µs. The noise takes 55 ms, `createCloudField` 0.3 s with it. The cost on a GPU has not been measured.
+
+Whether the shape resembles a real storm has not been judged by a person yet.
