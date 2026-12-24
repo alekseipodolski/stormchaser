@@ -76,7 +76,7 @@ export const viewer = {
   startSpeed: 60, // TUNE
   /** Widths of the square that each button fits into the map. */
   extents: {
-    storm: { size: 70_000, offset: [15_000, 10_000] }, // TUNE, m, the forward flank lies northeast of the mesocyclone
+    storm: { size: 78_000, offset: [15_000, 10_000] }, // TUNE, m, the whole map of the precipitation
     mesocyclone: { size: 16_000, offset: [0, 0] }, // TUNE, m
     tornado: { size: 2000, offset: [0, 0] }, // TUNE, m
   },

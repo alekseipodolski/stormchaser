@@ -1,0 +1,75 @@
+.viewer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) 340px;
+  grid-template-areas: 'tools side' 'legend side' 'map side' 'time side';
+  background: #12161a;
+  color: #e8ecef;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 12px; }
+.viewer .tool { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.viewer .tool output { min-width: 44px; }
+.viewer .tool input[type='range'] { width: 110px; }
+.viewer .choice { display: flex; gap: 2px; }
+.viewer .check { display: flex; gap: 4px; align-items: center; margin-right: 6px; }
+.viewer .check input { margin: 0; accent-color: #8fb7d4; }
+.viewer input[type='range'] { accent-color: #8fb7d4; }
+
+.viewer :is(button, select) {
+  padding: 3px 8px;
+  border: 1px solid #56616a;
+  border-radius: 4px;
+  background: #262d33;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.viewer button:hover { background: #323b43; }
+.viewer button[aria-pressed='true'] { border-color: #8fb7d4; background: #35556b; }
+.viewer :focus-visible { outline: 2px solid #ffd166; outline-offset: 1px; }
+
+.viewer-legend { grid-area: legend; display: flex; gap: 18px; align-items: flex-start; min-height: 30px; padding: 0 12px 6px; color: #c8d0d6; }
+.viewer-legend > div { flex: 0 1 820px; min-width: 0; }
+.viewer-legend button { flex: none; }
+.viewer .legend { display: flex; align-items: flex-start; }
+.viewer .legend-name { flex: none; margin-right: 12px; }
+/* The number stands under the edge where its color begins. */
+.viewer .band { flex: 0 1 44px; box-sizing: border-box; padding-top: 14px; background: linear-gradient(var(--color) 0 12px, transparent 12px); line-height: 14px; }
+
+.viewer-map { grid-area: map; position: relative; min-height: 0; overflow: hidden; }
+#app .viewer-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.viewer-map canvas:focus-visible { outline-offset: -2px; }
+
+.viewer-time { grid-area: time; padding: 8px 12px 10px; }
+/* The thumb is 16 px wide, so its center moves from 8 px to 8 px before the end. The phases have the same margins. */
+.viewer .time input { appearance: none; display: block; width: 100%; height: 18px; margin: 0 0 8px; background: none; }
+.viewer .time input::-webkit-slider-runnable-track { height: 4px; background: #56616a; }
+.viewer .time input::-moz-range-track { height: 4px; background: #56616a; }
+.viewer .time input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 6px solid transparent; border-block: 0; background: #fff content-box; }
+.viewer .time input::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border: 6px solid transparent; border-block: 0; border-radius: 0; background: #fff content-box; }
+.viewer .phases { position: relative; height: 36px; margin: 0 8px; }
+.viewer .phases span { position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.viewer .phase { top: 0; height: 18px; padding: 0 4px; border-left: 1px solid #12161a; color: #fff; line-height: 18px; }
+.viewer .phases .tornado { top: 20px; height: 15px; padding-left: 2px; border: solid #ff5a5f; border-width: 0 2px 2px; line-height: 12px; }
+.viewer .progress { margin-left: auto; color: #aab4bc; }
+
+.viewer-side { grid-area: side; position: static; width: auto; max-height: none; border-left: 1px solid #2c343b; border-radius: 0; background: #161b20; }
+.viewer-side h1 { margin: 0 0 6px; font-size: 14px; }
+.viewer-side ol { margin: 4px 0; padding: 0; list-style: none; }
+.viewer-side ol button { width: 100%; margin-bottom: 2px; text-align: left; }
+.viewer-side details label { margin-top: 4px; }
+.viewer-side summary { margin: 4px 0; cursor: pointer; }
+.viewer-side a { color: #a9cde6; }
+
+@media (max-width: 900px) {
+  .viewer {
+    overflow-y: auto;
+    grid-template: auto auto 60vh auto auto / minmax(0, 1fr);
+    grid-template-areas: 'tools' 'legend' 'map' 'time' 'side';
+  }
+  .viewer-side { border-left: 0; }
+}

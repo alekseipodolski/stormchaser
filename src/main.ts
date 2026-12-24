@@ -2,6 +2,7 @@ import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
+import { isViewer, openViewer } from './debug/viewer';
 import { createRun } from './game/run';
 import { placeCamera } from './render/coordinates';
 import { FreeCamera } from './render/free-camera';
@@ -53,4 +54,5 @@ async function openScene(container: HTMLElement): Promise<void> {
 }
 
 if (isBenchmark(location.search)) openBenchmark(app, location.search);
+else if (isViewer(location.search)) openViewer(app, run);
 else await openScene(app);
