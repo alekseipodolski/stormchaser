@@ -5,6 +5,8 @@
 export const funnel = {
   // Where the pressure lowers the base by less than this, the wall cloud alone is drawn. In between, both are.
   leastDepth: [8, 25], // TUNE, m
+  rim: [20, 70], // TUNE, m of lowering over which the drawn funnel gives way to the base of the cloud, which has a relief of its own
+  tornRim: 0.6, // TUNE, by which share the detail changes this, so that the rim ends in scraps
   taper: 0.35, // TUNE, share of the radius of the wall cloud or the collar over which the lowering ends toward its edge
   edge: [2, 12], // TUNE, m, over which the density grows from 0 to 1, half of it on each side of the surface
   edgeShare: 0.15, // TUNE, the same as a share of the radius, between these limits
@@ -40,7 +42,7 @@ export const funnel = {
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
-  shaded: [0.36, 0.4, 0.48], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
+  shaded: [0.38, 0.4, 0.45], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
   darkSide: 0.03, // TUNE, share of the light of the horizon that a surface gets which is turned away from its brightest part
   /**
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not
@@ -52,7 +54,8 @@ export const funnel = {
   glow: 0.35, // TUNE, share of the light behind thin cloud that comes through it
   dense: 1.2, // TUNE, how fast this light is lost on its way through the funnel, as a share of the extinction
   baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
-  toWall: [20, 110], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
+  toWall: [30, 130], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
+  melt: 40, // TUNE, m around the base over which a thin rope dissolves in the cloud
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
 
