@@ -1,0 +1,386 @@
+import {
+  BufferGeometry, CustomBlending, Float32BufferAttribute, HalfFloatType, LinearFilter, Mesh, NodeMaterial, OneFactor,
+  OneMinusSrcAlphaFactor, QuadMesh, RenderTarget, Vector2, Vector3,
+} from 'three/webgpu';
+import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
+import {
+  Break, cameraProjectionMatrix, exp, float, Fn, If, int, interleavedGradientNoise, Loop, mix, outputStruct, positionGeometry,
+  property, screenUV, texture, uniform, uv, vec2, vec3, vec4,
+} from 'three/tsl';
+import type { Vec2 } from '../atmosphere/types';
+import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
+import type { StormMoment } from '../storm/moment';
+import { CloudLight, passing } from './cloud-light';
+import { createCloudNodes } from './cloud-nodes';
+import type { Sky } from './sky';
+
+// Draws the cloud, docs/SPEC.md section 10, "Drawing the cloud". Each frame sends one ray for a square of pixels and builds the
+// picture from the last frames. The result is one flat picture with a depth, which the scene draws over the ground.
+
+type Float = Node<'float'>;
+type Vector3Node = Node<'vec3'>;
+
+const { PI } = Math;
+
+/** Order in which the pixels of a square get their rays: neighbors in time are far apart in the square. */
+export function squareOrder(scale: number): Vec2[] {
+  if (scale === 1) return [[0, 0]];
+  const half = squareOrder(scale / 2);
+  return half.flatMap(([x, y]) => ([[0, 0], [1, 1], [1, 0], [0, 1]] as const).map(([i, j]): Vec2 => [x + i * scale / 2, y + j * scale / 2]))
+    .map((_, i, all) => all[(i % half.length) * 4 + Math.floor(i / half.length)] ?? [0, 0]);
+}
+
+/** Phase function of L. Henyey and J. Greenstein (1941), 1/sr. `cosine` is 1 where the light goes straight on. */
+function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
+  const g = asymmetry;
+  return cosine.mul(-2 * g).add(1 + g * g).pow(-1.5).mul((1 - g * g) / (4 * PI));
+}
+
+/** Where a camera is and how a point of the picture becomes a direction. All of it in the axes of a place. */
+function createEye() {
+  return { place: uniform(new Vector3()), forward: uniform(new Vector3()), right: uniform(new Vector3()), down: uniform(new Vector3()) };
+}
+
+export class Cloud {
+  /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
+  readonly object: Mesh;
+  readonly nodes = createCloudNodes();
+  readonly light: CloudLight;
+  readonly #sky: Sky;
+  readonly #eye = createEye();
+  readonly #before = createEye();       // the same in the previous frame
+  readonly #offset = uniform(new Vector2());
+  readonly #frame = uniform(0);
+  readonly #newOnly = uniform(1);       // 1 if the old picture must not be used
+  readonly #full = uniform(new Vector2(1, 1));
+  readonly #small = uniform(new Vector2(1, 1));
+  readonly #clipFrom = uniform(0);      // the lowest depth that the projection gives
+  readonly #rays = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, count: 2 });
+  #pictures = [0, 1].map(() =>
+    new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
+  readonly #old = texture(this.#pictures[0]?.texture);
+  readonly #shown = texture(this.#pictures[1]?.texture);
+  readonly #tracing: QuadMesh;
+  readonly #joining: QuadMesh;
+  readonly #order = squareOrder(config.scale);
+  readonly #size = new Vector2();
+  #origin: Vec2 = [0, 0];
+  #moment: StormMoment | null = null;
+  #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
+  #count = 0;
+
+  constructor(sky: Sky) {
+    this.#sky = sky;
+    this.light = new CloudLight(this.nodes, sky);
+    const [color, depth] = this.#rays.textures;
+    if (!color || !depth) throw new Error('The rays need two textures.');
+    color.name = 'cloud';
+    depth.name = 'cloudDepth';
+    this.#tracing = quad('cloud rays', this.#trace());
+    this.#joining = quad('cloud picture', this.#join());
+    this.object = this.#createObject();
+    this.object.visible = false;
+  }
+
+  /** Shows this moment from the next frame on. `origin` as in `StormNodes.update`. */
+  show(moment: StormMoment, origin: Vec2 = [0, 0]): void {
+    this.#moment = moment;
+    this.#origin = origin;
+    this.light.update(this.nodes.update(moment.run.cloud, moment.state, origin));
+    this.object.visible = true;
+  }
+
+  /** Draws the picture of the cloud. Call it before the scene is drawn, when the camera has its place. */
+  render(renderer: WebGPURenderer, camera: PerspectiveCamera): void {
+    const moment = this.#moment;
+    if (!moment) return;
+    this.#resize(renderer);
+    const [origin, { run, state }] = [this.#origin, moment];
+    const last = this.#last;
+    const sun = this.#sky.sun.apparentElevation + 10 * this.#sky.sun.azimuth;
+    const isNewLight = !last || last.run !== run || last.sun !== sun || Math.abs(state.time - last.time) > config.jumpTime;
+    const isNew = isNewLight || last.origin[0] !== origin[0] || last.origin[1] !== origin[1]
+      || last.camera.distanceTo(camera.position) > config.jumpDistance;
+    if (isNew) this.#count = 0;
+
+    for (const name of ['place', 'forward', 'right', 'down'] as const) this.#before[name].value.copy(this.#eye[name].value);
+    this.#look(camera, [state.pos[0] - origin[0], state.pos[1] - origin[1]]);
+    this.#newOnly.value = isNew ? 1 : 0;
+    this.#frame.value = this.#count % 64;
+    this.#offset.value.set(...this.#order[this.#count % this.#order.length] ?? [0, 0]);
+    this.#count++;
+    this.#last = { time: state.time, run, sun, camera: camera.position.clone(), pos: state.pos, origin };
+    this.#clipFrom.value = !renderer.reversedDepthBuffer && !('isWebGPUBackend' in renderer.backend) ? -1 : 0;
+
+    this.light.render(renderer, isNewLight);
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.#rays);
+    this.#tracing.render(renderer);
+    this.#pictures = this.#pictures.toReversed();
+    const [shown, old] = this.#pictures;
+    if (shown && old) {
+      this.#old.value = old.texture;
+      renderer.setRenderTarget(shown);
+      this.#joining.render(renderer);
+      this.#shown.value = shown.texture;
+    }
+    renderer.setRenderTarget(target);
+  }
+
+  /**
+   * What the cloud leaves of the light of a clear day on a level surface, 0..1, at an offset from the camera in the axes of
+   * the scene, m.
+   */
+  shares(offset: Vector3Node): { sun: Float; sky: Float } {
+    const both = Fn(() => {
+      const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
+      const { sunThickness, sky } = this.light.sample(place);
+      return mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present);
+    })().toVar();
+    return { sun: both.x, sky: both.y };
+  }
+
+  #resize(renderer: WebGPURenderer): void {
+    const { x: width, y: height } = renderer.getDrawingBufferSize(this.#size);
+    if (this.#full.value.x === width && this.#full.value.y === height) return;
+    this.#full.value.set(width, height);
+    this.#small.value.set(Math.ceil(width / config.scale), Math.ceil(height / config.scale));
+    this.#rays.setSize(this.#small.value.x, this.#small.value.y);
+    for (const picture of this.#pictures) picture.setSize(width, height);
+    this.#last = null;
+  }
+
+  #look(camera: PerspectiveCamera, [east, north]: Vec2): void {
+    camera.updateMatrixWorld();
+    const { elements } = camera.matrixWorld;
+    const { place, forward, right, down } = this.#eye;
+    const { x, y, z } = camera.position;
+    place.value.set(x - east, -z - north, y);
+    const column = (i: number, out: Vector3) => out.fromArray(elements, 4 * i).set(out.x, -out.z, out.y);
+    const [scaleX = 1, , , , , scaleY = 1] = camera.projectionMatrix.elements;
+    column(0, right.value).divideScalar(scaleX);
+    column(1, down.value).divideScalar(-scaleY);
+    column(2, forward.value).negate();
+  }
+
+  /** Direction of a point of the picture, from 0 at the upper left to 1. Not a unit vector: its part along the view is 1. */
+  #direction(point: Node<'vec2'>): Vector3Node {
+    const { forward, right, down } = this.#eye;
+    const across = point.mul(2).sub(1);
+    return forward.add(right.mul(across.x)).add(down.mul(across.y));
+  }
+
+  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km. */
+  #trace() {
+    const { nodes, light } = this;
+    const sky = this.#sky;
+    const { extinction, asymmetry, second, diffuse, deepCosine } = cloudOptics;
+    const depth = property('vec4', 'cloudRayDepth');
+    const color = Fn(() => {
+      const pixel = uv().mul(this.#small).floor().toVar();
+      const direction = this.#direction(pixel.mul(config.scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
+      const inScene = vec3(direction.x, direction.z, direction.y.negate()).toVar();
+      const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y).toVar();
+      const random = interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))).toVar();
+      const eye = this.#eye.place;
+
+      const way = direction.abs().max(1e-6).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
+      const [a, b] = [nodes.from.sub(eye).div(way).toVar(), nodes.to.sub(eye).div(way).toVar()];
+      const [near, far] = [a.min(b).toVar(), a.max(b).toVar()];
+      const start = near.x.max(near.y).max(near.z).max(0).toVar();
+      const end = far.x.min(far.y).min(far.z).toVar();
+
+      const facing = direction.dot(toSun).toVar();
+      const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
+
+      const gathered = vec3(0).toVar();
+      const through = float(1).toVar();
+      const seenAt = float(0).toVar();
+      const t = start.add(random.mul(config.leastStep)).toVar();
+      const normal = vec3(0).toVar();
+
+      Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, () => {
+        If(t.greaterThan(end), () => { Break(); });
+        const place = eye.add(direction.mul(t)).toVar();
+        const shape = nodes.shapeAt(place);
+        const least = t.mul(config.stepAngle).max(config.leastStep).toVar();
+        const step = shape.clear.max(least).toVar();
+        If(shape.clear.lessThan(least), () => {
+          const surface = nodes.surfaceAt(place, shape);
+          step.assign(surface.mul(config.surfaceShare).max(least));
+          const density = nodes.densityFrom(surface, shape).toVar();
+          If(density.greaterThan(1e-3), () => {
+            const loss = density.mul(extinction).toVar();
+            step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
+            // The large shape says where the outside is. Once for a ray is enough.
+            If(normal.dot(normal).equal(0), () => {
+              const [toEast, toNorth, up] = [vec3(300, 0, 0), vec3(0, 300, 0), vec3(0, 0, 300)] // m
+                .map((offset) => nodes.shapeAt(place.add(offset).toVar()).distance.sub(shape.distance));
+              normal.assign(vec3(toEast ?? 0, toNorth ?? 0, up ?? 0).add(1e-3));
+              normal.divAssign(normal.length());
+            });
+
+            const thickness = float(0).toVar();
+            const slope = float(0).toVar();
+            let from = 0;
+            for (const [i, ahead] of config.sunSteps.entries()) {
+              const next = config.sunSteps[i + 1];
+              const to = next === undefined ? 2 * ahead - from : (ahead + next) / 2;
+              const there = place.add(toSun.mul(ahead)).toVar();
+              const shapeThere = nodes.shapeAt(there);
+              const surfaceThere = nodes.surfaceAt(there, shapeThere).toVar();
+              thickness.addAssign(nodes.densityFrom(surfaceThere, shapeThere).mul((to - from) * extinction));
+              if (i === config.slopeStep) slope.assign(surfaceThere.sub(surface).div(ahead * 1.3).clamp(0, 1));
+              from = to;
+            }
+            // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out.
+            const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
+            thickness.addAssign(light.sample(place.add(toSun.mul(from)).add(outward).toVar()).sunThickness);
+            const around = light.sample(place.add(outward).toVar());
+
+            const cosine = mix(float(deepCosine), slope, exp(thickness.div(-10)));
+            const scattered = phases.x.mul(exp(thickness.negate())).add(phases.y.mul(exp(thickness.mul(-second.attenuation))))
+              .add(cosine.mul(diffuse.strength / (4 * PI)).div(thickness.mul(diffuse.fading).add(1)));
+            const { above, below } = sky.ambient(place.z);
+            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(0.5).add(0.5).clamp(0, 1);
+            const open = mix(float(config.crevice), 1, crease);
+            const source = sky.sunlight(place.z).mul(scattered)
+              .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI));
+
+            const passed = exp(loss.mul(step).negate()).toVar();
+            const weight = through.mul(passed.oneMinus()).toVar();
+            gathered.addAssign(source.mul(weight));
+            seenAt.addAssign(t.add(step.mul(0.5)).mul(weight));
+            through.mulAssign(passed);
+            If(through.lessThan(config.opaque), () => { Break(); });
+          });
+        });
+        t.addAssign(step);
+      });
+      If(through.lessThan(config.opaque), () => {
+        gathered.divAssign(through.oneMinus());
+        seenAt.divAssign(through.oneMinus());
+        through.assign(0);
+      });
+
+      // The end of the way: the ground, or far away in the sky.
+      const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
+      const hidden = through.oneMinus().toVar();
+      const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
+      const air = sky.hazeAlong(inScene, distance);
+      const result = gathered.mul(air.transmittance).add(air.light.mul(hidden)).toVar();
+
+      // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
+      // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
+      const dimmed = (from: Float, to: Float, steps: number, seen: Float) => {
+        const before = sky.hazeAlong(inScene, from).light.toVar();
+        Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
+          const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
+          const middle = mix(from, to, mix(p.mul(p), q.mul(q), random)).toVar();
+          const { sunThickness, sky: open } = light.sample(eye.add(direction.mul(middle)).toVar());
+          const share = mix(open, passing(sunThickness), config.hazeSunShare);
+          const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
+          result.subAssign(until.sub(before).mul(share.oneMinus()).mul(seen));
+          before.assign(until);
+        });
+      };
+      const reach = last.min(config.hazeReach).toVar();
+      dimmed(float(0), distance.min(reach).toVar(), config.hazeSteps, float(1));
+      If(through.greaterThan(0).and(distance.lessThan(reach.mul(0.99))), () => {
+        dimmed(distance, reach, config.hazeSteps, through);
+      });
+      depth.assign(vec4(distance.div(1000), 0, 0, 1));
+      return vec4(result, through);
+    })();
+    return outputStruct(color, depth);
+  }
+
+  /** Puts the new rays into the picture of the last frames. */
+  #join(): Node<'vec4'> {
+    const [colors, depths] = this.#rays.textures;
+    const ray = (cell: Node<'vec2'>) => vec4(texture(colors, cell.add(0.5).div(this.#small)).level(int(0)));
+    return Fn(() => {
+      const pixel = uv().mul(this.#full).floor().toVar();
+      const inRays = pixel.sub(this.#offset).div(config.scale).toVar();
+      const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
+
+      const sum = vec4(0).toVar();
+      const weights = float(0).toVar();
+      const mean = vec4(0).toVar();
+      const squares = vec4(0).toVar();
+      const kilometers = float(0).toVar();
+      const coverage = float(0).toVar();
+      for (const y of [-1, 0, 1]) {
+        for (const x of [-1, 0, 1]) {
+          const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
+          const value = ray(cell).toVar();
+          const away = cell.sub(inRays).toVar();
+          const weight = exp(away.dot(away).mul(-2.5)).toVar();
+          sum.addAssign(value.mul(weight));
+          weights.addAssign(weight);
+          mean.addAssign(value.div(9));
+          squares.addAssign(value.mul(value).div(9));
+          const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
+          kilometers.addAssign(vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).x.mul(share));
+          coverage.addAssign(share);
+        }
+      }
+      const fresh = sum.div(weights).toVar();
+
+      // Where this point of the cloud was in the previous picture. A place moves with the storm, so only the eye has moved.
+      const direction = this.#direction(pixel.add(0.5).div(this.#full)).normalize();
+      const { place, forward, right, down } = this.#before;
+      const seen = this.#eye.place.sub(place).add(direction.mul(kilometers.div(coverage).mul(1000))).toVar();
+      const ahead = seen.dot(forward).toVar();
+      const across = vec2(seen.dot(right).div(right.dot(right)), seen.dot(down).div(down.dot(down))).div(ahead.max(1e-3));
+      const point = across.mul(0.5).add(0.5).toVar();
+      const isInside = ahead.greaterThan(0).and(point.x.greaterThan(0)).and(point.x.lessThan(1)).and(point.y.greaterThan(0)).and(point.y.lessThan(1));
+
+      const deviation = squares.sub(mean.mul(mean)).max(0).sqrt().mul(config.spread).toVar();
+      const old = vec4(this.#old.sample(point).level(int(0))).clamp(mean.sub(deviation).min(fresh), mean.add(deviation).max(fresh));
+      const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
+      const own = exp(off.dot(off).mul(-2)).mul(config.newest).max(0.02);
+      const share = isInside.select(own, 1).max(this.#newOnly);
+      return mix(old, fresh, share);
+    })();
+  }
+
+  #createObject(): Mesh {
+    const material = new NodeMaterial();
+    material.name = 'cloud';
+    material.fog = false;
+    material.transparent = true;
+    material.depthWrite = false;
+    material.blending = CustomBlending;
+    material.blendSrc = OneFactor;
+    material.blendDst = OneMinusSrcAlphaFactor;
+    material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
+    const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
+    material.fragmentNode = vec4(color.rgb, color.a.oneMinus());
+    material.depthNode = Fn(() => {
+      const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
+      const depths = this.#rays.textures[1];
+      const distance = vec4(texture(depths, screenUV).level(int(0))).x.mul(1000);
+      // In front of the ground, on which the shadow in the air is drawn too.
+      const viewZ = distance.div(direction.length()).mul(-0.97).min(-0.2);
+      const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();
+      const between = clip.z.div(clip.w).toVar();
+      return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);
+    })();
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    const mesh = new Mesh(geometry, material);
+    mesh.name = 'cloud';
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+}
+
+function quad(name: string, output: Node): QuadMesh {
+  const material = new NodeMaterial();
+  material.name = name;
+  material.fragmentNode = output as Node<'vec4'>;
+  material.depthTest = false;
+  material.depthWrite = false;
+  return new QuadMesh(material);
+}

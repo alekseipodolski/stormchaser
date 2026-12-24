@@ -1,6 +1,7 @@
 import type { Object3D, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { Anchor } from './anchor';
+import type { Cloud } from './cloud';
 import { createFieldLight } from './field-light';
 import { createEvenWind, WindMap } from './field-wind';
 import { Grass } from './grass';
@@ -29,11 +30,11 @@ export interface Field {
   renderWind(renderer: WebGPURenderer): void;
 }
 
-export function createField(sky: Sky, storm: StormNodes, { grid = false, windSpeed, blades = 1 }: FieldOptions = {}): Field {
+export function createField(sky: Sky, cloud: Cloud | null, storm: StormNodes, { grid = false, windSpeed, blades = 1 }: FieldOptions = {}): Field {
   const seconds = uniform(0);
   const anchor = new Anchor();
   const surface = new GroundSurface(anchor);
-  const light = createFieldLight(sky);
+  const light = createFieldLight(sky, cloud);
   const wind = new WindMap(windSpeed === undefined ? storm.windAt : createEvenWind(seconds, windSpeed));
   const grass = new Grass({ anchor, surface, wind, light, seconds, blades });
   return {

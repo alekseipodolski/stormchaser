@@ -1,6 +1,7 @@
 import type { Node } from 'three/webgpu';
 import { float, vec3 } from 'three/tsl';
 import { canopy as config } from '../config/field';
+import type { Cloud } from './cloud';
 import type { Sky } from './sky';
 
 /** Light on the ground and the grass, from the sky of docs/SPEC.md section 10. Offsets are from the camera, m, scene axes. */
@@ -10,9 +11,9 @@ export interface FieldLight {
   readonly shares: (offset: Node<'vec3'>) => { readonly sun: Node<'float'>; readonly sky: Node<'float'> };
 }
 
-/** No clouds yet: task 2.4 puts the shadow of the cloud here. */
-export function createFieldLight(sky: Sky): FieldLight {
-  return { sky, shares: () => ({ sun: float(1), sky: float(1) }) };
+/** Without a cloud the light is that of a clear day. */
+export function createFieldLight(sky: Sky, cloud: Cloud | null): FieldLight {
+  return { sky, shares: (offset) => cloud ? cloud.shares(offset) : { sun: float(1), sky: float(1) } };
 }
 
 const up = vec3(0, 1, 0);

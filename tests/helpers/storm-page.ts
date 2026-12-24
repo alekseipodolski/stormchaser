@@ -265,7 +265,7 @@ function cloudPlaces(frame: CloudFrame): Vec3[] {
 }
 
 /** The difference as a share of what is allowed. */
-function used({ fixed, share }: Tolerance, cpu: number, gpu: number): number {
+function shareOfAllowed({ fixed, share }: Tolerance, cpu: number, gpu: number): number {
   const result = Math.abs(cpu - gpu) / (fixed + share * Math.abs(cpu));
   return Number.isNaN(result) ? Infinity : result;
 }
@@ -302,11 +302,11 @@ export async function compareCloud(forceWebGL: boolean) {
       largest = Math.max(largest, difference);
       sum += difference;
       if (expected > 0.02 && expected < 0.98) inEdge++;
-      worst.density = Math.max(worst.density, used(tolerances.cloud, expected, density));
+      worst.density = Math.max(worst.density, shareOfAllowed(tolerances.cloud, expected, density));
       worst.distance = Math.max(worst.distance,
-        used(tolerances.cloudDistance, shape[cloudShape.distance] ?? NaN, distance),
-        used(tolerances.cloudDistance, cloudDistanceAt(frame, ...p), clear),
-        used(tolerances.cloudDistance, shape[cloudShape.lumps] ?? NaN, lumps));
+        shareOfAllowed(tolerances.cloudDistance, shape[cloudShape.distance] ?? NaN, distance),
+        shareOfAllowed(tolerances.cloudDistance, cloudDistanceAt(frame, ...p), clear),
+        shareOfAllowed(tolerances.cloudDistance, shape[cloudShape.lumps] ?? NaN, lumps));
     }
     results.push({ name, points: places.length, inEdge, worst, largest, mean: sum / places.length });
   }

@@ -1,0 +1,213 @@
+import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget } from 'three/webgpu';
+import type { Node, WebGPURenderer } from 'three/webgpu';
+import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { cloudLight as config, cloudOptics } from '../config/cloud-drawing';
+import type { CloudFrame } from '../storm/cloud';
+import type { CloudNodes } from './cloud-nodes';
+import type { Sky } from './sky';
+
+// The light in and around the cloud, computed ahead on a coarse grid that moves with the storm. The idea of keeping the
+// summed density toward the sun on a grid that is renewed over several frames: A. Schneider, "Nubis Cubed", SIGGRAPH 2023,
+// https://advances.realtimerendering.com/s2023/. Places are those of cloud-nodes.ts: [east, north, up] from the mesocyclone.
+
+type Float = Node<'float'>;
+type Vector3Node = Node<'vec3'>;
+
+const [across, along, levels] = config.cells;
+const [lowU, lowV] = config.from.map((x) => Math.asinh(x / config.fine)) as [number, number];
+const [highU, highV] = config.to.map((x) => Math.asinh(x / config.fine)) as [number, number];
+const size = { width: across * config.columns, height: along * levels / config.columns };
+
+/**
+ * Share of the light that passes a cloud of an optical thickness and is not sent back, without absorption: 1 / (1 + this *
+ * thickness). Two-stream approximation, G. Stephens, lecture notes AT622, section 15, example 15.3, Colorado State University.
+ */
+const reflection = (1 - cloudOptics.asymmetry) / 2;
+export const passing = (thickness: Float): Float => thickness.mul(reflection).add(1).reciprocal();
+const thicknessOf = (share: Float): Float => share.max(1e-3).reciprocal().sub(1).div(reflection);
+
+/** Directions that stand for the upper half of the sphere, and their shares of the light on a level surface. */
+const zenith = { vertical: Math.sin(40 * Math.PI / 180) ** 2, tilt: 62 * Math.PI / 180, count: 5 };
+const directions = [
+  { x: 0, y: 0, up: 1, share: zenith.vertical },
+  ...Array.from({ length: zenith.count }, (_, i) => {
+    const azimuth = 2 * Math.PI * (i + 0.3) / zenith.count;
+    const flat = Math.sin(zenith.tilt);
+    return { x: flat * Math.cos(azimuth), y: flat * Math.sin(azimuth), up: Math.cos(zenith.tilt), share: (1 - zenith.vertical) / zenith.count };
+  }),
+];
+
+/** What the cloud leaves of the light at a place. */
+export interface CloudLightSample {
+  /** Optical thickness of the cloud toward the sun. */
+  readonly sunThickness: Float;
+  /** Share of the light of the sky on a level surface that faces up, 0..1. */
+  readonly sky: Float;
+  /** Share of the light of the ground on a level surface that faces down, 0..1. */
+  readonly ground: Float;
+}
+
+export class CloudLight {
+  #targets = [0, 1].map(() => {
+    const target = new RenderTarget(size.width, size.height, {
+      type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false,
+    });
+    target.texture.name = 'light of the cloud';
+    return target;
+  });
+  readonly #shown = texture(this.#targets[0]?.texture);
+  readonly #part = uniform(0);
+  readonly #parts = uniform(1);
+  readonly #top = uniform(15_000);
+  readonly #quad: QuadMesh;
+  readonly #cloud: CloudNodes;
+  /** Unit vector to the sun as a place. */
+  readonly #toSun: Vector3Node;
+  #next = 0;
+
+  constructor(cloud: CloudNodes, sky: Sky) {
+    this.#cloud = cloud;
+    this.#toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
+    const material = new NodeMaterial();
+    material.name = 'light of the cloud';
+    material.fragmentNode = this.#draw(sky);
+    material.depthTest = false;
+    material.depthWrite = false;
+    this.#quad = new QuadMesh(material);
+  }
+
+  /** Call when the storm has a new moment. */
+  update({ field }: CloudFrame): void {
+    this.#top.value = field.top + field.overshoot + config.headroom;
+  }
+
+  /** Computes a part of the cells, or all of them, for example after a jump. The picture changes when all of them are done. */
+  render(renderer: WebGPURenderer, all: boolean): void {
+    if (all) {
+      // Twice, because the light that comes up from the ground needs the shadow on the ground.
+      for (let i = 0; i < 2; i++) this.#renderPart(renderer, 0, 1);
+      this.#next = 0;
+    } else this.#renderPart(renderer, this.#next, config.parts);
+  }
+
+  #renderPart(renderer: WebGPURenderer, part: number, parts: number): void {
+    const [shown, hidden] = this.#targets;
+    if (!shown || !hidden) return;
+    this.#part.value = part;
+    this.#parts.value = parts;
+    const { autoClear } = renderer;
+    const target = renderer.getRenderTarget();
+    renderer.autoClear = false; // the other parts stay
+    renderer.setRenderTarget(hidden);
+    this.#quad.render(renderer);
+    renderer.setRenderTarget(target);
+    renderer.autoClear = autoClear;
+    this.#next = (part + 1) % parts;
+    if (this.#next !== 0) return;
+    this.#targets = this.#targets.toReversed();
+    this.#shown.value = hidden.texture;
+  }
+
+  /** A place in the axes of the box: along the wind of the anvil, across it, up. */
+  #turn(place: Vector3Node): Vector3Node {
+    const { x, y } = this.#cloud.anvilWind;
+    return vec3(place.x.mul(x).add(place.y.mul(y)), place.y.mul(x).sub(place.x.mul(y)), place.z);
+  }
+
+  /** The light at a place, also outside the box. Has to be called inside `Fn`. */
+  sample(place: Vector3Node): CloudLightSample {
+    const at = this.#turn(place).toVar();
+    // There is no cloud outside the box, so the sunlight there is that of the point where the way to the sun enters the box.
+    const toSun = this.#turn(this.#toSun).toVar();
+    const safe = toSun.abs().max(1e-4).mul(toSun.lessThan(0).select(vec3(-1), vec3(1))).toVar();
+    const lowest = vec3(...config.from, 0).sub(at).div(safe).toVar();
+    const highest = vec3(vec2(...config.to), this.#top).sub(at).div(safe).toVar();
+    const [near, far] = [lowest.min(highest).toVar(), lowest.max(highest).toVar()];
+    const enter = near.x.max(near.y).max(near.z).max(0).toVar();
+    const hits = far.x.min(far.y).min(far.z).greaterThan(enter);
+    const sunlit = this.#read(at.add(toSun.mul(enter)).toVar()).x;
+    const here = this.#read(at).toVar();
+    const outside = at.sub(at.clamp(vec3(...config.from, 0), vec3(vec2(...config.to), this.#top))).length();
+    const away = outside.div(config.fine).negate().exp().oneMinus();
+    return {
+      sunThickness: hits.select(thicknessOf(sunlit), 0).toVar(),
+      sky: mix(here.y, 1, away).toVar(),
+      ground: mix(here.z, 1, away).toVar(),
+    };
+  }
+
+  /** The stored values at a place in the axes of the box. */
+  #read(at: Vector3Node): Node<'vec4'> {
+    const scaled = at.xy.div(config.fine).toVar();
+    const angle = scaled.abs().add(sqrt(scaled.mul(scaled).add(1))).log().mul(scaled.sign());
+    const cell = angle.sub(vec2(lowU, lowV)).div(vec2(highU - lowU, highV - lowV)).mul(vec2(across, along))
+      .clamp(vec2(0.5), vec2(across - 0.5, along - 0.5)).toVar();
+    const height = at.z.div(this.#top).mul(levels).sub(0.5).clamp(0, levels - 1).toVar();
+    const level = height.floor().min(levels - 2).toVar();
+    const read = (index: Float) => {
+      const corner = vec2(index.mod(config.columns).mul(across), floor(index.div(config.columns)).mul(along));
+      return vec4(this.#shown.sample(corner.add(cell).div(vec2(size.width, size.height))).level(int(0)));
+    };
+    return mix(read(level), read(level.add(1)), height.sub(level));
+  }
+
+  #draw(sky: Sky): Node<'vec4'> {
+    const cloud = this.#cloud;
+    return Fn(() => {
+      const pixel = uv().mul(vec2(size.width, size.height)).floor().toVar();
+      const level = floor(pixel.y.div(along)).mul(config.columns).add(floor(pixel.x.div(across))).toVar();
+      const share = level.div(levels).mul(this.#parts);
+      const result = vec4(1).toVar();
+      If(floor(share.add(1e-3)).notEqual(this.#part), () => { Discard(); }).Else(() => {
+        const cell = vec2(pixel.x.mod(across), pixel.y.mod(along)).add(0.5).div(vec2(across, along));
+        const flat = sinh(cell.mul(vec2(highU - lowU, highV - lowV)).add(vec2(lowU, lowV))).mul(config.fine).toVar();
+        const wind = cloud.anvilWind;
+        const place = vec3(
+          flat.x.mul(wind.x).sub(flat.y.mul(wind.y)), flat.x.mul(wind.y).add(flat.y.mul(wind.x)), level.add(0.5).div(levels).mul(this.#top),
+        ).toVar();
+
+        /** Optical thickness of the cloud from here in a direction. The steps grow, because far from here only the sum counts. */
+        const thickness = (direction: Vector3Node, steps: number, reach: number, detailed: boolean): Float => {
+          const way = direction.abs().max(1e-4).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
+          const [a, b] = [cloud.from.sub(place).div(way).toVar(), cloud.to.sub(place).div(way).toVar()];
+          const [near, far] = [a.min(b).toVar(), a.max(b).toVar()];
+          const start = near.x.max(near.y).max(near.z).max(0).toVar();
+          const length = far.x.min(far.y).min(far.z).min(start.add(reach)).sub(start).toVar();
+          const sum = float(0).toVar();
+          If(length.greaterThan(0), () => {
+            Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
+              const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
+              const stride = q.mul(q).sub(p.mul(p)).mul(length).toVar();
+              const at = place.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
+              const shape = cloud.shapeAt(at);
+              const surface = detailed ? cloud.surfaceAt(at, shape) : shape.distance;
+              sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
+            });
+          });
+          return sum.mul(cloudOptics.extinction);
+        };
+
+        const sun = passing(thickness(this.#toSun, config.sunSteps, 60_000, true)).toVar();
+        const above = float(0).toVar();
+        const below = float(0).toVar();
+        // How much of the light on the ground in clear weather comes straight from the sun.
+        const direct = sky.sunlight(float(0)).g.mul(sky.toSun.y.max(0)).toVar();
+        const sunPart = direct.div(direct.add(sky.ambient(float(0)).above.g).max(1e-6)).toVar();
+        for (const { x, y, up, share: weight } of directions) {
+          above.addAssign(passing(thickness(vec3(x, y, up), config.skySteps, 40_000, false)).mul(weight));
+          const down = passing(thickness(vec3(x, y, -up), config.groundSteps, 40_000, false)).toVar();
+          const onGround = this.#read(this.#turn(vec3(place.xy.add(vec2(x, y).mul(place.z.div(up))), 0)).toVar()).toVar();
+          below.addAssign(down.mul(weight).mul(mix(onGround.y, onGround.x, sunPart)));
+        }
+        result.assign(vec4(sun, above, below, 1));
+      });
+      return result;
+    })();
+  }
+
+  /** Width of a cell at a place, m. */
+  static cellAt(place: Vector3Node): Float {
+    const width = (highU - lowU) / across * config.fine;
+    return place.xy.length().div(config.fine).pow(2).add(1).sqrt().mul(width);
+  }
+}

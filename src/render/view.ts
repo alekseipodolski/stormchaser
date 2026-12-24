@@ -5,6 +5,7 @@ import type { Vec2 } from '../atmosphere/types';
 import { startTime } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
 import type { StormMoment } from '../storm/moment';
+import { Cloud } from './cloud';
 import { placeCamera } from './coordinates';
 import { createField } from './field';
 import type { FieldOptions } from './field';
@@ -26,6 +27,8 @@ export interface View {
   readonly canvas: HTMLCanvasElement;
   readonly sky: Sky;
   readonly storm: StormNodes;
+  /** null if it was turned off. */
+  readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
   show(moment: StormMoment, origin?: Vec2): void;
@@ -42,6 +45,8 @@ export interface ViewOptions {
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
   field?: FieldOptions;
+  /** false leaves out the cloud with its shadows, for pictures and tests of something else. */
+  cloud?: boolean;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
@@ -61,8 +66,10 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();
   const storm = createStormNodes();
-  const field = createField(sky, storm, options.field);
+  const cloud = options.cloud === false ? null : new Cloud(sky);
+  const field = createField(sky, cloud, storm, options.field);
   scene.add(field.grass, field.ground, sky.lights);
+  if (cloud) scene.add(cloud.object);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
   placeCamera(camera, cameraConfig.start);
@@ -96,6 +103,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const drawer = new SceneDrawer(renderer, scene, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
+    ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
   ]);
   let stormTime = 0;
   let previous: number | null = null;
@@ -120,9 +128,10 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   await renderer.setAnimationLoop(frame);
 
   return {
-    renderer, backend, scene, camera, canvas, sky, storm, timer,
+    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer,
     show(moment, origin) {
       storm.update(moment, origin);
+      cloud?.show(moment, origin);
       stormTime = moment.state.time;
     },
     onFrame: (listener) => void listeners.push(listener),

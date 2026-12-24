@@ -15,3 +15,8 @@ export function parseFieldOptions(search: string): FieldOptions {
     ...(blades >= 0 && blades <= 1 ? { blades } : {}),
   };
 }
+
+/** `?cloud=0` leaves out the cloud, its shadow and its cost, for tests and pictures of something else. */
+export function isCloudDrawn(search: string): boolean {
+  return new URLSearchParams(search).get('cloud') !== '0';
+}
