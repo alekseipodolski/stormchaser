@@ -4,11 +4,14 @@ import type { Vec2, Vec3 } from '../../src/atmosphere/types';
 import { cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
 import { land } from '../../src/config/field';
+import { funnel as funnelConfig, vortexRay } from '../../src/config/funnel';
 import { startTime } from '../../src/config/sky';
 import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
 import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt } from '../../src/storm/cloud';
+import { dustAt, funnelDepthAt, funnelFrame } from '../../src/storm/funnel';
+import type { FunnelFrame } from '../../src/storm/funnel';
 import { stateBetween } from '../../src/storm/moment';
 import type { CloudFrame } from '../../src/storm/cloud';
 import type { MapPair, StormMoment, StormRun } from '../../src/storm/moment';
@@ -20,30 +23,32 @@ import { createRandom, streams } from '../../src/storm/random';
 import { Replay } from '../../src/storm/replay';
 import { createStorm } from '../../src/storm/storm';
 import type { StormState } from '../../src/storm/types';
-import { pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
+import { funnelRadius } from '../../src/storm/vortex';
+import { axisAt, pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
   DataTexture, FloatType, Mesh, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, Scene,
-  Vector3, WebGPURenderer,
+  Vector2, Vector3, WebGPURenderer,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, uniform, varying, vec3, vec4,
+  float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
 import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
+import { createFunnelNodes } from '../../src/render/funnel-nodes';
 import { fromScene, placeCamera } from '../../src/render/coordinates';
 import { createDisc } from '../../src/render/ground';
 import { LightningLight } from '../../src/render/lightning';
 import { Sky } from '../../src/render/sky';
 import { createStormNodes } from '../../src/render/storm-nodes';
 import type { Tolerance } from './gpu-tolerance';
-import { rainAlongRays, tolerances } from './gpu-tolerance';
+import { drawnFunnel, rainAlongRays, tolerances } from './gpu-tolerance';
 
 // Runs in the browser tests of the storm. It is built by storm-page-build.ts and served by the test itself, because the
 // built page of the game gives no access to the storm.
 
-type Quantity = Exclude<keyof typeof tolerances, 'cloud' | 'cloudDistance'>;
+type Quantity = Extract<keyof typeof tolerances, 'wind' | 'pressure' | 'rain' | 'hail'>;
 
 /** The largest difference of a quantity in one case, as a share of what is allowed. */
 interface Worst {
@@ -399,6 +404,158 @@ export async function compareRain(forceWebGL: boolean) {
     // The shafts have changed something.
     byShafts: mean(between.map(({ shafts, gpu }) => Math.abs(shafts - gpu))),
   };
+}
+
+/** Places relative to the ground: around the axis of the tornado and its subvortices, near the surface of the funnel, and in the dust. */
+function funnelPlaces(frame: FunnelFrame): Vec3[] {
+  const random = createRandom(10, streams.cloud);
+  const { foot, top, bend, base, ceiling, dust, reach } = frame;
+  const near = (r: number, z: number): Vec3 => {
+    const angle = 2 * Math.PI * random();
+    const [vx, vy] = frame.vortices[random() < 0.5 ? 0 : Math.floor(random() * frame.vortices.length)] ?? [0, 0];
+    return [
+      foot[0] + axisAt(z, base, top[0], bend[0]) + vx + r * Math.cos(angle), foot[1] + axisAt(z, base, top[1], bend[1]) + vy + r * Math.sin(angle), z,
+    ];
+  };
+  const places: Vec3[] = [];
+  for (let i = 0; i < 1500; i++) places.push(near(reach * random() ** 2, ceiling * random()));
+  for (let i = 0; i < 1000; i++) places.push(near(dust.reach * random(), dust.top * random() ** 2));
+  for (let i = 0; i < 40_000 && places.length < width * width; i++) {
+    const place = near(reach * random() ** 2, ceiling * random());
+    if (Math.abs(funnelDepthAt(frame, place)) < 20) places.push(place);
+  }
+  return places;
+}
+
+/** Every moment with a funnel: those of `cases`, and the middle of the rope stage, when the vortex leans and bends most. */
+function* funnelCases(): Generator<Case, void> {
+  for (const test of cases()) {
+    if (!test.state.tornado) continue;
+    yield test;
+    const { tornado } = test.state;
+    if (test.name.endsWith('narrow')) {
+      yield { ...test, name: `${test.name}, rope`, state: { ...test.state, tornado: { ...tornado, vm: 45, rm: 30, topOffset: ropeTop } } };
+    }
+  }
+}
+const ropeTop: Vec2 = [700, 500]; // m
+
+/** Compares the funnel and the dust on the CPU and on the GPU at the same points. */
+export async function compareFunnel(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const nodes = createCloudNodes();
+  const funnel = createFunnelNodes(nodes);
+  const probe = createProbe(renderer, Fn(([position]: [Node<'vec3'>]) => funnel.probe(nodes.placeOf(position).toVar())));
+  const results = [];
+  for (const { name, run, state, origin } of funnelCases()) {
+    const cloud = nodes.update(run.cloud, state, origin);
+    const frame = funnelFrame(cloud, windFrame(run.wind, state), state);
+    if (!frame) continue;
+    funnel.update({ run, state } as unknown as StormMoment, cloud);
+    const input = new Float32Array(4 * width * width);
+    const places = funnelPlaces(frame);
+    for (const [i, [x, y, up]] of places.entries()) input.set([cloud.pos[0] + x - origin[0], up, origin[1] - cloud.pos[1] - y], 4 * i);
+    const pixels = await probe.read(input);
+    const worst = { depth: 0, radius: 0, dust: 0 };  // shares of what is allowed
+    const met = { inside: 0, surface: 0, dust: 0, radius: 0 };
+    for (const i of places.keys()) {
+      const [x = NaN, up = NaN, z = NaN] = input.subarray(4 * i);
+      const p: Vec3 = [x + origin[0] - cloud.pos[0], origin[1] - z - cloud.pos[1], up];
+      const [depth = NaN, dust = NaN, , radius = NaN] = pixels.subarray(4 * i);
+      const [atDepth, atDust] = [funnelDepthAt(frame, p), dustAt(frame, p)];
+      const atRadius = funnelRadius(up, frame.base, frame.vm, frame.rm);
+      if (atDepth > 0) met.inside++;
+      if (Math.abs(atDepth) < 20) met.surface++;
+      if (atDust > 0.1) met.dust++;
+      worst.depth = Math.max(worst.depth, shareOfAllowed(tolerances.funnel, atDepth, depth));
+      worst.dust = Math.max(worst.dust, shareOfAllowed(tolerances.dust, atDust, dust));
+      if (up < frame.base - 1 && atRadius > frame.rm / 10) {
+        met.radius++;
+        worst.radius = Math.max(worst.radius, shareOfAllowed(tolerances.funnelRadius, atRadius, radius));
+      }
+    }
+    results.push({ name, points: places.length, met, worst });
+  }
+  return { backend, adapter: describeAdapter(renderer), results };
+}
+
+/**
+ * Follows level rays through the funnel as in a picture 1080 pixels high and compares its outline with `funnelRadius`, for a
+ * thick funnel and for a thin rope that leans and bends. The dust is left out.
+ */
+export async function drawFunnel(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { sky, camera, cloud } = createCloudScene(renderer);
+  renderer.setDrawingBufferSize(32, 18, 1);
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1230);
+  const { tornado } = moment.state;
+  if (!tornado) throw new Error('There is no tornado.');
+  const [distance, view] = [uniform(0), uniform(new Vector2())];
+  const perMeter = 2 * Math.tan(Math.PI / 6) / 540; // the distance between two rays for every m of the way
+  // A point is: m beside the axis as seen from the eye, height, m, and the random number of the ray.
+  const probe = createProbe(renderer, Fn(([point]: [Node<'vec3'>]) => {
+    const across = vec2(view.y.negate(), view.x);
+    const at = cloud.funnel.axis(point.y).add(across.mul(point.x));
+    const eye = vec3(at.sub(view.mul(distance)), point.y).toVar();
+    const direction = vec3(view, 0).toVar();
+    const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
+    const traced = cloud.funnel.trace(sky, cloud.light, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
+    return vec4(traced.through, traced.seenAt, 0, 1);
+  }));
+  const results = [];
+  for (const [name, change] of Object.entries({
+    funnel: { vm: 61, rm: 220 }, rope: { vm: 60, rm: 25, topOffset: ropeTop }, 'thin rope': { vm: 45, rm: 12, topOffset: ropeTop },
+  })) {
+    const state: StormState = { ...moment.state, tornado: { ...tornado, ...change } };
+    cloud.show({ ...moment, state });
+    const [east, north] = state.pos;
+    camera.position.set(east, 2, -north);
+    cloud.render(renderer, camera);
+    const frame = cloud.funnel.shown;
+    if (!frame) throw new Error('There is no funnel.');
+    cloud.funnel.hideDust();
+    const heights = Array.from({ length: 300 }, (_, i) => i * (frame.base - 120) / 300)
+      .map((z) => ({ z, radius: funnelRadius(z, frame.base, frame.vm, frame.rm) })).filter(({ radius }) => radius >= 5);
+    for (const km of [1, 3, 6, 15]) {
+      distance.value = km * 1000;
+      for (const angle of [0, 1, 2]) {
+        view.value.set(Math.cos(angle), Math.sin(angle));
+        const input = new Float32Array(4 * width * width);
+        const margins = heights.map(({ radius }) => {
+          const [low, high] = funnelConfig.edge;
+          const edge = Math.min(Math.max(radius * funnelConfig.edgeShare, low), high) / 2;
+          return drawnFunnel.margin.fixed + radius * (drawnFunnel.margin.share + funnelConfig.detail) + edge + perMeter * km * 1000;
+        });
+        for (const [i, { z, radius }] of heights.entries()) {
+          const margin = margins[i] ?? NaN;
+          for (const [j, x] of [0, radius - margin, margin - radius, radius + margin, -radius - margin].entries()) {
+            input.set([x, z, (i * 0.618) % 1, 0], 4 * (5 * i + j));
+          }
+        }
+        const pixels = await probe.read(input);
+        let [inside, outside, checked] = [0, 0, 0]; // rays that see what they should not
+        const faint = [Infinity, 0];
+        for (const [i, { radius }] of heights.entries()) {
+          const [middle = NaN, ...others] = [0, 1, 2, 3, 4].map((j) => pixels[4 * (5 * i + j)] ?? NaN);
+          const [right = NaN, left = NaN, farRight = NaN, farLeft = NaN] = others;
+          // A ray belongs to a strip as wide as the distance to the next one.
+          const seen = Math.max(perMeter * km * 1000 * vortexRay.thinnest, radius);
+          const expected = radius / seen * (1 - Math.exp(-2 * radius * cloudOptics.extinction));
+          faint[0] = Math.min(faint[0] ?? NaN, (1 - middle) / expected);
+          faint[1] = Math.max(faint[1] ?? NaN, (1 - middle) / expected);
+          if (radius > 2 * (margins[i] ?? NaN)) {
+            checked++;
+            if (!(right < 0.5)) inside++;
+            if (!(left < 0.5)) inside++;
+          }
+          if (!(farRight > 0.5)) outside++;
+          if (!(farLeft > 0.5)) outside++;
+        }
+        results.push({ name: `${name}, ${km} km, ${angle} rad`, heights: heights.length, checked, inside, outside, faint });
+      }
+    }
+  }
+  return { backend, results };
 }
 
 /** The generated day of the page at a time of its storm, s. The maps of the rain are not needed for the cloud. */
@@ -797,4 +954,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });

@@ -10,12 +10,15 @@ import {
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
+import type { FunnelFrame } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
 import { CloudLight, passing, scatteredSun } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
 import { createFunnelNodes } from './funnel-nodes';
+import type { VortexRay } from './funnel-nodes';
+import { FunnelRays } from './funnel-rays';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 
@@ -76,6 +79,7 @@ export class Cloud {
     new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
   readonly #old = texture(this.#pictures[0]?.texture);
   readonly #shown = texture(this.#pictures[1]?.texture);
+  readonly #funnelRays: FunnelRays;
   readonly #tracing: QuadMesh;
   readonly #joining: QuadMesh;
   readonly #order = squareOrder(config.scale);
@@ -83,6 +87,7 @@ export class Cloud {
   #origin: Vec2 = [0, 0];
   #moment: StormMoment | null = null;
   #shape: CloudFrame | null = null;
+  #vortex: FunnelFrame | null = null;
   #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
@@ -95,6 +100,7 @@ export class Cloud {
     if (!color || !depth) throw new Error('The rays need two textures.');
     color.name = 'cloud';
     depth.name = 'cloudDepth';
+    this.#funnelRays = new FunnelRays(this.funnel, sky, this.light, this.#small, (pixel) => this.#rayAt(pixel));
     this.#tracing = quad('cloud rays', this.#trace());
     this.#joining = quad('cloud picture', this.#join());
     this.object = this.#createObject();
@@ -108,7 +114,7 @@ export class Cloud {
     this.#shape = this.nodes.update(moment.run.cloud, moment.state, origin);
     this.light.update(this.#shape);
     this.rain?.update(moment);
-    this.funnel.update(moment, this.#shape);
+    this.#vortex = this.funnel.update(moment, this.#shape);
     this.object.visible = true;
   }
 
@@ -141,6 +147,8 @@ export class Cloud {
 
     this.light.render(renderer, isNewLight);
     const target = renderer.getRenderTarget();
+    const { place, forward, right, down } = this.#eye;
+    this.#funnelRays.render(renderer, this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
     renderer.setRenderTarget(this.#rays);
     this.#tracing.render(renderer);
     this.#pictures = this.#pictures.toReversed();
@@ -208,19 +216,29 @@ export class Cloud {
     return forward.add(right.mul(across.x)).add(down.mul(across.y));
   }
 
+  /** The ray of a pixel of the small picture in this frame. Has to be called inside `Fn`. */
+  #rayAt(pixel: Node<'vec2'>): VortexRay {
+    const { asymmetry, second } = cloudOptics;
+    const { toSun: sun } = this.#sky;
+    const direction = this.#direction(pixel.mul(config.scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
+    const toSun = vec3(sun.x, sun.z.negate(), sun.y).toVar();
+    const random = interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))).toVar();
+    const facing = direction.dot(toSun).toVar();
+    const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
+    const spacing = this.#eye.down.length().mul(2 * config.scale).div(this.#full.y);
+    return { eye: this.#eye.place, direction, toSun, random, phases, spacing };
+  }
+
   /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km. */
   #trace() {
     const { nodes, light } = this;
     const sky = this.#sky;
-    const { extinction, asymmetry, second, deepCosine } = cloudOptics;
+    const { extinction, deepCosine } = cloudOptics;
     const depth = property('vec4', 'cloudRayDepth');
     const color = Fn(() => {
       const pixel = uv().mul(this.#small).floor().toVar();
-      const direction = this.#direction(pixel.mul(config.scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
+      const { eye, direction, toSun, random, phases } = this.#rayAt(pixel);
       const inScene = vec3(direction.x, direction.z, direction.y.negate()).toVar();
-      const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y).toVar();
-      const random = interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))).toVar();
-      const eye = this.#eye.place;
 
       const way = direction.abs().max(1e-6).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
       const [a, b] = [nodes.from.sub(eye).div(way).toVar(), nodes.to.sub(eye).div(way).toVar()];
@@ -228,12 +246,8 @@ export class Cloud {
       const start = near.x.max(near.y).max(near.z).max(0).toVar();
       const end = far.x.min(far.y).min(far.z).toVar();
 
-      const facing = direction.dot(toSun).toVar();
-      const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
-
       // The funnel and the dust are below the cloud: before it for a ray that goes up, and behind it for one that goes down.
-      const spacing = this.#eye.down.length().mul(2 * config.scale).div(this.#full.y);
-      const vortex = this.funnel.trace(sky, light, { eye, direction, toSun, random, phases, spacing });
+      const vortex = this.#funnelRays.read(pixel);
       const vortexFirst = direction.z.greaterThan(0).toVar();
       const gathered = vortexFirst.select(vortex.gathered, vec3(0)).toVar();
       const through = vortexFirst.select(vortex.through, 1).toVar();
@@ -327,7 +341,7 @@ export class Cloud {
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
       const [aside, toward] = config.hazeSunShare;
-      const sunShare = mix(float(aside), toward, facing.max(0).pow(config.hazeForward)).toVar();
+      const sunShare = mix(float(aside), toward, direction.dot(toSun).max(0).pow(config.hazeForward)).toVar();
       const dimmed = (from: Float, to: Float, steps: number, seen: Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
         Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
@@ -426,7 +440,12 @@ export class Cloud {
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];
-      const distance = vec4(texture(depths, screenUV).level(int(0))).x.mul(1000);
+      const kilometers = (rows: number) => vec4(texture(depths, screenUV.add(vec2(0, float(rows).div(this.#small.y)))).level(int(0))).x;
+      const distance = kilometers(0).mul(1000).toVar();
+      // Between a ray to the dust and one to the far ground the dust has to stay before the ground.
+      If(this.funnel.present.greaterThan(0).and(direction.z.abs().lessThan(0.01)), () => {
+        distance.assign(distance.min(kilometers(-1).min(kilometers(-2)).mul(1000)));
+      });
       // In front of the ground, on which the shadow in the air is drawn too. The ray belongs to a pixel next to this one, and
       // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
       const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cloudHoles, cloudShadow, rainAlongRays, tolerances } from '../helpers/gpu-tolerance';
+import { cloudHoles, cloudShadow, drawnFunnel, rainAlongRays, tolerances } from '../helpers/gpu-tolerance';
 import type * as StormPage from '../helpers/storm-page';
 import { buildStormPage, openStormPage } from '../helpers/storm-page-build';
 
@@ -69,6 +69,39 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.hiddenDry).toBeLessThanOrEqual(rainAlongRays.hidden);
     expect(found.withShafts).toBeLessThanOrEqual(rainAlongRays.meanWithShafts);
     expect(found.byShafts).toBeGreaterThan(0.02);
+  });
+
+  test(`gives the same funnel and dust on the CPU and on ${backend}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareFunnel(forceWebGL), backend === 'webgl');
+    await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    expect(found.results.length).toBeGreaterThan(4 * 4);
+    for (const { name, worst, met } of found.results) {
+      expect(worst.depth, name).toBeLessThanOrEqual(1);
+      expect(worst.radius, name).toBeLessThanOrEqual(1);
+      expect(worst.dust, name).toBeLessThanOrEqual(1);
+      expect(met.surface, name).toBeGreaterThan(500); // the points have met the surface of the funnel
+    }
+    for (const quantity of ['inside', 'dust', 'radius'] as const) {
+      expect(Math.max(...found.results.map(({ met }) => met[quantity]))).toBeGreaterThan(500);
+    }
+  });
+
+  test(`draws the funnel with the radius of the CPU and a rope without gaps on ${backend}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawFunnel(forceWebGL), backend === 'webgl');
+    await info.attach('outline', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    expect(found.results).toHaveLength(3 * 4 * 3);
+    const [least, most] = drawnFunnel.faint;
+    for (const { name, heights, inside, outside, faint: [low, high] } of found.results) {
+      expect(heights, name).toBeGreaterThan(50);
+      expect({ inside, outside }, name).toEqual({ inside: 0, outside: 0 });
+      expect(low, name).toBeGreaterThan(least);
+      expect(high, name).toBeLessThan(most);
+    }
+    expect(Math.max(...found.results.map(({ checked }) => checked))).toBeGreaterThan(100);
   });
 }
 

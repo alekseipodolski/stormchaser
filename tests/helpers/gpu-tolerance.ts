@@ -19,6 +19,14 @@
 //
 // 0.03 of the density is invisible: it moves the surface of the cloud by 2 to 4 m.
 
+// The same for the funnel and the dust, set on 2026-12-24 before their first comparison:
+//
+// - The depth in the funnel is the pressure divided by `rho g`, 11.8 Pa/m, so it may be off by as much as the pressure: 0.1 m
+//   and 0.5%. Another 0.1 m is for the rounding of the shape of the wall cloud.
+// - The radius grows like a square root at the tip, where the smallest error of the pressure moves it a lot. So it is compared
+//   only from a tenth of `rm` on. There 0.5% of the pressure are up to 3% of the radius.
+// - The dust has no textures. 0.01 of its density cannot be seen.
+
 export interface Tolerance {
   readonly fixed: number;
   /** Share of the value on the CPU, for the wind of the length of its vector. */
@@ -31,6 +39,9 @@ export const tolerances = {
   rain: { fixed: 0.3, share: 0.01 },       // mm/h
   hail: { fixed: 0.1, share: 0.01 },       // mm
   cloud: { fixed: 0.03, share: 0 },        // density, 0..1
+  funnel: { fixed: 0.2, share: 0.005 },    // m, depth of a place in the funnel, and how far the base is lowered
+  funnelRadius: { fixed: 0.2, share: 0.03 },   // m
+  dust: { fixed: 0.01, share: 0 },         // density, 0..1
   cloudDistance: { fixed: 0.2, share: 1e-5 },  // m, of the large shape and of the way that a ray can skip
 } as const satisfies Record<string, Tolerance>;
 
@@ -63,3 +74,13 @@ export const rainAlongRays = {
   /** The shafts move rain from one place to another. The mean over all rays that are neither clear nor opaque changes by this. */
   meanWithShafts: 0.05,
 } as const;
+
+/**
+ * How far the funnel in the picture may be from `funnelRadius`, set before the test ran for the first time. The detail moves the
+ * surface by up to `funnel.detail` of the radius, half of the soft edge comes on top, and a ray is half a distance between two
+ * rays away. `margin` is what the steps of the ray may add, m and share of the radius.
+ *
+ * A thin rope is seen between rays that are farther apart than it is wide, so it has to be as transparent as it is on average.
+ * `faint` are the limits for this, as a factor on what follows from its width: a rope that breaks into pieces falls below them.
+ */
+export const drawnFunnel = { margin: { fixed: 3, share: 0.05 }, faint: [0.5, 2] } as const;

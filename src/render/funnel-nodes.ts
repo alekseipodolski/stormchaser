@@ -338,11 +338,18 @@ export function createFunnelNodes(cloud: CloudNodes) {
     return { gathered: gathered.mul(more), through: left, seenAt: seenAt.mul(more) };
   }
 
+  let shownFrame: FunnelFrame | null = null;
   return {
     trace,
     present: present as Float,
     /** Where the tornado touches the ground, as a place. */
     foot: foot as Vector2Node,
+    /** Of the vortex at a height, as a place. */
+    axis: axisAt,
+    /** The frame of the last `update`. */
+    get shown() { return shownFrame; },
+    /** For tests of the funnel alone, until the next `update`. */
+    hideDust() { dust.strength.value = 0; },
     /** What the tests compare with the CPU: `funnelDepthAt`, `dustAt`, the lowering without the wall cloud, `funnelRadius`. */
     probe(place: Vector3Node): Node<'vec4'> {
       const q = place.xy.sub(axisAt(place.z)).toVar();
@@ -354,6 +361,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     update({ run, state }: StormMoment, frame: CloudFrame): FunnelFrame | null {
       const shown = state.tornado && funnelFrame(frame, windFrame(run.wind, state), state);
       present.value = shown ? 1 : 0;
+      shownFrame = shown;
       if (!shown) return null;
       foot.value.set(...shown.foot);
       top.value.set(...shown.top);
