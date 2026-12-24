@@ -71,6 +71,19 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.byShafts).toBeGreaterThan(0.02);
   });
 
+  test(`puts the rain before, between and behind the tornado and the cloud on ${backend}`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareRainBetween(forceWebGL), backend === 'webgl');
+    await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    expect(found.results).toHaveLength(2);
+    for (const { first, between, mean, p95 } of found.results) {
+      expect(between).toBeGreaterThan(100);
+      expect(mean, `tornado first: ${first}`).toBeLessThanOrEqual(rainAlongRays.mean);
+      expect(p95, `tornado first: ${first}`).toBeLessThanOrEqual(rainAlongRays.p95);
+    }
+  });
+
   test(`gives the same funnel and dust on the CPU and on ${backend}`, async ({ page }, info) => {
     test.setTimeout(120_000);
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareFunnel(forceWebGL), backend === 'webgl');

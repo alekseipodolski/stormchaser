@@ -4,6 +4,7 @@ import { float, Fn, If, int, mix, outputStruct, positionGeometry, property, text
 import type { FunnelFrame } from '../storm/funnel';
 import type { CloudLight } from './cloud-light';
 import type { FunnelNodes, Traced, VortexRay } from './funnel-nodes';
+import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
 
 // The rays of the cloud through the funnel and the dust, docs/SPEC.md section 10, task 2.6. They are followed in a pass of their
@@ -51,7 +52,7 @@ export class FunnelRays {
   readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   /** `rayAt` gives the ray of a pixel of the small picture, `size` in pixels. */
-  constructor(funnel: FunnelNodes, sky: Sky, light: CloudLight, size: Node<'vec2'>, rayAt: (pixel: Node<'vec2'>) => VortexRay) {
+  constructor(funnel: FunnelNodes, sky: Sky, light: CloudLight, lightning: LightningNodes | null, size: Node<'vec2'>, rayAt: (pixel: Node<'vec2'>) => VortexRay) {
     this.#size = size;
     const [colors, distances] = this.#target.textures;
     if (!colors || !distances) throw new Error('The rays need two textures.');
@@ -66,7 +67,7 @@ export class FunnelRays {
     material.depthWrite = false;
     material.vertexNode = vec4(corner.x.mul(2).sub(1), corner.y.mul(-2).add(1), 0.5, 1);
     const color = Fn(() => {
-      const { gathered, through, seenAt } = funnel.trace(sky, light, rayAt(at.mul(size).floor().toVar()));
+      const { gathered, through, seenAt } = funnel.trace(sky, light, lightning, rayAt(at.mul(size).floor().toVar()));
       distance.assign(vec4(seenAt.div(1000), 0, 0, 1));
       return vec4(gathered, through);
     })();

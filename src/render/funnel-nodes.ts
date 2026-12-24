@@ -16,6 +16,7 @@ import { windFrame } from '../storm/wind';
 import { g } from '../atmosphere/constants';
 import { CloudLight, passing, scatteredSun } from './cloud-light';
 import type { CloudNodes } from './cloud-nodes';
+import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
 import { angularShare, createDeficitShare } from './wind-nodes';
 
@@ -48,6 +49,8 @@ export interface VortexRay {
   readonly phases: Vector2Node;         // as in `scatteredSun`
   /** m between two rays for every m of the distance. */
   readonly spacing: Float;
+  /** Shortens the ray, whose end is a variable, where nothing farther away can be seen. */
+  readonly limit?: (end: Float) => void;
 }
 
 const number = (value = 0) => uniform(value).setGroup(renderGroup);
@@ -181,7 +184,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
   const dustColor = vec3(red, green, blue).mul(dustConfig.lightness);
 
   /** Follows a ray through the funnel and the dust. Has to be called inside `Fn`. */
-  function trace(sky: Sky, light: CloudLight, { eye, direction, toSun, random, phases, spacing }: VortexRay): Traced {
+  function trace(sky: Sky, light: CloudLight, lightning: LightningNodes | null, { eye, direction, toSun, random, phases, spacing, limit }: VortexRay): Traced {
     const gathered = vec3(0).toVar();
     const through = float(1).toVar();
     const seenAt = float(0).toVar();
@@ -201,6 +204,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       const [low, high] = [eye.z.negate().div(climb).toVar(), upTo.sub(eye.z).div(climb).toVar()];
       const start = middle.sub(sqrt(half.max(0))).max(low.min(high)).max(0).toVar();
       const end = middle.add(sqrt(half.max(0))).min(low.max(high)).toVar();
+      limit?.(end);
 
       If(half.greaterThan(0).and(end.greaterThan(start)), () => {
         const speed = sqrt(square.add(direction.z.mul(direction.z))).add(bend.length().mul(2 * PI).div(base).mul(direction.z.abs())).toVar();
@@ -211,6 +215,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const [fromSky, fromGround] = [above.toVar(), below.toVar()];
         const around = light.sample(eye.add(direction.mul(start.add(end).mul(0.5))).toVar());
         const dustSun = passing(around.sunThickness).toVar();
+        // A flash is a point far away. A white surface that it lights sends out about twice what a drop in the air does.
+        const flash = lightning ? lightning.inAir(eye.add(direction.mul(start.add(end).mul(0.5))).toVar()).mul(2).toVar() : vec3(0);
 
         /** Light of the strip of sky under the base of the storm on a surface, klx: 2 L angle if it is upright. */
         const horizonLight = (normal: Vector3Node): Vector3Node => {
@@ -316,7 +322,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const cosine = mix(open.mul(cloudOptics.deepCosine), normal.dot(toSun).max(0), exp(thickness.div(-10)));
               const near = light.sample(place.add(outward).toVar());
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine))
-                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).mul(cloudLoss));
+                .add(fromSky.mul(near.sky).add(fromGround.mul(near.ground)).add(horizonLight(normal)).mul(open).div(PI)).add(flash.mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {
               // Dust is lit as a matte body that is round like its cloud, darker in its creases. It lets some of the light from
@@ -326,7 +332,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const [mean, most] = dustConfig.shade;
               const shade = billows.mul(most).add(mean).clamp(mean - most, mean + most);
               const strip = horizonLight(out).add(horizonLight(out.mul(vec3(-1, -1, 1))).mul(dustConfig.lucid));
-              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(strip))
+              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(strip).add(flash.mul(PI)))
                 .mul(shade).mul(dustLoss).div(PI));
             });
             const passed = exp(loss.mul(step).negate()).toVar();

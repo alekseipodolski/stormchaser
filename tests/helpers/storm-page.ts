@@ -406,6 +406,75 @@ export async function compareRain(forceWebGL: boolean) {
   };
 }
 
+const halfHidden = (at: Node<'float'>) => ({ gathered: vec3(0).toVar(), through: float(0.5).toVar(), seenAt: at.mul(0.5).toVar() });
+
+/**
+ * Compares the rain in front of the tornado and of the cloud with a sum over the map of the radar, for a tornado before the
+ * cloud and behind it. Both let half of the light pass, at two distances that no step of the rain knows.
+ */
+export async function compareRainBetween(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { sky } = createCloudScene(renderer);
+  const storm = createStormNodes();
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const { rain } = cloud;
+  if (!rain) throw new Error('There is no rain.');
+  const [near, far] = [3300, 7100]; // m
+  const [eye, isFirst] = [uniform(new Vector3()), uniform(1)];
+  const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {
+    const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5);
+    const random = screenCoordinate.x.mul(0.618034).add(screenCoordinate.y.mul(0.754878)).fract();
+    const vortexFirst = isFirst.greaterThan(0).toVar();
+    const between = rain.between(
+      halfHidden(vortexFirst.select(float(far), near)), halfHidden(vortexFirst.select(float(near), far)), vortexFirst,
+      { eye: vec3(eye), direction: direction.toVar(), last: last.toVar(), random }, vec2(0.1),
+    );
+    return vec4(between.beforeVortex, between.beforeCloud, between.passed, 1);
+  }));
+  const run = createStormRun(moderateSounding, dayIndices(moderateSounding), 1);
+  const field = createPrecipitationField(moderateSounding, run.indices, run.wind, 1);
+  const { state } = momentAt(run, 1230);
+  const map = finishMap(startMap(field, state));
+  const moment = { run, state, maps: { minute: 0, data: packMaps(map, map) }, mapShare: 0 } as StormMoment;
+  storm.update(moment, state.pos);
+  cloud.show(moment, state.pos);
+  rain.shaftShare.value = 0;
+  const random = createRandom(11, streams.cloud);
+  const results = [];
+  for (const first of [1, 0]) {
+    isFirst.value = first;
+    const errors: number[] = [];
+    let between = 0; // rays with rain between the two
+    for (const from of [[-1000, 11_000, 2], [-3000, -7000, 2], [3000, 3000, 2], [-5000, 4000, 2]] satisfies Vec3[]) {
+      const directions = Array.from({ length: 400 }, (): Vec3 => {
+        const [azimuth, elevation] = [2 * Math.PI * random(), 0.25 * random() ** 2];
+        return [Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)];
+      });
+      const input = new Float32Array(4 * width * width);
+      for (const [i, direction] of directions.entries()) input.set(direction, 4 * i);
+      eye.value.set(...from);
+      const pixels = await probe.read(input);
+      for (const [i, [x, y, z]] of directions.entries()) {
+        const step = 25; // m
+        const thickness = [0, 0];
+        for (let t = step / 2; t < far; t += step) {
+          const place: Vec3 = [from[0] + x * t, from[1] + y * t, from[2] + z * t];
+          const more = rainExtinction(readMap(map.rain, place), readMap(map.hail, place)) * step;
+          if (t < near) thickness[0] = (thickness[0] ?? NaN) + more;
+          thickness[1] = (thickness[1] ?? NaN) + more;
+        }
+        const [toNear = NaN, toFar = NaN] = thickness.map((sum) => Math.exp(-sum));
+        const [beforeVortex = NaN, beforeCloud = NaN] = pixels.subarray(4 * i);
+        const [atNear, atFar] = first ? [beforeVortex, beforeCloud] : [beforeCloud, beforeVortex];
+        errors.push(Math.abs(atNear - toNear), Math.abs(atFar - toFar));
+        if (toNear - toFar > 0.1) between++;
+      }
+    }
+    results.push({ first, between, mean: mean(errors), p95: errors.toSorted((a, b) => a - b)[Math.floor(errors.length * 0.95)] ?? NaN });
+  }
+  return { backend, results };
+}
+
 /** Places relative to the ground: around the axis of the tornado and its subvortices, near the surface of the funnel, and in the dust. */
 function funnelPlaces(frame: FunnelFrame): Vec3[] {
   const random = createRandom(10, streams.cloud);
@@ -501,7 +570,7 @@ export async function drawFunnel(forceWebGL: boolean) {
     const eye = vec3(at.sub(view.mul(distance)), point.y).toVar();
     const direction = vec3(view, 0).toVar();
     const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
-    const traced = cloud.funnel.trace(sky, cloud.light, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
+    const traced = cloud.funnel.trace(sky, cloud.light, null, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
     return vec4(traced.through, traced.seenAt, 0, 1);
   }));
   // A point is: height of the eye, m, height at which the ray meets the axis, m, and the random number of the ray.
@@ -509,7 +578,7 @@ export async function drawFunnel(forceWebGL: boolean) {
     const eye = vec3(cloud.funnel.axis(point.y).sub(view.mul(distance)), point.x).toVar();
     const direction = vec3(view.mul(distance), point.y.sub(point.x)).normalize().toVar();
     const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
-    const traced = cloud.funnel.trace(sky, cloud.light, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
+    const traced = cloud.funnel.trace(sky, cloud.light, null, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
     return vec4(traced.through, traced.seenAt, 0, 1);
   }));
   const eyes = [2, 300, 650, 900, 1500]; // m
@@ -976,4 +1045,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareRainBetween, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });

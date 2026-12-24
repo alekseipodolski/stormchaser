@@ -37,6 +37,15 @@ export interface RayLight {
   readonly seenAt: Float;
 }
 
+/** Rain along a ray, see `between`. */
+export interface RainBetween {
+  readonly light: Vector3Node;
+  readonly seen: Float;         // as `seenAt`
+  readonly passed: Float;       // through all of the rain
+  readonly beforeCloud: Float;
+  readonly beforeVortex: Float;
+}
+
 export interface Ray {
   /** Place of the camera and a unit vector. */
   readonly eye: Vector3Node;
@@ -46,6 +55,10 @@ export interface Ray {
   /** 0..1, another one for each ray and frame. */
   readonly random: Float;
 }
+
+/** A place on the way of a ray, m, and the share of the light that it hides. */
+interface Stop { readonly at: Float; readonly hidden: Float }
+type Visit = (t: Float, place: Vector3Node, extinction: Float, step: Float, before: Float) => void;
 
 export class RainNodes {
   /** Distance from the camera at which the curtains begin, m. Closer to it near-rain.ts draws the rain. */
@@ -139,8 +152,8 @@ export class RainNodes {
     };
   }
 
-  /** Goes through the rain in steps. `visit` gets the middle of the step, its extinction, its length, and what passed before it. */
-  #march({ eye, direction, last, random }: Ray, visit: (t: Float, place: Vector3Node, extinction: Float, step: Float, before: Float) => void): Float {
+  /** Goes through the rain in steps. `visit` gets a point of the step, its extinction, its length, and what passed before it. No step crosses `stop`. */
+  #march({ eye, direction, last, random }: Ray, visit: Visit, stop?: Stop): Float {
     const passed = float(1).toVar();
     const way = direction.abs().max(1e-6).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
     const [a, b] = [this.#from.sub(eye).div(way).toVar(), this.#to.sub(eye).div(way).toVar()];
@@ -150,16 +163,28 @@ export class RainNodes {
     const isWet = this.#to.x.greaterThan(this.#from.x);
     If(isWet.and(end.greaterThan(t)), () => {
       const coarse = max(end.sub(t).mul(config.share), float(config.coarse)).toVar();
-      const step = coarse.toVar();
+      const longest = coarse.toVar();
+      if (stop) {
+        // Shorter steps find more of a narrow shaft. So the more `stop` hides, the more rays take them on the way to it, or one
+        // would see its edge in the rain. The chance has to be another one than that for the place in the step.
+        const isShort = random.mul(57).fract().lessThan(stop.hidden.mul(2));
+        const before = max(end.min(stop.at).sub(t).mul(config.share), float(config.coarse));
+        longest.assign(isShort.select(before.min(coarse), coarse));
+        end.assign(stop.hidden.greaterThanEqual(1).select(end.min(stop.at), end));
+      }
+      const step = longest.toVar();
       const share = random.toVar();
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, () => {
         If(t.greaterThanEqual(end).or(passed.lessThan(config.opaque)), () => { Break(); });
         const length = step.min(end.sub(t)).toVar();
+        if (stop) {
+          If(t.add(0.5).lessThan(stop.at), () => { length.assign(length.min(stop.at.sub(t))); }).Else(() => { longest.assign(coarse); });
+        }
         const middle = t.add(length.mul(share)).toVar();
         share.assign(share.add(0.618034).fract());
         const place = eye.add(direction.mul(middle)).toVar();
         const extinction = this.extinctionAt(place).toVar();
-        const wanted = float(config.depthPerStep).div(extinction.max(1e-7)).clamp(config.least, coarse).toVar();
+        const wanted = float(config.depthPerStep).div(extinction.max(1e-7)).clamp(config.least, longest).toVar();
         // Too long for so much rain: the same way again in shorter steps.
         If(wanted.lessThan(length.mul(0.6)), () => { step.assign(wanted); }).Else(() => {
           If(extinction.greaterThan(1e-7), () => {
@@ -189,27 +214,38 @@ export class RainNodes {
     });
   }
 
-  /** Puts the rain along a ray before and behind the cloud that the ray has gathered. */
-  addTo({ gathered, through, seenAt }: RayLight, ray: Ray, phases: Node<'vec2'>): void {
-    const hidden = through.oneMinus().toVar();
-    const cloudAt = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), 1e7).toVar();
+  /**
+   * The rain along a ray before, between and behind the cloud and the tornado that the ray has met. `vortexFirst`: the tornado is
+   * the nearer one. The light is that which arrives at the eye.
+   */
+  between(cloud: RayLight, vortex: RayLight, vortexFirst: Node<'bool'>, ray: Ray, phases: Node<'vec2'>): RainBetween {
+    const isSeen = (layer: RayLight) => layer.through.lessThan(0.999);
+    const meanOf = ({ through, seenAt }: RayLight) => {
+      const hidden = through.oneMinus().toVar();
+      return hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), 1e7).toVar();
+    };
+    const [cloudAt, vortexAt] = [meanOf(cloud), meanOf(vortex)];
+    // Both are means, which can be the wrong way round where the two meet.
+    If(isSeen(cloud).and(isSeen(vortex)), () => {
+      If(vortexFirst, () => { cloudAt.assign(cloudAt.max(vortexAt)); }).Else(() => { vortexAt.assign(vortexAt.max(cloudAt)); });
+    });
     const light = vec3(0).toVar();
     const seen = float(0).toVar();
-    const beforeCloud = float(1).toVar(); // what the rain in front of the cloud lets through
-    const last = through.lessThan(0.01).select(ray.last.min(cloudAt), ray.last).toVar();
+    const [beforeCloud, beforeVortex] = [float(1).toVar(), float(1).toVar()]; // what the rain in front of each lets through
+    const last = cloud.through.lessThan(0.01).select(ray.last.min(cloudAt), ray.last).toVar();
     const passed = this.#march({ ...ray, last }, (t, place, extinction, step, before) => {
       const lost = exp(extinction.mul(step).negate()).oneMinus().toVar();
-      const front = t.lessThan(cloudAt).toVar();
-      const weight = before.mul(lost).mul(front.select(1, through)).toVar();
+      const [isBeforeCloud, isBeforeVortex] = [t.lessThan(cloudAt).toVar(), t.lessThan(vortexAt).toVar()];
+      const weight = before.mul(lost).mul(isBeforeCloud.select(1, cloud.through)).mul(isBeforeVortex.select(1, vortex.through)).toVar();
       If(weight.greaterThan(0.002), () => {
         const { once, again, even } = this.lightParts(place, extinction);
         light.addAssign(once.mul(phases.x).add(again.mul(phases.y)).add(even).mul(weight));
       });
       seen.addAssign(t.mul(weight));
-      If(front, () => { beforeCloud.assign(before.mul(lost.oneMinus())); });
-    });
-    gathered.assign(gathered.mul(beforeCloud).add(light));
-    seenAt.assign(seenAt.mul(beforeCloud).add(seen));
-    through.mulAssign(passed);
+      const after = before.mul(lost.oneMinus()).toVar();
+      If(isBeforeCloud, () => { beforeCloud.assign(after); });
+      If(isBeforeVortex, () => { beforeVortex.assign(after); });
+    }, { at: vortexAt, hidden: vortex.through.oneMinus() });
+    return { light, seen, passed, beforeCloud, beforeVortex };
   }
 }

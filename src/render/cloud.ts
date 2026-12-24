@@ -16,6 +16,7 @@ import { CloudLight, passing, scatteredSun } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
+import type { Ray } from './rain-nodes';
 import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
@@ -100,7 +101,10 @@ export class Cloud {
     if (!color || !depth) throw new Error('The rays need two textures.');
     color.name = 'cloud';
     depth.name = 'cloudDepth';
-    this.#funnelRays = new FunnelRays(this.funnel, sky, this.light, this.#small, (pixel) => this.#rayAt(pixel));
+    this.#funnelRays = new FunnelRays(this.funnel, sky, this.light, this.#lightning, this.#small, (pixel) => {
+      const ray = this.#rayAt(pixel);
+      return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
+    });
     this.#tracing = quad('cloud rays', this.#trace());
     this.#joining = quad('cloud picture', this.#join());
     this.object = this.#createObject();
@@ -217,7 +221,7 @@ export class Cloud {
   }
 
   /** The ray of a pixel of the small picture in this frame. Has to be called inside `Fn`. */
-  #rayAt(pixel: Node<'vec2'>): VortexRay {
+  #rayAt(pixel: Node<'vec2'>): VortexRay & Ray {
     const { asymmetry, second } = cloudOptics;
     const { toSun: sun } = this.#sky;
     const direction = this.#direction(pixel.mul(config.scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
@@ -226,7 +230,9 @@ export class Cloud {
     const facing = direction.dot(toSun).toVar();
     const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
     const spacing = this.#eye.down.length().mul(2 * config.scale).div(this.#full.y);
-    return { eye: this.#eye.place, direction, toSun, random, phases, spacing };
+    // The end of the way: the ground, or far away in the sky.
+    const last = direction.z.lessThan(-1e-5).select(this.#eye.place.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
+    return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
   }
 
   /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km. */
@@ -237,7 +243,8 @@ export class Cloud {
     const depth = property('vec4', 'cloudRayDepth');
     const color = Fn(() => {
       const pixel = uv().mul(this.#small).floor().toVar();
-      const { eye, direction, toSun, random, phases } = this.#rayAt(pixel);
+      const ray = this.#rayAt(pixel);
+      const { eye, direction, last, toSun, random, phases } = ray;
       const inScene = vec3(direction.x, direction.z, direction.y.negate()).toVar();
 
       const way = direction.abs().max(1e-6).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
@@ -249,16 +256,13 @@ export class Cloud {
       // The funnel and the dust are below the cloud: before it for a ray that goes up, and behind it for one that goes down.
       const vortex = this.#funnelRays.read(pixel);
       const vortexFirst = direction.z.greaterThan(0).toVar();
-      const gathered = vortexFirst.select(vortex.gathered, vec3(0)).toVar();
-      const through = vortexFirst.select(vortex.through, 1).toVar();
-      const seenAt = vortexFirst.select(vortex.seenAt, 0).toVar();
-      If(through.lessThan(config.opaque), () => { end.assign(-1); });
+      const gathered = vec3(0).toVar();
+      const through = float(1).toVar();
+      const seenAt = float(0).toVar();
+      If(vortexFirst.and(vortex.through.lessThan(config.opaque)), () => { end.assign(-1); });
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const climb = direction.z.max(1e-4).toVar();
-      // The end of the way: the ground, or far away in the sky.
-      const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
-      const ray = { eye, direction, last, random };
       this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
@@ -321,18 +325,19 @@ export class Cloud {
         });
         t.addAssign(step);
       });
-      If(vortexFirst.not(), () => {
-        gathered.addAssign(vortex.gathered.mul(through));
-        seenAt.addAssign(vortex.seenAt.mul(through));
-        through.mulAssign(vortex.through);
-      });
       If(through.lessThan(config.opaque), () => {
         gathered.divAssign(through.oneMinus());
         seenAt.divAssign(through.oneMinus());
         through.assign(0);
       });
 
-      this.rain?.addTo({ gathered, through, seenAt }, ray, phases);
+      // The nearer one of the tornado and the cloud covers the other, and the rain is before, between and behind them.
+      const rain = this.rain?.between({ gathered, through, seenAt }, vortex, vortexFirst, ray, phases);
+      const cloudShare = vortexFirst.select(vortex.through, 1).mul(rain?.beforeCloud ?? 1).toVar();
+      const vortexShare = vortexFirst.select(float(1), through).mul(rain?.beforeVortex ?? 1).toVar();
+      gathered.assign(gathered.mul(cloudShare).add(vortex.gathered.mul(vortexShare)).add(rain?.light ?? 0));
+      seenAt.assign(seenAt.mul(cloudShare).add(vortex.seenAt.mul(vortexShare)).add(rain?.seen ?? 0));
+      through.mulAssign(vortex.through.mul(rain?.passed ?? 1));
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
       const air = sky.hazeAlong(inScene, distance);
@@ -447,9 +452,12 @@ export class Cloud {
       // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
       const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6).toVar();
       // A pixel at the horizon is partly ground. The dust of a tornado has to hide this part too, or it is a bright line under it.
-      If(this.#funnelRays.coversColumn(screenUV.x), () => {
-        const twoPixels = this.#eye.down.length().mul(4).div(this.#full.y);
-        ground.assign(ground.min(this.#eye.place.z.div(direction.z.negate().max(0).add(twoPixels))));
+      const twoPixels = this.#eye.down.length().mul(4).div(this.#full.y).toVar();
+      If(direction.z.abs().lessThan(twoPixels), () => {
+        // What the tornado hides just above the horizon.
+        const above = this.#funnelRays.read(screenUV.mul(this.#small).floor().sub(vec2(0, 2)));
+        const nearer = ground.min(this.#eye.place.z.div(direction.z.negate().max(0).add(twoPixels)));
+        ground.assign(above.through.lessThan(0.5).select(nearer, ground));
       });
       const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);
       const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();

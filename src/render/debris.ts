@@ -27,7 +27,7 @@ const cycle = 240;
 const between = ([low, high]: readonly [number, number], share: Node<'float'>) => mix(float(low), float(high), share);
 
 export class Debris {
-  /** Has to be in the scene. Hidden while nothing flies. */
+  /** Has to be in the scene, before the cloud. Hidden while nothing flies. */
   readonly object: Mesh;
   readonly #foot = uniform(new Vector2());      // in the scene, east and north
   readonly #slope = uniform(new Vector2());     // of the axis, m sideways for every m up
@@ -45,8 +45,6 @@ export class Debris {
     this.object.name = 'debris';
     this.object.frustumCulled = false;
     this.object.visible = false;
-    // Between the ground and the cloud, see `SceneDrawer`. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
-    this.object.renderOrder = -1.5;
   }
 
   /** Shows this moment from the next picture on. `origin` as in `StormNodes.update`. */

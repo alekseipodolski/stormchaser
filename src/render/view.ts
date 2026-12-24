@@ -114,6 +114,8 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
     ...weather ? [{ name: 'rain and particles', object: weather.object }] : [],
   ]);
+  // Solid like the ground, so it comes before the cloud. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
+  if (cloud && debris) debris.object.renderOrder = cloud.object.renderOrder - 0.5;
   const exposure = new Exposure(sky, cloud);
   let stormTime = 0;
   let previous: number | null = null;
