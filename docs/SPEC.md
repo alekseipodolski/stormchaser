@@ -610,7 +610,7 @@ Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, b
 
 The last four are the same on WebGPU and WebGL 2. They check the tables, not the model: both sides have the same multiple scattering.
 
-**Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX with more contrast) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and, in part, the light that the cloud leaves around the camera, see 2.4. It never follows the picture, so the base of a storm stays dark. At 18:30 a gray surface with 0.1, 0.3, 1, 3, 10 and 30 kcd/m² gets about 14, 37, 80, 132, 189 and 228 of 255 on the screen.
+**Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX and a grading after it) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and, in part, the light that the cloud leaves around the camera, see 2.4. It never follows the picture, so the base of a storm stays dark. What the tone mapping does to colors is in 2.4c.
 
 **For other tasks:** `view.sky`, the class `Sky` in `src/render/sky.ts`. All of these return nodes and only read small tables, so they can be used in every material, in the vertex stage, and in a loop.
 
@@ -828,6 +828,8 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 - **Time.** The opening follows with a delay, 5 s toward the dark and 2 s toward the light, in seconds of the storm if it plays faster than the clock. It has its value at once in the first frame, after a jump of the storm by more than 20 s or back in time, after a jump of the camera by more than 1 km, with a new run or another sun, and while the storm stands still, so a picture with `pause` depends only on the address.
 - **Direction.** It does not depend on where the camera looks, so turning changes nothing.
 
+The medians in this table are from before 2.4c, which changed the light of the field and the tone.
+
 | Place, storm of seed 1 | Share of the light | Opening | Median of the field on the screen, before and after, of 255 |
 | --- | --- | --- | --- |
 | 6 km, 1230 s | 0.07 | 2.7 | 7, 31 |
@@ -839,7 +841,7 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 | 6 km, 20:55 | 0.26 | 1.4 | 3, 5 |
 | 40 km, 1230 s | 0.99 | 1 | 92, 92 |
 
-The largest opening found is 5.5, under and in the middle of the storm. There the strip of sky at the horizon toward the sun becomes nearly white, with a 95th percentile of 239 above the horizon, but at most 0.01% of the pixels there reach 250 in all colors. At dusk the field under the storm is still nearly black.
+The largest opening found is 5.5, under and in the middle of the storm. There the strip of sky at the horizon toward the sun becomes nearly white, with a 95th percentile of 239 above the horizon, but at most 0.01% of the pixels there reach 250 in all colors. At dusk the field under the storm was still nearly black; 2.4c changed that.
 
 | Check | Limit | Result |
 | --- | --- | --- |
@@ -854,10 +856,10 @@ When the limits were written down, the light and the opening at 13 places, among
 
 ```ts
 const cloud = view.cloud;                       // null with ?cloud=0
-cloud.shares(offset)                            // { sun, sky }, 0..1, left on a level surface at an offset from the camera, m
+cloud.shares(offset)                            // { sun, sky }, 0..1, left on a level surface at an offset from the camera, m; { low, shadow }: see 2.4c
 cloud.nodes.placeOf(position)                   // from the scene to a place around the mesocyclone: east, north, up
 cloud.nodes.densityAt(position)                 // cloudAt in a shader
-cloud.light.sample(place)                       // { sunThickness, sky, ground }
+cloud.light.sample(place)                       // { sunThickness, sky, ground, side }
 passing(sunThickness)                           // share of the sunlight that arrives, for the light of drops and dust
 ```
 
@@ -907,6 +909,43 @@ By the added time the cloud keeps its 5 ms here, by the time of the pass it is u
 The limit was 0.6 ms more. Two pages with the same old version differed by about 0.5 ms and in single views by up to 1.9 ms, so these numbers are uncertain by as much. The time of the cloud alone was not measured again.
 
 **Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
+
+### 2.4c Contrast, color and light
+
+Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 he agreed to three changes and to some loss of realism for them. Only the drawing changes: the storm, the maps of the rain, the radar, the rain for the game, the shape of the cloud, the sun and the exposure are as before. Values are in `src/config/cloud-drawing.ts` (`lowSun`), `rain.ts` (`rainDrawing`) and `sky.ts` (`toneMapping`).
+
+**Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ends when 2% of the light would pass, before 0.5%: with the thin veil that saved about 1 ms in the core. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
+
+**Low sun** [TUNE]. From -1° to 45° of the sun, complete from 3° to 27°, 0.16 of the sunlight comes in under the storm from the side of the sun, 8° steep, in a warm color. `side` of the grid says how much of it arrives, so the cloud shades it and there is a terminator. To that end `nodes.toOpen` turns from the inflow to the azimuth of the sun. It lights undersides and the wall cloud, not walls above the base: there a young tower in the shadow of the anvil looked like a bright square. Of the real sunlight only 0.2 is left on the underside then, because near sunset it made the base as orange as the sky.
+
+| Shared function of `CloudLight` | Gives |
+| --- | --- |
+| `fromHorizon(smooth, rough, side, sunny?)` | Light of the strip of sky at the horizon and of the low sun on the underside, klx. The wall cloud in `funnel-nodes.ts` uses it too, or a disc is seen around the funnel |
+| `shade(light, sky)` | Light of the sky and the ground in the slate blue of the shadow |
+| `direct(under)` | Share of the real sunlight that is drawn on the underside |
+| `onField(side)` | The light of `fromHorizon` for the field, klx |
+
+**Field.** `Cloud.shares` also gives `shadow`, 0 to 1, how much a place is in the shadow of the storm, and `low`, the light from the side there. Plants get 0.35 to 0.9 of the light of the strip, because they stand upright, and at least 0.05 of the light of the open sky. In the shadow 0.7 of their color is that of straw: green grass in blue light was emerald. Rain at the camera weakens the light from the side.
+
+**Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there.
+
+**Grading** after AgX: contrast 1.45 around 0.52, saturation 1.4 for pale colors and 0.85 for strong ones, so that the sky and the sunset do not get garish, cool shadows and warm lights.
+
+**Steps of the rays.** The thin veil showed a grid of dots in front of a bright sky. Where rain takes 0.2 of the light or more, a new ray now has a share of 0.1 in its pixel and not 0.3. The deviation from the mean of 4×4 pixels, 3 km from the northeast at 18:30, fell from 2.2 to 1.0 at the left and from 1.3 to 0.7 at the right. Four times as many steps gave the same.
+
+**Flashes.** The new contrast made the changes larger: at 20:45 one cell had 4 flashes a second. So `glowLimit` is 0.8 and not 1.2, the line of a channel has a brightness of 6 and not 9, and its glare is 0.6 of what it was. Then the calculation of 2.7 was repeated: 5 places, 60 s each from 1244 s of the storm, WebGPU. The most in any cell is 3 a second.
+
+**Cost** on the M4 Max, 1920×1080, WebGPU, the whole frame against the same code without this task, both in turn, while other programs used the GPU. The same version opened twice differs by up to 0.5 ms.
+
+| View | More than before, ms, medians of the runs |
+| --- | --- |
+| 3 km northeast | 0.35 to 0.46 |
+| 6 km southeast | 0.09 to 0.26 |
+| 1.3 km, looking up | -0.06 to 0.76 |
+| Core of the rain | -0.14, one run |
+| 15 km southwest, southeast | 0.18 and -0.02, one run |
+
+The limit was 0.2 ms, and from the northeast it is not kept. Where the time goes there was not found; the optimization is a task of its own. Runs in which the frame took twice the normal time are left out.
 
 ### 2.6 Funnel, dust and rope
 
@@ -1051,7 +1090,7 @@ new Cloud(sky, { storm, lightning })            // without the second argument t
 
 **Channels** (2.7a). A line between two points is halved again and again, and each middle moves sideways by up to 17% of the piece, the same at every size. Pieces are up to 16 m long below 2 km and 60 m above. The brightness changes along a line between 0.45 and 1.25. A flash to the ground has 12 branches with 4 twigs each, others have 7 to 14; they begin with 5 to 35% of the light of the line they leave and fade out toward the tip. All of these are [TUNE]. A flash has fewer than 2500 pieces.
 
-- *On the screen* a line is 1.5 pixels to each side (at 1080 rows), or 2.6 m wide where that is more. Its brightness is 9 times what the exposure shows as white, by day and at night, because a real channel is far beyond both. Every point of the line gives the light (1 − r²/R²)² around it, and a quad for each piece gets the integral of this over the piece. So pieces that meet add up without gaps or bright joints, however short they are. The glare is the same with R = 8 and 26 pixels, only for strong lines.
+- *On the screen* a line is 1.5 pixels to each side (at 1080 rows), or 2.6 m wide where that is more. Its brightness is 6 times what the exposure shows as white, by day and at night, because a real channel is far beyond both. Every point of the line gives the light (1 − r²/R²)² around it, and a quad for each piece gets the integral of this over the piece. So pieces that meet add up without gaps or bright joints, however short they are. The glare is the same with R = 8 and 26 pixels, only for strong lines.
 - *Behind the cloud.* All points are in a texture of 128×64. A first pass goes from each point to the camera through cloud and rain in 24 steps. A second one takes the mean over 160 m along the line, so that it fades into the cloud, and goes back from a branch to the main channel: a branch is drawn as far as its way from there can be seen, and a part of the main channel only if about 200 m or more of 500 m are visible. Rain first has to hide 80 times the white before a line gets paler. The two tables are drawn when a flash begins and when the camera has moved 5 m, not in every frame: the corners of the whole scene wait for a pass that one of them reads, and that cost 1 ms.
 - The flashes, their times, places and strokes are those of 2.7, compared for seeds 1 and 2 over an hour.
 
@@ -1074,7 +1113,7 @@ What the rest is was not looked into for each column. Drops, stones and lightnin
 
 The third replaces the special case for the dust in 2.6. A solid object more than about 2 km away (for a camera at 2 m) has one row at the horizon behind the rain.
 
-**Flashes and epilepsy.** WCAG 2.3.1 allows three general flashes in any second; one is a pair of changes of the relative luminance by 10% or more. (1) A slot has at most one flash and it begins in the first 0.15 s of it, so two are at least 0.35 s apart and no second has more than three. (2) Strokes change only the thin channel by much. The light on the cloud, the rain and the ground sinks by at most 30% between them, and it is limited by the exposure (`glowLimit`). (3) `FlashGuard` lets at most three new flashes through in a second of real time, also when the storm runs faster or jumps. Checked with frames of 1/60 s in 64×36 cells from 4 places at 18:30, 20:30 and 21:18: no cell had more than 3 a second because of lightning. By day one or two of the 2304 cells at the sunlit edge of the cloud had 11 to 15 small changes, and exactly the same without this task. Repeated in 2.7a with a tornado in view: 5 places 1.5 to 9 km from it, 18:30, 20:30, 20:45 and 21:12, 20 s each from 1244 s of the storm. The most in any cell was 3 a second, and no cell had more. This is a check by calculation, not a certificate.
+**Flashes and epilepsy.** WCAG 2.3.1 allows three general flashes in any second; one is a pair of changes of the relative luminance by 10% or more. (1) A slot has at most one flash and it begins in the first 0.15 s of it, so two are at least 0.35 s apart and no second has more than three. (2) Strokes change only the thin channel by much. The light on the cloud, the rain and the ground sinks by at most 30% between them, and it is limited by the exposure (`glowLimit`). (3) `FlashGuard` lets at most three new flashes through in a second of real time, also when the storm runs faster or jumps. Checked with frames of 1/60 s in 64×36 cells from 4 places at 18:30, 20:30 and 21:18: no cell had more than 3 a second because of lightning. By day one or two of the 2304 cells at the sunlit edge of the cloud had 11 to 15 small changes, and exactly the same without this task. Repeated in 2.4c with the new contrast, see there. Repeated in 2.7a with a tornado in view: 5 places 1.5 to 9 km from it, 18:30, 20:30, 20:45 and 21:12, 20 s each from 1244 s of the storm. The most in any cell was 3 a second, and no cell had more. This is a check by calculation, not a certificate.
 
 The exposure is computed on the CPU from the shape of the cloud, so it does not react to lightning. It does not know the rain either.
 
