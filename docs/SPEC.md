@@ -285,6 +285,16 @@ Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: ht
 
 The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the picture with `tests/browser/scene.png`; after an intended change run `bun run test:browser --update-snapshots` and look at the new file. They say nothing about speed or about a real GPU.
 
+Address parameters, which can be combined:
+
+| Parameter | Meaning |
+| --- | --- |
+| `renderer=webgl` | Forces WebGL 2 |
+| `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
+| `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
+
+Times come from `FrameTimer` in `src/render/timing.ts`, one record per frame. GPU time is measured with `timestamp-query` on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2. Without them it is `null`, never CPU time. Passes may overlap on the GPU, so their WebGPU times do not have to add up to the time of the frame.
+
 ## 9. Stage 1 tasks
 
 | No. | Task | Done when |
