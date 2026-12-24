@@ -59,3 +59,38 @@ export function observedStep(times: readonly number[]): number | null {
   }
   return step === Infinity ? null : step;
 }
+
+export interface Distribution {
+  readonly mean: number;
+  readonly median: number;
+  readonly p95: number;
+  readonly p99: number;
+  readonly max: number;
+}
+
+/** null without values. A percentile is the smallest value that at least this share of the values does not exceed. */
+export function describeDistribution(values: readonly number[]): Distribution | null {
+  const mean = average(values);
+  if (mean === null) return null;
+  const sorted = values.toSorted((a, b) => a - b);
+  const percentile = (share: number) => sorted[Math.max(Math.ceil(sorted.length * share), 1) - 1] ?? NaN;
+  return { mean, median: percentile(0.5), p95: percentile(0.95), p99: percentile(0.99), max: percentile(1) };
+}
+
+/** Intervals up to this share longer or shorter than one refresh still count as one, because browsers round the time. */
+const refreshTolerance = 0.25;
+
+/** Whether the interval between two frames is one refresh long: the later frame was ready in time. */
+export function isOneRefresh(interval: number, refresh: number): boolean {
+  return Math.abs(interval - refresh) <= refresh * refreshTolerance;
+}
+
+/**
+ * Time between two refreshes of the display, from the times of frames in which nothing was drawn, all in ms.
+ * null if there are too few frames. The average is finer than the median, as some browsers round the frame time to 1 ms.
+ */
+export function estimateRefresh(times: readonly number[]): number | null {
+  const intervals = times.slice(1).map((time, i) => time - (times[i] ?? NaN));
+  const median = describeDistribution(intervals)?.median ?? 0;
+  return average(intervals.filter((interval) => isOneRefresh(interval, median)));
+}
