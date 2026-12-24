@@ -40,7 +40,6 @@ try {
   app.dataset['backend'] = view.backend;
 } catch (error) {
   if (!(error instanceof NoBackendError)) throw error;
-  app.textContent = 'Stormchaser needs WebGPU or WebGL 2, and this browser could not start either. '
-    + 'Update the browser or turn on hardware acceleration in its settings.';
+  app.textContent = error.message;
   console.error(error);
 }

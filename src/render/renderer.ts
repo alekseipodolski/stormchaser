@@ -2,7 +2,7 @@ import { WebGPURenderer } from 'three/webgpu';
 
 export type Backend = 'webgpu' | 'webgl';
 
-/** Neither WebGPU nor WebGL 2 could be started. */
+/** Neither WebGPU nor WebGL 2 could be started. The message is for the player. */
 export class NoBackendError extends Error {}
 
 /**
@@ -41,7 +41,8 @@ export async function createRenderer(
   try {
     await renderer.init();
   } catch (cause) {
-    throw new NoBackendError('Neither WebGPU nor WebGL 2 is available', { cause });
+    throw new NoBackendError('Stormchaser needs WebGPU or WebGL 2, and this browser could not start either. '
+      + 'Update the browser or turn on hardware acceleration in its settings.', { cause });
   }
   return { renderer, backend: 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl' };
 }
