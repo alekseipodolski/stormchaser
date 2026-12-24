@@ -61,6 +61,7 @@ function startPage(plan: BenchmarkPlan, webGLForced: boolean, onStart: () => voi
     element('p', {}, `The camera flies a fixed path for ${plan.duration} s, and the page measures how long each frame `
       + 'takes. At the end you get a file with the results. Nothing is sent anywhere.'),
     ...(shortened ? [shortenedWarning(plan.duration)] : []),
+    ...(plan.cloud ? [] : [noCloudWarning()]),
     element('ul', {},
       element('li', {}, 'Keep this tab visible until the end.'),
       element('li', {}, 'Do not resize or zoom the window, and do not move it to another screen.'),
@@ -74,6 +75,9 @@ function startPage(plan: BenchmarkPlan, webGLForced: boolean, onStart: () => voi
 
 const shortenedWarning = (duration: number) => element('p', { className: 'warning' },
   `This is a shortened run: ${duration} s instead of ${config.duration} s. Do not compare it with full runs.`);
+
+const noCloudWarning = () => element('p', { className: 'warning' },
+  'This is a run without the cloud, the most expensive part of the scene. Do not compare it with full runs.');
 
 function failurePage(reason: string): HTMLElement {
   const again = element('button', { type: 'button', className: 'primary' }, 'Try again');
@@ -132,6 +136,7 @@ function resultPage(report: BenchmarkReport): HTMLElement {
   return element('div', { className: 'benchmark-page' },
     element('h1', {}, 'Results'),
     ...(report.shortened ? [shortenedWarning(report.durationSeconds)] : []),
+    ...(report.cloud ? [] : [noCloudWarning()]),
     element('p', { className: 'actions' }, download, copy, status),
     element('table', {},
       element('thead', {}, element('tr', {},

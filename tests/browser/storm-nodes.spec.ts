@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { tolerances } from '../helpers/gpu-tolerance';
+import { cloudShadow, tolerances } from '../helpers/gpu-tolerance';
 import type * as StormPage from '../helpers/storm-page';
 import { buildStormPage, openStormPage } from '../helpers/storm-page-build';
 
@@ -52,6 +52,28 @@ for (const backend of ['webgl', 'webgpu']) {
       expect(worst.distance, name).toBeLessThanOrEqual(1);
       expect(inEdge, name).toBeGreaterThan(500); // the points have met the surface of the cloud
     }
+  });
+}
+
+for (const backend of ['webgl', 'webgpu']) {
+  test(`puts the shadow of the cloud where the CPU finds it on ${backend}`, async ({ page }, info) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareCloudShadow(forceWebGL), backend === 'webgl');
+    await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+    expect(found.backend).toBe(backend);
+    expect(found.mean).toBeLessThanOrEqual(cloudShadow.mean);
+    expect(found.p90).toBeLessThanOrEqual(cloudShadow.p90);
+    // The points have met the shadow and the sun, and the cloud does not hide the whole sky anywhere.
+    expect(found.dark).toBeGreaterThan(50);
+    expect(found.sunny).toBeGreaterThan(50);
+    expect(found.leastSky).toBeGreaterThan(0);
+  });
+
+  test(`keeps nothing of the old cloud after a jump in time on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.jumpWithCloud(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    expect(found.covered).toBeGreaterThan(0.2);
+    expect(found.toOld).toBeGreaterThan(0.1);
+    expect(found.toFresh).toBeLessThan(1e-3);
   });
 }
 

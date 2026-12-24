@@ -1,7 +1,9 @@
 import { generateSounding } from '../../src/atmosphere/hodograph';
 import { dayIndices } from '../../src/atmosphere/indices';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
+import { cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
+import { startTime } from '../../src/config/sky';
 import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
@@ -18,14 +20,17 @@ import { createStorm } from '../../src/storm/storm';
 import type { StormState } from '../../src/storm/types';
 import { pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
-  DataTexture, FloatType, NearestFilter, NodeMaterial, QuadMesh, RenderTarget, RGBAFormat, WebGPURenderer,
+  DataTexture, FloatType, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, WebGPURenderer,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, varying, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
+import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
+import { placeCamera } from '../../src/render/coordinates';
+import { Sky } from '../../src/render/sky';
 import { createStormNodes } from '../../src/render/storm-nodes';
 import type { Tolerance } from './gpu-tolerance';
 import { tolerances } from './gpu-tolerance';
@@ -313,6 +318,103 @@ export async function compareCloud(forceWebGL: boolean) {
   return { backend, adapter: describeAdapter(renderer), results };
 }
 
+/** The generated day of the page at a time of its storm, s. The maps of the rain are not needed for the cloud. */
+function momentAt(run: StormRun, time: number): StormMoment {
+  const phases = createPhases(run.indices, 1);
+  for (let i = 0; i < time * stepsPerSecond; i++) phases.step(1 / stepsPerSecond);
+  return { run, state: phases.state(), maps: { minute: 0, data: new Uint16Array() }, mapShare: 0 } as unknown as StormMoment;
+}
+
+function createCloudScene(renderer: WebGPURenderer) {
+  const sky = new Sky(startTime);
+  sky.update(renderer, 2);
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 300_000);
+  const cloud = new Cloud(sky);
+  return { sky, camera, cloud };
+}
+
+/**
+ * Compares the shadow of the cloud on the ground with a sum of `cloudAt` in short steps toward the sun. Differences of the
+ * share of the sunlight that is left, 0..1.
+ */
+export async function compareCloudShadow(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { sky, camera, cloud } = createCloudScene(renderer);
+  renderer.setDrawingBufferSize(32, 18, 1);
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1230);
+  const [east, north] = moment.state.pos;
+  cloud.show(moment);
+  camera.position.set(east, 2, -north);
+  cloud.render(renderer, camera);
+  const probe = createProbe(renderer, (offset) => {
+    const { sun, sky: open } = cloud.shares(offset);
+    return vec4(sun, open, 0, 1);
+  });
+  const random = createRandom(9, streams.cloud);
+  const input = new Float32Array(4 * width * width);
+  const offsets = Array.from({ length: 500 }, (): Vec2 => [-35_000 + 70_000 * random(), -35_000 + 70_000 * random()]);
+  for (const [i, [x, y]] of offsets.entries()) input.set([x, -2, -y], 4 * i);
+  const pixels = await probe.read(input);
+  const frame = cloudFrame(moment.run.cloud, moment.state);
+  const { azimuth, apparentElevation: elevation } = sky.sun;
+  const toSun: Vec3 = [Math.sin(azimuth) * Math.cos(elevation), Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)];
+  const step = 50; // m
+  const differences = offsets.map(([x, y], i) => {
+    let thickness = 0;
+    for (let t = step / 2; t * toSun[2] < 16_000; t += step) {
+      thickness += cloudAt(frame, [east + x + toSun[0] * t, north + y + toSun[1] * t, toSun[2] * t]) * step * cloudOptics.extinction;
+    }
+    const expected = 1 / (1 + thickness * (1 - cloudOptics.asymmetry) / 2);
+    return { expected, difference: Math.abs(expected - (pixels[4 * i] ?? NaN)), open: pixels[4 * i + 1] ?? NaN };
+  });
+  const sorted = differences.map(({ difference }) => difference).toSorted((a, b) => a - b);
+  return {
+    backend,
+    mean: sorted.reduce((sum, value) => sum + value) / sorted.length,
+    p90: sorted[Math.floor(sorted.length * 0.9)] ?? NaN,
+    dark: differences.filter(({ expected }) => expected < 0.1).length,
+    sunny: differences.filter(({ expected }) => expected === 1).length,
+    leastSky: Math.min(...differences.map(({ open }) => open)),
+  };
+}
+
+const difference = (a: number[], b: number[]) => a.map((value, i) => Math.abs(value - (b[i] ?? NaN)));
+
+/**
+ * Draws the cloud at one moment, jumps to another and compares the first picture after the jump with the first picture of a
+ * cloud that has never drawn anything else. Differences are for the light in kcd/m² and for what passes, 0..1.
+ */
+export async function jumpWithCloud(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h] = [160, 90];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const run = createStormRun(moderateSounding, dayIndices(moderateSounding), 1);
+  const [before, after] = [momentAt(run, 1230), momentAt(run, 300)];
+  const first = createCloudScene(renderer);
+  const second = createCloudScene(renderer);
+  const draw = async ({ cloud, camera }: typeof first, moment: StormMoment) => {
+    placeCamera(camera, { position: [22_000, -4000, 2], heading: -Math.PI / 4, pitch: 0.3 });
+    cloud.show(moment);
+    cloud.render(renderer, camera);
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(cloud.object, camera);
+    renderer.setRenderTarget(null);
+    return [...await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array];
+  };
+  let old: number[] = [];
+  for (let i = 0; i < 6; i++) old = await draw(first, before); // oxlint-disable-line no-await-in-loop
+  const jumped = await draw(first, after);
+  const fresh = await draw(second, after);
+  return {
+    backend,
+    toOld: difference(jumped, old).reduce((sum, value) => sum + value) / jumped.length,
+    toFresh: difference(jumped, fresh).reduce((most, value) => Math.max(most, value), 0),
+    covered: fresh.filter((value, i) => i % 4 === 3 && value > 0.5).length / (w * h),
+  };
+}
+
 /** The wind and the rain at one point, calculated in a vertex shader and in a compute shader, next to those of the CPU. */
 export async function compareStages(forceWebGL: boolean) {
   const { renderer } = await createRenderer(forceWebGL);
@@ -507,4 +609,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, compareStages, checkWorker, replaceJump, measureJumps } });

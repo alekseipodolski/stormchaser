@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 
 /** Opens the page and returns the panel once it shows measured frames. */
 async function openPanel(page: Page, search = ''): Promise<Locator> {
-  await page.goto(`./?grass=0&${search}`); // these tests are not about the grass, and it takes most of the time
+  await page.goto(`./?grass=0&cloud=0&${search}`); // these tests are not about them, and they take most of the time
   const panel = page.getByRole('region', { name: 'Debug panel' });
   await expect(panel).toHaveText(/Frame interval\d/);
   return panel;
@@ -64,7 +64,7 @@ test('keeps an edited seed in the address', async ({ page }) => {
 
   await seed.fill('7');
   await seed.press('Enter');
-  await expect(page).toHaveURL(/\?grass=0&renderer=webgl&seed=7$/);
+  await expect(page).toHaveURL(/\?grass=0&cloud=0&renderer=webgl&seed=7$/);
 
   await seed.fill('1.5');
   await seed.press('Enter');
@@ -126,7 +126,7 @@ test('moves the sun and keeps the time in the address', async ({ page }) => {
 });
 
 test('is hidden by the address and by P', async ({ page }) => {
-  await page.goto('./?grass=0&renderer=webgl&panel=off');
+  await page.goto('./?grass=0&cloud=0&renderer=webgl&panel=off');
   await page.locator('#app[data-backend]').waitFor();
   const panel = page.locator('.debug-panel');
   await expect(panel).toBeHidden();

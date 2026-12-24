@@ -4,6 +4,7 @@ import { describeDistribution, isOneRefresh, observedStep } from '../render/timi
 import type { Distribution } from '../render/timing-summary';
 import type { FrameTiming, GpuTimingMethod } from '../render/timing';
 import type { Build } from './build';
+import { isCloudDrawn } from './field-options';
 
 /** Everything that a finished run has measured. Times in ms unless a name says otherwise. */
 export interface BenchmarkResult {
@@ -28,6 +29,8 @@ export interface BenchmarkPlan {
   readonly duration: number;
   /** s */
   readonly warmUp: number;
+  /** false leaves out the cloud, the most expensive part, to try the page out or to see what it costs. */
+  readonly cloud: boolean;
 }
 
 /** What the report says about the page and the browser. */
@@ -43,11 +46,11 @@ export function isBenchmark(search: string): boolean {
   return new URLSearchParams(search).has('benchmark');
 }
 
-/** `?seconds=2` flies the same path faster, to try the page out. It cannot make the run longer. */
+/** `?seconds=2` flies the same path faster, to try the page out. It cannot make the run longer. `?cloud=0` as in the scene. */
 export function planBenchmark(search: string): BenchmarkPlan {
   const seconds = Number(new URLSearchParams(search).get('seconds'));
   const duration = seconds > 0 && seconds < config.duration ? seconds : config.duration;
-  return { duration, warmUp: config.warmUp * duration / config.duration };
+  return { duration, warmUp: config.warmUp * duration / config.duration, cloud: isCloudDrawn(search) };
 }
 
 const round = (value: number) => Number(value.toFixed(4));
@@ -106,6 +109,7 @@ export function buildReport(result: BenchmarkResult, { build, date, userAgent, p
     date: date.toISOString(),
     /** The path was flown faster than in a full run, so the numbers cannot be compared with one. */
     shortened: plan.duration < config.duration,
+    cloud: plan.cloud,
     durationSeconds: plan.duration,
     warmUpSeconds: round(plan.warmUp),
     backend: result.backend,
@@ -153,7 +157,7 @@ export function formatReport({ raw, ...summary }: BenchmarkReport): string {
   return `${JSON.stringify(summary, null, 2).slice(0, -2)},\n  "raw": {\n${columns.join(',\n')}\n  }\n}\n`;
 }
 
-export function reportFileName({ backend, date, shortened }: BenchmarkReport): string {
+export function reportFileName({ backend, date, shortened, cloud }: BenchmarkReport): string {
   const time = date.slice(0, 19).replaceAll(':', '-');
-  return `stormchaser-benchmark-${backend}${shortened ? '-shortened' : ''}-${time}Z.json`;
+  return `stormchaser-benchmark-${backend}${shortened ? '-shortened' : ''}${cloud ? '' : '-without-cloud'}-${time}Z.json`;
 }

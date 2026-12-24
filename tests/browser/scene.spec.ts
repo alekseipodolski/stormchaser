@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 /** Opens the page without the debug panel, waits for the first frame and returns the backend it really runs on. */
 async function openScene(page: Page, search = ''): Promise<string | null> {
-  await page.goto(`./?panel=off&storm=480&pause&${search}`); // the grass has to stand still
+  await page.goto(`./?panel=off&storm=480&pause&cloud=0&${search}`); // the grass has to stand still; cloud.spec.ts draws the cloud
   await page.addStyleTag({ content: '#hint { display: none }' }); // fonts differ between systems
   await page.locator('#app[data-backend][data-storm]').waitFor();
   await expect(page.locator('#problem')).toHaveCount(0); // errors of the GPU are shown there

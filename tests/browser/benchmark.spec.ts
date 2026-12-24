@@ -4,9 +4,9 @@ import type { Page } from '@playwright/test';
 // The tests mostly wait for the clock, so they run side by side.
 test.describe.configure({ mode: 'parallel' });
 
-/** Starts a short run. The software renderer draws 1080p slowly, so even that gives only a few frames. */
+/** Starts a short run without the cloud. The software renderer draws 1080p slowly, so even that gives only a few frames. */
 async function start(page: Page, search = '', seconds = 1): Promise<void> {
-  await page.goto(`./?benchmark&seconds=${seconds}&${search}`);
+  await page.goto(`./?benchmark&seconds=${seconds}&cloud=0&${search}`);
   await page.getByRole('button', { name: 'Start' }).click();
 }
 
@@ -27,11 +27,12 @@ for (const { backend, search, method } of [
     // The CI machine needs several seconds for a frame of 1080p with grass, and the flight has to be drawn twice.
     await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText('This is a shortened run')).toBeVisible();
+    await expect(page.getByText('This is a run without the cloud')).toBeVisible();
 
     const downloading = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download JSON' }).click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toMatch(new RegExp(`^stormchaser-benchmark-${backend}-shortened-.*Z\\.json$`));
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^stormchaser-benchmark-${backend}-shortened-without-cloud-.*Z\\.json$`));
     const text = await new Blob(await Array.fromAsync(await download.createReadStream())).text();
     const { raw, ...report } = JSON.parse(text);
 
@@ -39,6 +40,7 @@ for (const { backend, search, method } of [
       schemaVersion: 1,
       build: { commit: expect.stringMatching(/^[0-9a-f]{40}$/), dirty: expect.any(Boolean), devServer: false },
       shortened: true,
+      cloud: false,
       durationSeconds: 4,
       backend,
       drawingBuffer: { width: 1920, height: 1080 }, // the window is 960×540
@@ -118,7 +120,7 @@ test('explains that neither WebGPU nor WebGL 2 works', async ({ page }) => {
 });
 
 test('is linked from the scene and lets choose the renderer', async ({ page }) => {
-  await page.goto('./?grass=0&renderer=webgl');
+  await page.goto('./?grass=0&cloud=0&renderer=webgl');
   await page.getByRole('link', { name: 'Benchmark' }).click();
   await expect(page.getByText('Renderer: WebGPU')).toBeVisible();
   await page.getByRole('link', { name: 'Use WebGL 2' }).click();

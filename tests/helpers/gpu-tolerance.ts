@@ -33,3 +33,10 @@ export const tolerances = {
   cloud: { fixed: 0.03, share: 0 },        // density, 0..1
   cloudDistance: { fixed: 0.2, share: 1e-5 },  // m, of the large shape and of the way that a ray can skip
 } as const satisfies Record<string, Tolerance>;
+
+/**
+ * The same for the share of the sunlight that the cloud leaves on the ground, set before the first comparison. The GPU keeps it
+ * in cells of 1 to 3 km, so near the edge of the shadow single places are far off. The mean and the 90th percentile say
+ * whether the shadow is in its place and as dark as it should be.
+ */
+export const cloudShadow = { mean: 0.04, p90: 0.15 } as const;

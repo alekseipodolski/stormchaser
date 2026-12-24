@@ -38,11 +38,11 @@ describe('address', () => {
   });
 
   it('can only shorten the run', () => {
-    const full = { duration: config.duration, warmUp: config.warmUp };
+    const full = { duration: config.duration, warmUp: config.warmUp, cloud: true };
     for (const seconds of ['', '0', '-1', 'long', '30', '3000', 'Infinity']) {
       expect(planBenchmark(`?benchmark&seconds=${seconds}`)).toEqual(full);
     }
-    expect(planBenchmark('?benchmark&seconds=3')).toEqual({ duration: 3, warmUp: config.warmUp / 10 });
+    expect(planBenchmark('?benchmark&seconds=3')).toEqual({ duration: 3, warmUp: config.warmUp / 10, cloud: true });
   });
 });
 
@@ -86,6 +86,12 @@ describe('benchmark report', () => {
     const short = report([frame(0, 10, 4)], { plan: planBenchmark('?seconds=2') });
     expect(short).toMatchObject({ shortened: true, durationSeconds: 2, warmUpSeconds: 0.2 });
     expect(reportFileName(short)).toBe('stormchaser-benchmark-webgpu-shortened-2026-12-24T10-11-12Z.json');
+  });
+
+  it('marks a run without the cloud in the data and in the file name', () => {
+    const without = report([frame(0, 10, 4)], { plan: planBenchmark('?benchmark&cloud=0') });
+    expect(without).toMatchObject({ cloud: false, shortened: false });
+    expect(reportFileName(without)).toBe('stormchaser-benchmark-webgpu-without-cloud-2026-12-24T10-11-12Z.json');
   });
 
   it('is written as JSON with one line per raw array', () => {

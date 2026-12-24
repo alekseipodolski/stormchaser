@@ -58,6 +58,7 @@ async function measure(
   const view = await createView(container, {
     forceWebGL: webGLForced,
     size: config.size,
+    cloud: plan.cloud,
     onProblem: (problem) => spoil(problem === 'lost'
       ? 'The graphics device stopped working during the run.'
       : 'The graphics device reported an error, so part of the picture may be missing.'),

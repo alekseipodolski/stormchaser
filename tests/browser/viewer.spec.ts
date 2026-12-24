@@ -34,7 +34,7 @@ async function snapshot(page: Page) {
 const time = (page: Page) => page.getByRole('slider', { name: 'Time' });
 
 test('opens from the scene', async ({ page }) => {
-  await page.goto('./?renderer=webgl&panel=off');
+  await page.goto('./?renderer=webgl&panel=off&cloud=0');
   await page.getByRole('link', { name: 'Storm viewer' }).click();
   await finished(page);
   await expect(page.getByRole('heading', { name: 'Storm viewer' })).toBeVisible();
