@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "oxlint --deny-warnings"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",
