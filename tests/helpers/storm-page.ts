@@ -1,0 +1,436 @@
+import { generateSounding } from '../../src/atmosphere/hodograph';
+import { dayIndices } from '../../src/atmosphere/indices';
+import type { Vec2, Vec3 } from '../../src/atmosphere/types';
+import { hodographs } from '../../src/config/day';
+import { mesocyclone } from '../../src/config/storm';
+import { subvortices } from '../../src/config/wind';
+import { StormClient } from '../../src/game/storm-client';
+import { stateBetween } from '../../src/storm/moment';
+import type { MapPair, StormMoment, StormRun } from '../../src/storm/moment';
+import { createPhases, stepsPerSecond } from '../../src/storm/phases';
+import { createPrecipitationField, finishMap, packMaps, readMap, startMap } from '../../src/storm/precipitation';
+import { stepsPerPair } from '../../src/storm/playback';
+import { createRandom, streams } from '../../src/storm/random';
+import { Replay } from '../../src/storm/replay';
+import { createStorm } from '../../src/storm/storm';
+import type { StormState } from '../../src/storm/types';
+import { createWindField, pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
+import {
+  DataTexture, FloatType, NearestFilter, NodeMaterial, QuadMesh, RenderTarget, RGBAFormat, WebGPURenderer,
+} from 'three/webgpu';
+import type { Node } from 'three/webgpu';
+import {
+  float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, varying, vec4,
+} from 'three/tsl';
+import { describeAdapter } from '../../src/render/renderer';
+import { createStormNodes } from '../../src/render/storm-nodes';
+import type { Tolerance } from './gpu-tolerance';
+import { tolerances } from './gpu-tolerance';
+
+// Runs in the browser tests of the storm. It is built by storm-page-build.ts and served by the test itself, because the
+// built page of the game gives no access to the storm.
+
+type Quantity = keyof typeof tolerances;
+
+/** The largest difference of a quantity in one case, as a share of what is allowed. */
+interface Worst {
+  readonly used: number;        // 1 is the limit
+  readonly difference: number;
+  readonly cpu: readonly number[];
+  readonly gpu: readonly number[];
+  readonly place: Vec3;         // relative to the mesocyclone
+}
+
+export interface CaseResult {
+  readonly name: string;
+  readonly points: number;
+  readonly worst: Record<Quantity, Worst>;
+  /** Highest values among the points, so that the test can tell that it has compared something. */
+  readonly highest: Record<Quantity, number>;
+}
+
+interface Case {
+  readonly name: string;
+  readonly run: StormRun;
+  readonly state: StormState;
+  readonly origin: Vec2;
+}
+
+interface CaseMaps {
+  readonly run: StormRun;
+  readonly mesoV: number;
+  readonly rfd: number;
+  readonly pair: MapPair;
+  readonly read: (kind: 'rain' | 'hail', p: Vec3) => number;
+}
+
+/** The day of all tests but the first. */
+const moderate = { qv0: 0.014, hodograph: hodographs.moderate };
+const moderateSounding = generateSounding(moderate);
+
+const width = 64; // of the texture of points
+
+/** Every generated day at several moments of one storm, with the tornado as it is, as narrow and as wide as it can be. */
+function* cases(): Generator<Case, void> {
+  for (const [number, [day, hodograph]] of Object.entries(hodographs).entries()) {
+    const sounding = generateSounding({ qv0: 0.014, hodograph });
+    const indices = dayIndices(sounding);
+    const seed = firstTornadoSeed(indices);
+    const run: StormRun = { seed, indices, wind: createWindField(sounding, seed) };
+    const storm = createPhases(indices, seed);
+    const seen = new Set<string>();
+    for (let step = 0; seen.size < 6; step++) {
+      const state = storm.state();
+      const { phase, phaseProgress, tornado } = state;
+      if (phaseProgress > 0.6 && !seen.has(phase)) {
+        seen.add(phase);
+        const name = `${day}, ${phase}`;
+        yield { name, run, state, origin: [0, 0] };
+        if (tornado && phase === 'tornado') {
+          yield { name: `${name}, narrow`, run, state: { ...state, tornado: { ...tornado, vm: 100, rm: 30 } }, origin: [0, 0] };
+          // The number of subvortices is drawn for each cycle. Every day gets another one, 2 to 5.
+          const wide: StormState = { ...state, tornado: { ...tornado, vm: 100, rm: 500 } };
+          while (windFrame(run.wind, wide).vortices.length !== 1 + subvortices.count[0] + number) wide.cycle++;
+          yield { name: `${name}, wide`, run, state: wide, origin: [0, 0] };
+          // Three hours later the storm is more than 100 km away, and the scene has moved along with it.
+          const later = 3 * 3600;
+          const pos: Vec2 = [state.pos[0] + state.motion[0] * later, state.pos[1] + state.motion[1] * later];
+          yield {
+            name: `${name}, narrow and far from the start`, run, origin: [Math.round(pos[0]) - 700, Math.round(pos[1]) + 900],
+            state: { ...state, time: state.time + later, pos, tornado: { ...tornado, pos, vm: 100, rm: 30 } },
+          };
+        }
+      }
+      storm.step(1 / stepsPerSecond);
+    }
+  }
+}
+
+function firstTornadoSeed(indices: StormRun['indices']): number {
+  for (let seed = 1; ; seed++) {
+    const storm = createPhases(indices, seed);
+    while (storm.state().phase !== 'decay') {
+      if (storm.state().tornado) return seed;
+      storm.step(1 / stepsPerSecond);
+    }
+  }
+}
+
+/** Points relative to the mesocyclone: around the tornado and its subvortices, around the storm, high up and far away. */
+function pointsFor({ run, state }: Case): Vec3[] {
+  const random = createRandom(7, streams.wind);
+  const points: Vec3[] = [];
+  const ring = (center: Vec2, r: number, up: number) => {
+    const angle = 2 * Math.PI * random();
+    points.push([center[0] + r * Math.cos(angle), center[1] + r * Math.sin(angle), up]);
+  };
+  const heights = [0, 0.1, 1.7, 10, 50, 200, 1000, 3000, 7500, 12_000, 16_000];
+  const base = state.tornado?.base ?? 700;
+  const { rm, topOffset } = state.tornado ?? { rm: 100, topOffset: [0, 0] as const };
+  const vortices = windFrame(run.wind, state).vortices;
+  for (const up of [...heights, base * 0.5, base, base + 500]) {
+    const tilt = Math.min(up / base, 1);
+    const axis: Vec2 = [topOffset[0] * tilt, topOffset[1] * tilt];
+    for (const x of [0, 0.01, 0.1, 0.28, 0.3, 0.5, 0.8, 1, 1.2, 2, 3, 4.99, 5.01, 8, 20]) ring(axis, x * rm, up);
+    for (const vortex of vortices.slice(1)) {
+      const center: Vec2 = [vortex.east - state.pos[0] + axis[0], vortex.north - state.pos[1] + axis[1]];
+      for (const x of [0, 0.3, 1, 2.5]) ring(center, x * vortex.rm, up);
+    }
+    for (const r of [500, 1500, mesocyclone.radius[0], 2500, 5000, 9000, 15_000, 30_000, 60_000, 100_000]) {
+      for (let i = 0; i < 6; i++) ring([0, 0], r, up);
+    }
+  }
+  // All over the rain map and a little beyond it.
+  for (let i = 0; i < 1500; i++) points.push([-26_000 + 82_000 * random(), -31_000 + 82_000 * random(), 13_000 * random()]);
+  return points;
+}
+
+async function createRenderer(forceWebGL: boolean) {
+  const renderer = new WebGPURenderer({ forceWebGL });
+  await renderer.init();
+  return { renderer, backend: 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl' };
+}
+
+/** Calculates `value` on the GPU, one pixel for each point. Points are [x, y, z, 0] in the axes of the scene. */
+function createProbe(renderer: WebGPURenderer, value: (position: Node<'vec3'>) => Node<'vec4'>) {
+  const points = new DataTexture(new Float32Array(4 * width * width), width, width, RGBAFormat, FloatType);
+  const target = new RenderTarget(width, width, {
+    type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false,
+  });
+  const material = new NodeMaterial();
+  material.fragmentNode = value(vec4(textureLoad(points, ivec2(screenCoordinate.floor()))).xyz);
+  const quad = new QuadMesh(material);
+  return {
+    async read(values: Float32Array<ArrayBuffer>): Promise<Float32Array> {
+      points.image.data = values;
+      points.needsUpdate = true;
+      renderer.setRenderTarget(target);
+      quad.render(renderer);
+      renderer.setRenderTarget(null);
+      const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, width, width) as Float32Array;
+      if ('isWebGPUBackend' in renderer.backend) return pixels;
+      // WebGL reads the rows from the bottom up, while `screenCoordinate` counts them from the top.
+      const rows = Array.from({ length: width }, (_, row) => [...pixels.subarray(4 * width * row, 4 * width * (row + 1))]);
+      return Float32Array.from(rows.toReversed().flat());
+    },
+  };
+}
+
+/** Compares the CPU and the GPU at the same points. */
+export async function compare(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const nodes = createStormNodes();
+  const wind = createProbe(renderer, (position) => vec4(nodes.windAt(position), nodes.pressureDeficitAt(position)));
+  const rain = createProbe(renderer, (position) => vec4(nodes.precipAt(position), float(0), float(1)));
+  const results: CaseResult[] = [];
+
+  let maps: CaseMaps | null = null;
+  const mapShare = 0.3;
+  for (const test of cases()) {
+    const { name, run, state, origin } = test;
+    // The same storm with another tornado has the same rain.
+    if (!maps || maps.run !== run || maps.mesoV !== state.mesoV || maps.rfd !== state.rfd) {
+      const sounding = generateSounding({ qv0: 0.014, hodograph: hodographs[name.split(',')[0] as keyof typeof hodographs] });
+      const field = createPrecipitationField(sounding, run.indices, run.wind, run.seed);
+      // Two maps of different strength, as between two minutes.
+      const before = finishMap(startMap(field, state));
+      const after = finishMap(startMap(field, { ...state, mesoV: state.mesoV * 0.8, rfd: 1 - state.rfd }));
+      const read = (kind: 'rain' | 'hail', p: Vec3) => readMap(before[kind], p) * (1 - mapShare) + readMap(after[kind], p) * mapShare;
+      maps = { run, mesoV: state.mesoV, rfd: state.rfd, pair: { minute: 0, data: packMaps(before, after) }, read };
+    }
+    nodes.update({ run, state, maps: maps.pair, mapShare }, origin);
+
+    const frame = windFrame(run.wind, state);
+    const offsets = pointsFor(test);
+    if (offsets.length > width * width) throw new Error(`${offsets.length} points are too many.`);
+    const input = new Float32Array(4 * width * width);
+    for (const [i, [x, y, up]] of offsets.entries()) {
+      input.set([state.pos[0] - origin[0] + x, up, -(state.pos[1] - origin[1] + y)], 4 * i);
+    }
+    const [windPixels, rainPixels] = [await wind.read(input), await rain.read(input)];
+
+    const none: Worst = { used: -1, difference: NaN, cpu: [], gpu: [], place: [NaN, NaN, NaN] };
+    const worst: Record<Quantity, Worst> = { wind: none, pressure: none, rain: none, hail: none };
+    const highest: Record<Quantity, number> = { wind: 0, pressure: 0, rain: 0, hail: 0 };
+    const out = new Float64Array(3);
+    for (const i of offsets.keys()) {
+      // The place as the GPU got it, rounded to 32 bits, so that both calculate at the same point.
+      const [x = NaN, up = NaN, z = NaN] = input.subarray(4 * i);
+      const p: Vec3 = [x + origin[0], origin[1] - z, up];
+      const place: Vec3 = [p[0] - state.pos[0], p[1] - state.pos[1], up];
+      windAt(frame, p, out);
+      const [u = NaN, w = NaN, minusV = NaN, deficit = NaN] = windPixels.subarray(4 * i);
+      const [mm = NaN, size = NaN] = rainPixels.subarray(4 * i);
+      const note = (quantity: Quantity, cpu: number[], gpu: number[]) => {
+        const { fixed, share }: Tolerance = tolerances[quantity];
+        const difference = Math.hypot(...cpu.map((value, j) => value - (gpu[j] ?? NaN)));
+        const share01 = difference / (fixed + share * Math.hypot(...cpu));
+        const used = Number.isNaN(share01) ? Infinity : share01;
+        highest[quantity] = Math.max(highest[quantity], Math.hypot(...cpu));
+        if (used > worst[quantity].used) worst[quantity] = { used, difference, cpu, gpu, place };
+      };
+      note('wind', [...out], [u, -minusV, w]);
+      note('pressure', [pressureDeficitAt(frame, p)], [deficit]);
+      note('rain', [maps.read('rain', place)], [mm]);
+      note('hail', [maps.read('hail', place)], [size]);
+    }
+    results.push({ name, points: offsets.length, worst, highest });
+  }
+  return { backend, adapter: describeAdapter(renderer), results };
+}
+
+/** The wind and the rain at one point, calculated in a vertex shader and in a compute shader, next to those of the CPU. */
+export async function compareStages(forceWebGL: boolean) {
+  const { renderer } = await createRenderer(forceWebGL);
+  const nodes = createStormNodes();
+  const storm = createStorm(moderateSounding, 1);
+  while (!storm.state().tornado || storm.state().phaseProgress < 0.5) storm.step(1 / stepsPerSecond);
+  const state = storm.state();
+  const run: StormRun = { seed: 1, indices: storm.indices, wind: createWindField(moderateSounding, 1) };
+  const { minute, share, before, after } = storm.precipitation();
+  nodes.update({ run, state, maps: { minute, data: packMaps(before, after) }, mapShare: share }, state.pos);
+  const [x, y, up] = [-2000, 8800, 40];
+  const place = new DataTexture(new Float32Array([x, up, -y, 0]), 1, 1, RGBAFormat, FloatType);
+  place.needsUpdate = true;
+  const value = (position: Node<'vec3'>) => vec4(nodes.windAt(position), nodes.precipAt(position).x);
+
+  // The position comes from a texture, so that no compiler can calculate the result in advance.
+  const probe = createProbe(renderer, () => varying(value(vec4(textureLoad(place, ivec2(0, 0))).xyz)));
+  const inVertex = (await probe.read(new Float32Array(4 * width * width))).slice(0, 4);
+
+  const results = instancedArray(1, 'vec4');
+  const inCompute = Fn(() => { results.element(instanceIndex).assign(value(vec4(textureLoad(place, ivec2(0, 0))).xyz)); })().compute(1);
+  await renderer.computeAsync(inCompute);
+  const computed = new Float32Array(await renderer.getArrayBufferAsync(results.value)).slice(0, 4);
+
+  const out = new Float64Array(3);
+  const p: Vec3 = [state.pos[0] + x, state.pos[1] + y, up];
+  storm.windAt(p, out);
+  const [u = NaN, v = NaN, w = NaN] = out;
+  return { cpu: [u, w, -v, storm.precipAt(p).rain], vertex: [...inVertex], compute: [...computed] };
+}
+
+/** Whether two states differ by no more than rounding. */
+function isNear(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return a === b;
+  const others = Object.values(b);
+  return Object.values(a).every((value, i) => isNear(value, others[i]));
+}
+
+const settle = () => new Promise((resolve) => { setTimeout(resolve, 300); });
+const nextTask = () => new Promise<void>((resolve) => { setTimeout(resolve); });
+
+function createClient(): StormClient {
+  return new StormClient((message) => { throw new Error(message); });
+}
+
+async function arrive(client: StormClient) {
+  while (client.seeking) await nextTask();
+  const moment = client.update(0);
+  if (!moment) throw new Error('There is no moment.');
+  return moment;
+}
+
+/** Plays and jumps in the worker and compares every moment with `createStorm` in this thread. Returns what differs. */
+export async function checkWorker(seed: number): Promise<{ moments: number; maps: number; problems: string[] }> {
+  const problems: string[] = [];
+  const pairs = new Set<MapPair>();
+  let moments = 0;
+  let replay = new Replay(createStorm, moderateSounding, seed);
+  const stormAt = (step: number) => {
+    if (step < replay.step) replay = new Replay(createStorm, moderateSounding, seed);
+    replay.target = step;
+    replay.run(() => false);
+    return replay.storm;
+  };
+  const known = new Map<number, StormState>();
+  const stateAt = (step: number) => {
+    const state = known.get(step) ?? stormAt(step).state();
+    known.set(step, state);
+    return state;
+  };
+  const check = (moment: StormMoment, clock: number, exact: boolean) => {
+    moments++;
+    const step = Math.floor(clock);
+    const before = stateAt(step);
+    const minute = Math.floor(step / stepsPerPair);
+    if (!pairs.has(moment.maps)) {
+      pairs.add(moment.maps);
+      const expected = stormAt(minute * stepsPerPair).precipitation();
+      const data = packMaps(expected.before, expected.after);
+      if (data.some((value, i) => value !== moment.maps.data[i])) problems.push(`maps at step ${step}`);
+    }
+    // In between two steps the time of the client is known only up to the rounding of `time`.
+    const same = exact
+      ? JSON.stringify(before) === JSON.stringify(moment.state)
+      : isNear(moment.state, stateBetween(before, stateAt(step + 1), clock - step));
+    if (!same) problems.push(`state at step ${clock}`);
+    if (Math.abs(moment.mapShare - (clock / stepsPerPair - minute)) > 1e-12) problems.push(`share at step ${clock}`);
+  };
+
+  const client = createClient();
+  client.start({ seed, day: moderate });
+  for (const time of [0, 1200, 3600.05, 59.9, 2400, 2399.9]) {
+    client.seek(time);
+    check(await arrive(client), client.time * stepsPerSecond, time !== 3600.05);
+  }
+  // Past several pairs of maps at a speed that needs many requests: first from step to step, then in between.
+  client.playing = true;
+  client.speed = 8;
+  for (const [dt, length] of [[1 / 16, 150], [Math.SQRT2 / 100, 20]] as const) {
+    client.seek(2399);
+    for (const end = client.time + length; client.time < end; await nextTask()) {
+      const moment = client.update(dt);
+      if (moment && !client.seeking) check(moment, client.time * stepsPerSecond, dt === 1 / 16);
+    }
+  }
+  client.dispose();
+  return { moments, maps: pairs.size, problems };
+}
+
+/** Jumps again before the first jump is done. Returns the times that were seen, s. */
+export async function replaceJump(): Promise<number[]> {
+  const client = createClient();
+  client.start({ seed: 1, day: moderate });
+  await arrive(client);
+  const seen = new Set<number>();
+  for (const time of [3600, 1800, 5400, 700]) {
+    client.seek(time);
+    for (let i = 0; i < 5; i++) {
+      seen.add(client.update(0)?.state.time ?? NaN);
+      await nextTask();
+    }
+  }
+  while (client.seeking) {
+    seen.add(client.update(0)?.state.time ?? NaN);
+    await nextTask();
+  }
+  for (let i = 0; i < 100; i++) {
+    seen.add(client.update(0)?.state.time ?? NaN);
+    await nextTask();
+  }
+  client.dispose();
+  return [...seen];
+}
+
+/**
+ * Jumps an hour forward and back while the page draws with the nodes, and measures how long this thread was not free.
+ * The longest gap between two short tasks is at least as long as the longest task in between.
+ */
+export async function measureJumps(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const nodes = createStormNodes();
+  const probe = new QuadMesh(new NodeMaterial());
+  (probe.material as NodeMaterial).fragmentNode = vec4(nodes.windAt(positionWorld), nodes.precipAt(positionWorld).x);
+  renderer.setSize(64, 64);
+  const client = createClient();
+  client.start({ seed: 1, day: moderate });
+  await arrive(client);
+
+  let longest = 0;
+  let frames = 0;
+  let measuring = true;
+  const draw = () => {
+    const moment = client.update(1 / 60);
+    if (moment) nodes.update(moment);
+    probe.render(renderer);
+    frames++;
+    if (measuring) requestAnimationFrame(draw);
+  };
+  draw(); // builds the shaders, which is not a part of a jump
+  const { port1, port2 } = new MessageChannel();
+  let last = performance.now();
+  port1.addEventListener('message', () => {
+    const now = performance.now();
+    longest = Math.max(longest, now - last);
+    last = now;
+    if (measuring) port2.postMessage(null, []);
+  });
+  port1.start();
+  port2.postMessage(null, []);
+
+  await settle();
+  const jumps = [];
+  for (const time of [3600, 0]) {
+    longest = 0;
+    frames = 0;
+    const start = performance.now();
+    client.seek(time);
+    await arrive(client);
+    const took = performance.now() - start;
+    await settle(); // the maps go to the GPU with the next picture
+    jumps.push({ to: time, took, longest, frames });
+  }
+  measuring = false;
+  client.dispose();
+
+  // The same jump in this thread, for comparison.
+  const start = performance.now();
+  const storm = createStorm(moderateSounding, 1);
+  for (let i = 0; i < 36_000; i++) storm.step(1 / stepsPerSecond);
+  storm.precipitation();
+  return { backend, jumps, inThisThread: performance.now() - start };
+}
+
+Object.assign(window, { stormPage: { compare, compareStages, checkWorker, replaceJump, measureJumps } });
