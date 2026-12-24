@@ -314,6 +314,33 @@ What it does **not** give: a hook and a precipitation-free zone under the updraf
 
 The precipitation map is computed in a separate thread in parts and stored in storm coordinates: 128×128×16 cells. It is used by the radar, the picture, the sound, and the traction model.
 
+The code is in `src/storm/precipitation.ts` and `src/storm/reflectivity.ts`, the values in `src/config/precipitation.ts`. `createStorm` in `src/storm/storm.ts` joins it with the phases and the wind. What the list leaves open [TUNE]:
+
+- **Directions:** "the inflow side" is where the low-level air comes from: opposite to the mean wind of the sounding from 0 to 2 km relative to the storm. All sources are placed relative to it, not to `motion`. On the generated days it is 17 to 49° south of east. The forward flank points 50° to the left of `motion` on the weak day and 15° to the right on the extreme day, so a hook placed relative to `motion` would start in the core on the weak day.
+- **Main source:** a disc with a radius of 4.5 km, 6.5 km to the left of the inflow and 1.5 km ahead. In the reference it is a ring around the center, and then rain surrounds the updraft on all sides. Hail starts in the same place within 2.5 km, with 5 to 45 mm.
+- **Hook source:** 2.8 km from the center on the rear side, with a radius of 1 km and drops of 1.5 to 3.5 mm. On the generated days this is northwest to north-northwest. Its amount is proportional to `rfd`.
+- **Updraft:** 40 m/s in the middle, as in the reference, only for the particles. Nothing falls inside a circle with a radius of 2.5 km, whose center is 1 km from the mesocyclone toward the inflow. Over the next 1 km and from 8 to 11 km of height the precipitation returns smoothly.
+- **Wind for the particles:** that of the storm without the tornado and the gusts (`stormWindAt`), relative to the motion of the day. The shift of the mesocyclone to a new cycle is left out, because it lasts less than the fall of a particle.
+- **Map:** 600 m between the cells and 750 m between the levels, from 23 km west to 53 km east and from 28 km south to 48 km north of the mesocyclone. Over the last 3 km the precipitation fades out. Between the cells it is linear.
+- **Rain** is the flow of water downward through each level. The amount of the source, 3600 t/s, gives peaks of 94 to 122 mm/h near the ground. The aim was about 100 mm/h, the limit above which the [American radars](https://www.weather.gov/tae/research-zrpaper) take an echo for hail. Gauges have measured [more than 300 mm/h](https://doi.org/10.1175/1525-7541%282001%29002%3C0469:ERAFFS%3E2.0.CO;2) for 1 to 5 minutes in a supercell (known from a search summary of the abstract; the paper itself was not available to read).
+- **Hail** is the mean diameter by mass, up to 35 mm. It goes to 0 where little ice falls.
+- **Strength:** `x² (3 - 2x)` of `mesoV / 10`, at most 1. So precipitation grows in `tower`, stays between two cycles, and fades in the last `decay`. Without an LFC `mesoV` stays 0, and there is no precipitation at all.
+- **Time:** there is a map for every full minute, and between two of them the precipitation is a linear blend. A map depends only on the day, the seed, and `mesoV`, `mesoR`, `rfd`, `motion`, and `cycle` at its time, so a jump gives the same result as playing. The storm runs a second copy of the phases ahead to know the next state.
+- **Parts:** 232, one per step of the storm while somebody asks for precipitation. If nobody does, no maps are computed. After a jump the first `precipAt` computes two maps at once. There is no separate thread yet: `startMap`, `advanceMap`, and `finishMap` need no DOM, so a worker can run them.
+- **Particles:** 9000 for rain, 600 for hail, and 1200 for the hook, with different weights. They are evenly spread by an additive recurrence, moved by the stream `precipitation`, and the same for all maps of a run. The result is smoothed with a standard deviation of 1.3 cells.
+- **Reflectivity:** `reflectivity(rain, hail)` adds `Z = 300 R^1.4`, at most 53 dBZ, and `Z = 0.19 * 720 * 200 * (D/7)^2.89` for hail, at most 70 dBZ. The second follows from the size distributions in [Carlin and Ryzhkov (2013)](https://ams.confex.com/ams/36Radar/webprogram/Manuscript/Paper228617/extended%20abstract.pdf). Without precipitation it is -32 dBZ.
+
+Checks near the ground, on the four generated days. The limits were set before the values were tuned:
+
+| Check | Limit | weak | moderate | strong | extreme |
+| --- | --- | --- | --- | --- | --- |
+| Axis of the flank against the wind at 4–10 km relative to the storm | 25° | 10° | 0° | 2° | 3° |
+| Length of the flank over its width | 1.3 | 1.9 | 2.9 | 3.5 | 3.5 |
+| Rain under the updraft on the inflow side, share of the peak | 10% | 3.9% | 2.1% | 2.0% | 2.3% |
+| Weakest echo of the hook from west to south, 2–7 km from the center | 35 dBZ | 38 | 37 | 36 | 36 |
+| The strongest there from southwest to south with `rfd = 0` | 15 dB less | 15 | -7 | -32 | 17 |
+| Strongest echo toward the inflow up to 10 km | 15 dB less | 17 | 12 | 3 | -7 |
+
 ## 6. Radar
 
 - One volume scan every 4.6 minutes. The player sees the start of the previous scan and its time.
