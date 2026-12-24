@@ -94,13 +94,17 @@ export class FunnelRays {
     renderer.render(this.#quad, this.#camera);
   }
 
+  /** Whether the tornado can be in a column of the picture, 0..1 from the left. */
+  coversColumn(x: Node<'float'>): Node<'bool'> {
+    return x.greaterThan(this.#bounds.x).and(x.lessThan(this.#bounds.z));
+  }
+
   /** What the ray of this pixel met. Has to be called inside `Fn`. */
   read(pixel: Node<'vec2'>): Traced {
     const light = vec4(0, 0, 0, 1).toVar();
     const seenAt = float(0).toVar();
     const at = pixel.add(0.5).div(this.#size).toVar();
-    const { x: left, y: top, z: right, w: bottom } = this.#bounds;
-    If(at.x.greaterThan(left).and(at.x.lessThan(right)).and(at.y.greaterThan(top)).and(at.y.lessThan(bottom)), () => {
+    If(this.coversColumn(at.x).and(at.y.greaterThan(this.#bounds.y)).and(at.y.lessThan(this.#bounds.w)), () => {
       const [colors, distances] = this.#target.textures;
       light.assign(vec4(texture(colors, at).level(int(0))));
       seenAt.assign(vec4(texture(distances, at).level(int(0))).x.mul(1000));

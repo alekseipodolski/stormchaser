@@ -196,7 +196,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
       const middle = from.dot(way).negate().div(square).toVar();
       const half = wide.mul(wide).sub(from.dot(from)).div(square).add(middle.mul(middle)).toVar();
       const climb = direction.z.abs().max(1e-6).mul(direction.z.lessThan(0).select(float(-1), 1)).toVar();
-      const [low, high] = [eye.z.negate().div(climb).toVar(), ceiling.sub(eye.z).div(climb).toVar()];
+      // The wall cloud covers what is above its base from the eyes of a ray that comes from there.
+      const upTo = ceiling.sub(direction.z.lessThan(0).select(float(config.overlap - 5), 0));
+      const [low, high] = [eye.z.negate().div(climb).toVar(), upTo.sub(eye.z).div(climb).toVar()];
       const start = middle.sub(sqrt(half.max(0))).max(low.min(high)).max(0).toVar();
       const end = middle.add(sqrt(half.max(0))).min(low.max(high)).toVar();
 
@@ -220,7 +222,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
         const t = start.toVar();
         const first = float(1).toVar();
-        Loop({ start: int(0), end: int(vortexRay.steps), type: 'int', condition: '<' }, () => {
+        Loop({ start: int(0), end: int(vortexRay.steps), type: 'int', condition: '<' }, ({ i }) => {
           If(t.greaterThan(end), () => { Break(); });
           const place = eye.add(direction.mul(t)).toVar();
           const { z } = place;
@@ -334,7 +336,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
             through.mulAssign(passed);
             If(through.lessThan(cloudDrawing.opaque), () => { Break(); });
           });
-          t.addAssign(step);
+          // In the second half the steps are long enough to reach the end, or a ray along the base would show what is behind it.
+          const left = int(vortexRay.steps).sub(i).toVar();
+          t.addAssign(left.lessThan(vortexRay.steps / 2).select(step.max(end.sub(t).div(float(left))), step));
         });
       });
     });
@@ -347,7 +351,6 @@ export function createFunnelNodes(cloud: CloudNodes) {
   let shownFrame: FunnelFrame | null = null;
   return {
     trace,
-    present: present as Float,
     /** Where the tornado touches the ground, as a place. */
     foot: foot as Vector2Node,
     /** Of the vortex at a height, as a place. */

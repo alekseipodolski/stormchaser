@@ -372,15 +372,16 @@ export class Cloud {
     return Fn(() => {
       const pixel = uv().mul(this.#full).floor().toVar();
       const inRays = pixel.sub(this.#offset).div(config.scale).toVar();
-      // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So with a tornado the
-      // pixels on one side of this line take little from the rays on the other.
+      // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So around the
+      // tornado the pixels on one side of this line take little from the rays on the other.
       const { place: eye, right, down } = this.#eye;
       const seenBy = this.#direction(pixel.add(0.5).div(this.#full)).toVar();
       const toFoot = this.funnel.foot.sub(eye.xy).length();
       const overLine = seenBy.z.mul(toFoot).add(eye.z.mul(seenBy.xy.length())).toVar();
       // How this changes with the pixels.
       const change = vec2(right.z, down.z).mul(toFoot.mul(2)).div(this.#full).toVar();
-      const side = overLine.greaterThan(0).select(float(1), -1).mul(this.funnel.present).toVar();
+      const isCovered = this.#funnelRays.coversColumn(pixel.x.add(0.5).div(this.#full.x));
+      const side = isCovered.select(overLine.greaterThan(0).select(float(1), -1), 0).toVar();
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
       const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
@@ -441,15 +442,15 @@ export class Cloud {
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];
-      const kilometers = (rows: number) => vec4(texture(depths, screenUV.add(vec2(0, float(rows).div(this.#small.y)))).level(int(0))).x;
-      const distance = kilometers(0).mul(1000).toVar();
-      // Between a ray to the dust and one to the far ground the dust has to stay before the ground.
-      If(this.funnel.present.greaterThan(0).and(direction.z.abs().lessThan(0.01)), () => {
-        distance.assign(distance.min(kilometers(-1).min(kilometers(-2)).mul(1000)));
-      });
+      const distance = vec4(texture(depths, screenUV).level(int(0))).x.mul(1000);
       // In front of the ground, on which the shadow in the air is drawn too. The ray belongs to a pixel next to this one, and
       // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
-      const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6);
+      const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6).toVar();
+      // A pixel at the horizon is partly ground. The dust of a tornado has to hide this part too, or it is a bright line under it.
+      If(this.#funnelRays.coversColumn(screenUV.x), () => {
+        const twoPixels = this.#eye.down.length().mul(4).div(this.#full.y);
+        ground.assign(ground.min(this.#eye.place.z.div(direction.z.negate().max(0).add(twoPixels))));
+      });
       const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);
       const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();
       return this.toDepth(clip.z.div(clip.w));

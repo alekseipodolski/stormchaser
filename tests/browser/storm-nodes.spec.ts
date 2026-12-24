@@ -102,6 +102,8 @@ for (const backend of ['webgl', 'webgpu']) {
       expect(high, name).toBeLessThan(most);
     }
     expect(Math.max(...found.results.map(({ checked }) => checked))).toBeGreaterThan(100);
+    expect(found.gaps.length).toBeGreaterThan(9);
+    for (const { name, seen } of found.gaps) expect(seen, name).toBe(0);
   });
 }
 

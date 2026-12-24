@@ -482,7 +482,8 @@ export async function compareFunnel(forceWebGL: boolean) {
 
 /**
  * Follows level rays through the funnel as in a picture 1080 pixels high and compares its outline with `funnelRadius`, for a
- * thick funnel and for a thin rope that leans and bends. The dust is left out.
+ * thick funnel and for a thin rope that leans and bends. The dust is left out. `gaps` counts rays from above and below to the
+ * axis that see through the funnel below the base, where a ray along the base needs the most steps.
  */
 export async function drawFunnel(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
@@ -503,6 +504,16 @@ export async function drawFunnel(forceWebGL: boolean) {
     const traced = cloud.funnel.trace(sky, cloud.light, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
     return vec4(traced.through, traced.seenAt, 0, 1);
   }));
+  // A point is: height of the eye, m, height at which the ray meets the axis, m, and the random number of the ray.
+  const slanted = createProbe(renderer, Fn(([point]: [Node<'vec3'>]) => {
+    const eye = vec3(cloud.funnel.axis(point.y).sub(view.mul(distance)), point.x).toVar();
+    const direction = vec3(view.mul(distance), point.y.sub(point.x)).normalize().toVar();
+    const toSun = vec3(sky.toSun.x, sky.toSun.z.negate(), sky.toSun.y);
+    const traced = cloud.funnel.trace(sky, cloud.light, { eye, direction, toSun, random: point.z, phases: vec2(0.1), spacing: float(perMeter) });
+    return vec4(traced.through, traced.seenAt, 0, 1);
+  }));
+  const eyes = [2, 300, 650, 900, 1500]; // m
+  const gaps: { name: string; checked: number; seen: number }[] = [];
   const results = [];
   for (const [name, change] of Object.entries({
     funnel: { vm: 61, rm: 220 }, rope: { vm: 60, rm: 25, topOffset: ropeTop }, 'thin rope': { vm: 45, rm: 12, topOffset: ropeTop },
@@ -552,11 +563,21 @@ export async function drawFunnel(forceWebGL: boolean) {
           if (!(farRight > 0.5)) outside++;
           if (!(farLeft > 0.5)) outside++;
         }
+        const thick = heights.filter(({ radius }, i) => radius > 2 * (margins[i] ?? NaN)).slice(-100);
+        if (thick.length > 50) {
+          for (const [j, eye] of eyes.entries()) for (const [i, { z }] of thick.entries()) input.set([eye, z, (i * 0.618) % 1, 0], 4 * (j * 100 + i));
+          const slantedPixels = await slanted.read(input);
+          const seen = eyes.flatMap((_, j) => thick.filter(({ radius }, i) => {
+            const expected = 1 - Math.exp(-2 * radius * cloudOptics.extinction);
+            return !(1 - (slantedPixels[4 * (j * 100 + i)] ?? NaN) > drawnFunnel.faint[0] * expected);
+          })).length;
+          gaps.push({ name: `${name}, ${km} km, ${angle} rad`, checked: eyes.length * thick.length, seen });
+        }
         results.push({ name: `${name}, ${km} km, ${angle} rad`, heights: heights.length, checked, inside, outside, faint });
       }
     }
   }
-  return { backend, results };
+  return { backend, results, gaps };
 }
 
 /** The generated day of the page at a time of its storm, s. The maps of the rain are not needed for the cloud. */

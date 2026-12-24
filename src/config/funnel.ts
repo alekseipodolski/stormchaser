@@ -59,7 +59,7 @@ export const dust = {
 
 /** The ray through the funnel and the dust. */
 export const vortexRay = {
-  steps: 56, // TUNE
+  steps: 96, // TUNE
   leastStep: 2, // TUNE, m
   angle: 0.0008, // TUNE, m of the shortest step for every m of the distance
   radiusShare: 0.4, // TUNE, the shortest step as a share of the radius
