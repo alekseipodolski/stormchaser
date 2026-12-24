@@ -166,7 +166,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/storm/cloud.ts`, `src/storm/cloud-noise.ts`
 
 - The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
-- The parts keep their form: the tower is round, the wall cloud is a round cone, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no tail cloud, mammatus, shelf cloud, or scud.
+- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no tail cloud, mammatus, shelf cloud, or scud.
 - Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, and what follows from the state.
 - The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
@@ -179,11 +179,14 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
 - A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.
+- The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
 
 ## Drawing the cloud
 
 `src/render/cloud.ts`, `src/render/cloud-light.ts`, `src/render/cloud-nodes.ts`, `src/config/cloud-drawing.ts`
 
+- Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
+- Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
 - Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no rainbow, glory, halo or green light in the cloud.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
 - The parts of the cloud do not light each other, and the ground gets only what the sky and the sun send through the cloud. Light that the cloud scatters down to the ground from its sides is missing.

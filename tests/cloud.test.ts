@@ -361,6 +361,23 @@ describe('the cloud over time', () => {
   });
 });
 
+const deviation = (values: number[]) => {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+};
+
+/** Mean change between neighbours. */
+const roughness = (values: number[]) => values.slice(1).reduce((sum, value, i) => sum + Math.abs(value - (values[i] ?? NaN)), 0) / (values.length - 1);
+
+/** Means over a width in m, of values every 10 m. */
+const smooth = (values: number[], width: number) => {
+  const reach = width / 2 / 10;
+  return values.slice(50, -50).map((_, i) => {
+    const near = values.slice(Math.round(50 + i - reach), Math.round(50 + i + reach) + 1);
+    return near.reduce((sum, value) => sum + value, 0) / near.length;
+  });
+};
+
 // The limits were set before the first run.
 describe('the relief of the underside', () => {
   const { field, indices: { lcl } } = strong;
@@ -371,27 +388,13 @@ describe('the relief of the underside', () => {
     for (const z of range(0.4 * lcl, lcl + 300, 4)) if (cloudAt(one, [one.pos[0] + x, one.pos[1] + y, z]) > 0.25) return z;
     return NaN;
   };
-  const deviation = (values: number[]) => {
-    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-    return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
-  };
   /** The bottom along the rim of the wall cloud, every 25 m of it. */
   const rim = (one: CloudFrame) => {
     const { radius } = one.wall;
     return [...range(0, 2 * Math.PI, 25 / radius)].map((angle) => bottomAt(one, 0.9 * radius * Math.cos(angle), 0.9 * radius * Math.sin(angle)));
   };
-  /** Mean change between neighbours. */
-  const roughness = (values: number[]) => values.slice(1).reduce((sum, value, i) => sum + Math.abs(value - (values[i] ?? NaN)), 0) / (values.length - 1);
-
   it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
     const heights = [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(frame, frame.tower.x + x, frame.tower.y + side * 3200)));
-    const smooth = (values: number[], width: number) => {
-      const reach = width / 2 / 10;
-      return values.slice(50, -50).map((_, i) => {
-        const near = values.slice(Math.round(50 + i - reach), Math.round(50 + i + reach) + 1);
-        return near.reduce((sum, value) => sum + value, 0) / near.length;
-      });
-    };
     for (const [[small, large], least] of [[[0, 100], 2], [[100, 400], 4], [[400, 1000], 2]] as const) {
       const sizes = heights.map((line) => {
         const blurred = smooth(line, large);
