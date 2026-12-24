@@ -469,6 +469,8 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 **Speed on each Mac [TUNE]:** the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
 
+The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
+
 **Who judges the sky.** Aleksei knows no meteorologists, so there are three steps:
 
 1. **Reference photos.** Real supercells from public domain material of NOAA, with captions that name the base, wall cloud, RFD, and rain core. The picture is compared with them during the work. Sources go to `docs/ATTRIBUTION.md`.
