@@ -121,7 +121,7 @@ export const lightningDrawing = {
   },
   /** How the cloud covers it. */
   cover: {
-    steps: 40, // TUNE, the most on the way to the camera
+    steps: 24, // TUNE, on the way to the camera
     softness: 160, // TUNE, m along the channel, over which it fades into the cloud
     visible: 500, // TUNE, m, a part of the main channel that is much shorter than this is not drawn
   },

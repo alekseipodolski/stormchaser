@@ -401,7 +401,8 @@ export class Cloud {
       const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5)).toVar();
       // And below it: from row to row the ground is several times as far away, with as much more rain and air before it. What a
       // ray has met is changed to the distance of the pixel. From high up nothing changes so fast.
-      const isSteep = isSky.not().and(seenBy.z.greaterThan(horizon.length().mul(-config.horizonRows))).and(eye.z.lessThan(config.horizonHeight)).toVar();
+      const isNear = seenBy.z.abs().lessThan(pixelSlope.mul(config.horizonRows)).toVar();
+      const isSteep = isSky.not().and(eye.z.lessThan(config.horizonHeight)).toVar();
       const groundAt = (slope: Float) => eye.z.div(slope.max(1e-6)).min(config.hazeReach);
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
@@ -417,17 +418,21 @@ export class Cloud {
           const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
           const value = ray(cell).toVar();
           const toRay = off.sub(vec2(x, y).mul(config.scale)).toVar();
-          const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
-          If(isSteep.and(climb.lessThan(0)), () => {
-            const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
-            const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
-            const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
-            value.assign(vec4(value.xyz.mul(more), passed));
+          const sameSide = float(1).toVar();
+          If(isNear, () => {
+            const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
+            sameSide.assign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
+            If(isSteep.and(climb.lessThan(0)), () => {
+              const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
+              const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
+              const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
+              value.assign(vec4(value.xyz.mul(more), passed));
+            });
           });
           const away = cell.sub(inRays).toVar();
           const weight = exp(away.dot(away).mul(-2.5)).toVar();
           const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
-          weight.mulAssign(isOther.select(float(1e-3), 1).mul(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6)));
+          weight.mulAssign(isOther.select(float(1e-3), 1).mul(sameSide));
           sum.addAssign(value.mul(weight));
           weights.addAssign(weight);
           mean.addAssign(value.div(9));
