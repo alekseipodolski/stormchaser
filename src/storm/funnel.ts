@@ -4,14 +4,16 @@ import type { Vec2, Vec3 } from '../atmosphere/types';
 import { dust as dustConfig, funnel as funnelConfig, swirl } from '../config/funnel';
 import { tornadoWind } from '../config/wind';
 import type { CloudFrame, Lowering } from './cloud';
+import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
+import type { CloudNoise, NoiseChannel } from './cloud-noise';
 import { randomAt, streams } from './random';
 import type { StormState } from './types';
-import { deficitShare, funnelRadius, vortexProfile } from './vortex';
+import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
 import { axisAt } from './wind';
 import type { Bend, WindFrame } from './wind';
 
 // The funnel and the dust of the tornado at one moment, docs/SPEC.md section 10, task 2.6. Everything follows from the state,
-// without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and adds the fine detail: change both together,
+// without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and puts the detail on the surface: change both together,
 // tests/browser/storm-nodes.spec.ts compares them. Places are [east, north, up] in m from the mesocyclone at the ground.
 //
 // The vortex lowers the pressure, and with it the height at which the rising air becomes cloud, by `vm² F(r / rm) / g`. So the
@@ -134,6 +136,40 @@ export function funnelDepthAt(frame: FunnelFrame, place: Vec3): number {
   // A rope that dies outside the wall cloud goes up into the cloud with its collar. At the edge the surface goes up too.
   const bottom = collar.bottom + (wall.bottom - collar.bottom) * ease(inWall / 0.2) + 45 * (1 - ease(share / 0.15));
   return depth * ease(share / funnelConfig.taper) - (bottom - place[2]);
+}
+
+/** Windings of the noise around the axis, as in `swirl.strands`. */
+export interface Strands {
+  readonly strands: { readonly around: number; readonly up: number; readonly turns: number; readonly out: number; readonly inward: number };
+  readonly smallShare: number;
+}
+
+/** The detail at a place, -1 to 1, as it is seen from close by: 1 pushes the surface outward the most. `shape`: `swirl` or `dust`. */
+export function swirlAt(frame: FunnelFrame, noise: CloudNoise, place: Vec3, { strands, smallShare }: Strands = swirl): number {
+  const { vm, rm } = frame;
+  const [x, y] = fromAxis(frame, place);
+  const r = Math.hypot(x, y);
+  const size = Math.max(rm, swirl.leastRadius);
+  const most = 2 * swirl.mostShear / swirl.period;
+  const rate = vm / rm;
+  const own = rate + Math.min(Math.max(rate * angularShare((r / rm) ** 2) - rate, -most), most);
+  const tile = size * strands.up;
+  const out = Math.log(Math.max(r, 1) / size) / strands.out;
+  let [sum, squares] = [0, 0];
+  for (const { time, weight, start } of frame.swirl) {
+    const turns = (Math.atan2(y, x) - own * time) / (2 * Math.PI);
+    const at: Vec3 = [
+      turns * strands.around + start[0], (place[2] - vm * swirl.climb * time) / tile - turns * strands.turns + start[1],
+      out + turns * strands.inward + start[2],
+    ];
+    const read = (channel: NoiseChannel, scale: number, [dx, dy, dz]: Vec3) => readCloudNoise(
+      noise, channel, (at[0] * scale + dx) * noiseSize - 0.5, (at[1] * scale + dy) * noiseSize - 0.5, (at[2] * scale + dz) * noiseSize - 0.5);
+    const [lumps, wisps] = [read(noiseChannels.lumps, 1, [0, 0, 0]), read(noiseChannels.wisps, 1, [0, 0, 0])];
+    const small = read(noiseChannels.lumps, swirl.finer, [0, wisps * swirl.warp, lumps * swirl.warp]);
+    sum += (lumps + (small - lumps) * smallShare) * weight;
+    squares += weight * weight;
+  }
+  return Math.min(Math.max(sum / Math.sqrt(squares), -1), 1);
 }
 
 /** Shape of the dust at a place, 0 to 1, without its billows. Its density is this times `strength`. */

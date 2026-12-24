@@ -33,6 +33,7 @@ export const funnel = {
   horizon: 3, // TUNE
   shadow: 450, // TUNE, m below the wall cloud, whose edge hides this strip from what is higher
   rainGlow: 0.2, // TUNE, light of a curtain of rain that hides the horizon, as a share of the mean light of the clear sky
+  baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
   toWall: [30, 150], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
@@ -48,7 +49,7 @@ export const swirl = {
    * of that in a turn, like the air. Outward it repeats when the radius grows by e^`out`, and runs inward by `inward` tiles in a
    * turn. The largest lumps are an eighth of a tile.
    */
-  strands: { around: 2, up: 1.4, turns: 2, out: 2, inward: 1 }, // TUNE, whole numbers but for `up` and `out`
+  strands: { around: 2, up: 1.15, turns: 2, out: 2, inward: 1 }, // TUNE, whole numbers but for `up` and `out`
   finer: 3, // TUNE, a whole number: how much smaller the small detail is
   smallShare: 0.26, // TUNE
   warp: 0.3, // TUNE, tiles, by which the large detail bends the small one
@@ -78,6 +79,7 @@ export const dust = {
   smallShare: 0.35, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
+  gray: 0.4, // TUNE, how much paler its color is than that of the soil
   lightness: 2.8, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
 } as const;
 

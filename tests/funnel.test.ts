@@ -7,7 +7,7 @@ import { hodographs } from '../src/config/day';
 import { dust as dustConfig, funnel as config } from '../src/config/funnel';
 import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
-import { dustAt, funnelDepthAt, funnelFrame } from '../src/storm/funnel';
+import { dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../src/storm/funnel';
 import type { FunnelFrame } from '../src/storm/funnel';
 import { createPhases } from '../src/storm/phases';
 import { createStormRun } from '../src/storm/playback';
@@ -271,6 +271,68 @@ describe('a rope', () => {
         expect(Math.hypot(...end), name).toBeLessThan(0.1 * collar.radius);
         expect(axisAt(0, base, top[0], bend[0])).toBe(0);
         expect(foot).toEqual([0, 0]);
+      }
+    }
+  });
+});
+
+/** Places on the smooth surface, evenly around it and from the lower column to the base. `aside`: m along the surface or out. */
+const around = (frame: FunnelFrame, aside: Vec3): Vec3[] => Array.from({ length: 1500 }, (_, i) => {
+  const angle = i * 2.4;
+  const z = frame.base * (0.25 + 0.6 * i / 1500);
+  const r = funnelRadius(z, frame.base, frame.vm, frame.rm);
+  const [x, y] = beside(frame, 0, z);
+  const [out, along, up] = aside;
+  const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];
+  return [x + (r + out) * cosine - along * sine, y + (r + out) * sine + along * cosine, z + up];
+});
+
+describe('detail of the funnel', () => {
+  const { noise } = moderate.cloud;
+  const at = (time: number) => {
+    const state = lives.moderate.find((one) => one.time >= time);
+    const frame = state && frameOf(moderate, state);
+    if (!frame) throw new Error('There is no funnel.');
+    return frame;
+  };
+  /** Mean change of the detail between places on the surface and those beside them. */
+  const change = (frame: FunnelFrame, aside: Vec3, later = frame): number => {
+    const there = around(later, aside);
+    return around(frame, [0, 0, 0]).reduce((sum, place, i) =>
+      sum + Math.abs(swirlAt(later, noise, there[i] ?? [0, 0, 0]) - swirlAt(frame, noise, place)), 0) / there.length;
+  };
+
+  it('has several sizes, and is longer along the wind', () => {
+    const frame = at(1230);
+    // Of two places without any relation the values differ by this.
+    const unrelated = change(frame, [0, 0, 230]);
+    expect(unrelated).toBeGreaterThan(0.25);
+    // Every step to a larger size adds something, so there is detail from a few meters to some tens of meters: the lumps are 5 to 32 m high.
+    const steps = [2, 5, 12, 30].map((up) => change(frame, [0, 0, up]) / unrelated);
+    expect(steps[0]).toBeGreaterThan(0.1);
+    for (const [i, step] of steps.slice(1).entries()) expect(step).toBeGreaterThan(1.15 * (steps[i] ?? NaN));
+    // The wind blows around the axis and rises less than it turns.
+    const slope = 0.35;
+    const [along, across] = [change(frame, [0, 12, 12 * slope]), change(frame, [0, -12 * slope, 12])];
+    expect(across).toBeGreaterThan(1.2 * along);
+  });
+
+  it('is not wound up by the air that turns faster inside', () => {
+    // Winding up would make the detail finer from the axis outward, more with every minute. The same tornado for half an hour:
+    const values = Array.from({ length: 30 }, (_, i) => frameOf(moderate, { ...grown, time: grown.time + 61.3 * i }))
+      .map((frame) => (frame ? change(frame, [6, 0, 0]) : NaN));
+    expect(Math.max(...values)).toBeLessThan(1.6 * Math.min(...values));
+  });
+
+  it('moves on without a jump', () => {
+    // In 0.1 s the wind of 60 m/s carries it by 6 m, so at a place it changes about as much as over this distance.
+    const states = lives.moderate.filter(({ time }) => time >= 1226 && time < 1236).map((state) => frameOf(moderate, state));
+    for (const [i, frame] of states.entries()) {
+      const before = states[i - 1];
+      if (frame && before) expect(change(before, [0, 0, 0], frame)).toBeLessThan(change(frame, [0, 9, 0]) + 0.02);
+      for (const [j, angle] of (frame?.waves ?? []).entries()) {
+        const turn = Math.abs(angle - (before?.waves[j] ?? angle));
+        expect(Math.min(turn, 2 * Math.PI - turn)).toBeLessThan(0.1);
       }
     }
   });

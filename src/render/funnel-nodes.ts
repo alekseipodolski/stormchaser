@@ -9,7 +9,7 @@ import { dust as dustConfig, funnel as config, swirl, vortexRay } from '../confi
 import { subvortices } from '../config/wind';
 import type { CloudFrame } from '../storm/cloud';
 import { funnelFrame } from '../storm/funnel';
-import type { FunnelFrame } from '../storm/funnel';
+import type { FunnelFrame, Strands } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
 import { radiusOfDeficit, vortexProfile } from '../storm/vortex';
 import { rainExtinction, readPair } from '../storm/rain-optics';
@@ -69,8 +69,6 @@ function radiusTexture(): DataTexture {
   table.needsUpdate = true;
   return table;
 }
-
-interface Strands { readonly strands: { readonly around: number; readonly up: number; readonly turns: number; readonly out: number; readonly inward: number }; readonly smallShare: number }
 
 /** `inside` of src/storm/funnel.ts */
 const inside = (disc: Node<'vec4'>, place: Vector3Node): Float => place.xy.sub(disc.xy).length().div(disc.z.max(1)).oneMinus();
@@ -156,7 +154,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
   }
 
   /**
-   * The detail that turns with the wind, about -1 to 1, in `x`, and its large part in `y`, which is smooth. The noise is wound
+   * `swirlAt`, the detail that turns with the wind, -1 to 1, in `x`, and its large part in `y`, which is smooth. The noise is wound
    * around the axis, see `swirl.strands`. `apart`: m between two rays here; what is much smaller is left out, or it would flicker.
    */
   function detailAt(q: Vector2Node, r: Float, z: Float, { strands, smallShare }: Strands, apart: Float): Vector2Node {
@@ -185,7 +183,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       squares.addAssign(weight.mul(weight));
     }
     // Where both are seen, their mean is flatter than one of them.
-    return sum.div(sqrt(squares)).clamp(-1, 1);
+    return sum.div(sqrt(squares)).mul(mix(0.4, 1, visible(tile.div(16)))).clamp(-1, 1);
   }
 
   /** Both values of the noise, -1 to 1, at a place given in tiles: round heads, and smooth. */
@@ -219,7 +217,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   const horizon = config.horizon * PI / 180;
   const { r: red, g: green, b: blue } = new Color(crops.soil.colors[0]);
-  const dustColor = vec3(red, green, blue).mul(dustConfig.lightness);
+  const gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  const dustColor = mix(vec3(red, green, blue), vec3(gray), dustConfig.gray).mul(dustConfig.lightness);
 
   /** Follows a ray through the funnel and the dust. Has to be called inside `Fn`. */
   function trace(sky: Sky, light: CloudLight, lightning: LightningNodes | null, { eye, direction, toSun, random, phases, spacing, limit }: VortexRay): Traced {
@@ -275,7 +274,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const behind = vec3(0).toVar();
         const flatWay = direction.xy.div(direction.xy.length().max(1e-4)).toVar();
         const overStrip = direction.z.div(direction.xy.length().max(1e-4)).smoothstep(horizon, 3 * horizon).toVar();
-        behind.assign(mix(horizonAt(flatWay), fromSky.mul(light.sample(eye.add(direction.mul(end.add(3000))).toVar()).sky.div(PI)), overStrip));
+        behind.assign(mix(horizonAt(flatWay), fromSky.mul(light.sample(eye.add(direction.mul(end.add(3000))).toVar()).sky.mul(config.baseBehind / PI)), overStrip));
 
         const t = start.toVar();
         const first = float(1).toVar();
@@ -495,6 +494,13 @@ export function createFunnelNodes(cloud: CloudNodes) {
       const q = place.xy.sub(axisAt(place.z)).toVar();
       const shape = shapeAt(place, q);
       return vec4(shape.depth, dustAt(q.length(), place.z), lowering(q).depth, radiusFor(base.sub(place.z).div(depth)));
+    },
+
+    /** `swirlAt` for the funnel and for the dust. */
+    probeSwirl(place: Vector3Node): Node<'vec4'> {
+      const q = place.xy.sub(axisAt(place.z)).toVar();
+      const r = q.length().toVar();
+      return vec4(detailAt(q, r, place.z, swirl, float(0)).x, detailAt(q, r, place.z, dustConfig, float(0)).x, 0, 1);
     },
 
     /** Shows this moment from the next picture on. Returns the frame of the CPU, null if there is nothing to draw. */
