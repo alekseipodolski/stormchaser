@@ -1,0 +1,7 @@
+// How the storm runs in its own thread, docs/SPEC.md section 10, task 2.1. None of these values changes the storm.
+
+export const playback = {
+  slice: 20, // TUNE, ms, the worker calculates this long before it looks for a new request
+  lead: 0.5, // TUNE, s of real time that the worker stays ahead of the picture
+  leastLead: 10, // TUNE, steps of the storm, the same when it plays slowly
+} as const;
