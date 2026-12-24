@@ -1,0 +1,107 @@
+// The sky, the sun and the exposure, docs/SPEC.md section 10. Lengths in m, coefficients in 1/m, light in kilolux
+// and kilocandelas per m². Colors are linear sRGB: red, green, blue.
+
+type Rgb = readonly [red: number, green: number, blue: number];
+
+/** Where the sun is computed for: the middle of Kansas. The game area is so small that one place is enough. */
+export const place = {
+  latitude: 38.5, // TUNE, degrees north
+  longitude: -98.5, // TUNE, degrees east
+} as const;
+
+/** Civil time in Kansas, with daylight saving time, when the address has no `date` or `time`. */
+export const startTime = {
+  year: 2016, // TUNE, May 24 is a day with several strong tornadoes near Dodge City
+  month: 5, // TUNE
+  day: 24, // TUNE
+  hour: 18.5, // TUNE, late afternoon: the sun is 24 degrees high in the west
+} as const;
+
+/**
+ * The clear air. Unless marked TUNE, the numbers are those of Table 1 and section 4 of Hillaire (2020),
+ * https://doi.org/10.1111/cgf.14050, who has them from Bruneton (2017), https://doi.org/10.1109/TVCG.2016.2622272.
+ *
+ * Their red and green, [5.802e-6, 13.558e-6] and [0.65e-6, 1.881e-6] for the ozone, belong to the single wavelengths 680
+ * and 550 nm. The eye sees red closer to 600 nm, so with them a low sun was up to twice too red and dusk was purple.
+ * The values here were fitted to the same model computed for 15 wavelengths, see docs/SPEC.md section 10.
+ */
+export const air = {
+  planetRadius: 6_360_000,
+  /** Height where the atmosphere ends. */
+  top: 100_000,
+  rayleigh: { scattering: [6.92e-6, 14.4e-6, 33.1e-6] as Rgb, scaleHeight: 8000 }, // TUNE, see above
+  /** Ozone only absorbs. Its density is a triangle around `height`, zero `halfWidth` away from it. */
+  ozone: {
+    absorption: [2.49e-6, 1.77e-6, 0.085e-6] as Rgb, // TUNE, see above
+    height: 25_000,
+    halfWidth: 15_000,
+  },
+  /**
+   * Haze, the same for all colors. Hillaire has scattering 3.996e-6 and scale height 1200, which is very clean air
+   * with a visual range of 220 km. Before a storm the air of the plains is moist: with these values it is about
+   * 100 km at the ground.
+   */
+  haze: {
+    scattering: 22.5e-6, // TUNE
+    absorption: 2.5e-6, // TUNE, a tenth of the extinction as in Bruneton (2017)
+    scaleHeight: 2000, // TUNE
+    asymmetry: 0.8,
+  },
+} as const;
+
+/**
+ * Mean color of the ground from far away. The light that it reflects brightens the sky from below, and beyond the
+ * edge of the ground it is drawn as part of the sky. Has to stay close to the mean color of src/render/ground.ts.
+ */
+export const groundAlbedo: Rgb = [0.155, 0.202, 0.066]; // TUNE
+
+export const sun = {
+  /**
+   * klx on a surface facing the sun outside the atmosphere: the spectrum of ASTM G-173 weighted with the sensitivity of
+   * the eye, both from the tables in Bruneton's code.
+   */
+  illuminance: 132.5,
+  /**
+   * The white balance, applied to the light at its source. As with a camera set to daylight, a white surface under the
+   * sun and the sky at noon looks white; without it the light there is (1.02, 1, 0.94).
+   */
+  color: [0.98, 1, 1.06] as Rgb, // TUNE
+  /** Radians, Hillaire's code. */
+  angularRadius: 0.004675,
+  /**
+   * How much darker the edge of the disc is than its middle, `1 - x (1 - cos)`: the classical value for a gray
+   * atmosphere in the Eddington approximation.
+   */
+  limbDarkening: 0.6,
+  /** kcd/m². The real disc has about 1.9 million, too much for 16-bit numbers and for the edges to be smooth. */
+  maxLuminance: 2000, // TUNE
+} as const;
+
+/** Sizes of the tables, TUNE. See src/render/sky-model.ts and src/render/sky-tables.ts. */
+export const tables = {
+  transmittance: { width: 256, height: 64, steps: 40 }, // TUNE, the paper has the same
+  scattering: { width: 32, height: 32, steps: 12, zeniths: 8, azimuths: 6 }, // TUNE, `zeniths` × `azimuths` directions
+  view: { width: 128, height: 128, steps: 32 }, // TUNE
+  /** One tile for each distance. The distances grow quadratically up to `range`. */
+  haze: { width: 32, height: 48, columns: 8, rows: 4, steps: 12, range: 200_000 }, // TUNE, m
+  /** Below this relative change of the camera height the tables are not drawn again. */
+  heightStep: 0.002, // TUNE
+} as const;
+
+/**
+ * One exposure for the whole picture. It follows the light of a clear day on the ground, never the picture itself, so
+ * the base of a storm stays dark. An `adaptation` of 1 would make noon and dusk equally bright, 0 would keep the
+ * exposure of noon at dusk.
+ */
+export const exposure = {
+  reference: 100, // TUNE, klx on level ground at which a white surface gets the value `white`
+  white: 1.8, // TUNE, before the tone mapping, which still shows differences well above 1
+  adaptation: 0.65, // TUNE
+  darkest: 0.05, // TUNE, klx, with less light than this the picture gets darker
+} as const;
+
+/** What is added to the AgX tone mapping, see src/render/tone-mapping.ts. 1 and 1 leave it as it is. */
+export const toneMapping = {
+  contrast: 1.25, // TUNE, a power
+  saturation: 1.25, // TUNE
+} as const;
