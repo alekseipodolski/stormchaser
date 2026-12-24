@@ -444,35 +444,38 @@ export class Cloud {
       const squares = vec4(0).toVar();
       const kilometers = float(0).toVar();
       const coverage = float(0).toVar();
-      for (const y of [-1, 0, 1]) {
-        for (const x of [-1, 0, 1]) {
-          const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
-          const value = ray(cell).toVar();
-          const toRay = off.sub(vec2(x, y).mul(config.scale)).toVar();
-          const sameSide = float(1).toVar();
-          If(isNear, () => {
-            const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
-            sameSide.assign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
-            If(isSteep.and(climb.lessThan(0)), () => {
-              const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
-              const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
-              const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
-              value.assign(vec4(value.xyz.mul(more), passed));
-            });
-          });
-          const away = cell.sub(inRays).toVar();
-          const weight = exp(away.dot(away).mul(-2.5)).toVar();
-          const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
-          weight.mulAssign(isOther.select(float(1e-3), 1).mul(sameSide));
-          sum.addAssign(value.mul(weight));
-          weights.addAssign(weight);
-          mean.addAssign(value.div(9));
-          squares.addAssign(value.mul(value).div(9));
-          const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
-          kilometers.addAssign(vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).x.mul(share));
-          coverage.addAssign(share);
+      const gather = (near: boolean) => {
+        for (const y of [-1, 0, 1]) {
+          for (const x of [-1, 0, 1]) {
+            const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
+            const value = ray(cell).toVar();
+            const toRay = off.sub(vec2(x, y).mul(config.scale));
+            const away = cell.sub(inRays).toVar();
+            const weight = exp(away.dot(away).mul(-2.5)).toVar();
+            const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
+            weight.mulAssign(isOther.select(float(1e-3), 1));
+            if (near) {
+              const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
+              weight.mulAssign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
+              If(isSteep.and(climb.lessThan(0)), () => {
+                const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
+                const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
+                const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
+                value.assign(vec4(value.xyz.mul(more), passed));
+              });
+            }
+            sum.addAssign(value.mul(weight));
+            weights.addAssign(weight);
+            mean.addAssign(value.div(9));
+            squares.addAssign(value.mul(value).div(9));
+            const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
+            kilometers.addAssign(vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).x.mul(share));
+            coverage.addAssign(share);
+          }
         }
-      }
+      };
+      // Two loops, because the questions above cost time in every pixel and only a few rows need them.
+      If(isNear, () => gather(true)).Else(() => gather(false));
       const fresh = sum.div(weights).toVar();
 
       // Where this point of the cloud was in the previous picture. A place moves with the storm, so only the eye has moved.

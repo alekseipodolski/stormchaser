@@ -253,7 +253,8 @@ export class LightningChannels {
     // Half the width of the line on the screen, pixels. Where it would be thinner than `pixels` it gets paler instead.
     const seen = float(width / 2).mul(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y).mul(this.#size.y).div(2)
       .div(from.xyz.add(to.xyz).div(2).sub(cameraPosition).length().max(1)).toVar();
-    const strongest = from.w.max(to.w);
+    const [atStart, atEnd] = [pointOf(this.#shown.texture, kind.x).xy.toVar(), pointOf(this.#shown.texture, kind.x.add(1)).xy.toVar()];
+    const strongest = from.w.max(to.w).mul(atStart.max(atEnd).x.greaterThan(0.002).select(float(1), 0)).toVar(); // 0 where the cloud hides it
     const core = seen.max(rows.mul(pixels)).toVar();
     const glareRadius = strongest.greaterThan(glaring).select(core.mul(glare.widths).max(rows.mul(glare.radius)), core).toVar();
 
@@ -261,7 +262,7 @@ export class LightningChannels {
     const air = sky.hazeTo(here).transmittance;
     const flash = mix(strength.x, strength.y, kind.y).mul(mix(from.w, to.w, end)).mul(seen.div(core).pow(paling));
     const color = varying(air.mul(vec3(...config.color)).mul(flash).mul(this.#white).mul(brightness));
-    const shares = varying(pointOf(this.#shown.texture, kind.x.add(end)).xy);
+    const shares = varying(mix(atStart, atEnd, end));
 
     // The corners are projected here and get w = 1, so everything changes evenly over the screen.
     const [a, b] = [clip(from.xyz).toVar(), clip(to.xyz).toVar()];
