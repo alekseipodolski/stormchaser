@@ -16,6 +16,19 @@ for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] a
   });
 }
 
+for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] as const) {
+  test(`draws rain, hail and a flash of lightning on ${backend}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 360 });
+    // In the hail, 5 km from a flash to the ground, which has just begun. The rain of the core is behind it.
+    await page.goto(`./?panel=off&grass=0&storm=1250.7&pause&camera=17019,13834,2,195,8${search}`);
+    await page.addStyleTag({ content: '#hint { display: none }' });
+    await page.locator('#app[data-backend][data-storm]').waitFor();
+    await expect(page.locator('#problem')).toHaveCount(0);
+    expect(await page.locator('#app').getAttribute('data-backend')).toBe(backend);
+    await expect(page).toHaveScreenshot('rain.png');
+  });
+}
+
 test('gives the cloud a time of its own in the debug panel', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 360 });
   await page.goto('./?grass=0&renderer=webgl');
