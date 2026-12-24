@@ -121,8 +121,10 @@ export class StormClient {
     if (answer.jump !== this.#jump || !this.#newest) return;
     if ('maps' in answer) this.#newest.maps.push(answer.maps);
     else {
-      this.#newest.states.push(...answer.states);
-      this.#shown = this.#newest;
+      const { first, states, clock } = this.#newest;
+      states.push(...answer.states);
+      // A time between two steps needs both of them, and the second one may come later.
+      if (first + states.length - 1 >= clock) this.#shown = this.#newest;
     }
   }
 }
