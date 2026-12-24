@@ -160,7 +160,7 @@ function move({ field: { motion }, frame }: MapJob, particle: Particle, x: numbe
   const rSquared = x * x + y * y;
   const spreading = outflow * Math.exp(-(((z - outflowHeight) / outflowDepth) ** 2)) / Math.max(outflowRadius, rSquared / outflowRadius);
   const ice = Math.min(Math.max((z - meltingHeight) / meltingDepth, 0), 1);
-  const fall = (particle.speed + (particle.iceSpeed - particle.speed) * ice) * Math.exp(0.4 * z / 9500); // faster in thin air
+  const fall = (particle.speed + (particle.iceSpeed - particle.speed) * ice) * Math.exp(0.4 * z / 9500); // faster in thin air, as in the reference
   velocity[0] = at(velocity, 0) - motion[0] + spreading * x;
   velocity[1] = at(velocity, 1) - motion[1] + spreading * y;
   velocity[2] = updraft * Math.exp(-rSquared / updraftRadius ** 2) * Math.sin(Math.PI * Math.min(Math.max(z / top, 0), 1)) - fall;

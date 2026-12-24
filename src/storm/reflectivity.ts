@@ -8,14 +8,12 @@ import { reflectivity as limits } from '../config/precipitation';
 // https://ams.confex.com/ams/36Radar/webprogram/Manuscript/Paper228617/extended%20abstract.pdf. The sixth moment of this
 // distribution is 720 A L^-2.89. This holds for stones much smaller than the wavelength, hence the cap.
 
-const concentration = 200; // TUNE, the factor A for D in mm, 50 to 800 in the same paper
-const slope = 7; // L Dmax
-/** Ice reflects less than water of the same size: |K|² is 0.176 for ice and 0.93 for water. */
+/** Ice reflects less than water of the same size, 0.189 times: P. L. Smith (1984), J. Climate Appl. Meteor. 23, 1258. Not read in full. */
 const iceShare = 0.176 / 0.93;
 
 /** Radar reflectivity, dBZ, of rain in mm/h together with hail whose largest stones have the diameter `hail`, mm. */
 export function reflectivity(rain: number, hail: number): number {
   const fromRain = Math.min(300 * rain ** 1.4, 10 ** (limits.rainCap / 10));
-  const fromHail = Math.min(iceShare * 720 * concentration * (hail / slope) ** 2.89, 10 ** (limits.hailCap / 10));
+  const fromHail = Math.min(iceShare * 720 * limits.hailConcentration * (hail / limits.hailSlope) ** 2.89, 10 ** (limits.hailCap / 10));
   return Math.max(10 * Math.log10(fromRain + fromHail), limits.noEcho);
 }

@@ -84,6 +84,8 @@ export const precipitationAmount = {
 
 export const reflectivity = {
   rainCap: 53, // dBZ, source in src/storm/reflectivity.ts
+  hailConcentration: 200, // TUNE, the factor A there for sizes in mm; 50 to 800 in the source
+  hailSlope: 7, // TUNE, L Dmax there; at least 7 in most storms
   hailCap: 70, // TUNE, dBZ
   noEcho: -32, // dBZ, where there is nothing
 } as const;
