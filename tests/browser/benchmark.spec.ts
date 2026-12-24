@@ -1,6 +1,9 @@
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+// The tests mostly wait for the clock, so they run side by side.
+test.describe.configure({ mode: 'parallel' });
+
 /** Starts a short run. The software renderer draws 1080p slowly, so even that gives only a few frames. */
 async function start(page: Page, search = ''): Promise<void> {
   await page.goto(`./?benchmark&seconds=1&${search}`);
