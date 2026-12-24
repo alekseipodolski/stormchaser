@@ -33,12 +33,12 @@ export const funnel = {
   foot: { density: 0.55, radius: 0.15 }, // TUNE
   /**
    * Light of a low sun from the side, which gives the tornado a light and a dark side also where the cloud hides most of the sun.
-   * It is there for the picture, not from a calculation: its share of the sunlight, the part of it that no cloud takes away, how
+   * It is there for the picture, not from a calculation: its share of the red, green and blue sunlight, the part of it that no cloud takes away, how
    * much it comes from the brightest side of the horizon and from above, between which cosines the surface
    * becomes light, and the share of it on a thin rope, which else is the brightest thing in the picture, with the radii, m, between
-   * which it grows to all of it.
+   * which it grows to all of it. A funnel that only begins to hang down gets less, `young`, m.
    */
-  key: { strength: 0.2, least: 0.4, fromSky: 0.25, up: 0, edge: [-0.55, 1], thin: [0.6, 15, 90] }, // TUNE
+  key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.55, 1], thin: [0.6, 15, 90], young: [0, 350] }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
@@ -55,7 +55,12 @@ export const funnel = {
   dense: 1.2, // TUNE, how fast this light is lost on its way through the funnel, as a share of the extinction
   baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
   toWall: [30, 130], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
-  melt: 40, // TUNE, m around the base over which a thin rope dissolves in the cloud
+  // A vortex with an `rm` below the first of these is a thin rope, m. Its top is wider, dissolves in the cloud around the height of the base, m, and
+  // is lit like the cloud, more and more over these m below the base.
+  ropes: [60, 200], // TUNE
+  ropeRim: 0.25, // TUNE, share of `rim`
+  melt: 35, // TUNE
+  melts: [20, 260], // TUNE
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
 
@@ -75,6 +80,10 @@ export const swirl = {
   smallShare: 0.26, // TUNE
   patches: 0.4, // TUNE, how much stronger the lumps are in some places than in others
   broad: 0.7, // TUNE, share of a smooth noise of the size of the large lumps, without which they look like scales
+  // Two waves push the strands together and apart, or they would be as wide and as far from each other everywhere: by how many
+  // tiles, how many of them there are in a tile upward and, a whole number, in a turn. The first also makes them stronger and weaker.
+  uneven: [{ by: 0.09, up: 0.8, around: 1 }, { by: 0.05, up: 1.7, around: -2 }], // TUNE
+  bunches: 0.4, // TUNE
   warp: 0.3, // TUNE, tiles, by which the large detail bends the small one
   climb: 0.3, // TUNE, speed at which it rises, as a share of `vm`
   leastRadius: 90, // TUNE, m, a thinner vortex keeps the detail of this one
@@ -99,6 +108,9 @@ export const dust = {
   // TUNE, the dust that climbs around the vortex: density when it is complete, which it is only in the strongest wind, height as a share of that of the skirt and at most of the base of the
   // cloud, width in `rm`
   sheath: { share: 0.7, height: 4, ofBase: 0.9, width: 0.55 },
+  // Dust around the tip of a funnel that nearly touches the ground: width in `rm`, density, m above the tip where it ends, and the
+  // height of the tip, m, from which there is none.
+  pillar: { width: 0.5, density: 2.8, above: 130, reach: 260 }, // TUNE
   strands: { around: 4, up: 2.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
   billows: 0.36, // TUNE, how much of the density below the detail adds or takes away
   uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height

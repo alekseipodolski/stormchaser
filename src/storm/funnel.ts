@@ -159,15 +159,19 @@ export function swirlAt(frame: FunnelFrame, noise: CloudNoise, place: Vec3, { st
   let [sum, squares] = [0, 0];
   for (const { time, weight, start } of frame.swirl) {
     const turns = (Math.atan2(y, x) - own * time) / (2 * Math.PI);
+    const up = (place[2] - vm * swirl.climb * time) / tile;
+    const [one, two] = swirl.uneven;
+    const bunch = Math.sin(2 * Math.PI * (up * one.up + turns * one.around + out + start[0]));
+    const other = Math.sin(2 * Math.PI * (up * two.up + turns * two.around - out + start[1]));
     const at: Vec3 = [
-      turns * strands.around + start[0], (place[2] - vm * swirl.climb * time) / tile - turns * strands.turns + start[1],
+      turns * strands.around + start[0], up - turns * strands.turns + bunch * one.by + other * two.by + start[1],
       out + turns * strands.inward + start[2],
     ];
     const read = (channel: NoiseChannel, scale: number, [dx, dy, dz]: Vec3) => readCloudNoise(
       noise, channel, (at[0] * scale + dx) * noiseSize - 0.5, (at[1] * scale + dy) * noiseSize - 0.5, (at[2] * scale + dz) * noiseSize - 0.5);
     const [lumps, wisps] = [read(noiseChannels.lumps, 1, [0, 0, 0]), read(noiseChannels.wisps, 1, [0, 0, 0])];
     const small = read(noiseChannels.lumps, swirl.finer, [0, wisps * swirl.warp, lumps * swirl.warp]);
-    sum += ((lumps + (small - lumps) * smallShare) * (1 + swirl.patches * wisps) + swirl.broad * wisps) * weight;
+    sum += ((lumps + (small - lumps) * smallShare) * (1 + swirl.patches * wisps) + swirl.broad * wisps) * (1 + swirl.bunches * bunch) * weight;
     squares += weight * weight;
   }
   return Math.min(Math.max(sum / Math.sqrt(squares), -1), 1);

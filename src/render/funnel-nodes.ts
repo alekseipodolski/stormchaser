@@ -1,7 +1,7 @@
 import { Color, DataTexture, FloatType, RedFormat, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
-  atan, Break, cos, exp, float, If, int, ivec2, Loop, mix, renderGroup, select, sqrt, tanh, texture, uniform, uniformArray, vec2, vec3, vec4,
+  atan, Break, cos, exp, float, If, int, ivec2, Loop, mix, renderGroup, select, sin, sqrt, tanh, texture, uniform, uniformArray, vec2, vec3, vec4,
 } from 'three/tsl';
 import { cloudDetail } from '../config/cloud';
 import { cloudDrawing, cloudOptics } from '../config/cloud-drawing';
@@ -172,8 +172,12 @@ export function createFunnelNodes(cloud: CloudNodes) {
     const squares = float(0).toVar();
     for (const { time, weight, start } of patterns) {
       const turns = angle.sub(own.mul(time)).div(2 * PI).toVar();
+      const up = z.sub(vm.mul(swirl.climb).mul(time)).div(tile).toVar();
+      const [one, two] = swirl.uneven;
+      const bunch = sin(up.mul(one.up).add(turns.mul(one.around)).add(out).add(start.x).mul(2 * PI)).toVar();
+      const other = sin(up.mul(two.up).add(turns.mul(two.around)).sub(out).add(start.y).mul(2 * PI));
       const place = vec3(
-        turns.mul(strands.around), z.sub(vm.mul(swirl.climb).mul(time)).div(tile).sub(turns.mul(strands.turns)), out.add(turns.mul(strands.inward)),
+        turns.mul(strands.around), up.sub(turns.mul(strands.turns)).add(bunch.mul(one.by)).add(other.mul(two.by)), out.add(turns.mul(strands.inward)),
       ).add(start).toVar();
       const large = noiseAt(place).toVar();
       const both = large.x.toVar();
@@ -182,7 +186,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           both.assign(mix(both, noiseAt(place.mul(swirl.finer).add(vec3(0, large.y, large.x).mul(swirl.warp))).x, fine));
         });
       }
-      const composed = (lumps: Float) => lumps.mul(large.y.mul(swirl.patches).add(1)).add(large.y.mul(swirl.broad));
+      const composed = (lumps: Float) => lumps.mul(large.y.mul(swirl.patches).add(1)).add(large.y.mul(swirl.broad)).mul(bunch.mul(swirl.bunches).add(1));
       sum.addAssign(vec3(composed(both), large.y, composed(large.x)).mul(weight));
       squares.addAssign(weight.mul(weight));
     }
@@ -287,7 +291,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
         // The side of the sun is the light one, and it keeps some of its light where the cloud hides the sun.
         const toSide = vec3(toSun.xy.div(toSun.xy.length().max(1e-3)), 0).toVar();
         const along = toSide.add(brightest.mul(config.key.fromSky)).add(vec3(0, 0, config.key.up)).normalize().toVar();
-        const keyLight = sunlight.mul(mix(float(config.key.least), 1, dustSun)).mul(config.key.strength / PI).toVar();
+        const keyLight = sunlight.mul(mix(float(config.key.least), 1, dustSun)).mul(vec3(...config.key.color).mul(1 / PI)).mul(depth.smoothstep(...config.key.young)).toVar();
 
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
 
@@ -338,7 +342,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
             const isThin = radius.lessThan(seen).and(needed.greaterThan(0)).toVar();
             const smooth = isThin.select(r.sub(seen), shape.depth.negate().div(steep)).toVar();
             const edge = drawn.mul(config.edgeShare).clamp(...config.edge).toVar();
-            isWall.assign(toWall);
+            // The top of a thin rope is lit like the cloud into which it goes up.
+            const thinness = rm.smoothstep(...config.ropes).oneMinus().toVar();
+            isWall.assign(toWall.max(base.sub(z).smoothstep(...config.melts).oneMinus().mul(thinness)));
             // On the column the detail is a share of the radius. Toward the cloud it hangs down in strands of its own size.
             const flare = flareOf(z).toVar();
             const most = mix(move.mul(mix(float(config.calm), 1, z.div(base).smoothstep(0.1, 0.7))), mix(hangs, cloudDetail.baseLumps, toWall).div(steep), flare).toVar();
@@ -360,7 +366,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               moved.assign(mix(furthest.mul(tanh(moved.div(furthest))), moved, flare));
               const surface = smooth.sub(moved).toVar();
               const thin = radius.div(seen.max(1e-3)).min(1);
-              const [none, all] = config.rim;
+              const [none, all] = config.rim.map((lowered) => thinness.mul(config.ropeRim - 1).add(1).mul(lowered)) as [Float, Float];
               const soft = edge.mul(mix(float(config.softness[0]), config.softness[1], broad.mul(0.5).add(0.5))).toVar();
               const body = ease(float(0.5).sub(surface.div(soft))).toVar();
               // Toward its tip the funnel gets thin and falls apart.
@@ -372,7 +378,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               density.assign(body.max(torn).mul(isThin.select(thin.mul(thin), 1))
                 .mul(shape.lowered.mul(detail.mul(config.tornRim).add(1)).smoothstep(none, all)).mul(shape.share.mul(10).clamp(0, 1)));
               // A thin rope goes up into the cloud without an end of its own.
-              density.mulAssign(mix(z.sub(base).sub(detail.mul(config.melt)).smoothstep(-config.melt, config.melt / 2).oneMinus(), 1, rm.smoothstep(60, 200)));
+              density.mulAssign(z.sub(base).add(broad.mul(config.melt)).smoothstep(-2 * config.melt, config.melt).mul(thinness).oneMinus());
               normal.assign(change.div(steep).negate());
               open.assign(mix(mix(float(config.crevice), cloudDrawing.crevice, toWall), 1, detail.mul(cloudDrawing.creaseContrast).add(0.5).clamp(0, 1)));
               If(body.greaterThan(0.03).and(toWall.lessThan(1)), () => {
@@ -412,7 +418,12 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const envelope = dustAt(r.mul(wave.y.mul(wider).add(1)), z.mul(lift.add(1))).toVar();
               If(envelope.greaterThan(0.004), () => {
                 billows.assign(detailAt(q, r, z, dustConfig, apart).x);
-                smoke.assign(dust.strength.mul(envelope.add(billows.mul(ease(envelope.div(0.3))).mul(dustConfig.billows)).smoothstep(...dustConfig.edge)));
+                // Where the tip is near the ground, dust is drawn up around it and hides its end.
+                const { width, density: thickest, above, reach: highest } = dustConfig.pillar;
+                const tip = base.sub(depth).max(0).toVar();
+                const pillar = exp(squared(r.div(dust.core.mul(width))).negate()).mul(ease(z.sub(tip).add(billows.mul(above / 2)).div(above)).oneMinus())
+                  .mul(ease(tip.div(highest)).oneMinus()).mul(billows.mul(0.7).add(1)).mul(thickest);
+                smoke.assign(dust.strength.mul(envelope.add(billows.mul(ease(envelope.div(0.3))).mul(dustConfig.billows)).smoothstep(...dustConfig.edge).add(pillar)));
               });
             }).Else(() => { step.assign(step.min(r.sub(dust.reach).div(speed).max(least))); });
           }).ElseIf(direction.z.lessThan(-1e-5).and(dust.strength.greaterThan(0)), () => {
@@ -452,7 +463,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               // The dust around the foot takes away the light from the side.
               const inDust = exp(dustLoss.mul(dust.core).mul(-0.6)).max(0.3).toVar();
               const glow = exp(rest.mul(cloudLoss).mul(-config.dense)).mul(isWall.oneMinus()).mul(inDust).mul(config.glow);
-            const fromSide = light.fromHorizon(normal.xy.dot(cloud.toOpen), rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall);
+              const fromSide = light.fromHorizon(normal.xy.dot(cloud.toOpen), rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall);
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded).mul(shaded).mul(shaded).mul(light.direct(isWall))
                 .add(light.shade(fromSky.mul(near.sky).add(fromGround.mul(near.ground)), near.sky.max(isWall.oneMinus())).mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))
                 .add(keyLight.mul(lit).mul(mix(leastKey, 1, drawn.smoothstep(thinRope, wideFunnel))).mul(isWall.oneMinus()).mul(inDust).mul(open))
