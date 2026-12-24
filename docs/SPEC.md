@@ -39,7 +39,9 @@ src/
   config/       all values tagged TUNE
   debug/        panel and 2D viewer
 tests/
+  soundings/    real soundings for the tests, see ATTRIBUTION.md
 tools/map/      map building (Python, GDAL)
+tools/soundings/  download of the real soundings, with checksums
 tools/assets/   model download and preparation, see ASSETS.md
 assets/         manifest.json: source, author, license of each model
 assets-src/     model source files, not in regular git
@@ -170,6 +172,22 @@ v = v0 + L * sin a
 | strong | -3, 8 | 12 | 18 |
 | extreme | -4, 8 | 15 | 17 |
 
+### Real soundings
+
+`parseSounding` in `src/atmosphere/raob.ts` turns the text of one CSV file from the [Iowa State archive](https://mesonet.agron.iastate.edu/archive/raob) into a `Sounding`. It does not read files or the network.
+
+- **Heights** are counted from the surface row (`levelcode` 9). Rows at or below the ground are dropped, among them the mandatory pressures with a height computed for below the ground.
+- **Levels:** many rows have only a temperature or only a wind. Each becomes a level, and the missing values are interpolated linearly with height: temperature, dew point, and the two components of the wind. A temperature without a dew point is not used. The sounding ends where the temperature or the wind ends.
+- **Equal levels:** heights are rounded to 1 m and pressures to 0.1 hPa. If two rows have the same height or the same pressure, one of them becomes the level.
+
+An `IncompleteSounding` with a message is thrown when
+
+- there is not exactly one surface row, or it lacks a value;
+- the pressure rises with height;
+- temperature or wind ends below 6 km, which the indices need;
+- the parcel still rises where the sounding ends, because CAPE would be cut off without a sign;
+- a gap that starts below 16 km is wider than 3 km. The mandatory levels up to 100 hPa are at most about 2.7 km apart, so one is missing. For the wind below 3 km the limit is 1 km, because of SRH.
+
 ### Motion and indices [physics]
 
 - **Bunkers, right-moving storm:** the 0–6 km mean wind plus 7.5 m/s to the right of the shear. Shear: the 5.5–6 km mean wind minus the 0–0.5 km mean. All means are pressure-weighted, [as at SPC](https://spc.noaa.gov/exper/soundings/help/vectors.html). MetPy weights slightly differently, with a difference of up to 0.5 m/s.
@@ -198,6 +216,8 @@ shearTerm = 0 when shear6 < 12.5, otherwise min(shear6, 30)/20
 | extreme | 35.3 | 186 | 357 | 14.21, 13.63 | 2.35 |
 
 The full numbers are in `reference/golden.json`. Tolerance for the `ours` fields: 0.5% or 5 m. For the `metpy` fields: 2.5% for CAPE and SRH, 10 m for LCL, 0.6 m/s for motion.
+
+The reference for the real soundings is `reference/soundings.json`, made by `reference/sounding_reference.py` from the same files. The days and tolerances are in section 9.
 
 ## 5. Storm
 
@@ -347,6 +367,23 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 
 The soundings have speed in knots and height above sea level, and gaps are common. Convert the units, subtract the station elevation, and discard incomplete soundings with a message. Check the archive's terms of use before publishing the data in the game.
 
-In task 1.5, use well-known days with severe storms as well as ordinary days. Agree on the list of days with Aleksei.
+In task 1.5, use well-known days with severe storms as well as ordinary days. Decided by Aleksei on 2026-12-24, all at 00 UTC, the evening of the day before in local time:
+
+- **Days with strong tornadoes:** KTOP 2003-05-05, KABR 2003-06-25, KOAX 2004-05-23, KDDC 2007-05-05, KSGF 2011-05-23, KDDC 2012-04-15, KOUN 2013-05-21, KOUN 2013-06-01, KOAX 2014-06-17, KDDC 2016-05-25.
+- **Ordinary days:** KDDC and KTOP on May 15 of 2014, 2015, 2017, 2018, and 2019.
+- **Spares,** in this order, only for a sounding that is missing or incomplete: KDDC 2008-05-24, KDDC 2013-05-19, KTOP 2019-05-29, KOUN 2010-05-11.
+- **Tolerance:** CAPE 5% or 25 J/kg and SRH 5% or 5 m²/s², whichever is larger; LCL 50 m; storm motion 1 m/s.
+
+The first three spares are in use. KDDC 2016-05-25 is not in the archive, which has only 12 and 19 UTC on May 24 and 12 UTC on May 25. KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises.
+
+**Result:** LCL, SRH, and motion are within the tolerance on all 20 days, CAPE on 17. The other three are open until Aleksei decides, and `tests/raob.test.ts` marks them with `it.fails`:
+
+| Day | CAPE, ours | MetPy `cape_cin` | MetPy, whole area above the LCL |
+| --- | --- | --- | --- |
+| KDDC 2014-05-15 | 183 | 147 | 182 |
+| KTOP 2014-05-15 | 185 | 159 | 190 |
+| KTOP 2015-05-15 | 1058 | 948 | 1033 |
+
+On these days the parcel curves agree within 0.1 K at every level up to EL. The difference is where `cape_cin` of MetPy 1.7.1 starts to add up. In 2014 the parcel already rises at the LCL, so the LFC is the LCL and not a crossing of the curves; `cape_cin` then starts at the next reported level, about 500 m higher. In 2015 the parcel rises from the LCL to 2.3 km, is held back by a weak cap, and rises again from 2.7 km; `cape_cin` starts at 2.7 km. The last column is the positive area of MetPy's own curve from the LCL up, `capeFromLcl` in the reference; all 20 days are within the tolerance of it.
 
 Stop after stage 1. Aleksei looks at the 2D viewer and decides whether the storm resembles a real one.
