@@ -3,6 +3,7 @@ import { dayIndices } from '../../src/atmosphere/indices';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
 import { cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
+import { land } from '../../src/config/field';
 import { startTime } from '../../src/config/sky';
 import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
@@ -20,7 +21,8 @@ import { createStorm } from '../../src/storm/storm';
 import type { StormState } from '../../src/storm/types';
 import { pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
-  DataTexture, FloatType, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, WebGPURenderer,
+  DataTexture, FloatType, Mesh, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, Scene,
+  WebGPURenderer,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
@@ -30,6 +32,7 @@ import { describeAdapter } from '../../src/render/renderer';
 import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
 import { placeCamera } from '../../src/render/coordinates';
+import { createDisc } from '../../src/render/ground';
 import { Sky } from '../../src/render/sky';
 import { createStormNodes } from '../../src/render/storm-nodes';
 import type { Tolerance } from './gpu-tolerance';
@@ -153,8 +156,8 @@ function pointsFor({ run, state }: Case): Vec3[] {
   return points;
 }
 
-async function createRenderer(forceWebGL: boolean) {
-  const renderer = new WebGPURenderer({ forceWebGL });
+async function createRenderer(forceWebGL: boolean, reversedDepthBuffer = false) {
+  const renderer = new WebGPURenderer({ forceWebGL, reversedDepthBuffer });
   await renderer.init();
   return { renderer, backend: 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl' };
 }
@@ -415,6 +418,45 @@ export async function jumpWithCloud(forceWebGL: boolean) {
   };
 }
 
+/**
+ * Looks at the horizon over a level ground in several frames, each with other pixels for the rays. Counts the pixels where the
+ * ground hides the layer of the cloud, which also has the shadow in the air before the ground.
+ */
+export async function hideCloudBehindGround(forceWebGL: boolean, height: number) {
+  const { renderer, backend } = await createRenderer(forceWebGL, true); // as in the game
+  const [w, h] = [320, 180];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const { cloud, camera } = createCloudScene(renderer);
+  cloud.show(momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1230));
+  placeCamera(camera, { position: [17_500, 1500, height], heading: -Math.PI / 4, pitch: 0 });
+  const material = new NodeMaterial();
+  material.fragmentNode = vec4(0);
+  const ground = new Mesh(createDisc(land.radius), material);
+  ground.position.set(camera.position.x, 0, camera.position.z);
+  const scene = new Scene();
+  scene.add(ground, cloud.object);
+  const draw = async (withGround: boolean) => {
+    ground.visible = withGround;
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    return [...await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array];
+  };
+  const hidden: number[] = [];
+  let covered = 0;
+  for (let i = 0; i < 8; i++) {
+    cloud.render(renderer, camera);
+    /* oxlint-disable no-await-in-loop */
+    const [free, over] = [await draw(false), await draw(true)];
+    /* oxlint-enable no-await-in-loop */
+    hidden.push(free.filter((value, at) => Math.abs(value - (over[at] ?? NaN)) > 1e-4).length);
+    covered = free.filter((value) => Math.abs(value) > 1e-3).length / free.length;
+  }
+  return { backend, hidden, covered };
+}
+
 /** The wind and the rain at one point, calculated in a vertex shader and in a compute shader, next to those of the CPU. */
 export async function compareStages(forceWebGL: boolean) {
   const { renderer } = await createRenderer(forceWebGL);
@@ -609,4 +651,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, compareStages, checkWorker, replaceJump, measureJumps } });

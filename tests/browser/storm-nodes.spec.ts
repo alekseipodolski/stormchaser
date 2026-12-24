@@ -75,6 +75,17 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.toOld).toBeGreaterThan(0.1);
     expect(found.toFresh).toBeLessThan(1e-3);
   });
+
+  test(`draws the shadow in the air before the ground as far as the horizon in every frame on ${backend}`, async ({ page }) => {
+    for (const height of [2, 300, 3000]) {
+      // oxlint-disable-next-line no-await-in-loop
+      const found = await page.evaluate(([forceWebGL, up]) => (window as unknown as Exposed).stormPage.hideCloudBehindGround(forceWebGL, up),
+        [backend === 'webgl', height] as const);
+      expect(found.backend).toBe(backend);
+      expect(found.covered).toBeGreaterThan(0.5);
+      expect(found.hidden, `${height} m`).toEqual(found.hidden.map(() => 0));
+    }
+  });
 }
 
 for (const backend of ['webgl', 'webgpu']) {

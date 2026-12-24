@@ -30,7 +30,7 @@ export function projectOffset(offset: Node<'vec3'>): Node<'vec4'> {
  * A disc around the point below the camera, whose rings get wider with the distance. GPUs interpolate across a triangle
  * with an error in proportion to its size, so there are only small triangles near the camera.
  */
-function createDisc(radius: number): BufferGeometry {
+export function createDisc(radius: number): BufferGeometry {
   const sectors = 64;
   const rings = 48;
   const positions = [0, 0, 0];

@@ -364,8 +364,10 @@ export class Cloud {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];
       const distance = vec4(texture(depths, screenUV).level(int(0))).x.mul(1000);
-      // In front of the ground, on which the shadow in the air is drawn too.
-      const viewZ = distance.div(direction.length()).mul(-0.97).min(-0.2);
+      // In front of the ground, on which the shadow in the air is drawn too. The ray belongs to a pixel next to this one, and
+      // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
+      const ground = direction.z.lessThan(0).select(this.#eye.place.z.div(direction.z.min(-1e-9).negate()), 1e6);
+      const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);
       const clip = cameraProjectionMatrix.mul(vec4(0, 0, viewZ, 1)).toVar();
       const between = clip.z.div(clip.w).toVar();
       return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);

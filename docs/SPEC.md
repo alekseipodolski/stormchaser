@@ -748,7 +748,7 @@ No code was taken from them.
 
 **Haze.** The cloud has its `fog` off. A ray adds the haze up to the cloud. It also takes away the light that the air in the shadow does not send, in 8 steps before the cloud and 8 behind it, up to 60 km. This is drawn over the ground and the sky too, so the haze under the storm is dark. It costs 16 reads of the grid for a ray, and no new pass. How much of the haze is direct sunlight is a tuned share, 0.6 aside and 0.97 toward the sun.
 
-**Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or just before the ground where there is no cloud. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
+**Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or before the ground where that is nearer, at 0.8 of its distance. The distance of the ground is that of the pixel itself: the ray belongs to a neighbor, and near the horizon the ground there can be several times as far. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
 
 **The picture from several frames.** A ray stands for 2×2 pixels, another one of them in each frame. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
 
@@ -777,6 +777,7 @@ passing(sunThickness)                           // share of the sunlight that ar
 | Sunlight left on the ground against a sum of `cloudAt` in steps of 50 m, 500 places, mean difference | 0.04 | 0.037 |
 | The same, 90th percentile | 0.15 | 0.018 |
 | First picture after a jump in time against that of a cloud that has drawn nothing else | 0.001 | Within the limit |
+| Pixels below the horizon where the ground hides the shadow in the air, from 2, 300 and 3000 m, 8 frames each | 0 | 0 |
 
 All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its limit because of about 6% of the places, all at the edge of the shadow, which is blurred, mostly outward. Inside and outside it agrees.
 
