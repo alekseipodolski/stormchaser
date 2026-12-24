@@ -51,7 +51,7 @@ describe('timeline', () => {
       for (const { start, end, strongest, vm, length } of tornadoes) {
         found++;
         expect(statesAt(seed, [strongest])[0]?.tornado?.vm).toBe(vm);
-        expect(length).toBeCloseTo((end - start) * stepLength * Math.hypot(...day.motion), 0); // up to 1 s too long
+        expect(length).toBeCloseTo((end - start) * stepLength * Math.hypot(...day.motion), 0); // the last second is partly in `decay`, which may move the storm aside
         const steps = track.filter(({ tornado }) => tornado).map(({ step }) => step);
         expect(steps).toContain(start);
         expect(steps).not.toContain(end);
