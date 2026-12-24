@@ -111,7 +111,6 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const drawer = new SceneDrawer(renderer, scene, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
-    ...debris ? [{ name: 'debris', object: debris.object }] : [],
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
     ...weather ? [{ name: 'rain and particles', object: weather.object }] : [],
   ]);

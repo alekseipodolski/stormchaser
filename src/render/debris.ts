@@ -45,6 +45,8 @@ export class Debris {
     this.object.name = 'debris';
     this.object.frustumCulled = false;
     this.object.visible = false;
+    // Between the ground and the cloud, see `SceneDrawer`. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
+    this.object.renderOrder = -1.5;
   }
 
   /** Shows this moment from the next picture on. `origin` as in `StormNodes.update`. */
