@@ -12,7 +12,14 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     viewport: { width: 960, height: 540 },
     launchOptions: {
-      args: ['--use-angle=swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'],
+      args: [
+        '--use-angle=swiftshader',
+        '--enable-unsafe-webgpu',
+        '--use-webgpu-adapter=swiftshader',
+        // On Linux the WebGPU canvas stays blank without these two.
+        '--use-vulkan=swiftshader',
+        '--enable-features=Vulkan',
+      ],
     },
   },
   webServer: {
