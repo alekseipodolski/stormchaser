@@ -37,8 +37,8 @@ describe.each(golden.thermo)('liftParcel with $qv0 kg/kg at the ground', ({ qv0,
   });
 
   it('gives nearly the same on uneven levels', () => {
-    // Gaps of 50, 100 and 150 m in turn up to 3 km, then of 200, 350 and 600 m. The tropopause at 12 km stays, as in
-    // real soundings: it is a kink in the profile, and without it EL moves by up to 165 m, in the reference too.
+    // Gaps of 50, 100 and 150 m in turn up to 3 km, then of 200, 350 and 600 m. The tropopause at 12 km stays: it is
+    // a kink in the profile, and a gap of 600 m across it moves EL by up to 165 m, in the reference too.
     const kept = new Set([12_000 / 50]);
     for (let i = 0, n = 0; i <= 300; n++) {
       kept.add(i);

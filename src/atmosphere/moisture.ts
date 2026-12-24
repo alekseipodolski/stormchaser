@@ -1,6 +1,9 @@
 import { eps } from './constants';
 
-/** Saturation vapor pressure over liquid water, Pa. Bolton (1980), eq. 10, https://doi.org/10.1175/1520-0493(1980)108<1046:TCOEPT>2.0.CO;2 */
+/**
+ * Saturation vapor pressure over liquid water, Pa. Bolton (1980), https://doi.org/10.1175/1520-0493(1980)108<1046:TCOEPT>2.0.CO;2,
+ * as quoted in the documentation of `dewpoint` in MetPy 1.7.1.
+ */
 export function saturationPressure(t: number): number {
   return 611.2 * Math.exp(17.67 * (t - 273.15) / (t - 29.65));
 }

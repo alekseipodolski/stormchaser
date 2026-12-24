@@ -1,4 +1,4 @@
-// Constants of docs/SPEC.md section 4. g, Rd and Rv are the values of the CM1 cloud model,
+// Constants of docs/SPEC.md section 4. g, Rd and Rv are the defaults of the CM1 cloud model,
 // https://github.com/NCAR/CM1, src/constants.F. cp and Lv are rounded: CM1 has 1005.7 and 2.501e6.
 // reference/golden.json is computed with exactly these numbers.
 
