@@ -102,6 +102,24 @@
           { "regex": "^[^.]", "message": "game may not import packages." }
         ] }]
       }
+    },
+    {
+      // The simulation: its result may depend only on its inputs and the seed.
+      "files": ["src/config/**", "src/atmosphere/**", "src/storm/**", "src/world/**", "src/vehicle/**", "src/radar/**"],
+      "rules": {
+        "no-restricted-globals": ["error",
+          { "name": "Date", "message": "Use the simulation time." },
+          { "name": "performance", "message": "Use the simulation time." },
+          { "name": "Temporal", "message": "Use the simulation time." },
+          { "name": "crypto", "message": "Use the seeded generator." },
+          { "name": "globalThis", "message": "It hides the clock and Math.random from the linter." },
+          { "name": "window", "message": "It hides the clock and Math.random from the linter." },
+          { "name": "self", "message": "It hides the clock and Math.random from the linter." }
+        ],
+        "no-restricted-properties": ["error",
+          { "object": "Math", "property": "random", "message": "Use the seeded generator." }
+        ]
+      }
     }
   ]
 }
