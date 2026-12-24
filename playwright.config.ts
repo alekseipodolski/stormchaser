@@ -4,6 +4,8 @@ const port = 4175;
 
 export default defineConfig({
   testDir: 'tests/browser',
+  // Also divides the tests of one file, so that the machines of the CI get equal parts.
+  fullyParallel: true,
   // One set of screenshots for every system: the flags below make Chromium draw with SwiftShader, a software
   // renderer bundled with it, so macOS and Linux give nearly the same pixels. The tolerance covers the rest.
   snapshotPathTemplate: '{testDir}/{arg}{ext}',
