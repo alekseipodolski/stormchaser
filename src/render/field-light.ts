@@ -39,8 +39,8 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
   const phase = facing.mul(config.opposition).add(1).add(facing.negate().max(0).pow(4).mul(config.glow));
   const diffuse = albedo.mul(sky.irradiance(up, ground, share.sun.mul(phase), share.sky));
   // Leaning blades show their smooth sides. They mirror the sky, and near one direction the sun.
-  const half = toCamera.add(sky.toSun).normalize();
-  const mirror = normal.dot(half).max(0).pow(config.sheenSharpness);
+  // Not with the vector halfway between the two (Blinn), which jumps to the other side where one looks against a low sun.
+  const mirror = sky.toSun.negate().reflect(normal).dot(toCamera).max(0).pow(config.sheenSharpness / 4);
   const mirrored = sky.ambient(ground).above.mul(share.sky).mul(0.25).add(sky.sunlight(ground).mul(share.sun).mul(mirror).mul(0.2));
   const sheen = mirrored.mul(lean).mul(config.sheen).mul(albedo.g.mul(2).add(0.05));
   return diffuse.add(sheen).div(Math.PI);

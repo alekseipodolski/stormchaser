@@ -36,6 +36,12 @@ for (const [backend, search] of [['webgpu', ''], ['webgl', 'renderer=webgl']]) {
   });
 }
 
+// The strong wind lays the blades to one side. Their glint must have no edge below a low sun.
+test('draws grass in a strong wind against the sunset', async ({ page }) => {
+  await openScene(page, 'renderer=webgl&wind=40&date=2016-05-24&time=20:30&camera=13500,7350,3,295,-4');
+  await expect(page).toHaveScreenshot('sunset-wind.png');
+});
+
 test('falls back to WebGL 2 without a WebGPU adapter', async ({ page }) => {
   await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
   expect(await openScene(page)).toBe('webgl');
