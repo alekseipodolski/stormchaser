@@ -43,10 +43,14 @@ export const tornadoStrength = {
 export const tornadoLife = {
   peakTime: [0.3, 0.7], // TUNE, share of the phase `tornado`, drawn separately for the speed and the radius
   startRadius: 0.4, // TUNE
-  ropeStartSpeed: 0.6, // TUNE
+  ropeStartSpeed: 0.9, // TUNE, kept until the rope dies: the funnel hangs down by the square of the speed
   ropeStartRadius: 0.7, // TUNE
-  ropeEndRadius: 0.25, // TUNE; the speed ends at 0
+  ropeRadius: 15, // TUNE, m, of the thin rope if the highest `rm` was `medianRadius`; it grows with the root of that
+  ropeThin: 0.5, // TUNE, share of the phase `rope` after which it is as thin as this
+  ropeLean: 0.8, // TUNE, share after which the top has its greatest offset
+  ropeFall: 0.7, // TUNE, share from which the speed falls to 0
   tilt: 0.15, // TUNE, offset of the top until `rope`
-  ropeTilt: 2, // TUNE, the same at the end of `rope`
+  ropeTilt: 1.2, // TUNE, the greatest offset
+  ropeReach: 0.75, // TUNE, the same in radii of the wall cloud, which carries the rope: the smaller of the two counts
   tiltAngle: [-40, 40], // TUNE, degrees, direction of the tilt, counterclockwise from the motion of the storm
 } as const;

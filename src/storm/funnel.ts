@@ -8,7 +8,7 @@ import { randomAt, streams } from './random';
 import type { StormState } from './types';
 import { deficitShare, funnelRadius, vortexProfile } from './vortex';
 import { axisAt } from './wind';
-import type { WindFrame } from './wind';
+import type { Bend, WindFrame } from './wind';
 
 // The funnel and the dust of the tornado at one moment, docs/SPEC.md section 10, task 2.6. Everything follows from the state,
 // without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and adds the fine detail: change both together,
@@ -32,7 +32,7 @@ export interface DustFrame {
 export interface FunnelFrame {
   readonly foot: Vec2;
   readonly top: Vec2;           // of the axis at the base, relative to the foot
-  readonly bend: Vec2;          // see `axisAt`
+  readonly bend: Bend;          // see `axisAt`
   readonly base: number;
   readonly vm: number; readonly rm: number;
   /** x and y from the axis, vm, rm, of the tornado and its subvortices. */

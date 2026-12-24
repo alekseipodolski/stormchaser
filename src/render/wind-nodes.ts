@@ -20,6 +20,9 @@ import type { WindField } from '../storm/wind';
 type Float = Node<'float'>;
 type Vector2Node = Node<'vec2'>;
 
+/** The bows of a bent axis in `axisAt`: how much the angle of each grows from the ground up to the base. */
+export const bowAngles = vec3(Math.PI, 2 * Math.PI, 3 * Math.PI);
+
 /** The tornado and its subvortices. */
 const mostVortices = 1 + subvortices.count[1];
 
@@ -89,7 +92,7 @@ export function createWindNodes() {
   const rfdSpeed = shared(uniform(0));
   const gustOrigin = shared(uniform(new Vector3()));
   const topOffset = shared(uniform(new Vector2()));
-  const bend = shared(uniform(new Vector2()));
+  const [bendEast, bendNorth] = [shared(uniform(new Vector3())), shared(uniform(new Vector3()))];
   const base = shared(uniform(1));
   const vortexCount = shared(uniform(0, 'int'));
   const vortexValues = Array.from({ length: mostVortices }, () => new Vector4(0, 0, 0, 1)); // east, north, vm, rm
@@ -117,7 +120,8 @@ export function createWindNodes() {
   /** `axisAt` in both directions. */
   const axisAt = (z: Float): Vector2Node => {
     const share = z.div(base).min(1).toVar();
-    return topOffset.mul(share).add(bend.mul(share.mul(2 * Math.PI).sin()));
+    const bows = share.mul(bowAngles).sin().toVar();
+    return topOffset.mul(share).add(vec2(bendEast.dot(bows), bendNorth.dot(bows)));
   };
 
   /** `stormWindAt` */
@@ -242,7 +246,8 @@ export function createWindNodes() {
         wrap(frame.gustOffset[0] - east, periodX), wrap(frame.gustOffset[1] - north, periodX), wrap(frame.gustOffset[2], periodZ),
       );
       topOffset.value.set(...frame.tornado?.topOffset ?? [0, 0]);
-      bend.value.set(...frame.bend);
+      bendEast.value.set(...frame.bend[0]);
+      bendNorth.value.set(...frame.bend[1]);
       base.value = frame.tornado?.base ?? 1;
       vortexCount.value = frame.vortices.length;
       for (const [i, vortex] of frame.vortices.entries()) {

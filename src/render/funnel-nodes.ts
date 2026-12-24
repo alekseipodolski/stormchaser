@@ -18,7 +18,7 @@ import { CloudLight, passing, scatteredSun } from './cloud-light';
 import type { CloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
-import { angularShare, createDeficitShare } from './wind-nodes';
+import { angularShare, bowAngles, createDeficitShare } from './wind-nodes';
 
 // The funnel and the dust of src/storm/funnel.ts for shaders, the same formulas, with their fine detail and their light. A ray
 // of the cloud goes through them on its own in fine steps, `trace`. Places are those of cloud-nodes.ts: [east, north, up] from
@@ -78,7 +78,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
   const present = number();
   const foot = pair();
   const top = pair();
-  const bend = pair();
+  const [bendEast, bendNorth] = [uniform(new Vector3()).setGroup(renderGroup), uniform(new Vector3()).setGroup(renderGroup)];
+  const bends = sqrt(bendEast.mul(bendEast).add(bendNorth.mul(bendNorth))); // m, size of each bow
   const base = number(1);
   const vm = number();
   const rm = number(1);
@@ -98,12 +99,14 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   const axisAt = (z: Float): Vector2Node => {
     const share = z.div(base).clamp(0, 1).toVar();
-    return foot.add(top.mul(share)).add(bend.mul(sin(share.mul(2 * PI))));
+    const bows = sin(share.mul(bowAngles)).toVar();
+    return foot.add(top.mul(share)).add(vec2(bendEast.dot(bows), bendNorth.dot(bows)));
   };
   /** How far the axis moves sideways for every m up. */
   const slopeAt = (z: Float): Vector2Node => {
     const share = z.div(base).clamp(0, 1).toVar();
-    return z.lessThan(base).select(top.add(bend.mul(cos(share.mul(2 * PI)).mul(2 * PI))).div(base), vec2(0));
+    const bows = cos(share.mul(bowAngles)).mul(bowAngles).toVar();
+    return z.lessThan(base).select(top.add(vec2(bendEast.dot(bows), bendNorth.dot(bows))).div(base), vec2(0));
   };
 
   /** Radius at which the tornado alone lowers the base by a share of `depth`, m. 0 if it does not. */
@@ -192,7 +195,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     If(present.greaterThan(0), () => {
       // The upright cylinder around the axis in which everything is.
       const lean = top.div(base).toVar();
-      const wide = reach.max(dust.reach).add(bend.length()).toVar();
+      const wide = reach.max(dust.reach).add(bends.dot(vec3(1))).toVar();
       const from = eye.xy.sub(foot).sub(lean.mul(eye.z)).toVar();
       const way = direction.xy.sub(lean.mul(direction.z)).toVar();
       const square = way.dot(way).max(1e-8).toVar();
@@ -207,7 +210,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       limit?.(end);
 
       If(half.greaterThan(0).and(end.greaterThan(start)), () => {
-        const speed = sqrt(square.add(direction.z.mul(direction.z))).add(bend.length().mul(2 * PI).div(base).mul(direction.z.abs())).toVar();
+        const speed = sqrt(square.add(direction.z.mul(direction.z))).add(bends.dot(bowAngles).div(base).mul(direction.z.abs())).toVar();
         // All of it is within a few hundred meters, where the light of the sky and the haze hardly change.
         const height = float(300);
         const sunlight = sky.sunlight(height).toVar();
@@ -269,6 +272,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
             isWall.assign(toWall);
             const most = mix(move, float(45).div(steep), toWall).toVar();
             If(surface.sub(most).lessThan(edge.mul(0.5)), () => {
+              const smooth = surface.toVar();
               const detail = float(0).toVar();
               If(toWall.lessThan(1), () => { detail.addAssign(detailOf(turning(q, z, swirl.stretch), swirl.smallShare).mul(toWall.oneMinus())); });
               If(toWall.greaterThan(0), () => { detail.addAssign(cloud.detailAt(place, float(0)).mul(toWall)); });
@@ -279,7 +283,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
                 .mul(shape.lowered.smoothstep(none, all)).mul(shape.share.mul(10).clamp(0, 1)));
               normal.assign(change.div(steep).negate());
               open.assign(mix(mix(float(config.crevice), cloudDrawing.crevice, toWall), 1, detail.mul(cloudDrawing.creaseContrast).add(0.5).clamp(0, 1)));
-              step.assign(surface.mul(0.6).max(least));
+              // The detail may move the surface away here but not a little farther on, so the way to the smooth one counts too.
+              step.assign(surface.min(smooth).mul(0.6).max(least));
             });
           }).Else(() => {
             // Below its end. Only a ray that goes up can meet it.
@@ -383,7 +388,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
       if (!shown) return null;
       foot.value.set(...shown.foot);
       top.value.set(...shown.top);
-      bend.value.set(...shown.bend);
+      bendEast.value.set(...shown.bend[0]);
+      bendNorth.value.set(...shown.bend[1]);
       for (const [name, node] of Object.entries({ base, vm, rm, extra, reach, ceiling })) node.value = shown[name as 'base'];
       depth.value = Math.max(shown.depth, 0.01);
       count.value = shown.vortices.length;

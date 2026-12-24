@@ -31,6 +31,10 @@ interface Vortex {
   readonly vm: number; readonly rm: number;         // m/s, m
 }
 
+/** Parts of a bend in one direction, m: of one bow between the ground and the base, of two and of three. */
+export type Bows = readonly [one: number, two: number, three: number];
+export type Bend = readonly [east: Bows, north: Bows];
+
 /** The storm at one moment. */
 export interface WindFrame {
   readonly field: WindField;
@@ -43,7 +47,7 @@ export interface WindFrame {
   readonly rfdSpeed: number;    // its highest speed, m/s
   readonly gustOffset: Vec3;    // how far the pattern of the gusts has moved, m
   readonly tornado: TornadoState | null;
-  readonly bend: Vec2;          // how far the axis of the tornado bends to the side, m; see `axisAt`
+  readonly bend: Bend;          // how far the axis of the tornado bends to the side, m; see `axisAt`
   readonly vortices: readonly Vortex[];   // the tornado and its subvortices; empty without a tornado
 }
 
@@ -64,9 +68,9 @@ export function background(values: Float64Array, z: number): number {
 }
 
 /** What is drawn for each cycle. Adding a line does not change the others. */
-const draws = { rfdSpeed: 0, subvortexCount: 1, subvortexAngle: 2 } as const;
+const draws = { rfdSpeed: 0, subvortexCount: 1, subvortexAngle: 2, bendAngles: [3, 4, 5] } as const;
 
-function draw({ seed }: WindField, { cycle }: StormState, what: number): number {
+function draw({ seed }: Pick<WindField, 'seed'>, { cycle }: StormState, what: number): number {
   return randomAt(seed, streams.wind, cycle, what, 0, 0);
 }
 
@@ -89,11 +93,25 @@ function vorticesOf(field: WindField, state: StormState, { pos: [east, north], v
   return vortices;
 }
 
-/** The more the tornado leans beyond its usual tilt, the more it bends. */
-export function bendOf({ topOffset: [x, y], base }: TornadoState): Vec2 {
+const straight: Bows = [0, 0, 0];
+
+/** The more the tornado leans beyond its usual tilt, the more it bends. Every rope has bows in other directions. */
+export function bendOf(field: Pick<WindField, 'seed'>, state: StormState, { topOffset: [x, y], base }: TornadoState): Bend {
   const { tilt, ropeTilt } = tornadoLife;
-  const share = tornadoWind.bend * ease((Math.hypot(x, y) / Math.max(base, 1) - tilt) / (ropeTilt - tilt));
-  return [-share * y, share * x];
+  const share = Math.min((Math.hypot(x, y) / Math.max(base, 1) - tilt) / (ropeTilt - tilt), 1);
+  if (share < 1e-9) return [straight, straight]; // the usual tilt, rounded
+  const bow = (i: 0 | 1 | 2) => {
+    const angle = 2 * Math.PI * draw(field, state, draws.bendAngles[i]) + tornadoWind.bendTurn * state.time;
+    const size = share * tornadoWind.bend[i] * base;
+    return [size * Math.cos(angle), size * Math.sin(angle)] as const;
+  };
+  const [one, two, three] = [bow(0), bow(1), bow(2)];
+  return [[one[0], two[0], three[0]], [one[1], two[1], three[1]]];
+}
+
+/** The axis is nowhere farther than this from a straight line, m. */
+export function bendReach([east, north]: Bend): number {
+  return Math.hypot(east[0], north[0]) + Math.hypot(east[1], north[1]) + Math.hypot(east[2], north[2]);
 }
 
 /** Everything about the wind that depends on the time but not on the place. Needed once per step of the storm. */
@@ -110,7 +128,7 @@ export function windFrame(field: WindField, state: StormState): WindFrame {
       background(field.backgroundU, friction.height) * time, background(field.backgroundV, friction.height) * time,
       -gusts.sinkSpeed * time,
     ],
-    bend: tornado ? bendOf(tornado) : [0, 0],
+    bend: tornado ? bendOf(field, state, tornado) : [straight, straight],
     vortices: tornado ? vorticesOf(field, state, tornado) : [],
   };
 }
@@ -138,11 +156,14 @@ function tornadoShare(z: number, base: number): number {
 
 /**
  * How far the axis of the tornado is at the height `z` from its foot, m, in one direction: `top` and `bend` are the parts of
- * `topOffset` and `bend` in it. A rope is bent like an S. Above the base the axis is vertical.
+ * `topOffset` and `bend` in it. The bows do not move the foot and the top. Above the base the axis is vertical.
  */
-export function axisAt(z: number, base: number, top: number, bend: number): number {
-  const share = z < base ? z / base : 1;
-  return bend === 0 ? top * share : top * share + bend * Math.sin(2 * Math.PI * share);
+export function axisAt(z: number, base: number, top: number, bend: Bows): number {
+  if (z >= base) return top;
+  const share = z / base;
+  if (bend === straight) return top * share;
+  const angle = Math.PI * share;
+  return top * share + bend[0] * Math.sin(angle) + bend[1] * Math.sin(2 * angle) + bend[2] * Math.sin(3 * angle);
 }
 
 /**

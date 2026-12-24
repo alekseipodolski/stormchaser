@@ -5,6 +5,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
 import { dust as dustConfig, funnel as config } from '../src/config/funnel';
+import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
 import { dustAt, funnelDepthAt, funnelFrame } from '../src/storm/funnel';
 import type { FunnelFrame } from '../src/storm/funnel';
@@ -12,7 +13,7 @@ import { createPhases } from '../src/storm/phases';
 import { createStormRun } from '../src/storm/playback';
 import type { StormState } from '../src/storm/types';
 import { funnelRadius, touchdownSpeed } from '../src/storm/vortex';
-import { axisAt, windFrame } from '../src/storm/wind';
+import { axisAt, bendReach, windFrame } from '../src/storm/wind';
 
 const runOf = (day: keyof typeof hodographs, qv0: number, seed: number) => {
   const sounding = generateSounding({ qv0, hodograph: hodographs[day] });
@@ -118,6 +119,9 @@ describe('life of the funnel and the dust', () => {
 
   it('changes without a jump through all phases', () => {
     for (const [name, run] of Object.entries(storms) as [keyof typeof storms, Run][]) {
+      // A rope dies in the last part of its phase. The square of an eased speed changes at most 1.98 times as fast as evenly.
+      const rope = lives[name].filter((state) => state.phase === 'rope');
+      const dying = 2 * (rope[0] && frameOf(run, rope[0])?.depth || 0) / ((1 - tornadoLife.ropeFall) * rope.length);
       let last: FunnelFrame | null = null;
       let phases = 0;
       let phase = '';
@@ -133,11 +137,11 @@ describe('life of the funnel and the dust', () => {
         }
         if (frame && last) {
           const change = (value: (from: FunnelFrame) => number) => Math.abs(value(frame) - value(last as FunnelFrame));
-          expect(change(({ depth }) => depth), where).toBeLessThan(3);
+          expect(change(({ depth }) => depth), where).toBeLessThan(state.phase === 'rope' ? dying : 3);
           expect(change(({ dust }) => dust.strength), where).toBeLessThan(0.05);
           if (Math.min(frame.dust.strength, last.dust.strength) > 0.01) expect(change(({ dust }) => dust.radius), where).toBeLessThan(15);
           expect(change(({ top }) => Math.hypot(...top)), where).toBeLessThan(5);
-          expect(change(({ bend }) => Math.hypot(...bend)), where).toBeLessThan(2);
+          expect(change(({ bend }) => bendReach(bend)), where).toBeLessThan(2);
           for (const [i, { start, weight }] of frame.swirl.entries()) {
             const before = last.swirl[i];
             expect(Math.abs(weight - (before?.weight ?? NaN)), where).toBeLessThan(0.03);
@@ -189,10 +193,85 @@ describe('life of the funnel and the dust', () => {
   it('bends only a vortex that leans more than usual', () => {
     for (const state of lives.moderate) {
       const { bend } = windFrame(moderate.wind, state);
-      if (state.phase === 'tornado') expect(Math.hypot(...bend)).toBeCloseTo(0, 6);
+      if (state.phase === 'tornado') expect(bendReach(bend)).toBeCloseTo(0, 6);
     }
     const last = lives.moderate.findLast((state) => state.tornado);
     if (!last) throw new Error('There is no rope.');
-    expect(Math.hypot(...windFrame(moderate.wind, last).bend)).toBeGreaterThan(50);
+    expect(bendReach(windFrame(moderate.wind, last).bend)).toBeGreaterThan(50);
+  });
+});
+
+/** The height of the lowest point of the axis inside the funnel, m, and whether all of it from there up to the base is. */
+const hanging = (frame: FunnelFrame) => {
+  const { base } = frame;
+  let tip = base;
+  let whole = true;
+  for (let z = base - 1; z >= 0; z -= 5) {
+    if (funnelDepthAt(frame, beside(frame, 0, z)) > 0) {
+      if (z < tip - 6) whole = false;
+      tip = z;
+    }
+  }
+  return { tip, whole };
+};
+
+// The limits were set on 2026-12-25 before the first run.
+describe('a rope', () => {
+  const ropes = (['moderate', 'strong', 'extreme'] as const).flatMap((day) => Array.from({ length: 25 }, (_, seed) => {
+    const run = runOf(day, 0.014, seed);
+    const phases = createPhases(run.indices, seed);
+    const states: StormState[] = [];
+    let last = phases.state();
+    while (last.phase !== 'rope' && last.time < 7200) {
+      phases.step(0.1);
+      last = phases.state();
+    }
+    for (let step = 0; last.phase === 'rope'; step++) {
+      if (step % 10 === 0) states.push(last);
+      phases.step(0.1);
+      last = phases.state();
+    }
+    return { name: `${day}, seed ${seed}`, run, states };
+  })).filter(({ states }) => states.length > 0);
+
+  it('hangs down as far as before while it gets thin, in one piece, and dissolves from the ground up', () => {
+    expect(ropes.length).toBeGreaterThan(20);
+    for (const { name, run, states } of ropes) {
+      let [first, before] = [0, 0];
+      for (const state of states) {
+        const frame = frameOf(run, state);
+        const where = `${name}, ${(state.phaseProgress * 100).toFixed(0)}%`;
+        if (!frame) {
+          expect(state.phaseProgress, where).toBeGreaterThan(0.7);
+          continue;
+        }
+        const { tip, whole } = hanging(frame);
+        const length = frame.base - tip;
+        first ||= length;
+        expect(whole, where).toBe(true);
+        expect(tip, where).toBeGreaterThanOrEqual(before - 5);
+        before = tip;
+        if (state.phaseProgress < 0.7) expect(length, where).toBeGreaterThan(0.9 * first - 5);
+        if (state.phaseProgress > 0.5 && state.phaseProgress < 0.7) {
+          const width = 2 * funnelRadius(frame.base - length / 2, frame.base, frame.vm, frame.rm);
+          expect(width, where).toBeLessThan(100);
+          if (length > 300) expect(width, where).toBeLessThan(length / 5);
+        }
+      }
+    }
+  });
+
+  it('has its top in the collar, and its foot where the wind at the ground turns', () => {
+    for (const { name, run, states } of ropes) {
+      for (const state of states) {
+        const frame = frameOf(run, state);
+        if (!frame) continue;
+        const { collar, foot, base, top, bend } = frame;
+        const end = [foot[0] + axisAt(base, base, top[0], bend[0]) - collar.x, foot[1] + axisAt(base, base, top[1], bend[1]) - collar.y];
+        expect(Math.hypot(...end), name).toBeLessThan(0.1 * collar.radius);
+        expect(axisAt(0, base, top[0], bend[0])).toBe(0);
+        expect(foot).toEqual([0, 0]);
+      }
+    }
   });
 });

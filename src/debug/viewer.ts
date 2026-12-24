@@ -170,7 +170,7 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
     context.scale(devicePixelRatio, devicePixelRatio);
     const [x, y] = pointer ?? [view.width / 2, view.height / 2];
     drawMap(context, {
-      storm: replay.storm, state, step, timeline, view, sampling, marks,
+      storm: replay.storm, seed: run.seed, state, step, timeline, view, sampling, marks,
       anchor: origin(state.pos),
       layer: sampling.layer && layerCanvas,
       cross: pointer ? null : [x, y],

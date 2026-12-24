@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, HalfFloatType, Mesh, NearestFil
 import type { Node, Vector2, Vector3, WebGPURenderer } from 'three/webgpu';
 import { float, Fn, If, int, mix, outputStruct, positionGeometry, property, texture, uniform, varying, vec4 } from 'three/tsl';
 import type { FunnelFrame } from '../storm/funnel';
+import { bendReach } from '../storm/wind';
 import type { CloudLight } from './cloud-light';
 import type { FunnelNodes, Traced, VortexRay } from './funnel-nodes';
 import type { LightningNodes } from './lightning';
@@ -16,7 +17,7 @@ export interface EyeValues { readonly place: Vector3; readonly forward: Vector3;
 
 /** Upright box around the axis, leaning with it, that contains the funnel and the dust. */
 function* corners({ foot, top, bend, base, reach, ceiling, dust }: FunnelFrame): Generator<[number, number, number], void> {
-  const wide = Math.max(reach, dust.reach) + Math.hypot(...bend);
+  const wide = Math.max(reach, dust.reach) + bendReach(bend);
   for (const z of [0, ceiling]) {
     for (const [x, y] of [[-wide, -wide], [wide, -wide], [-wide, wide], [wide, wide]] as const) {
       yield [foot[0] + top[0] * z / base + x, foot[1] + top[1] * z / base + y, z];

@@ -106,7 +106,7 @@ for (const backend of ['webgl', 'webgpu']) {
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawFunnel(forceWebGL), backend === 'webgl');
     await info.attach('outline', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
     expect(found.backend).toBe(backend);
-    expect(found.results).toHaveLength(3 * 4 * 3);
+    expect(found.results).toHaveLength(4 * 4 * 3);
     const [least, most] = drawnFunnel.faint;
     for (const { name, heights, inside, outside, faint: [low, high] } of found.results) {
       expect(heights, name).toBeGreaterThan(50);

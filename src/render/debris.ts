@@ -30,7 +30,6 @@ export class Debris {
   /** Has to be in the scene, before the cloud. Hidden while nothing flies. */
   readonly object: Mesh;
   readonly #foot = uniform(new Vector2());      // in the scene, east and north
-  readonly #slope = uniform(new Vector2());     // of the axis, m sideways for every m up
   readonly #vm = uniform(0);
   readonly #rm = uniform(1);
   readonly #strength = uniform(0);
@@ -53,7 +52,6 @@ export class Debris {
     this.object.visible = strength > 0;
     if (!tornado || strength === 0) return;
     this.#foot.value.set(tornado.pos[0] - origin[0], tornado.pos[1] - origin[1]);
-    this.#slope.value.set(tornado.topOffset[0] / tornado.base, tornado.topOffset[1] / tornado.base);
     this.#vm.value = tornado.vm;
     this.#rm.value = tornado.rm;
     this.#strength.value = strength;
@@ -87,7 +85,8 @@ export class Debris {
       // Few pieces fly high.
       const height = between(config.height, more.x.mul(more.x)).mul(this.#strength).toVar();
       const up = height.mul(share.mul(share.oneMinus()).mul(4)).add(0.5).toVar();
-      const flat = this.#foot.add(this.#slope.mul(up)).add(vec2(cos(angle), sin(angle)).mul(x.mul(this.#rm))).toVar();
+      // The axis of the funnel leans and bends.
+      const flat = this.#foot.add(cloud.funnel.axis(up)).sub(cloud.funnel.foot).add(vec2(cos(angle), sin(angle)).mul(x.mul(this.#rm))).toVar();
       const place = vec3(flat.x, up, flat.y.negate()).toVar();
 
       const away = place.sub(cameraPosition).toVar();

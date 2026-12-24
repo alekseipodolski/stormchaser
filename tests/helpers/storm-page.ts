@@ -586,6 +586,7 @@ export async function drawFunnel(forceWebGL: boolean) {
   const results = [];
   for (const [name, change] of Object.entries({
     funnel: { vm: 61, rm: 220 }, rope: { vm: 60, rm: 25, topOffset: ropeTop }, 'thin rope': { vm: 45, rm: 12, topOffset: ropeTop },
+    'thinnest rope': { vm: 60, rm: 7.5, topOffset: ropeTop },   // of a tornado with an `rm` of 30 m, the least there is
   })) {
     const state: StormState = { ...moment.state, tornado: { ...tornado, ...change } };
     cloud.show({ ...moment, state });

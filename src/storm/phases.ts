@@ -1,5 +1,6 @@
 import { ease } from '../atmosphere/numeric';
 import type { DayIndices, Vec2 } from '../atmosphere/types';
+import { wallCloud } from '../config/cloud';
 import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength } from '../config/storm';
 import { createRandom, streams } from './random';
 import type { Phase, StormSim, StormState, TornadoState } from './types';
@@ -70,15 +71,36 @@ function planTornado({ stp, motion }: DayIndices, random: Random): TornadoPlan {
   };
 }
 
-/** The tornado at the share `x` of the phase, which is `tornado` or `rope`. */
-function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, rope: boolean, x: number, pos: Vec2, base: number): TornadoState {
-  const { startRadius, ropeStartSpeed, ropeStartRadius, ropeEndRadius, ropeTilt } = tornadoLife;
-  const offset = base * (rope ? blend(tornadoLife.tilt, ropeTilt, x) : tornadoLife.tilt);
+/** Radius of the thin rope, m. `rm` is the highest value that the tornado had. Always less than the one it begins with. */
+function ropeRadius(rm: number): number {
+  return tornadoLife.ropeRadius * Math.sqrt(rm / tornadoStrength.medianRadius);
+}
+
+/** The tornado at the share `x` of the phase `tornado`. */
+function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, x: number, pos: Vec2, base: number): TornadoState {
+  const { startRadius, ropeStartSpeed, ropeStartRadius } = tornadoLife;
+  const offset = base * tornadoLife.tilt;
   return {
     pos,
     topOffset: [tilt[0] * offset, tilt[1] * offset],
-    vm: vm * (rope ? blend(ropeStartSpeed, 0, x) : riseAndFall(0, vmPeak, ropeStartSpeed, x)),
-    rm: rm * (rope ? blend(ropeStartRadius, ropeEndRadius, x) : riseAndFall(startRadius, rmPeak, ropeStartRadius, x)),
+    vm: vm * riseAndFall(0, vmPeak, ropeStartSpeed, x),
+    rm: rm * riseAndFall(startRadius, rmPeak, ropeStartRadius, x),
+    base,
+  };
+}
+
+/**
+ * The same in the phase `rope`: first the vortex gets thin, while it leans more and more, and then its wind dies. Mobile radars
+ * found that the wind stays strong while the funnel shrinks, docs/SPEC.md section 5. `reach`: greatest offset of the top, m.
+ */
+function ropeAt({ vm, rm, tilt }: TornadoPlan, x: number, pos: Vec2, base: number, reach: number): TornadoState {
+  const { ropeStartSpeed, ropeStartRadius, ropeThin, ropeLean, ropeFall } = tornadoLife;
+  const offset = blend(base * tornadoLife.tilt, reach, x / ropeLean);
+  return {
+    pos,
+    topOffset: [tilt[0] * offset, tilt[1] * offset],
+    vm: vm * blend(ropeStartSpeed, 0, (x - ropeFall) / (1 - ropeFall)),
+    rm: blend(rm * ropeStartRadius, ropeRadius(rm), x / ropeThin),
     base,
   };
 }
@@ -113,6 +135,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
 
   const mesoR = between(mesocyclone.radius, phaseRandom());
   const base = tornadoStrength.baseShare * indices.lcl;
+  const reach = Math.max(Math.min(tornadoLife.ropeTilt * base, tornadoLife.ropeReach * wallCloud.radius * mesoR), tornadoLife.tilt * base);
   // Without a level of free convection the tower does not grow into a storm, and nothing starts to rotate.
   const develops = indices.lfc !== null;
 
@@ -184,7 +207,6 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
       const shiftSpeed = (to.shift - from.shift) * 6 * x * (1 - x) * stepsPerSecond / length; // derivative of `blend`
       const [u, v] = indices.motion;
       const pos: Vec2 = [u * time + blend(from.shift, to.shift, x), v * time];
-      const rope = phase === 'rope';
       return {
         time,
         phase,
@@ -195,7 +217,8 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
         mesoV: blend(from.mesoV, to.mesoV, x),
         mesoR,
         rfd: blend(from.rfd, to.rfd, x),
-        tornado: rope || phase === 'tornado' ? tornadoAt(cycle.tornado, rope, x, pos, base) : null,
+        tornado: phase === 'tornado' ? tornadoAt(cycle.tornado, x, pos, base)
+          : phase === 'rope' ? ropeAt(cycle.tornado, x, pos, base, reach) : null,
       };
     },
   };

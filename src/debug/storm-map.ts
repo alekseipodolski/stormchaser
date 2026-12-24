@@ -1,8 +1,9 @@
 import type { Vec2 } from '../atmosphere/types';
 import { precipitationMap } from '../config/precipitation';
 import { viewer as config } from '../config/viewer';
-import type { StormSim, StormState, TornadoState } from '../storm/types';
+import type { StormSim, StormState } from '../storm/types';
 import { funnelRadius } from '../storm/vortex';
+import { axisAt, bendOf } from '../storm/wind';
 import { sampleWind } from './layers';
 import type { Sampling } from './layers';
 import { multiples, roundStep, toGround, toScreen } from './map-view';
@@ -17,6 +18,7 @@ export interface Marks {
 
 export interface MapPicture {
   readonly storm: StormSim;
+  readonly seed: number;
   readonly state: StormState;
   readonly step: number;
   readonly timeline: Timeline;
@@ -34,12 +36,6 @@ export interface MapPicture {
 const ink = '#ffffff';
 const casing = 'rgb(8 11 14 / 85%)';
 const tornadoColor = '#ff5a5f';
-
-/** Where the axis of the tornado is at this height. Above the base it is vertical. */
-export function axisAt({ pos, topOffset, base }: TornadoState, height: number): Vec2 {
-  const share = Math.min(height / base, 1);
-  return [pos[0] + topOffset[0] * share, pos[1] + topOffset[1] * share];
-}
 
 export function drawMap(context: CanvasRenderingContext2D, picture: MapPicture): void {
   const { view, layer, marks } = picture;
@@ -210,7 +206,7 @@ function addCircle(context: CanvasRenderingContext2D, x: number, y: number, radi
   context.arc(x, y, radius, 0, 2 * Math.PI);
 }
 
-function drawStorm(context: CanvasRenderingContext2D, { state, view, sampling }: MapPicture): void {
+function drawStorm(context: CanvasRenderingContext2D, { state, seed, view, sampling }: MapPicture): void {
   const { pos, mesoR, mesoV, tornado } = state;
   if (mesoV > 0) {
     const [x, y] = toScreen(view, pos);
@@ -222,8 +218,13 @@ function drawStorm(context: CanvasRenderingContext2D, { state, view, sampling }:
   }
   if (!tornado) return;
 
-  const [groundX, groundY] = toScreen(view, tornado.pos);
-  const [x, y] = toScreen(view, axisAt(tornado, sampling.height));
+  const { pos: foot, topOffset, base } = tornado;
+  const bend = bendOf({ seed }, state, tornado);
+  const axis = (z: number) => toScreen(view, [
+    foot[0] + axisAt(z, base, topOffset[0], bend[0]), foot[1] + axisAt(z, base, topOffset[1], bend[1]),
+  ]);
+  const [groundX, groundY] = axis(0);
+  const [x, y] = axis(sampling.height);
   const core = tornado.rm / view.scale;
   if (core < config.minCircle) {
     context.beginPath();
@@ -251,14 +252,13 @@ function drawStorm(context: CanvasRenderingContext2D, { state, view, sampling }:
   label(context, 'Strongest wind', x, y - Math.max(core, funnel < Infinity ? funnel / view.scale : 0) - 7, 'center');
 
   // The axis from the ground up to the base, seen from above.
-  const [topX, topY] = toScreen(view, axisAt(tornado, tornado.base));
   context.beginPath();
   context.moveTo(groundX - 5, groundY);
   context.lineTo(groundX + 5, groundY);
   context.moveTo(groundX, groundY - 5);
   context.lineTo(groundX, groundY + 5);
   context.moveTo(groundX, groundY);
-  context.lineTo(topX, topY);
+  for (let i = 1; i <= 20; i++) context.lineTo(...axis(base * i / 20));
   stroke(context, 1.5);
 }
 

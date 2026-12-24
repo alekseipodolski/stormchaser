@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateSounding } from '../src/atmosphere/hodograph';
 import { dayIndices } from '../src/atmosphere/indices';
 import type { DayIndices } from '../src/atmosphere/types';
+import { wallCloud } from '../src/config/cloud';
 import { hodographs, startDay } from '../src/config/day';
 import { mesocyclone, phaseMinutes, tornadoLife, tornadoStrength } from '../src/config/storm';
 import { createPhases, tornadoProbability } from '../src/storm/phases';
@@ -247,14 +248,16 @@ describe.each([...days, { name: 'no LFC', indices: noLfc }])('state on the day "
 
   it('has no jumps, and every position moves with `motion`', () => {
     // An eased change is at most 1.5 times as fast as a steady one. The limits are for the shortest phases, per step of 0.1 s.
-    const { startRadius, tilt, ropeTilt, peakTime: [earliest] } = tornadoLife;
+    const { startRadius, tilt, ropeTilt, ropeThin, ropeLean, ropeFall, ropeStartSpeed, ropeStartRadius, peakTime: [earliest] } = tornadoLife;
+    const [fastest, widest] = [tornadoStrength.speed[1], tornadoStrength.radius[1]];
     const limits = {
       mesoV: 1.5 * mesocyclone.peakSpeed[1] / shortest('decay'),
       rfd: 1.5 / shortest('rfd'),
       motion: 6 * mesocyclone.newCycleDistance[1] / (shortest('decay') * 0.1) ** 2 * 0.1, // the largest second derivative
-      vm: 1.5 * tornadoStrength.speed[1] / (earliest * shortest('tornado')),
-      rm: 1.5 * (1 - startRadius) * tornadoStrength.radius[1] / (earliest * shortest('tornado')),
-      tilt: 1.5 * (ropeTilt - tilt) * tornadoStrength.baseShare * indices.lcl / shortest('rope'),
+      // A tornado grows in a part of the phase `tornado`, and gets thin and dies in a part of `rope`.
+      vm: 1.5 * fastest * Math.max(1 / (earliest * shortest('tornado')), ropeStartSpeed / ((1 - ropeFall) * shortest('rope'))),
+      rm: 1.5 * widest * Math.max((1 - startRadius) / (earliest * shortest('tornado')), ropeStartRadius / (ropeThin * shortest('rope'))),
+      tilt: 1.5 * (ropeTilt - tilt) * tornadoStrength.baseShare * indices.lcl / (ropeLean * shortest('rope')),
       pos: 1e-4, // m, from the position that the mean of the two motions gives
     };
     const largest = { mesoV: 0, rfd: 0, motion: 0, vm: 0, rm: 0, tilt: 0, pos: 0 };
@@ -331,5 +334,32 @@ describe('tornado', () => {
       }
     }
     expect(ropes).toBeGreaterThan(5);
+  });
+
+  // The limits were set on 2026-12-25 before the first run.
+  it('gets thin in the rope phase while its wind stays strong, and only then dies', () => {
+    let ropes = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      let highest = 0;
+      let before: TornadoState | null = null;
+      for (const { phase, phaseProgress, mesoR, tornado } of play(withStp(5), seed)) {
+        if (!tornado) {
+          [highest, before] = [0, null];
+          continue;
+        }
+        highest = Math.max(highest, tornado.vm);
+        if (phase !== 'rope') continue;
+        if (before) {
+          if (tornado.vm > before.vm || tornado.rm > before.rm) expect.unreachable(`The rope of the seed ${seed} grows.`);
+        } else ropes++;
+        if (phaseProgress < 0.7) expect(tornado.vm).toBeGreaterThan(0.85 * highest);
+        if (phaseProgress > 0.5) expect(tornado.rm).toBeLessThan(35);
+        if (phaseProgress > 0.99) expect(tornado.vm).toBeLessThan(0.02 * highest);
+        // The top stays under the wall cloud.
+        expect(Math.hypot(...tornado.topOffset)).toBeLessThan(0.8 * wallCloud.radius * mesoR);
+        before = tornado;
+      }
+    }
+    expect(ropes).toBeGreaterThan(20);
   });
 });

@@ -35,7 +35,10 @@ export const tornadoWind = {
   updraftDepth: 100, // TUNE, m, over which the vertical speed grows from 0 at the ground
   carriedRadius: 3, // TUNE, in `rm`: how far around the axis the air moves along with the tornado
   carriedSpeed: 15, // TUNE, m/s, `vm` from which the air at the axis moves along completely
-  bend: 0.12, // TUNE, how far a rope bends to the side, as a share of the offset of its top; an upright tornado is straight
+  // How far a rope bends to the side, as a share of the base height: in one bow, in an S and in three bows. An upright tornado
+  // is straight.
+  bend: [0.14, 0.11, 0.05], // TUNE
+  bendTurn: 0.02, // TUNE, rad/s, at which the direction of each of them turns, counterclockwise
   fadeAbove: 1000, // TUNE, m, above the base: over this height the tornado merges into the mesocyclone
 } as const;
 
