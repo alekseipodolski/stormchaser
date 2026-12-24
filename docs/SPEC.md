@@ -91,8 +91,8 @@ interface StormState {
   phase: Phase;
   phaseProgress: number;        // 0..1
   pos: Vec2;                    // mesocyclone center
-  motion: Vec2;
-  mesoV: number; mesoR: number;
+  motion: Vec2;                 // velocity of pos and of the tornado, m/s
+  mesoV: number; mesoR: number; // max tangential speed, m/s; its radius, m
   rfd: number;                  // 0..1
   tornado: TornadoState | null;
 }
@@ -215,6 +215,17 @@ The full numbers are in `reference/golden.json`. Tolerance for the `ours` fields
 Tornado probability at the end of `rfd` [TUNE]: `min(0.8, 0.08 + 0.22 * STP)`. When `mesoV < 15` the probability is zero. This is a game formula: STP was not designed as a probability. Benchmark: [at least 75% of supercells](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf) do not produce a tornado.
 
 Tornado strength [TUNE]: `vm` from 30 to 100 m/s, lognormal, median `35 + 12 * STP`. `rm` from 30 to 500 m, weakly correlated with `vm`. Base under the mesocyclone: `0.7 * LCL`, because the inflow is rain-cooled.
+
+The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What the table leaves open [TUNE]:
+
+- **Changes** follow `x² (3 - 2x)` within a phase, so nothing jumps between phases. `mesoV` goes from 0 to 10 m/s in `tower` and keeps its highest value from `rfd` to `rope`. In `decay` it falls to 0, or to 10 m/s if a new cycle follows, and `rfd` falls to 0. `mesoR` is the same for the whole storm.
+- **Without a tornado** `rfd` is followed by `decay`.
+- **New cycle:** after every `decay` with a chance of 0.5, without a limit on their number. During that `decay` the mesocyclone moves 3–5 km farther east in addition to its usual motion, and `motion` contains this. After the last `decay` the phase stays `decay` with the progress 1, without a mesocyclone, and `pos` moves on.
+- **Without an LFC** `tower` is followed by `decay`, and `mesoV` stays 0. Otherwise `mesoV` does not depend on the day and is at least 20 m/s, so the rule for `mesoV < 15` has no effect with the present values.
+- **Strength:** the limits and the median are those of the highest value during the life of the tornado. Values outside the limits are set to the limit, which leaves the median unchanged. The standard deviation of `ln vm` is 0.25. `rm` is lognormal with the median 120 m, a standard deviation of `ln rm` of 0.6, and a correlation of 0.3 between the logarithms.
+- **Life of a tornado:** `vm` begins at 0, is highest after 30–70% of the phase `tornado`, falls to 60% by its end and to 0 by the end of `rope`. `rm` goes from 40% to 100%, 70%, and 25% in the same way, with its own time of the highest value.
+- **Position:** the tornado stands under the center of the mesocyclone and moves with it. The top is ahead of the bottom, within 40° of the direction of the storm, by 0.15 of the base height, and by 2 base heights at the end of `rope`.
+- **Randomness:** the stream `phases` decides the course of events, `tornado` the strength and the tilt. Every cycle draws the same number of values.
 
 ### Vortex [reference]
 
