@@ -189,8 +189,20 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The light more than 400 m from a point comes from cells of 0.4 km near the storm and up to 4 km far from it. The edge of the shadow on the ground is blurred, mostly outward, and small gaps in the cloud make no rays of light.
 - The light is up to 20 frames old, so a fast playback shows it late.
 - The haze in the shadow gets darker by a tuned share. It is not computed how much of it is direct sunlight, and the shadow is read in 16 places along a ray up to 60 km.
-- The cloud over the rain ends at its underside. The rain below it is not drawn yet, and it does not darken the light.
+- The rain does not darken the light on the ground or in the cloud, and the exposure does not know it. Only the cloud does that.
 - A ray has at most 128 steps, and late ones are long. After a long way close to the cloud it can miss small pieces of cloud and thin gaps, and the ragged edge of the underside gets rough there.
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+
+## Rain, hail and lightning in the picture
+
+- The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. There is no rainbow and no green light in hail.
+- The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
+- The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.
+- Rain high up at the side of the cloud is drawn as rain, though it would be ice.
+- The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.
+- One streak stands for many drops and is much more visible than a single one.
+- The rate of lightning depends only on the CAPE and the phase of the mesocyclone. There is no charge, no jump of the rate before a tornado, and no lightning in the anvil far from the tower. The light is about 100 times too strong for a picture of 1/60 s.
+- There are never two flashes in half a second, and what is on the screen is limited for people with epilepsy. A real storm flickers more.
+- A channel is a random line. It does not look for high objects, and its light on the cloud comes from two points, not from its whole length. The cloud and the rain throw no shadows in it.

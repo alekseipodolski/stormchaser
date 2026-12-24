@@ -116,7 +116,7 @@ declare function createStorm(sounding: Sounding, seed: number): StormSim;
 The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
 
 ```ts
-const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6 };   // append only, never renumber
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7 };   // append only, never renumber
 declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
 declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
 ```
@@ -845,3 +845,63 @@ All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its l
 By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. The table was measured before the detail of 2.3 was changed. Both versions were then measured in turn, twice each. The cloud added 3.4 to 3.5 ms at 6 km with the change and 3.4 to 3.5 without it, 3.3 to 3.4 against 3.0 to 3.1 at 15 km, 2.0 to 2.1 against 1.8 at 40 km, 3.2 to 3.3 against 3.1 to 3.2 below the base, 1.1 to 1.2 against 1.0 inside, 2.6 to 2.7 against 2.2 to 2.3 from above, and 2.5 to 2.6 against 2.3 from the west, toward the new heads. The frame without the cloud was 0.1 to 0.2 ms longer in the runs with the change too, which it cannot cause, so differences of this size are not certain. The unchanged version gave up to 0.7 ms less than in the table. The new steps and the new joint were measured in turn with the version before them, three times each, the whole frame with the exposure under the cloud: WebGPU 0.14 ms more below the base, elsewhere between 0.18 ms less and 0.02 ms more; WebGL 2 0.16 ms more below the base, elsewhere up to 0.4 ms less. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
 
 **Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
+
+### 2.7 Rain, hail and lightning
+
+Files: `src/storm/lightning.ts`, `src/storm/rain-optics.ts`, `src/config/{lightning,rain}.ts`, `src/render/{rain-nodes,near-rain,lightning,flash-guard,weather}.ts`. The curtains and the light of the flashes are in the rays of `Cloud`, the near rain and the channels are in the pass `rain and particles`. `cloud=0` leaves out all of it.
+
+```ts
+const lightning = createLightning(run);         // run: StormRun; without three.js
+lightning.flashesBetween(from, to)              // Flash[] that begin in [from, to), s of the storm. For thunder
+lightning.rateAt(time)                          // flashes per minute
+// Flash: { slot, time, kind: 'inCloud' | 'cloudToCloud' | 'toGround', start, end, strokes: { delay, strength }[], strength }
+//        start and end are [east, north, up] in m like `StormState.pos`; the end of a flash to the ground is on the ground
+channelOf(seed, flash)                          // the pieces of the channel with its branches, for thunder from its whole length
+lightOf(flash, age)                             // how bright it is `age` s after its beginning
+rainExtinction(rain, hail)                      // 1/m, from mm/h and mm
+storm.rainAround(place)                         // precipAt in a shader, for a place around the mesocyclone
+new Cloud(sky, { storm, lightning })            // without the second argument the cloud is drawn alone
+```
+
+**Extinction.** Drops and stones are much larger than the wavelength and take away twice the light that falls on them, σ = 2 · π/4 · ∫ D² N(D) dD.
+
+- Rain: N(D) = 8000 e^(−4.1 R^−0.21 D), J. Marshall and W. Palmer (1948), textbook values. So σ = 3.65·10⁻⁴ R^0.63 1/m with R in mm/h: 1.6·10⁻³ at 10 mm/h, 6.6·10⁻³ at 100. The visibility 3.912/σ = 10.7 R^−0.63 km is close to 11.6 R^−0.63 from a thesis (Albany, 1973, known from a summary). Below 1 mm/h σ falls in proportion to R [TUNE].
+- Hail: the distribution behind the reflectivity in section 5, from 5 mm up. It hides little: 1.4·10⁻⁴ 1/m at 10 to 20 mm.
+
+**Curtains.** After the loop of the cloud each ray goes through the box around all wet cells in up to 40 steps with an optical thickness of about 0.45 each. Rain before the cloud covers it, rain behind it is seen through what the cloud lets pass. Its light is that of the cloud: `cloud.light.sample`, the phase functions, and a share of the light of the sky and the ground. The shafts are noise that moves down at 8 m/s, is stretched 9 times along the fall and leans with the wind at 900 m and the rotation of the mesocyclone. They change the rain by a factor that is 1 in the mean of what the eye sees, see `balance`. The radar does not have them. When it rains hard at the camera, the rays of the cloud end where the rain hides everything.
+
+**Near the camera.** In dense rain the first 100 m are four transparent layers with their own depths, so that blades of grass and later objects fade in the right order. Up to 14,000 streaks and 2600 stones fall in a box around the camera, with the wind there and the fall speeds of section 5. One streak stands for many drops. After a jump in time they begin anew, so a paused picture is always the same.
+
+**Lightning.** Time is divided into slots of 0.5 s. For each slot the seed alone decides, from the stream `lightning` (7), so a jump changes nothing.
+
+- Rate: 5·10⁻⁶ w^4.54 flashes per minute, C. Price and D. Rind (1992) for storms over land, as quoted in https://arxiv.org/pdf/2305.10064. w is half of the highest updraft √(2 CAPE), times the strength of the mesocyclone's phase [TUNE]. With a mature mesocyclone that is 6 per minute at `qv0` 12 g/kg, 29 at 14 (the start day) and 85 at 16, at most 90 [TUNE]. The hodograph does not change it. Around 100 per minute have been observed in severe storms.
+- 20% go to the ground, 20% run from cloud to cloud, the rest stay inside [TUNE]. Flashes to the ground have 4 strokes in the mean, 3 to 5 is typical: V. Rakov and M. Uman (2003), quoted in https://link.springer.com/article/10.1007/s00703-019-00702-8. 60 ms between them is known from memory only.
+- The light in the cloud spreads like heat, P · 3σ(1−g) / (4πr), and fades over 3.5 km [TUNE]. Below the base it falls with 1/r². The power is about 100 times that of a real flash in a picture of 1/60 s, or nothing would be seen by day [TUNE].
+
+**Flashes and epilepsy.** WCAG 2.3.1 allows three general flashes in any second; one is a pair of changes of the relative luminance by 10% or more. (1) A slot has at most one flash and it begins in the first 0.15 s of it, so two are at least 0.35 s apart and no second has more than three. (2) Strokes change only the thin channel by much. The light on the cloud, the rain and the ground sinks by at most 30% between them, and it is limited by the exposure (`glowLimit`). (3) `FlashGuard` lets at most three new flashes through in a second of real time, also when the storm runs faster or jumps. Checked with frames of 1/60 s in 64×36 cells from 4 places at 18:30, 20:30 and 21:18: no cell had more than 3 a second because of lightning. By day one or two of the 2304 cells at the sunlit edge of the cloud had 11 to 15 small changes, and exactly the same without this task. This is a check by calculation, not a certificate.
+
+The exposure is computed on the CPU from the shape of the cloud, so it does not react to lightning. It does not know the rain either.
+
+| Check, WebGPU and WebGL 2 | Limit, set before | Result on the M4 Max |
+| --- | --- | --- |
+| Light that passes along 4800 rays against a sum over the map of the radar every 25 m, mean difference | 0.03 | 0.004 |
+| The same, 95th percentile | 0.1 | 0.033 |
+| Thickness, mean difference for rays with 0.2 to 4 | 10% | 9.7% |
+| Hidden where there is no rain along the ray, the largest value | 0.01 | 0.005 |
+| Mean light that passes with the shafts against without them, rays with 0.2 to 4 | 0.05 | 0.040 |
+
+The ends of the rays were changed from 1.5% to 0.5% of the light, and the contrast of the shafts was lowered, because the first versions failed the third and the fifth check. The limits were not changed.
+
+**Measured** as in 2.4, 1920×1080, with one difference: the page that is opened first is always 0.4 to 0.8 ms faster than the same page opened second. So the first one was thrown away, and main and this task were measured in the order main, new, new, main, 24 blocks of 12 frames each. Median of the differences, ms, while another program used the GPU too:
+
+| View | WebGPU | WebGL 2 |
+| --- | --- | --- |
+| 15 km southeast | +0.8 | +0.6 |
+| The same during a flash | +1.3 | not measured |
+| 40 km | +0.9 | +0.5 |
+| Below the base | +1.0 | +1.2 |
+| The hook, 10 km | +1.1 | not measured |
+| In hail | +1.2 | not measured |
+| In the core, 85 mm/h | −1.9 | −1.7 |
+
+The goal of 1 ms is kept from afar and in the core and missed by up to 0.3 ms at the hook, in hail, below the base on WebGL 2 and during a flash. The noise is about ±0.3 ms.
