@@ -72,11 +72,13 @@ test('gives no results if the window was resized', async ({ page }) => {
 
 test('gives no results if the tab was hidden', async ({ page }) => {
   await start(page, 'renderer=webgl');
-  await page.locator('canvas').waitFor();
-  // A headless page never becomes hidden by itself, so only the event is real here.
+  await expect(page.getByText('Checking the display')).toBeVisible();
+  // A headless page never becomes hidden by itself, so the event is sent by hand.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(noResults(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText(/tab was hidden/);
+  await page.waitForTimeout(1500); // the scene, already on its way, must not appear under the message
+  await expect(page.locator('canvas')).toHaveCount(0);
 });
 
 test('gives no results if the graphics device was lost', async () => {

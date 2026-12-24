@@ -19,9 +19,11 @@ export function openBenchmark(container: HTMLElement, search: string): void {
 
   const run = async () => {
     const progress = element('p', { className: 'benchmark-progress', role: 'status' });
-    root.replaceChildren(progress);
+    // Of its own, because the view of a run stopped early may add its canvas after the failure is shown.
+    const stage = element('div', { className: 'benchmark-stage' }, progress);
+    root.replaceChildren(stage);
     try {
-      const result = await runBenchmark(root, {
+      const result = await runBenchmark(stage, {
         plan,
         webGLForced,
         onProgress: (text) => { progress.textContent = text; },
