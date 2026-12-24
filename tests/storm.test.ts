@@ -70,6 +70,21 @@ describe('the storm', () => {
     expect(ask(played)).toEqual(ask(jumped));
   });
 
+  it('gives the same precipitation after a jump also while the hook grows', () => {
+    const played = createStorm(day, 3);
+    const jumped = createStorm(day, 3);
+    while (played.state().rfd < 0.3) for (const storm of [played, jumped]) storm.step(0.1);
+    for (let i = 0; i < 1_300; i++) { // past two maps
+      played.step(0.1);
+      ask(played);
+      jumped.step(0.1);
+    }
+    expect(played.state().rfd).toBeGreaterThan(0.5);
+    const expected = ask(jumped);
+    expect(expected[2]?.rain).toBeGreaterThan(1); // in the hook
+    expect(ask(played)).toEqual(expected);
+  });
+
   it('has no jumps in time at a place that moves with the storm or stands still', () => {
     const storm = createStorm(day, 3);
     steps(storm, 5_900);
