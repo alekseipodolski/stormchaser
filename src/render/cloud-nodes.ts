@@ -7,6 +7,7 @@ import type { Vec2 } from '../atmosphere/types';
 import {
   anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, tower as towerConfig, wallCloud,
 } from '../config/cloud';
+import { cloudDrawing } from '../config/cloud-drawing';
 import { cloudBox, cloudFrame } from '../storm/cloud';
 import type { CloudField, CloudFrame, Lowering } from '../storm/cloud';
 import { noiseSize } from '../storm/cloud-noise';
@@ -263,10 +264,10 @@ export function createCloudNodes() {
     const open = vec2(toOpen.dot(turn), toOpen.y.mul(turn.x).sub(toOpen.x.mul(turn.y))).toVar();
     const lumps = float(0).toVar();
     /** One size of the lumps. */
-    const add = (place: Vector2Node, up: Float, tile: number, weight: number | Float, side: Vector2Node) => {
+    const add = (place: Vector2Node, up: Float, tile: number, weight: number | Float, side: Vector2Node, relief = 1) => {
       const inTiles = vec3(place, z.sub(up)).div(tile).toVar();
       lumps.addAssign(read('x', inTiles).mul(weight));
-      rising?.addAssign(sample(slopes, inTiles).xy.dot(side).mul(steepest * noiseSize / tile).mul(weight).mul(share));
+      rising?.addAssign(sample(slopes, inTiles).xy.dot(side).mul(steepest * noiseSize / tile).mul(weight).mul(share).mul(relief));
     };
     const openInBands = turnBack(open).toVar();
     add(drawnOut, rises[0], tiles[0], large, openInBands);
@@ -276,12 +277,12 @@ export function createCloudNodes() {
       return lumps;
     }
     If(reach.lessThan(smallestReach[1]), () => {
-      add(seen, baseRises[0], baseTiles[0], reach.smoothstep(...smallestReach).oneMinus().mul(smallest), open);
+      add(seen, baseRises[0], baseTiles[0], reach.smoothstep(...smallestReach).oneMinus().mul(smallest), open, cloudDrawing.fineRelief);
     });
     If(reach.lessThan(finestReach[1]), () => {
       // Only inward, so that nothing gets out of the bound.
       const weight = reach.smoothstep(...finestReach).oneMinus().mul(finestShare / 2).toVar();
-      add(seen, baseRises[1], baseTiles[1], weight, open);
+      add(seen, baseRises[1], baseTiles[1], weight, open, cloudDrawing.fineRelief);
       lumps.subAssign(weight);
     });
     return lumps;

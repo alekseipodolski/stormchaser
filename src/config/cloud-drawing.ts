@@ -55,7 +55,15 @@ export const lowSun = {
   rainFrom: [0.2, 1.2], // TUNE
   relief: 0.3, // TUNE, how much the lumps of the base turn their surface to it and away, 1 would be their real slope
   around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
-  onField: 0.5, // TUNE, share of it that plants and soil get, because it comes in flat
+  /** Walls get it from this far below the base, m, and undersides from this slope, 0..1. Walls above get this share of the strip of sky. */
+  wallEdge: 150, // TUNE
+  stripOnWalls: 0.4, // TUNE
+  facesDown: 0.35, // TUNE
+  onField: 1, // TUNE, share of it that plants and soil get
+  stripOnField: [0.35, 0.9], // TUNE, share of the light of the strip of sky at the horizon that plants get, where nothing of the way to it is open and all of it
+  /** Shares of the light of the sky between which a field without sunlight goes from the shadow of the storm to open land. */
+  fieldShadow: [0.45, 0.95], // TUNE
+  edgeOnField: [0.1, 0.6], // TUNE, open share of the way to it between which the field gets from shadow to light
   inRain: 0.6, // TUNE
   tint: [1.15, 0.94, 0.66], // TUNE, warmer than the light of a sun that is still high
   /** Degrees, how steeply it comes in. It decides how far it reaches under the base: 1 km / tan(8°) = 7 km. */
@@ -67,6 +75,10 @@ export const lowSun = {
   shade: { color: [0.95, 1.18, 1.46], own: 0.35 }, // TUNE
   /** The light of the sky on the field under the storm is at least this share of that outside, or its shadows would be black. */
   leastOnField: 0.05, // TUNE
+  /**
+   * There plants also take this color, which has a brightness of 1, by a share: green grass in the blue light of the shadow would be emerald.
+   */
+  straw: { color: [1.3, 0.97, 0.42], share: 0.7 }, // TUNE
 } as const;
 
 export const cloudDrawing = {
@@ -91,7 +103,14 @@ export const cloudDrawing = {
    */
   horizon: 5, // TUNE, degrees, its height as a light
   horizonBack: 0.15, // TUNE, share of it on a surface that faces the other way
+  fineRelief: 0.4, // TUNE, share of the slope of the two finest lumps that it sees, or it would show them as grains
   horizonDepth: 1200, // TUNE, m above the base, over which it ends: higher up the light of the whole sky contains it
+  /**
+   * Thin vapor close to the walls of the cloud, only drawn. It closes gaps of some 100 m between two parts of the storm, where a
+   * hard piece of blue sky would shine through. 1/m at the surface and m to its end; m above the base where it begins and
+   * ends; and only where the cloud leaves no more than such a share of the light of the sky.
+   */
+  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], color: [0.97, 1, 1.06] }, // TUNE
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
@@ -101,6 +120,12 @@ export const cloudDrawing = {
   hazeForward: 6, // TUNE, power of the cosine from the sun with which the first becomes the second
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it
+  /**
+   * The same where rain takes `muchRain` of the light or more. A ray goes through it in a few long steps, and in front of a bright sky
+   * the differences between the rays would be seen as a grid of dots. Rain has no sharp edges that could be smeared.
+   */
+  newestInRain: 0.1, // TUNE
+  muchRain: 0.2, // TUNE
   /** Rays that end at the ground this close to the horizon, in pixels, are changed to the distance of their pixel. */
   horizonRows: 16, // TUNE
   horizonHeight: 500, // TUNE, m, for a camera below this height, where there is no cloud under the horizon
