@@ -2,7 +2,7 @@ import {
   Data3DTexture, LinearFilter, RepeatWrapping, RGFormat, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { float, Fn, If, int, renderGroup, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { float, Fn, If, int, mix, renderGroup, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
   anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, tower as towerConfig, wallCloud,
@@ -110,7 +110,7 @@ export function createCloudNodes() {
   const wallTurn = pair();
   /** How far the detail has moved, reduced to one tile: of the large lumps and of the small ones. */
   const tiles = [cloudDetail.coarseTile, cloudDetail.fineTile] as const;
-  const shares = [1 - cloudDetail.fineShare, cloudDetail.fineShare] as const;
+  const wispShares = [1 - cloudDetail.fineWisps, cloudDetail.fineWisps] as const;
   const rises = [number(), number()] as const;
   const drifts = [pair(), pair()] as const; // along the wind of the anvil and across it
   const present = number();
@@ -172,10 +172,12 @@ export function createCloudNodes() {
     body.assign(cut(body, gap.negate(), clearSlot.edge));
     body.assign(join(body, lowered, wallCloud.merge));
 
-    const { towerLumps, flankLumps, anvilLumps, baseDepth, flankDepth, mix: blend } = cloudDetail;
+    const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
     const spread = upright.sub(rainy.min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const icy = rainy.sub(flat).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
+    const heads = ease(downwind.div(anvil.radius.max(1)).sub(rimFrom).div(rimTo - rimFrom)).mul(ease(rim.div(rimDepth).add(1))).mul(rimHeads).toVar();
+    const streaky = spread.mul(heads.oneMinus()).toVar();
     const sheetLumps = icy.mul(anvilLumps - flankLumps).add(flankLumps);
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge);
     const lumps = sheetLumps.sub(towerLumps).mul(spread).add(towerLumps).mul(scale);
@@ -185,9 +187,9 @@ export function createCloudNodes() {
     return {
       distance,
       lumps: ragged.add(lumps.max(ragged).sub(ragged).mul(grown)).toVar(),
-      edge: edge.add(sheetEdge.sub(edge).mul(spread)).toVar(),
+      edge: edge.add(sheetEdge.sub(edge).mul(streaky)).toVar(),
       density: sheet.sub(1).mul(spread).add(1).mul(present).toVar(),
-      spread,
+      spread: streaky,
       clear: distance.sub(towerLumps).max(below).div(steepness).toVar(),
     };
   }
@@ -202,10 +204,11 @@ export function createCloudNodes() {
     const detail = float(0).toVar();
     If(spread.lessThan(1), () => {
       const turned = vec2(x, y).sub(lean.mul(z.sub(base))).toVar();
+      const fine = spread.oneMinus().mul(cloudDetail.fineShare).toVar();
       const turning = (turn: Vector2Node): Float => {
         const seen = vec2(turned.dot(turn), turned.y.mul(turn.x).sub(turned.x.mul(turn.y))).toVar();
-        return tiles.map((tile, i) => read('x', vec3(seen, z.sub(rises[i as 0 | 1])).div(tile)).mul(shares[i as 0 | 1]))
-          .reduce((sum, part) => sum.add(part));
+        const [large, small] = [0, 1].map((i) => read('x', vec3(seen, z.sub(rises[i as 0 | 1])).div(tiles[i as 0 | 1])));
+        return mix(large ?? 0, small ?? 0, fine);
       };
       const high = ease(z.sub(bottom).div(wallCloud.above)).toVar();
       const outside = ease(turned.length().sub(tower.z).div(cloudDetail.turningEdge)).toVar();
@@ -218,7 +221,7 @@ export function createCloudNodes() {
     If(spread.greaterThan(0), () => {
       const along = vec2(x, y).dot(anvilWind).div(cloudDetail.streaks).toVar();
       const across = y.mul(anvilWind.x).sub(x.mul(anvilWind.y)).toVar();
-      const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along, across).add(drifts[i as 0 | 1]), z).div(tile)).mul(shares[i as 0 | 1]))
+      const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along, across).add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
         .reduce((sum, part) => sum.add(part));
       detail.addAssign(wisps.mul(spread));
     });

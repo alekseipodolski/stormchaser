@@ -107,7 +107,12 @@ export const cloudDetail = {
   flankDepth: 300, // TUNE, m, the same for the cloud over the rain
   coarseTile: 12_800, // TUNE, m, after which the large lumps repeat; the largest are an eighth of it
   fineTile: 2900, // TUNE, m, the same for the small ones
-  fineShare: 0.3, // TUNE, of the lumps
+  fineShare: 0.34, // TUNE, of the round heads of the tower; toward the streaks of the anvil it goes to 0
+  fineWisps: 0.3, // TUNE, the same in the anvil and the cloud over the rain
+  rimHeads: 0.7, // TUNE, share of round heads like those of the tower on the upwind side of the anvil; the rest are streaks
+  rimFrom: 0.5, // TUNE, in radii of the anvil downwind from its upwind end, where these heads begin
+  rimTo: -0.6, // TUNE, the same, from where on there is nothing else
+  rimDepth: 6000, // TUNE, m from the rim inward over which they end; the middle of the anvil is smooth
   streaks: 3, // TUNE, how much longer the detail of the anvil is along the wind
   rise: 8, // TUNE, m/s, at which the lumps climb the tower
   towerTurn: 0.004, // TUNE, rad/s, counterclockwise
@@ -120,7 +125,7 @@ export const cloudDetail = {
 export const cloudDensity = {
   anvil: 0.3, // TUNE
   flank: 0.7, // TUNE
-  towerEdge: 200, // TUNE, m
+  towerEdge: 150, // TUNE, m
   leastScale: 0.5, // TUNE, the share of it that a low storm keeps
   flankEdge: 900, // TUNE, m
   thinEdge: 0.1, // TUNE, for `flankEdge` at most this share of the height of the body

@@ -477,33 +477,38 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const spread = clamp(0.5 + (upright - Math.min(rainy, flat)) / (2 * cloudDetail.mix), 0, 1);
   const icy = clamp(0.5 + (rainy - flat) / (2 * cloudDetail.mix), 0, 1);
   const sheet = cloudDensity.flank + (top.density - cloudDensity.flank) * icy;
-  const { towerLumps, flankLumps, anvilLumps, baseDepth } = cloudDetail;
+  const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth } = cloudDetail;
+  // The upwind side of the anvil is pushed against the wind and has round heads, while the rest is drawn out to streaks.
+  const heads = rimHeads * ease((downwind / Math.max(top.radius, 1) - rimFrom) / (rimTo - rimFrom)) * ease(1 + rim / rimDepth);
+  const streaky = spread * (1 - heads);
   const sheetLumps = flankLumps + (anvilLumps - flankLumps) * icy;
   const sheetEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
   const lumps = (towerLumps + (sheetLumps - towerLumps) * spread) * field.scale;
   out[cloudShape.distance] = join(body, flat, anvil.flare * field.scale);
   out[cloudShape.lumps] = ragged + (Math.max(lumps, ragged) - ragged) * ease((z - bottom) / (baseDepth + (cloudDetail.flankDepth - baseDepth) * spread));
-  out[cloudShape.edge] = frame.edge + (sheetEdge - frame.edge) * spread;
+  out[cloudShape.edge] = frame.edge + (sheetEdge - frame.edge) * streaky;
   out[cloudShape.density] = 1 + (sheet - 1) * spread;
-  out[cloudShape.spread] = spread;
+  out[cloudShape.spread] = streaky;
 }
 
 /** Large and small lumps together, -1 to 1. The place is in m in the coordinates of the pattern. */
-function lumpsAt({ noise }: CloudField, channel: 0 | 1, x: number, y: number, z: number): number {
-  const { coarseTile, fineTile, fineShare } = cloudDetail;
+function lumpsAt({ noise }: CloudField, channel: 0 | 1, fineShare: number, x: number, y: number, z: number): number {
+  const { coarseTile, fineTile } = cloudDetail;
   const coarse = noiseSize / coarseTile;
   const fine = noiseSize / fineTile;
   return (1 - fineShare) * readCloudNoise(noise, channel, x * coarse, y * coarse, z * coarse)
     + fineShare * readCloudNoise(noise, channel, x * fine, y * fine, z * fine);
 }
 
-/** The lumps of the wall cloud, the tower and the flanking line. All of them climb. */
-function uprightLumps({ field, pos, bottom, tower: main, towerTurn, wallTurn, rise }: CloudFrame, east: number, north: number, z: number): number {
+/** The lumps of the wall cloud, the tower, the flanking line and the upwind side of the anvil. All of them climb. */
+function uprightLumps(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
+  const { field, pos, bottom, tower: main, towerTurn, wallTurn, rise } = frame;
+  const fineShare = cloudDetail.fineShare * (1 - spread); // the older the cloud, the larger its heads
   const up = z - field.base;
   const x = east - pos[0] - field.lean[0] * up;
   const y = north - pos[1] - field.lean[1] * up;
   const turning = ([cosine, sine]: Vec2) =>
-    lumpsAt(field, noiseChannels.lumps, x * cosine + y * sine, y * cosine - x * sine, z - rise);
+    lumpsAt(field, noiseChannels.lumps, fineShare, x * cosine + y * sine, y * cosine - x * sine, z - rise);
   // The wall cloud turns counterclockwise, the tower does so more slowly, and the flanking line does not turn. One pattern
   // gives way to the next where the first is hidden in the cloud, and in a ring around the tower.
   const high = ease((z - bottom) / wallCloud.above);
@@ -521,12 +526,12 @@ const still: Vec2 = [1, 0];
 function detailAt(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
   const { field, drift } = frame;
   let detail = 0;
-  if (spread < 1) detail += (1 - spread) * uprightLumps(frame, east, north, z);
+  if (spread < 1) detail += (1 - spread) * uprightLumps(frame, spread, east, north, z);
   if (spread > 0) {
     const [wx, wy] = field.anvilWind;
     const x = east - drift[0];
     const y = north - drift[1];
-    detail += spread * lumpsAt(field, noiseChannels.wisps, (x * wx + y * wy) / cloudDetail.streaks, y * wx - x * wy, z);
+    detail += spread * lumpsAt(field, noiseChannels.wisps, cloudDetail.fineWisps, (x * wx + y * wy) / cloudDetail.streaks, y * wx - x * wy, z);
   }
   return detail;
 }

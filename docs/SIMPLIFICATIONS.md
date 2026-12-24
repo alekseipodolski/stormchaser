@@ -171,6 +171,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - When a new cycle begins, the whole cloud moves 3 to 5 km with the mesocyclone. In a real storm a new updraft grows beside the old one.
 - The base of the wall cloud is 0.7 LCL on every day. With an LCL of 5 km it is lowered by 1.5 km, much more than real ones.
 - The detail turns like a solid body at a constant rate, whatever `mesoV` is. In a real mesocyclone the parts at different distances turn at different rates.
+- Where the upwind side of the anvil has round heads is a tuned blend by place. It does not follow from the strength of the updraft or of the wind. Small pieces of cloud float free in front of this side.
 - The detail repeats every 12.8 km, along the wind of the anvil every 38 km. From above the repetition can be seen in the anvil.
 - The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.

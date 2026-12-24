@@ -692,6 +692,14 @@ cloudBox(frame)                                                          // { fr
 
 **Joint with the funnel (task 2.6).** `frame.wall` is the wall cloud: its middle, bottom and radius at the bottom. `funnelRadius` is infinite at the base, so the funnel is limited by this radius. In the rope stage the top of the tornado leaves the wall cloud. Then `frame.collar` is a small lowering of its own around `pos + topOffset`, with a radius of 3 `rm`, at least 250 m. Its depth grows with `vm` up to 20 m/s, so it appears and goes without a jump.
 
+**The detail after photos.** Aleksei asked for a cloud that billows a little more. It was compared by eye with photos on Wikimedia Commons, which are only looked at and not part of the game: [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Overshooting Top](https://commons.wikimedia.org/wiki/File:Overshooting_Top.jpg), [Front Range LP Supercell](https://commons.wikimedia.org/wiki/File:Front_Range_LP_Supercell.jpg) and [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg). [Skeletal classic supercell](https://commons.wikimedia.org/wiki/File:Skeletal_classic_supercell.JPG) is known from a description only.
+
+- The upwind side of the anvil has large round heads with smaller ones on them, like the tower, instead of streaks that ended in spikes. Its upper face and everything downwind stay streaked. `heads` in `cloudShapeAt` says where.
+- The small heads of the tower have a share of 0.34 instead of 0.3, and its edge is 150 m instead of 200 m wide. In the picture of the tower against the sun this can hardly be seen. More was tried: a share of 0.42 gave grains of one size everywhere.
+- The amplitudes in m are the same as before, and so is the bound.
+- The shaded cloud over the rain was left smooth away from that side, as in the photos.
+- Still different: the heads in the photos are more uneven in size, and a few small pieces of cloud float in front of the rim. The bands and ragged layers around the base of the Kansas storm are missing.
+
 **Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s. In the anvil and the rain cloud it moves with the wind at the EL.
 
 **Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.
@@ -708,8 +716,8 @@ cloudBox(frame)                                                          // { fr
 | Slot: change for every 0.1 of `rfd` | Never back, at most 25% | Within the limit |
 | Rain of 1 mm/h or more with less than 200 m of cloud above | No place | No place |
 | Rain of 10 mm/h or more with cloud lower than 4 km above the LCL, `rfd` = 0 | 95% | Within the limit |
-| Change of the density over 5 m | 0.15 | Within the limit |
-| Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.044, four storms |
+| Change of the density over 5 m | 0.15 | 0.105, two days |
+| Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.036, four storms |
 | Cloud outside the bound | None | None |
 
 The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It was narrowed after the first results, because the slot removes low cloud on purpose, also where the hook falls.
@@ -772,16 +780,16 @@ passing(sunThickness)                           // share of the sunlight that ar
 
 | Check | Limit, set before | Result |
 | --- | --- | --- |
-| Density on the GPU against `cloudAt`, 28 moments, 115,000 points | 0.03 | 0.005 on the M4 Max, 0.00002 with SwiftShader |
+| Density on the GPU against `cloudAt`, 28 moments, 115,000 points | 0.03 | 0.007 on the M4 Max, 0.00002 with SwiftShader |
 | Distances of the large shape | 0.2 m + 10⁻⁵ | 5% of that |
-| Sunlight left on the ground against a sum of `cloudAt` in steps of 50 m, 500 places, mean difference | 0.04 | 0.037 |
-| The same, 90th percentile | 0.15 | 0.018 |
+| Sunlight left on the ground against a sum of `cloudAt` in steps of 50 m, 500 places, mean difference | 0.04 | 0.033 |
+| The same, 90th percentile | 0.15 | 0.010 |
 | First picture after a jump in time against that of a cloud that has drawn nothing else | 0.001 | Within the limit |
 | Pixels below the horizon where the ground hides the shadow in the air, from 2, 300 and 3000 m, 8 frames each | 0 | 0 |
 
-All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its limit because of about 6% of the places, all at the edge of the shadow, which is blurred, mostly outward. Inside and outside it agrees.
+All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its limit because of about one place in 20, all at the edge of the shadow, which is blurred, mostly outward. Inside and outside it agrees.
 
-**In motion,** measured on the M4 Max: a picture taken while something moves was compared with the settled picture of the same moment, in steps of 255. From 6 and 15 km, while driving at 30 m/s, turning by 30 and 90° per second, flying at 300 m/s and with the storm 20 times as fast, the mean difference is 0.5 to 0.9 and the 99th percentile 2 to 8; standing still it is 0.6 and 4. Two frames of a still picture differ by 0.15 on average and by up to 60 in single pixels on thin bright gaps. In the pictures there were no traces of the old place. Nobody has watched it on a screen yet.
+**In motion,** measured on the M4 Max: a picture taken while something moves was compared with the settled picture of the same moment, in steps of 255. From 6 and 15 km on the ground and from 300 m up, while driving at 30 m/s, turning by 30 and 90° per second, flying at 300 m/s and with the storm 20 times as fast, the mean difference is 0.5 to 0.9 and the 99th percentile 3 to 9; standing still it is 0.6 and 4. Two frames of a still picture differ by 0.15 on average and by up to 60 in single pixels on thin bright gaps. In the pictures there were no traces of the old place. Nobody has watched it on a screen yet.
 
 **Measured** on an Apple M4 Max in headless Chromium, 1920×1080, storm of seed 1 at 1230 s, playing. "Added" is the whole frame in one pass with the cloud minus the same without it, 40 frames drawn in a row, median of 5; "pass" is the time of the pass `cloud` alone, which on this GPU contains waiting, see 2.5.
 
@@ -794,6 +802,6 @@ All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its l
 | Inside, 4 km up | 1.4 ms | 3.4 ms | 1.4 ms |
 | From above, 14 km up | 2.7 ms | 4.9 to 5.1 ms | 2.8 ms |
 
-By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
+By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. The table was measured before the detail of 2.3 was changed. Both versions were then measured in turn, twice each. The cloud added 3.4 to 3.5 ms at 6 km with the change and 3.4 to 3.5 without it, 3.3 to 3.4 against 3.0 to 3.1 at 15 km, 2.0 to 2.1 against 1.8 at 40 km, 3.2 to 3.3 against 3.1 to 3.2 below the base, 1.1 to 1.2 against 1.0 inside, 2.6 to 2.7 against 2.2 to 2.3 from above, and 2.5 to 2.6 against 2.3 from the west, toward the new heads. The frame without the cloud was 0.1 to 0.2 ms longer in the runs with the change too, which it cannot cause, so differences of this size are not certain. The unchanged version gave up to 0.7 ms less than in the table. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
 
 **Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
