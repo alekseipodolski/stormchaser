@@ -76,6 +76,7 @@ export class LightningChannels {
   readonly #passes: readonly { readonly quad: QuadMesh; readonly target: RenderTarget }[];
   readonly #count = uniform(0);
   readonly #eye = uniform(new Vector3());
+  #isDrawn = false;
   readonly #strengths = Array.from({ length: config.most }, () => new Vector2());
   readonly #strengthNode = uniformArray<'vec2'>(this.#strengths, 'vec2').setGroup(renderGroup);
   readonly #white = uniform(1).setGroup(renderGroup); // kcd/m²
@@ -101,20 +102,28 @@ export class LightningChannels {
   update(renderer: WebGPURenderer, camera: PerspectiveCamera, seed: number, origin: Vec2): void {
     const { shown } = this.#light;
     renderer.getDrawingBufferSize(this.#size.value);
-    this.#eye.value.copy(camera.position);
+    if (camera.position.distanceTo(this.#eye.value) > config.cover.moved) {
+      this.#eye.value.copy(camera.position);
+      this.#isDrawn = false;
+    }
     this.#white.value = 1 / renderer.toneMappingExposure;
     this.object.visible = shown.length > 0;
     const slots = `${seed} ${origin.join()} ${shown.map(({ flash }) => flash.slot).join()}`;
     if (slots !== this.#slots && shown.length > 0) {
       this.#slots = slots;
+      this.#isDrawn = false;
       this.#setPaths(shown.map(({ flash }) => channelPaths(seed, flash)), ([east, north, up]) => [east - origin[0], up, origin[1] - north]);
     }
     for (const [i, value] of this.#strengths.entries()) value.set(shown[i]?.channel ?? 0, shown[i]?.first ?? 0);
   }
 
-  /** Draws the two tables. Call it before the scene is drawn. */
+  /**
+   * Draws the two tables, if the flashes or the camera are others. Call it before the scene is drawn. Not in every frame, because
+   * all corners of the scene wait for a pass that one of them reads: that costs more than the pass, and cloud moves little in a flash.
+   */
   render(renderer: WebGPURenderer): void {
-    if (!this.object.visible) return;
+    if (!this.object.visible || this.#isDrawn) return;
+    this.#isDrawn = true;
     const previous = renderer.getRenderTarget();
     for (const { quad, target } of this.#passes) {
       renderer.setRenderTarget(target);

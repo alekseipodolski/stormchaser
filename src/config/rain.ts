@@ -124,6 +124,7 @@ export const lightningDrawing = {
     steps: 24, // TUNE, on the way to the camera
     softness: 160, // TUNE, m along the channel, over which it fades into the cloud
     visible: 500, // TUNE, m, a part of the main channel that is much shorter than this is not drawn
+    moved: 5, // TUNE, m of the camera until it is looked at again
   },
   most: 3, // flashes whose light is added at the same time, and new ones in a second of real time
 } as const;
