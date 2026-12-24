@@ -80,8 +80,9 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - New cycles always appear exactly to the east, and the storm otherwise moves in a straight line at a constant speed.
 - The mesocyclone keeps its radius, and its speed does not change while there is a tornado.
 - The tornado stands exactly under the center of the mesocyclone and moves with it. Real ones often stand near its edge, and in the rope stage they fall behind the storm and turn off its path.
-- The tilt is an offset of the top. It does not follow from the wind. A rope also bends to one side, by a tuned curve.
-- The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex narrows and weakens at the same time.
+- The tilt is an offset of the top. It does not follow from the wind. A rope also bends, by tuned curves with drawn directions.
+- The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex gets narrow while its wind stays the same, so it loses 64 to 91% of its spin before the wind dies.
+- A rope gets thin because the radius of the strongest wind shrinks. Radars have seen this in some tornadoes. In others that radius stayed or grew, and probably drier air narrowed the funnel (docs/SPEC.md section 5). In the game a thin rope always has a narrow core.
 - Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
 
 ## Wind
@@ -199,7 +200,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 `src/storm/funnel.ts`, `src/render/funnel-nodes.ts`, `src/render/funnel-rays.ts`, `src/render/debris.ts`, `src/config/funnel.ts`
 
-- The bend of a rope is always the same S, only larger or smaller. It does not move like a wave.
+- A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust has the color of bare soil everywhere, also over a dense crop, and one threshold of the wind for all fields. Rain does not hold it down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.

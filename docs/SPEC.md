@@ -231,7 +231,7 @@ The reference for the real soundings is `reference/soundings.json`, made by `ref
 | organizing | 5–10 | mesoV from 10 to 20–30 m/s, the wall cloud lowers |
 | rfd | 3–6 | rfd from 0 to 1, the outcome is decided |
 | tornado | 3–20 | vm and rm change smoothly |
-| rope | 1–4 | rm and vm fall, tilt increases |
+| rope | 1–4 | First rm falls while vm stays high and the tilt increases, then vm falls |
 | decay | 5–10 | Either the end or a new organizing phase farther east |
 
 Tornado probability at the end of `rfd` [TUNE]: `min(0.8, 0.08 + 0.22 * STP)`. When `mesoV < 15` the probability is zero. This is a game formula: STP was not designed as a probability. Benchmark: [at least 75% of supercells](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf) do not produce a tornado.
@@ -245,9 +245,39 @@ The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What 
 - **New cycle:** after every `decay` with a chance of 0.5, without a limit on their number. During that `decay` the mesocyclone moves 3–5 km farther east in addition to its usual motion, and `motion` contains this. After the last `decay` the phase stays `decay` with the progress 1, without a mesocyclone, and `pos` moves on.
 - **Without an LFC** `tower` is followed by `decay`, and `mesoV` stays 0. Otherwise `mesoV` does not depend on the day and is at least 20 m/s, so the rule for `mesoV < 15` has no effect with the present values.
 - **Strength:** the limits and the median are those of the highest value during the life of the tornado. Values outside the limits are set to the limit, which leaves the median unchanged. The standard deviation of `ln vm` is 0.25. `rm` is lognormal with the median 120 m, a standard deviation of `ln rm` of 0.6, and a correlation of 0.3 between the logarithms.
-- **Life of a tornado:** `vm` begins at 0, is highest after 30–70% of the phase `tornado`, falls to 60% by its end and to 0 by the end of `rope`. `rm` goes from 40% to 100%, 70%, and 25% in the same way, with its own time of the highest value.
-- **Position:** the tornado stands under the center of the mesocyclone and moves with it. The top is ahead of the bottom, within 40° of the direction of the storm, by 0.15 of the base height, and by 2 base heights at the end of `rope`.
+- **Life of a tornado:** `vm` begins at 0, is highest after 30–70% of the phase `tornado`, and falls to 90% by its end. `rm` goes from 40% to 100% and 70% in the same way, with its own time of the highest value.
+- **Rope:** in the first half of `rope`, `rm` falls to `15 m * sqrt(highest rm / 120 m)`, 7.5 to 31 m. `vm` keeps its 90% for 70% of the phase and then falls to 0. So the funnel hangs down nearly as far as before while it gets thin, and then dissolves from the ground up.
+- **Position:** the tornado stands under the center of the mesocyclone and moves with it. The top is ahead of the bottom, within 40° of the direction of the storm, by 0.15 of the base height. In the first 80% of `rope` this grows to 1.2 base heights, but at most to 0.75 of the radius of the wall cloud (`0.45 * mesoR`), so that the cloud still carries the rope.
 - **Randomness:** the stream `phases` decides the course of events, `tornado` the strength and the tilt. Every cycle draws the same number of values.
+
+**Changed after stage 1 was accepted (task 1.4a).** Aleksei agreed on 2026-12-25 to another course of the last stage. Before, `vm` fell to 60% by the end of `tornado` and evenly to 0 by the end of `rope`, `rm` fell only to 25%, and the top moved by 2 base heights. The funnel hangs down by `1.702 vm² / g`, so it was short before it was thin. Not changed: what is drawn and in which order, the lengths of the phases, the highest values and their times, the paths, the chance of a tornado, everything up to the highest `vm`, and storms without a tornado. Compared with the version before, step by step: 1200 storms (4 hodographs, 12, 14 and 16 g/kg, 100 seeds each), 869 tornadoes, 43.5 million steps. Everything but the tornado is equal at every step, and the tornado is equal at every step up to the highest `vm`. In 536 cases the step with the highest `vm` is the first one after the true maximum, and there `vm` differs by at most 3 parts in 10 million.
+
+What radars have measured, and what is only assumed here:
+
+- [Bluestein et al. (2003)](https://tropical.colostate.edu/Publications/papers/Bluestein_etal_MWR2003.pdf), Bassett, Nebraska: while the funnel shrank and disappeared, the difference of the Doppler speed across the vortex was still 70 m/s, after 94 m/s at its strongest. They name other tornadoes that stayed intense in this stage. This supports the strong wind of a rope. But the radius of the strongest wind there grew a little, from 140 to 180 m. They suppose that dry air had narrowed the funnel.
+- [Wood (2014)](https://ams.confex.com/ams/94Annual/webprogram/Manuscript/Paper240771/94th_AMS_Annual_Mtgs_05feb2014.VTW20140304.pdf), Newcastle and Moore, Oklahoma: after the peak both the speed and the diameter of the core fell, and the tornado ended as a thin rope.
+- [French and Kingfield (2019)](https://repository.library.noaa.gov/view/noaa/20120/noaa_20120_DS1.pdf), 36 storms: before the end the vortices get weaker and fall behind the storm. The tilt gave no clear signal.
+
+So `rm` that shrinks by itself while `vm` stays is an assumption for the picture [TUNE]. In the model the funnel can get thin only in this way, because its width follows from `rm`.
+
+The strongest wind 10 m above the ground, without gusts, in 72 directions, m/s, before → after:
+
+| | vm | Length of the funnel, m | Width in the middle of that, m | At `rm` | At 200 m | At 1 km |
+| --- | --- | --- | --- | --- | --- | --- |
+| Moderate day, 14 g/kg, seed 1, base 698 m: end of `tornado` | 37 → 55 | 234 → 526 | 341 → 341 | 53 → 73 | 53 → 73 | 46 → 52 |
+| 30% of `rope` | 29 → 55 | 144 → 526 | 294 → 147 | 44 → 72 | 44 → 52 | 44 → 44 |
+| 50% | 18 → 55 | 58 → 526 | 231 → 42 | 33 → 71 | 32 → 36 | 41 → 39 |
+| 70% | 8 → 55 | 11 → 526 | 169 → 42 | 27 → 70 | 28 → 37 | 38 → 39 |
+| 80% | 4 → 41 | 3 → 290 | 145 → 42 | 26 → 55 | 27 → 34 | 38 → 39 |
+| 90% | 1 → 14 | 0 → 36 | 128 → 42 | 25 → 27 | 27 → 30 | 37 → 38 |
+| Strong day, 16 g/kg, seed 2, base 512 m: end of `tornado` | 44 → 66 | 337 → 512 | 224 → 297 | 65 → 89 | 56 → 75 | 36 → 40 |
+| 30% of `rope` | 35 → 66 | 207 → 512 | 193 → 134 | 54 → 89 | 44 → 46 | 34 → 34 |
+| 50% | 22 → 66 | 84 → 512 | 152 → 45 | 41 → 86 | 31 → 28 | 31 → 30 |
+| 70% | 10 → 66 | 16 → 512 | 111 → 45 | 27 → 85 | 23 → 28 | 29 → 30 |
+| 80% | 5 → 49 | 4 → 415 | 95 → 34 | 22 → 67 | 21 → 26 | 29 → 30 |
+| 90% | 1 → 17 | 0 → 51 | 84 → 34 | 18 → 34 | 20 → 22 | 28 → 29 |
+
+So a rope stays dangerous until it dissolves, but only within some tens of meters. The second half of `tornado` is stronger than before everywhere near it.
 
 ### Vortex [reference]
 
@@ -292,7 +322,7 @@ The code is in `src/storm/wind.ts` and `src/storm/gusts.ts`, the values in `src/
 
 - **Near the ground** the multiplier applies to the wind of the sounding at 50 m, and also to the inflow, the mesocyclone, and the RFD. It does not apply to the tornado and its translation, which are at full strength at `z = 0`.
 - **At the axis** everything but the tornado is replaced by the translation velocity, not only the background: also the inflow, the mesocyclone, the RFD, and the gusts. So the horizontal wind there equals `motion` exactly, gusts included, from the ground to the base. The weight is multiplied by `min(1, vm / 15)`, because `vm` starts and ends at 0 and `rm` does not. While `vm` is below 15 m/s, the axis has a mixture of `motion` and the wind of the storm.
-- **Height of the tornado:** the axis goes from `pos` at the ground to `pos + topOffset` at the base, and is vertical above it. Until the rope stage it is straight. A rope bends to the side of its tilt, see task 2.6. From the base to 1 km above it `vm` falls to 0 as `1 - x² (3 - 2x)`, in the wind and in the pressure.
+- **Height of the tornado:** the axis goes from `pos` at the ground to `pos + topOffset` at the base, and is vertical above it. Until the rope stage it is straight. A rope bends, see task 2.6. From the base to 1 km above it `vm` falls to 0 as `1 - x² (3 - 2x)`, in the wind and in the pressure.
 - **Mesocyclone:** its axis is vertical, at `pos`. From 7 to 10 km its speed falls linearly.
 - **Inflow:** `12 * 2x / (1 + x²)`, `x = r / 5000`, times `min(1, mesoV / 20)`: no mesocyclone, no inflow. With height it falls as `1 - x² (3 - 2x)`.
 - **RFD:** "behind" is opposite to `motion`. The air spreads from a point 2.5 km behind the center with the speed `rfd * peak * x * exp((1 - x²) / 2)`, `x = r / 2000`, and ends at a height of 1 km. `peak` is drawn for each cycle, evenly from 15 to 35 m/s. Below 1 m/s of `motion` the point moves to the center.
@@ -692,7 +722,7 @@ cloudBox(frame)                                                          // { fr
 
 [1] Stull, [Practical Meteorology, chapter 14](https://www.eoas.ubc.ca/books/Practical_Meteorology/prmet102/Ch14-Tstorms-v102.pdf). [2] Lemon and Doswell (1979), Monthly Weather Review 107, 1184–1197; only the abstract was read. [3] [Lemon (1977)](https://repository.library.noaa.gov/view/noaa/6443/noaa_6443_DS1.pdf), NOAA Technical Memorandum. [4] [Bedka et al. (2010)](https://www.ssec.wisc.edu/~jasono/papers/bedka_jamc_feb2010.pdf), known only from a search summary. [5] [Glossary](https://forecast.weather.gov/glossary.php?word=wall+cloud) of the weather service. [6] [Spotter guide](https://www.weather.gov/spotterguide/supercell2) of the weather service. [7] [Davies-Jones](https://ams.confex.com/ams/pdfpapers/104563.pdf), National Severe Storms Laboratory. [8] [Storm Spotter's Dictionary](https://www.weather.gov/media/fwd/skywarn/StormSpottersDictionary.pdf), weather service in Fort Worth.
 
-**Joint with the funnel (task 2.6).** `frame.wall` is the wall cloud: its middle, bottom and radius at the bottom. `funnelRadius` is infinite at the base, so the funnel is limited by this radius. In the rope stage the top of the tornado leaves the wall cloud. Then `frame.collar` is a small lowering of its own around `pos + topOffset`, with a radius of 3 `rm`, at least 250 m. Its depth grows with `vm` up to 20 m/s, so it appears and goes without a jump.
+**Joint with the funnel (task 2.6).** `frame.wall` is the wall cloud: its middle, bottom and radius at the bottom. `funnelRadius` is infinite at the base, so the funnel is limited by this radius. In the rope stage the top of the tornado goes toward the edge of the wall cloud, since task 1.4a not beyond it. There `frame.collar` is a small lowering of its own around `pos + topOffset`, with a radius of 3 `rm`, at least 250 m. Its depth grows with `vm` up to 20 m/s, so it appears and goes without a jump.
 
 **The detail after photos.** Aleksei asked for a cloud that billows a little more. It was compared by eye with photos on Wikimedia Commons, which are only looked at and not part of the game: [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Overshooting Top](https://commons.wikimedia.org/wiki/File:Overshooting_Top.jpg), [Front Range LP Supercell](https://commons.wikimedia.org/wiki/File:Front_Range_LP_Supercell.jpg) and [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg). [Skeletal classic supercell](https://commons.wikimedia.org/wiki/File:Skeletal_classic_supercell.JPG) is known from a description only.
 
@@ -859,9 +889,9 @@ cloud.funnel.shown                               // the frame on the screen
 
 **Shape of the funnel.** The vortex lowers the base of the cloud by `sum(vm² F(r / rm)) / g`, with `F` from section 6 and the sum over the tornado and its subvortices. So a tornado alone has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 to 25 m the wall cloud alone is drawn.
 
-**Rope.** `axisAt` in `src/storm/wind.ts` adds a bend to the tilted axis: `sin(2 pi z / base)` times 0.12 of the offset of the top, to the side of the tilt. It is 0 at the usual tilt of 0.15 and complete at the tilt of 2. The wind and the pressure have the same axis, so they stay in the funnel. The wind at the ground does not change.
+**Rope.** `axisAt` in `src/storm/wind.ts` adds three bows to the tilted axis, `sin(k pi z / base)` with `k` = 1, 2, 3, of 0.14, 0.11 and 0.05 base heights [TUNE]. The direction of each is drawn for every cycle and turns by 0.02 rad/s, so ropes have different shapes and move slowly. The bows are 0 at the usual tilt of 0.15 and complete at the tilt of 1.2. They move neither the foot nor the top. The wind, the pressure, the funnel, the debris and the map of the viewer have the same axis. The wind at the ground does not change.
 
-**How long the rope is** follows from `phases`: in the rope stage `vm` falls faster than `rm`. On the day of the start (seed 1) the stage begins with `vm` = 37 m/s. The funnel then hangs 240 m below the base, and gets shorter from there. So most ropes are a short, leaning cone over a patch of dust and not a long thin rope down to the ground. A longer one needs another course of `vm` in task 1.4. This is an open question for Aleksei.
+**How long the rope is** follows from `phases`, section 5, which was changed for this in task 1.4a. On the day of the start (seed 1) the stage begins with `vm` = 55 m/s. The funnel hangs 526 m below the base of 698 m for 70% of the stage, over a thin column of dust, and is 42 m wide in the middle from the half of the stage on. The top is at most 0.75 of the radius of the wall cloud from its center. Farther out the lowering of the base ends (see above), and a rope would be cut in the middle.
 
 **Dust.** The wind of the tornado at the ground, with the inflow, is `vm * 1.12`. From 20 m/s on it lifts dust [TUNE]. The strength is the square root of the flux of soil after B. White (1979), `u³ (1 + t/u) (1 - t²/u²)`, relative to that at 60 m/s. The formula and the thresholds of Gillette et al. (1980) are quoted from memory and were not checked against the papers. The cloud reaches as far as the wind is above the threshold, at most 3 `rm`, gets 2.5 m higher for every m/s, at most 250 m, and opens upward. A thin part climbs around the vortex.
 
@@ -893,13 +923,16 @@ cloud.throughTornado(distance)                   // share of the light from this
 | Radius against `funnelRadius`, from 0.1 `rm` on | 0.2 m + 3% | 10% of that |
 | Density of the dust | 0.01 | 1% of that |
 | Outline in the picture against `funnelRadius`, 1, 3, 6 and 15 km, 3 directions | detail and edge, 3 m + 5% and one ray | no ray outside |
-| Opacity of a rope of `rm` 12 and 25 m along its axis, relative to that of its thickness | 0.5 to 2 | 0.75 to 1.57 |
+| Opacity of a rope of `rm` 7.5, 12 and 25 m along its axis, relative to that of its thickness | 0.5 to 2 | 0.93 to 1.55 |
+| Rope of 3 days with 25 seeds each, every second: in one piece from its tip to the base; until 70% of the stage at least 90% of its first length; from 50% on at most 100 m wide and a fifth of its length; the tip never goes down; the top in the middle of the collar | | Within the limits |
 | Rays from 2 to 1500 m up to the axis that see through the funnel | 0 | 0; 23 of 500 in the worst view before the steps were changed |
 
 | Rain before a tornado and a cloud at 3.3 and 7.1 km, in both orders, against the map of the radar, 1600 rays: mean difference | 0.03, as in 2.7 | 0.019 |
 | The same, 95th percentile | 0.1, as in 2.7 | 0.081; 0.101 before the shorter steps |
 
 The check of the rays through the funnel was added after the fault was seen in a picture. Its first limit, 10% of the light, was wrong for a rope: 24 to 30 m of cloud let 10 to 16% pass. It now uses the opacity of the line above it.
+
+`rm` = 7.5 m, the thinnest rope of task 1.4a, was added to the test before the first run. It found a stretch of 40 m that let 80% of the light pass from 6 km in one direction: far from the axis the detail of the wall cloud could move the surface away, and the ray stepped over the rope. Now the way to the surface without the detail limits the step too.
 
 **In motion.** In six pictures 0.5 s apart from 1.5 km the detail on the near side moves by 18 to 23 pixels to the right each time, about 58 to 74 m/s, with `vm` = 61 m/s. In 3 of 15 places the comparison found the opposite direction, with a weak match. Nobody has watched it on a screen yet.
 
@@ -931,13 +964,13 @@ Close by, the cloud and the rain behind the funnel are not followed, which saves
 | Southwest | Clear at 3 km, 97 | Not seen, 2: heavy rain at the camera | not taken |
 | South | not taken | Not seen, 2: heavy rain at the camera | Not seen, 5 |
 
-At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust from 1.5 km as a faint low strip. In the rope stage (1700 s) it is the same. At 1715 s the dust is gone.
+At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust from 1.5 km as a faint low strip. These pictures and those of the rope stage were taken before task 1.4a.
 
 **Compared with photos** on Wikimedia Commons, which were only looked at:
 
 - [Elie, 2007](https://commons.wikimedia.org/wiki/File:F5_tornado_Elie_Manitoba_2007.jpg): also a funnel brighter than the cloud behind it over a low, wide patch of dust. The real one is much slimmer, ragged at the top, and its dust is thinner and lets the bright sky through.
 - [Dimmitt, 1995](https://commons.wikimedia.org/wiki/File:Dimmitt_Tornado1_-_NOAA.jpg): against the light the funnel and the dust are one black shape, and dust climbs along the whole funnel. Ours keeps a bright funnel over dark dust, and its dust stays low.
-- [LaGrange](https://commons.wikimedia.org/wiki/File:Rope_tornado_in_LaGrange,_Wyoming.jpg) and [Yuma](https://commons.wikimedia.org/wiki/File:Rope_Tornado_near_Yuma,_Colorado.jpg): ropes are long, thin and curved. Ours are short cones, see above.
+- [LaGrange](https://commons.wikimedia.org/wiki/File:Rope_tornado_in_LaGrange,_Wyoming.jpg) and [Yuma](https://commons.wikimedia.org/wiki/File:Rope_Tornado_near_Yuma,_Colorado.jpg): ropes are long, thin and curved. Ours were short cones before task 1.4a. The new ones were seen in 8 pictures from 1.5 and 3 km and are long and thin and bend in a bow or an S. They were not compared with the photos again: that belongs to the pictures after the merge with the new look of the funnel.
 
 ### 2.7 Rain, hail and lightning
 
