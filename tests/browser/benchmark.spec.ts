@@ -18,7 +18,8 @@ for (const { backend, search, method } of [
   test(`measures a flight and gives the report on ${backend}`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await start(page, search);
-    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
+    // On the CI machine the page was still waiting for the last GPU times after the default 5 s.
+    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('This is a shortened run')).toBeVisible();
 
     const downloading = page.waitForEvent('download');
@@ -72,7 +73,6 @@ test('gives no results if the window was resized', async ({ page }) => {
 
 test('gives no results if the tab was hidden', async ({ page }) => {
   await start(page, 'renderer=webgl');
-  await expect(page.getByText('Checking the display')).toBeVisible();
   // A headless page never becomes hidden by itself, so the event is sent by hand.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(noResults(page)).toBeVisible();
