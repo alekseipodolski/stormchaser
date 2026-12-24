@@ -18,8 +18,11 @@ Checked on 2026-12-24: they install together, and `tsc`, `vite build`, and `vite
 | vite | 8.4.6 |
 | vitest | 5.1.2 |
 | @playwright/test | 1.66.1 |
+| oxlint | 1.99.0 |
 
 For the Python reference: numpy, matplotlib, metpy 1.7.1.
+
+Decided by Aleksei on 2026-12-24: Bun is the package manager and script runner (`bun.lock`, no npm lockfile), oxlint is the linter, GitHub Pages hosts the scene. `typescript-eslint` was ruled out: 8.77.0 requires TypeScript below 6.1.
 
 ## 2. Structure
 
@@ -276,7 +279,7 @@ A real vehicle is more vulnerable because of lift and gusts.
 | 0.4 | Debug panel and pass timings | Frame time, seed, and the selected mode are visible |
 | 0.5 | Benchmark page: a 30-second flyover, JSON report | Aleksei runs it on his machine and sends the file |
 
-Aleksei chooses the hosting for the link. Ask him in task 0.3.
+Hosting for the link: GitHub Pages, deployed from CI.
 
 ## 9. Stage 1 tasks
 
