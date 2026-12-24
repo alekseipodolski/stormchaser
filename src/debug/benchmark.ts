@@ -98,7 +98,8 @@ function resultPage(report: BenchmarkReport): HTMLElement {
       : `about ${display.refreshRateHz} Hz, one refresh takes ${milliseconds(display.refreshInterval)}`,
     'GPU timer': gpuTimer ? `${gpuTimer.method}, ${describeStep(gpuTimer.observedStep ?? Infinity)}`
       : 'unavailable in this browser',
-    'Frames': `${report.frameCount} in ${report.durationSeconds} s`,
+    'Frames': `${report.frameCount} in ${report.durationSeconds} s`
+      + (report.framesWithoutTimings > 0 ? `, ${report.framesWithoutTimings} of them without times` : ''),
     'Lost GPU times': gpuTimer ? passes.map(({ name, lostGpuSamples }) => `${name}: ${lostGpuSamples}`).join(', ') : 'no timer',
     'Build': commit ? `${commit.slice(0, 7)}${dirty ? ' with uncommitted changes' : ''}`
       + `${devServer ? ', development server' : ''}` : 'unknown',
