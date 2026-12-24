@@ -467,6 +467,8 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 **The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
 
+**Speed on each Mac [TUNE]:** the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
+
 **Who judges the sky.** Aleksei knows no meteorologists, so there are three steps:
 
 1. **Reference photos.** Real supercells from public domain material of NOAA, with captions that name the base, wall cloud, RFD, and rain core. The picture is compared with them during the work. Sources go to `docs/ATTRIBUTION.md`.

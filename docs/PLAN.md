@@ -243,7 +243,7 @@ We are not using the ready-made clouds from [`@takram/three-clouds`](https://cdn
 
 Target: 60 frames per second at 1080p on an RTX 3060-class GPU, that is, 16.7 ms per frame. On integrated graphics, 30 frames with a simplified sky is enough. These are target numbers; there are no measurements yet.
 
-Decided by Aleksei on 2026-12-24: for now speed is measured on Macs, his M4 Max, an M2, and an M5. This says nothing about an RTX 3060, so that target stays unchecked until there is a computer with a similar GPU.
+Decided by Aleksei on 2026-12-24: for now speed is measured on Macs: his M4 Max, a MacBook Air M2, and a MacBook Air M5, both with the plain chip. This says nothing about an RTX 3060, so that target stays unchecked until there is a computer with a similar GPU.
 
 | Part | Budget, ms |
 | --- | --- |
@@ -453,7 +453,7 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 ## What still needs deciding
 
 - [ ] How many hours a week are available for checks and decisions? The timeline depends on this.
-- [x] Which computer do we measure speed on? For now on Macs: M4 Max, M2, and M5. A computer close to an RTX 3060 is still to be found.
+- [x] Which computer do we measure speed on? For now on Macs: M4 Max, MacBook Air M2, and MacBook Air M5. A computer close to an RTX 3060 is still to be found.
 - [ ] Should the first release be in English, Russian, or both languages?
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
 - [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so storm chasers on a forum are asked in task 2.9, see section 10 of `SPEC.md`.
