@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "check": "bun run typecheck && bun run lint && bun run test && bun run build"
+    "test:browser": "vite build && playwright test",
+    "check": "bun run typecheck && bun run lint && bun run test && bun run test:browser"
   },
   "dependencies": {
     "@dimforge/rapier3d": "0.21.0",

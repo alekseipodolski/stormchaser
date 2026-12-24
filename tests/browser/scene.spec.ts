@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/** Opens the page, waits for the first frame and returns the backend the scene really runs on. */
+async function openScene(page: Page, url: string): Promise<string | null> {
+  await page.goto(url);
+  await page.addStyleTag({ content: '#hint { display: none }' }); // fonts differ between systems
+  await page.locator('#app[data-backend]').waitFor();
+  return page.locator('#app').getAttribute('data-backend');
+}
+
+test('draws the scene on forced WebGL 2', async ({ page }) => {
+  expect(await openScene(page, './?renderer=webgl')).toBe('webgl');
+  await expect(page).toHaveScreenshot('scene.png');
+});
+
+test('draws the same scene on WebGPU', async ({ page }) => {
+  expect(await openScene(page, './')).toBe('webgpu');
+  await expect(page).toHaveScreenshot('scene.png');
+});
+
+test('falls back to WebGL 2 without a WebGPU adapter', async ({ page }) => {
+  await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
+  expect(await openScene(page, './')).toBe('webgl');
+  await expect(page).toHaveScreenshot('scene.png');
+});
+
+test('explains that neither WebGPU nor WebGL 2 works', async ({ page }) => {
+  await page.addInitScript(`
+    GPU.prototype.requestAdapter = async () => null;
+    HTMLCanvasElement.prototype.getContext = () => null;
+  `);
+  await page.goto('./');
+  await expect(page.locator('#app')).toHaveText(/needs WebGPU or WebGL 2/);
+});
+
+test('fits the scene to a resized window', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  await openScene(page, './?renderer=webgl');
+  await page.setViewportSize({ width: 960, height: 540 });
+  await expect(page).toHaveScreenshot('scene.png');
+});
+
+test('stops flying when the window loses focus', async ({ page }) => {
+  await openScene(page, './?renderer=webgl');
+  const picture = async () => (await page.screenshot()).toString('base64');
+
+  const start = await picture();
+  await page.keyboard.down('KeyE');
+  await expect.poll(picture).not.toBe(start);
+
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  const stopped = await picture();
+  await page.waitForTimeout(300);
+  expect(await picture()).toBe(stopped);
+});

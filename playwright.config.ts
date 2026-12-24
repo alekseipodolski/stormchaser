@@ -1,0 +1,23 @@
+import { defineConfig } from '@playwright/test';
+
+const port = 4175;
+
+export default defineConfig({
+  testDir: 'tests/browser',
+  // One set of screenshots for every system: the flags below make Chromium draw with SwiftShader, a software
+  // renderer bundled with it, so macOS and Linux give nearly the same pixels. The tolerance covers the rest.
+  snapshotPathTemplate: '{testDir}/{arg}{ext}',
+  expect: { toHaveScreenshot: { threshold: 0.1, maxDiffPixelRatio: 0.005 } },
+  use: {
+    baseURL: `http://localhost:${port}`,
+    viewport: { width: 960, height: 540 },
+    launchOptions: {
+      args: ['--use-angle=swiftshader', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'],
+    },
+  },
+  webServer: {
+    command: `vite preview --port ${port} --strictPort`,
+    port,
+    reuseExistingServer: false,
+  },
+});
