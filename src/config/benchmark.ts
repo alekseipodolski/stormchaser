@@ -1,3 +1,5 @@
+import { hodographs } from './day';
+
 // Values of the benchmark. Results are comparable only while all of them stay the same.
 
 export const benchmark = {
@@ -16,6 +18,14 @@ export const flyover = {
   highest: 1000, // TUNE, m
   lowPitch: -2 * Math.PI / 180, // TUNE
   highPitch: -20 * Math.PI / 180, // TUNE, the horizon stays in the picture
+} as const;
+
+/** The storm of the flight: the same moments in every run, near its strongest tornado. */
+export const flightStorm = {
+  seed: 1, // TUNE
+  day: { qv0: 0.014, hodograph: hodographs.moderate }, // TUNE, kg/kg
+  start: 1215, // TUNE, s, the tornado is strongest at 1229 s
+  tornado: [700, 1300], // TUNE, east and north of the zero point of the scene, m, where the tornado is at `start`
 } as const;
 
 /** Frame budget from docs/PLAN.md, ms, by the name of the pass. A pass that is not in that table has no budget. */

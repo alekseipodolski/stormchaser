@@ -5,6 +5,7 @@ import type { FrameTiming } from '../render/timing';
 import { estimateRefresh } from '../render/timing-summary';
 import { createView } from '../render/view';
 import type { BenchmarkPlan, BenchmarkResult } from './benchmark-report';
+import { recordFlightStorm } from './benchmark-storm';
 import { flyover } from './flyover';
 
 /** Something happened that makes the numbers meaningless. The message tells the user what. */
@@ -63,6 +64,13 @@ async function measure(
   });
   spoiled.catch(() => view.renderer.setAnimationLoop(null));
 
+  const stormAt = recordFlightStorm(plan.duration);
+  /** `share` of the flight. The storm depends only on it, like the camera, and not on a worker. */
+  const fly = (share: number) => {
+    placeCamera(view.camera, flyover(share));
+    const { moment, origin } = stormAt(share);
+    view.show(moment, origin);
+  };
   const warmUp = plan.warmUp * 1000;
   const duration = plan.duration * 1000;
   let warmUpStart: number | null = null;
@@ -82,12 +90,12 @@ async function measure(
   view.onFrame((_, time) => {
     warmUpStart ??= time;
     if (start === null && time - warmUpStart < warmUp) {
-      placeCamera(view.camera, flyover((time - warmUpStart) / warmUp));
+      fly((time - warmUpStart) / warmUp);
       return;
     }
     start ??= time;
     const elapsed = time - start;
-    placeCamera(view.camera, flyover(Math.min(elapsed / duration, 1)));
+    fly(Math.min(elapsed / duration, 1));
     if (elapsed < duration) drawn++;
     // Changing the text makes the browser lay it out again, so it does not change with every frame.
     const left = Math.max(Math.ceil((duration - elapsed) / 1000), 0);
