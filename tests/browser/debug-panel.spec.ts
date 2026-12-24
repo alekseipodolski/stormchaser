@@ -139,6 +139,17 @@ test('is hidden by the address and by P', async ({ page }) => {
   await expect(panel).toBeHidden();
 });
 
+/** Holds a key until the page has drawn some frames. A slow machine may need longer than any fixed time for that. */
+async function holdForFrames(page: Page, key: string): Promise<void> {
+  await page.keyboard.down(key);
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    let left = 4;
+    const next = () => { if (left-- > 0) requestAnimationFrame(next); else resolve(); };
+    next();
+  }));
+  await page.keyboard.up(key);
+}
+
 test('shares the keyboard with the camera', async ({ page }) => {
   const panel = await openPanel(page, 'renderer=webgl&pause'); // the grass has to stand still
   await page.locator('#app[data-storm]').waitFor();
@@ -150,12 +161,12 @@ test('shares the keyboard with the camera', async ({ page }) => {
   const seed = panel.getByLabel('Seed');
   await seed.focus();
   await page.keyboard.press('KeyP');
-  await page.keyboard.press('KeyE', { delay: 300 });
+  await holdForFrames(page, 'KeyE');
   await expect(panel).toBeVisible();
   expect(await picture()).toBe(start);
   await seed.press('Escape');
 
   await panel.getByLabel('qv0').click();
-  await page.keyboard.press('KeyE', { delay: 300 });
-  expect(await picture()).not.toBe(start);
+  await holdForFrames(page, 'KeyE');
+  await expect.poll(picture).not.toBe(start);
 });
