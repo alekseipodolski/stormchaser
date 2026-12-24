@@ -394,6 +394,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 - [ ] Probes, building destruction, debris on roads
 - [ ] Money, equipment, journal of phenomena
 - [ ] At least 10 historical days and a day generator
+- [ ] Easter egg: flying cow, see `docs/ASSETS.md`, section 8
 
 **Done when** five runs in a row require different decisions and memory does not grow from run to run.
 

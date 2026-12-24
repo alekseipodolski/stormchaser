@@ -39,6 +39,8 @@ Link: `https://sketchfab.com/3d-models/<uid>`.
 | B. Other vehicles | Generic passenger car pack, Comrade1280 | `20f9af9b8a404d5cb022ac6fe87f21f5` | 6–8 per car | No brands. 41 materials, must be merged |
 | B. Water tower | Generic Water Tower, Lex713 | `2a3963db4c1a41b2be7efccccdb0e597` | 9 per tower | 4 skins. Remove the lettering if it is a brand |
 | B. Pumpjack | Oil Pumpjack - Animated, Felnev | `7c5fdd845bf54d3e80d954bd4b08c5b5` | 27 | Animated |
+| B. Flying cow | Cow, Josué Boisvert, textures updated by Thunder | `99d333e3b4e4470a8d7d38436489c001` | 2.5 | No skeleton, one material. See section 8. Credit both people |
+| B. Flying cow, fallback | Farm Cow Animated Dairy cattle, Rukh3D | `0e780cb5ab6d457198ded7d4e191a03e` | 9.5 | 5 animations. The author says "animated by me", so check who made the mesh before use |
 
 ### Poly Haven, CC0
 
@@ -161,3 +163,48 @@ Finished files in `public/models/` go into regular git, not LFS. The GitHub Page
 | M.3 | Pickup: nodes, glass, collisions | Stage 4 | The wheels turn, the cab view has no holes, the budget is met |
 | M.4 | Buildings, poles, signs, trees | Stage 4 | The 10×10 km scene stays within the frame budget in the benchmark report from Aleksei's machine |
 | M.5 | Debris and rare objects | Stage 5 | 200 large pieces of debris at once stay within the budget |
+| M.6 | Flying cow, section 8 | Stage 5; the debug button may come earlier | The debug button plays the fly-by, the cow never touches the vehicle, and the storm is identical with the cow on and off for the same seed |
+
+## 8. Flying cow
+
+An easter egg: during a close intercept a cow flies past the vehicle, lands in the field, gets up, and goes back to grazing. It is a joke, not physics. Record it in `docs/SIMPLIFICATIONS.md`.
+
+### Why it is scripted
+
+A 600 kg cow with a drag area of 2.4 m² falls at a terminal speed of about 67 m/s. The updraft from section 5 of `SPEC.md` peaks at `0.7 * vm`, which is 49 m/s for a 70 m/s tornado. In a trial with that wind model, a cow released at 15 m near the vortex hit the ground in 2–3 s, even with ten times the drag. So the path is prescribed, and the shared wind function is not changed for it.
+
+A cow in orbit around the tornado is also too small to notice. With a 60° vertical field of view at 1080p, a 2.4 m cow is 2 pixels long at 1 km, 11 at 200 m, and 112 at 20 m. That is why it has to fly past the player.
+
+### Path [TUNE]
+
+- Trigger: the tornado is 100–300 m from the vehicle, the player can see that direction, and the cow has not appeared in this run. The chance is 1 in 8 runs.
+- Start: the edge of the dust cloud, 15 m above the ground, so its appearance is hidden.
+- Pass point: 20 m in front of the vehicle, 8 m above the ground. Never closer than 12 m to the vehicle.
+- Flight: a ballistic arc with reduced gravity `g' = 3` m/s². For start `S`, pass point `P`, and time `T = distance / 33`:
+
+```text
+v0     = (P - S) / T,  then  v0.up += g' * T / 2
+pos(t) = S + v0 * t,   then  pos.up -= g' * t² / 2
+```
+
+- From 150 m this takes 4.5 s, rises to about 20 m, and ends about 28 m past the pass point. Keep the landing point off the road and away from buildings.
+- Landing: a puff of dust, a slide of 3–5 m, then the cow stands up and shakes. No injuries.
+
+### Animation
+
+1. **Rig.** The main model has no skeleton. Build a small one in Blender: spine, neck, head, two bones per leg, tail. Aleksei checks how it bends.
+2. **Body.** Rotate the whole model at 0.4–0.7 turns per second around one tilted axis, with a slow wobble. Fast random tumbling is hard to read.
+3. **Legs, head, and tail.** Drive each bone in code with a damped spring: about 1.2 Hz, damping ratio 0.25, limit ±50°. The input is the body's angular velocity and the relative wind.
+4. **The joke.** Blend in slow running legs at about half strength. The face stays calm.
+5. **After landing.** Three short clips: stand up, shake, graze.
+
+### Sound
+
+One long moo as the cow passes. At 33 m/s the Doppler shift raises the pitch by about 11% on approach and lowers it by 9% afterward. Use a CC0 recording.
+
+### Code
+
+- `game` decides when it happens and owns the path, `render` draws it, `audio` plays the moo. `atmosphere` and `storm` know nothing about the cow.
+- Use a separate random stream derived from the seed, so the cow does not change the storm.
+- Add a "Throw cow" button to the debug panel and an off switch to the settings.
+- A sharp photo of the cow opens a journal entry but gives no points, so it does not affect the leaderboard.
