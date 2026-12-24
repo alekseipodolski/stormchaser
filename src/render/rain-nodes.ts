@@ -3,7 +3,7 @@ import type { Node } from 'three/webgpu';
 import { Break, exp, float, Fn, If, int, Loop, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
-import { rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
+import { nearRain, rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
 import { hailFactor, hailSlope, rainFactor, rainPower, wetBox } from '../storm/rain-optics';
@@ -76,6 +76,8 @@ export class RainNodes {
   readonly #lean = uniform(new Vector2()).setGroup(renderGroup);  // m sideways for every m of the fall, without the mesocyclone
   readonly #turn = uniform(new Vector2(0, 1)).setGroup(renderGroup);  // the same from the mesocyclone: 1/m at its axis, and its radius, m
   readonly #fallen = shafts.tiles.map(() => uniform(0).setGroup(renderGroup));
+  /** Share of the light from the horizon that the rain around the camera leaves on the field. 1 until the rain there is drawn. */
+  readonly fromSide = exp(this.atCamera.sub(nearRain.leastHidden / (nearRain.layers.at(-1) ?? 1)).max(0).mul(-config.fieldShadow));
   /** Share of the extinction that is drawn in rain that is not heavy. 1 for comparisons with the map. */
   readonly veil = uniform(config.veil).setGroup(renderGroup);
   /** 0 leaves out the shafts, for comparisons with the map. */

@@ -193,7 +193,7 @@ export class Cloud {
       }
       return left;
     })().toVar();
-    return { sun: both.x, sky: both.y, low: this.light.onField(side).mul(shadow), shadow };
+    return { sun: both.x, sky: both.y, low: this.light.onField(side).mul(shadow).mul(this.rain?.fromSide ?? 1), shadow };
   }
 
   /** Share of the light from a distance, m, that the funnel and the dust let through at this pixel. Has to be called inside `Fn`. */
@@ -304,9 +304,9 @@ export class Cloud {
           const over = place.z.sub(nodes.bottom).toVar();
           If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
             const around = light.sample(place);
-            const near = surface.div(vapor.reach).oneMinus().toVar();
+            const close = surface.div(vapor.reach).oneMinus().toVar();
             const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus());
-            const passed = exp(near.mul(share).mul(-vapor.extinction).mul(step)).toVar();
+            const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
             const { above, below } = sky.ambient(place.z);
             const weight = through.mul(passed.oneMinus()).toVar();
             // Gray like the cloud next to it, which gets less of the blue light from above.

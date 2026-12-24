@@ -28,18 +28,19 @@ export const rainDrawing = {
   veil: 1 / 3, // TUNE
   /** Shares of the height of the base between which it becomes all of it: above, the rain hides the far side of the storm. */
   veilTop: [0.55, 1.1], // TUNE
-  /** 1/m, the same for the extinction: the core of about 50 mm/h and more stays a wall. */
-  veilCore: [2.5e-3, 4.5e-3], // TUNE
+  /** 1/m, the same for the extinction: the core of about 40 mm/h and more stays a wall. */
+  veilCore: [2e-3, 3.5e-3], // TUNE
   steps: 40, // TUNE, the most steps of a ray
   coarse: 900, // TUNE, m, the longest step; for long ways it grows to a `share` of them
   share: 1 / 24, // TUNE
   least: 60, // TUNE, m, the shortest step
   depthPerStep: 0.45, // TUNE, optical thickness
-  opaque: 0.005, // TUNE, a ray ends when less than this share of the light would pass
+  opaque: 0.02, // TUNE, a ray ends when less than this share of the light would pass
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
   ownShadow: 1800, // TUNE
+  fieldShadow: 300, // TUNE, m, the way through the rain at the camera that weakens the light from the horizon on the field
   ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions
 } as const;
 

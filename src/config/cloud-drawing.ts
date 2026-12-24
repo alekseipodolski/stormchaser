@@ -34,7 +34,7 @@ export const cloudLight = {
   sunSteps: 20, // TUNE
   skySteps: 7, // TUNE
   groundSteps: 4, // TUNE
-  sideSteps: 5, // TUNE
+  sideSteps: 4, // TUNE
   sideElevation: 3, // TUNE, degrees, of the way to the strip of open sky under the base, see also `lowSun`
 } as const;
 
