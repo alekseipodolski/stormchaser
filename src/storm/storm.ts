@@ -1,0 +1,80 @@
+import { dayIndices } from '../atmosphere/indices';
+import type { Vec3 } from '../atmosphere/types';
+import { precipitationMap } from '../config/precipitation';
+import { createPhases } from './phases';
+import { advanceMap, createPrecipitationField, finishMap, readMap, startMap } from './precipitation';
+import type { MapJob } from './precipitation';
+import type { CreateStorm, StormState } from './types';
+import { createWindField, pressureDeficitAt, windAt, windFrame } from './wind';
+
+const stepsPerMap = precipitationMap.interval * 10;
+
+/**
+ * The whole storm. The same sounding and seed give the same storm, whatever is asked of it and in which order.
+ *
+ * Rain and hail are a blend of the maps before and after the present time. Maps are computed only while somebody asks for
+ * precipitation: the first `precipAt` computes two of them at once, and then every `step` computes a small part of the next.
+ */
+export const createStorm: CreateStorm = (sounding, seed) => {
+  const indices = dayIndices(sounding);
+  const windField = createWindField(sounding, seed);
+  const precipitation = createPrecipitationField(sounding, indices, windField, seed);
+  const phases = createPhases(indices, seed);
+
+  // The same course of events, ahead of the storm: a map is needed before its time comes.
+  const ahead = createPhases(indices, seed);
+  const mapStates = [ahead.state()]; // at the time of every map so far
+  const jobs = new Map<number, MapJob>();
+
+  let steps = 0;
+  let state: StormState = phases.state();
+  let frame = windFrame(windField, state);
+  let asked = false; // for precipitation since the last map
+
+  function mapJob(number: number): MapJob {
+    while (mapStates.length <= number) {
+      for (let i = 0; i < stepsPerMap; i++) ahead.step(0.1);
+      mapStates.push(ahead.state());
+    }
+    const mapState = mapStates[number];
+    if (!mapState) throw new RangeError(`There is no map ${number}.`);
+    const job = jobs.get(number) ?? startMap(precipitation, mapState);
+    jobs.set(number, job);
+    return job;
+  }
+
+  return {
+    indices,
+
+    step(dt) {
+      phases.step(dt);
+      steps++;
+      state = phases.state();
+      frame = windFrame(windField, state);
+      const current = Math.floor(steps / stepsPerMap);
+      if (steps % stepsPerMap === 0) {
+        for (const number of jobs.keys()) if (number < current) jobs.delete(number);
+        asked = false;
+      }
+      if (asked) advanceMap(mapJob(current + 2));
+    },
+
+    state: () => state,
+    windAt: (p, out) => windAt(frame, p, out),
+    pressureDeficitAt: (p) => pressureDeficitAt(frame, p),
+
+    precipAt([east, north, up]) {
+      asked = true;
+      const current = Math.floor(steps / stepsPerMap);
+      const share = steps / stepsPerMap - current;
+      const p: Vec3 = [east - state.pos[0], north - state.pos[1], up];
+      const before = finishMap(mapJob(current));
+      const after = finishMap(mapJob(current + 1));
+      const mix = (from: number, to: number) => from + (to - from) * share;
+      return {
+        rain: mix(readMap(before.rain, p), readMap(after.rain, p)),
+        hail: mix(readMap(before.hail, p), readMap(after.hail, p)),
+      };
+    },
+  };
+};
