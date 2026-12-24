@@ -334,10 +334,10 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 ### Stage 0. Skeleton
 
-- [ ] Repository: TypeScript, Vite, type checking, tests, automated build
-- [ ] Empty scene on `WebGPURenderer` with a WebGL 2 fallback
-- [ ] Debug panel: frame time per pass, seed, atmosphere sliders
-- [ ] Test scene for measurements and screenshot comparison
+- [x] Repository: TypeScript, Vite, type checking, tests, automated build
+- [x] Empty scene on `WebGPURenderer` with a WebGL 2 fallback
+- [x] Debug panel: frame time per pass, seed, atmosphere sliders
+- [x] Test scene for measurements and screenshot comparison
 
 **Done when** the scene opens from a link and the time of each pass is written to a report.
 
