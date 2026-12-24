@@ -129,27 +129,36 @@ function tiltShare(z: number, base: number): number {
   return z < base ? z / base : 1;
 }
 
-/** Writes the wind relative to the ground at `p`, m/s east, north and up, to `out`. Below the ground it is that at z = 0. */
-export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
-  const { field, pos, motion, mesoR, rfdPos, gustOffset, tornado, vortices } = frame;
-  const z = Math.max(p[2], 0);
-
-  // The storm without the tornado.
-  const x = p[0] - pos[0];
-  const y = p[1] - pos[1];
+/**
+ * Writes the wind of the storm without the tornado and the gusts to `out`, m/s east and north. This is what carries the
+ * precipitation. The place is relative to the ground, m, and `z` is not negative.
+ */
+export function stormWindAt(frame: WindFrame, east: number, north: number, z: number, out: Float64Array): void {
+  const { field, pos, mesoR, rfdPos } = frame;
+  const x = east - pos[0];
+  const y = north - pos[1];
   const distanceSquared = x * x + y * y;
   const { full, top } = mesocycloneDepth;
   const turn = frame.mesoV / mesoR * angularShare(distanceSquared / mesoR ** 2)
     * Math.min(Math.max((top - z) / (top - full), 0), 1);
   const pull = frame.inflowSpeed / inflow.radius * wideShare(distanceSquared / inflow.radius ** 2) * (1 - ease(z / inflow.top));
-  const rfdX = p[0] - rfdPos[0];
-  const rfdY = p[1] - rfdPos[1];
+  const rfdX = east - rfdPos[0];
+  const rfdY = north - rfdPos[1];
   const push = frame.rfdSpeed / rearFlank.radius * compactShare((rfdX * rfdX + rfdY * rfdY) / rearFlank.radius ** 2)
     * (1 - ease(z / rearFlank.top));
   const slowed = frictionShare(z);
   const above = Math.max(z, friction.height); // the logarithm describes the wind below the height where it is 1
-  let u = slowed * (background(field.backgroundU, above) - turn * y - pull * x + push * rfdX);
-  let v = slowed * (background(field.backgroundV, above) + turn * x - pull * y + push * rfdY);
+  out[0] = slowed * (background(field.backgroundU, above) - turn * y - pull * x + push * rfdX);
+  out[1] = slowed * (background(field.backgroundV, above) + turn * x - pull * y + push * rfdY);
+}
+
+/** Writes the wind relative to the ground at `p`, m/s east, north and up, to `out`. Below the ground it is that at z = 0. */
+export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
+  const { field, pos, motion, gustOffset, tornado, vortices } = frame;
+  const z = Math.max(p[2], 0);
+  stormWindAt(frame, p[0], p[1], z, out);
+  let u = at(out, 0);
+  let v = at(out, 1);
   let w = 0;
 
   // Around the axis of the tornado the air moves along with it instead.
@@ -160,8 +169,8 @@ export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
     const tilt = tiltShare(z, base);
     const inward = tornadoWind.inflowShare * Math.exp(-z / tornadoWind.inflowDepth);
     const rise = tornadoWind.updraftShare * Math.min(z / tornadoWind.updraftDepth, 1);
-    const axisX = x - topOffset[0] * tilt;
-    const axisY = y - topOffset[1] * tilt;
+    const axisX = p[0] - pos[0] - topOffset[0] * tilt;
+    const axisY = p[1] - pos[1] - topOffset[1] * tilt;
     const carried = Math.min(strength * tornado.vm / tornadoWind.carriedSpeed, 1)
       * Math.exp(-(axisX * axisX + axisY * axisY) / (tornadoWind.carriedRadius * rm) ** 2);
     free = 1 - carried;
