@@ -190,6 +190,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The light is up to 20 frames old, so a fast playback shows it late.
 - The haze in the shadow gets darker by a tuned share. It is not computed how much of it is direct sunlight, and the shadow is read in 16 places along a ray up to 60 km.
 - The cloud over the rain ends at its underside. The rain below it is not drawn yet, and it does not darken the light.
+- A ray has at most 128 steps, and late ones are long. After a long way close to the cloud it can miss small pieces of cloud and thin gaps, and the ragged edge of the underside gets rough there.
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.

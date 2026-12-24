@@ -665,13 +665,13 @@ const field = createCloudField(sounding, indices, precipitation, seed);  // once
 const frame = cloudFrame(field, state);                                  // once per step
 cloudAt(frame, [east, north, z])                                         // 0..1, how much cloud
 cloudShapeAt(frame, east, north, z, out)                                 // the large shape alone, `cloudShape` names the places
-cloudDistanceAt(frame, east, north, z)                                   // m that a ray can skip, 0 or less near the cloud
+cloudDistanceAt(frame, east, north, z, climb)                            // m that a ray can skip, 0 or less near the cloud
 cloudBox(frame)                                                          // { from, to }, no cloud outside
 ```
 
 - `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStormRun` makes it with the run.
 - **Two steps:** the large shape is a distance in m, negative inside. Noise moves the surface by at most `lumps`, and from there the density grows over `edge`. Beyond `lumps` no noise is read. In a box of 80×80×13 km around the storm that is 85% of the places.
-- **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 40 m under the base. It is divided by `field.steepness`, 1.2 to 1.6, because leaning and sloping surfaces make the distance too large.
+- **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 40 m under the base. It is divided by `field.steepness`, 1.2 to 1.6, because leaning and sloping surfaces make the distance too large. Below the base there are only the lowerings, so there a ray that rises by `climb` m for every m can go to the base or to the lowerings, whichever is nearer. Without `climb` the distance holds in all directions.
 - **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), and up to eight where the looks of parts blend. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
 
 **Parts.** Sizes marked TUNE were chosen by looking at pictures.
@@ -702,6 +702,8 @@ cloudBox(frame)                                                          // { fr
 - The shaded cloud over the rain was left smooth away from that side, as in the photos.
 - Still different: the heads in the photos are more uneven in size, and a few small pieces of cloud float in front of the rim. The bands and ragged layers around the base of the Kansas storm are missing.
 
+**Joint of the tower and the cloud over the rain.** `spread` in `cloudShapeAt` says where the detail of the tower gives way to streaks. It began 1.5 km before the surface of the rain cloud, so the side of the tower next to it lost its heads and ended in a straight edge. Now it begins at that surface: the tower keeps its heads until it is inside the rain cloud, and they fade out along the next 1.5 km of the rain cloud. The distance to the surface is the same as before, and so is the change toward the anvil, except where the rain cloud is nearer than the anvil.
+
 **Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s. In the anvil and the rain cloud it moves with the wind at the EL.
 
 **Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.
@@ -721,6 +723,8 @@ cloudBox(frame)                                                          // { fr
 | Change of the density over 5 m | 0.15 | 0.105, two days |
 | Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.036, four storms |
 | Cloud outside the bound | None | None |
+| Cloud on the way that a nearly level ray can go under the base, 20 days, 4 moments | None | None |
+| `spread` on the side of the tower up to 1 km from the rain cloud, 20 days | 0.1 | Within the limit; before the change of the joint it was over the limit on all 20 |
 
 The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It was narrowed after the first results, because the slot removes low cloud on purpose, also where the hook falls.
 
@@ -749,6 +753,10 @@ No code was taken from them.
 | `src/render/cloud-light.ts` | `CloudLight`, the light in and around the cloud on a grid of 128×112×40 cells |
 | `src/render/cloud.ts` | `Cloud`: the rays, the picture from several frames, the mesh in the scene, and the shadow for others |
 | `src/storm/playback.ts` | `createStormRun` makes the `CloudField` in the worker, once for a run, and sends it with the run as `moment.run.cloud` |
+
+**Steps of a ray.** A ray has at most 128 steps. In clear air it goes as far as `cloudDistanceAt` allows, near the surface 0.55 of the distance to it, in the cloud as far as an optical thickness of 0.6 allows, and never less than 18 m or 0.25% of its distance. After 70 steps this least step grows with the square of the further steps.
+
+Before that a ray had 110 steps of which none grew. Rays along the base, the anvil or the side of the tower needed up to 250. They ended in front of the cloud behind and showed the sky: bright slits between the tower and the rain cloud, cracks near the clear slot, thin gaps along the base, and a missing far side of the anvil from above. The density itself has no gaps there: a sum of `cloudAt` along the same rays lets nothing pass, and with 1500 steps the slits were gone. Most of the steps were lost under the flat base, which a ray now reaches in one step if no lowering is near. What is left of the fault: where a ray passes close below the ragged underside of the rain cloud, its late steps are long, and single pixels at that edge are rough.
 
 **Optics.** Extinction 0.072 1/m at the density 1, asymmetry 0.866, no absorption: cumulus in OPAC has 0.054 to 0.122 1/m, about 0.85 to 0.87 and 1.0 ([Hess, Koepke, Schult 1998](https://doi.org/10.1175/1520-0477(1998)079<0831:OPOAAC>2.0.CO;2), Table 2). The anvil gets 0.02 1/m from its lower density.
 
@@ -816,6 +824,7 @@ passing(sunThickness)                           // share of the sunlight that ar
 | Sunlight left on the ground against a sum of `cloudAt` in steps of 50 m, 500 places, mean difference | 0.04 | 0.033 |
 | The same, 90th percentile | 0.15 | 0.010 |
 | First picture after a jump in time against that of a cloud that has drawn nothing else | 0.001 | Within the limit |
+| Pixels in the middle of a thick cloud that let more than 10% pass, 5 runs of 4 days, 3 moments, 5 views each | 0.1% in every view | 0; before the change of the steps up to 20%, and too many in 53 of 75 views |
 | Pixels below the horizon where the ground hides the shadow in the air, from 2, 300 and 3000 m, 8 frames each | 0 | 0 |
 
 All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its limit because of about one place in 20, all at the edge of the shadow, which is blurred, mostly outward. Inside and outside it agrees.
@@ -833,6 +842,6 @@ All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its l
 | Inside, 4 km up | 1.4 ms | 3.4 ms | 1.4 ms |
 | From above, 14 km up | 2.7 ms | 4.9 to 5.1 ms | 2.8 ms |
 
-By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. The table was measured before the detail of 2.3 was changed. Both versions were then measured in turn, twice each. The cloud added 3.4 to 3.5 ms at 6 km with the change and 3.4 to 3.5 without it, 3.3 to 3.4 against 3.0 to 3.1 at 15 km, 2.0 to 2.1 against 1.8 at 40 km, 3.2 to 3.3 against 3.1 to 3.2 below the base, 1.1 to 1.2 against 1.0 inside, 2.6 to 2.7 against 2.2 to 2.3 from above, and 2.5 to 2.6 against 2.3 from the west, toward the new heads. The frame without the cloud was 0.1 to 0.2 ms longer in the runs with the change too, which it cannot cause, so differences of this size are not certain. The unchanged version gave up to 0.7 ms less than in the table. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
+By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. The table was measured before the detail of 2.3 was changed. Both versions were then measured in turn, twice each. The cloud added 3.4 to 3.5 ms at 6 km with the change and 3.4 to 3.5 without it, 3.3 to 3.4 against 3.0 to 3.1 at 15 km, 2.0 to 2.1 against 1.8 at 40 km, 3.2 to 3.3 against 3.1 to 3.2 below the base, 1.1 to 1.2 against 1.0 inside, 2.6 to 2.7 against 2.2 to 2.3 from above, and 2.5 to 2.6 against 2.3 from the west, toward the new heads. The frame without the cloud was 0.1 to 0.2 ms longer in the runs with the change too, which it cannot cause, so differences of this size are not certain. The unchanged version gave up to 0.7 ms less than in the table. The new steps and the new joint were measured in turn with the version before them, three times each, the whole frame with the exposure under the cloud: WebGPU 0.14 ms more below the base, elsewhere between 0.18 ms less and 0.02 ms more; WebGL 2 0.16 ms more below the base, elsewhere up to 0.4 ms less. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
 
 **Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
