@@ -55,6 +55,11 @@ export class FrameTimer {
     return () => void this.#listeners.delete(listener);
   }
 
+  /** Whether the frame being drawn is measured. */
+  get active(): boolean {
+    return this.#passes !== null;
+  }
+
   /** Draws a frame. `time` and `interval` are the same as in FrameTiming. */
   frame(time: number, interval: number | null, draw: () => void): void {
     const frame = this.#frame++;
