@@ -15,12 +15,16 @@ export interface View {
   readonly camera: PerspectiveCamera;
   readonly canvas: HTMLCanvasElement;
   readonly timer: FrameTimer;
-  /** Calls the listener before every frame with the time since the previous one, s. */
-  onFrame(listener: (dt: number) => void): void;
+  /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
+  onFrame(listener: FrameListener): void;
 }
+
+export type FrameListener = (dt: number, time: number) => void;
 
 export interface ViewOptions {
   forceWebGL: boolean;
+  /** Draws exactly this many pixels and scales the picture to the container. Without it the size follows the window. */
+  size?: { readonly width: number; readonly height: number };
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
@@ -41,8 +45,12 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
   placeCamera(camera, cameraConfig.start);
 
+  const setAspect = (aspect: number) => {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  };
   let size = '';
-  const resize = () => {
+  const fitToContainer = () => {
     // Compared every frame, because moving to a screen with another pixel ratio fires no resize event.
     const { clientWidth: width, clientHeight: height } = container;
     const pixelRatio = Math.min(devicePixelRatio, cameraConfig.maxPixelRatio);
@@ -51,18 +59,24 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     size = newSize;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    setAspect(width / height);
   };
+  if (options.size) {
+    const { width, height } = options.size;
+    renderer.setDrawingBufferSize(width, height, 1);
+    setAspect(width / height);
+    Object.assign(canvas.style, { width: '100%', height: '100%', objectFit: 'contain' });
+  }
+  const resize = options.size ? () => {} : fitToContainer;
 
-  const listeners: ((dt: number) => void)[] = [];
+  const listeners: FrameListener[] = [];
   const timer = new FrameTimer(renderer);
   let previous: number | null = null;
   const frame = (time: number) => {
     const interval = previous === null ? null : time - previous;
     previous = time;
     timer.frame(time, interval, () => {
-      for (const listener of listeners) listener((interval ?? 0) / 1000);
+      for (const listener of listeners) listener((interval ?? 0) / 1000, time);
       resize();
       timer.pass('scene', () => renderer.render(scene, camera));
     });
