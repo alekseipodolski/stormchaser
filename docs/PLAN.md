@@ -479,4 +479,4 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 - [@takram/three-clouds](https://cdn.jsdelivr.net/npm/@takram/three-clouds@0.7.4/README.md)
 - [OUTBRK on Steam](https://store.steampowered.com/app/1107320/OUTBRK/)
 
-The Weisman and Klemp profile was checked against [a paper containing its formulas](https://arxiv.org/pdf/2004.11636). Temperature matched. The exponent for moisture is written inconsistently there, 3/4 and 5/4; the calculation uses 5/4. The Burgers–Rott and Rankine vortex formulas were taken from memory and need to be verified in stage 1.
+The Weisman and Klemp profile was checked against [a paper containing its formulas](https://arxiv.org/pdf/2004.11636). Temperature matched. So did moisture: the exponent is 5/4, and 3/4 is the factor in front of it. The code of the CM1 and ARPS models has the same formula; the original paper of 1982 was not available to read. The Burgers–Rott and Rankine vortex formulas were taken from memory and need to be verified in stage 1.

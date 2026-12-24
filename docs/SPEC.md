@@ -143,7 +143,7 @@ RH     = 1 - 0.75 * s, above 12000: 0.25
 qv     = min(qv0, RH * qs)
 ```
 
-Pressure: hydrostatics via the Exner function, `d(pi)/dz = -g / (cp * theta_v)`. Step 50 m up to 15 km. The moisture exponent is written inconsistently in [the paper with the formulas](https://arxiv.org/pdf/2004.11636) (3/4 and 5/4). Here it is 5/4: check against Weisman and Klemp (1982).
+Pressure: hydrostatics via the Exner function, `d(pi)/dz = -g / (cp * theta_v)`. Step 50 m up to 15 km. The moisture exponent is 5/4 and 3/4 is only the factor in front, as in [CM1](https://github.com/NCAR/CM1/blob/main/src/base.F) (`isnd = 5`), [ARPS](https://arps.caps.ou.edu/arpsbrowser/arps5.2.8browser/html_code/arps/inibase3d.f90.html), and [Chavas and Dawson (2020)](https://arxiv.org/abs/2004.11636), which all cite Weisman and Klemp (1982). The 1982 paper itself was not available to read.
 
 ### Parcel ascent [reference]
 
