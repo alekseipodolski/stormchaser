@@ -125,12 +125,18 @@ export class CloudLight {
    * Light from the horizon toward `toOpen` on the underside of the storm, klx: of the strip of sky there and of the low sun.
    * `smooth` is the slope of the large shape in that direction, `rough` that of the lumps, and `side` as in `CloudLightSample`.
    */
-  fromHorizon(smooth: Float, rough: Float, side: Float): Vector3Node {
+  fromHorizon(smooth: Float, rough: Float, side: Float, sunny: Float = float(1)): Vector3Node {
     const { horizonBack } = cloudDrawing;
     const facing = smooth.add(rough).toVar();
     const share = facing.div(facing.mul(facing).add(1).sqrt()).max(0).mul(1 - horizonBack).add(horizonBack);
-    const low = this.lowLight.mul(smooth.add(rough.mul(lowSun.relief)).smoothstep(...lowSun.around));
-    return this.#strip.mul(share).add(low).mul(side);
+    const low = this.lowLight.mul(sunny).mul(smooth.add(rough.mul(lowSun.relief)).smoothstep(...lowSun.around));
+    return this.#strip.mul(share).mul(mix(float(lowSun.stripOnWalls), 1, sunny)).add(low).mul(side);
+  }
+
+  /** The same on the field, klx. Upright plants get the light of the strip too, and with it a field under the storm is not dark. */
+  onField(side: Float): Vector3Node {
+    const { onField, edgeOnField, stripOnField: [least, most] } = lowSun;
+    return this.lowLight.mul(side.smoothstep(...edgeOnField).mul(onField)).add(this.#strip.mul(mix(float(least), most, side)));
   }
 
   /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */

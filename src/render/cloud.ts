@@ -8,7 +8,7 @@ import {
   property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
-import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
+import { cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
 import type { FunnelFrame } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
@@ -176,22 +176,24 @@ export class Cloud {
 
   /**
    * What the cloud leaves of the light of a clear day on a level surface, 0..1, at an offset from the camera in the axes of
-   * the scene, m, and `low`, the light of the low sun that comes in under the storm, klx. Lightning adds its light to that of the sky, which can be more than 1 then.
+   * the scene, m; `shadow`, how much this is the shadow of the storm; and `low`, the light that comes in under it from the side, klx. Lightning adds its light to that of the sky, which can be more than 1 then.
    */
-  shares(offset: Vector3Node): { sun: Float; sky: Float; low: Vector3Node } {
+  shares(offset: Vector3Node): { sun: Float; sky: Float; low: Vector3Node; shadow: Float } {
+    const shadow = float(0).toVar();
     const side = float(0).toVar();
     const both = Fn(() => {
       const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
       const { sunThickness, sky, side: open } = this.light.sample(place);
       const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
-      side.assign(open.mul(left.x.oneMinus()));
+      side.assign(open);
+      shadow.assign(left.x.oneMinus().mul(left.y.smoothstep(...lowSun.fieldShadow).oneMinus()));
       const lightning = this.#lightning;
       if (lightning) {
         If(lightning.isLit, () => { left.y.addAssign(lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5))); });
       }
       return left;
     })().toVar();
-    return { sun: both.x, sky: both.y, low: this.light.lowLight.mul(side) };
+    return { sun: both.x, sky: both.y, low: this.light.onField(side).mul(shadow).mul(this.rain?.fromSide ?? 1), shadow };
   }
 
   /** Share of the light from a distance, m, that the funnel and the dust let through at this pixel. Has to be called inside `Fn`. */
@@ -251,7 +253,7 @@ export class Cloud {
     return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
   }
 
-  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km. */
+  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, and the share of the light that rain takes. */
   #trace() {
     const { nodes, light } = this;
     const sky = this.#sky;
@@ -298,6 +300,21 @@ export class Cloud {
           step.assign(surface.mul(config.surfaceShare).max(least));
           If(surface.mul(config.surfaceShare).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const density = nodes.densityFrom(surface, shape).toVar();
+          const { vapor } = config;
+          const over = place.z.sub(nodes.bottom).toVar();
+          If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
+            const around = light.sample(place);
+            const close = surface.div(vapor.reach).oneMinus().toVar();
+            const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus());
+            const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
+            const { above, below } = sky.ambient(place.z);
+            const weight = through.mul(passed.oneMinus()).toVar();
+            // Gray like the cloud next to it, which gets less of the blue light from above.
+            const gray = above.mul(around.sky).add(below.mul(around.ground)).dot(vec3(0.2126, 0.7152, 0.0722));
+            gathered.addAssign(vec3(...vapor.color).mul(gray).div(PI).mul(weight));
+            seenAt.addAssign(t.mul(weight));
+            through.mulAssign(passed);
+          });
           If(density.greaterThan(1e-3), () => {
             const loss = density.mul(extinction).toVar();
             step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
@@ -346,7 +363,10 @@ export class Cloud {
               const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
               const low = under.mul(around.side).toVar();
               If(low.greaterThan(0.01), () => {
-                everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low));
+                // Not on the walls above the base: a young tower in the shadow of the anvil would shine like a lamp.
+                const isBelow = nodes.bottom.sub(place.z).div(lowSun.wallEdge);
+                const sunny = isBelow.max(normal.z.negate().div(lowSun.facesDown)).clamp(0, 1);
+                everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low, sunny));
               });
               source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under))).add(everywhere.mul(open).div(PI)));
               if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
@@ -401,7 +421,7 @@ export class Cloud {
       If(through.greaterThan(0).and(distance.lessThan(reach.mul(0.99))), () => {
         dimmed(distance, reach, config.hazeSteps, through);
       });
-      depth.assign(vec4(distance.div(1000), 0, 0, 1));
+      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, 0, 1));
       return vec4(result, through);
     })();
     return outputStruct(color, depth);
@@ -444,35 +464,41 @@ export class Cloud {
       const squares = vec4(0).toVar();
       const kilometers = float(0).toVar();
       const coverage = float(0).toVar();
-      for (const y of [-1, 0, 1]) {
-        for (const x of [-1, 0, 1]) {
-          const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
-          const value = ray(cell).toVar();
-          const toRay = off.sub(vec2(x, y).mul(config.scale)).toVar();
-          const sameSide = float(1).toVar();
-          If(isNear, () => {
-            const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
-            sameSide.assign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
-            If(isSteep.and(climb.lessThan(0)), () => {
-              const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
-              const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
-              const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
-              value.assign(vec4(value.xyz.mul(more), passed));
-            });
-          });
-          const away = cell.sub(inRays).toVar();
-          const weight = exp(away.dot(away).mul(-2.5)).toVar();
-          const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
-          weight.mulAssign(isOther.select(float(1e-3), 1).mul(sameSide));
-          sum.addAssign(value.mul(weight));
-          weights.addAssign(weight);
-          mean.addAssign(value.div(9));
-          squares.addAssign(value.mul(value).div(9));
-          const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
-          kilometers.addAssign(vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).x.mul(share));
-          coverage.addAssign(share);
+      const wet = float(0).toVar();
+      const gather = (near: boolean) => {
+        for (const y of [-1, 0, 1]) {
+          for (const x of [-1, 0, 1]) {
+            const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
+            const value = ray(cell).toVar();
+            const toRay = off.sub(vec2(x, y).mul(config.scale));
+            const away = cell.sub(inRays).toVar();
+            const weight = exp(away.dot(away).mul(-2.5)).toVar();
+            const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
+            weight.mulAssign(isOther.select(float(1e-3), 1));
+            if (near) {
+              const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
+              weight.mulAssign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
+              If(isSteep.and(climb.lessThan(0)), () => {
+                const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
+                const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
+                const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
+                value.assign(vec4(value.xyz.mul(more), passed));
+              });
+            }
+            sum.addAssign(value.mul(weight));
+            weights.addAssign(weight);
+            mean.addAssign(value.div(9));
+            squares.addAssign(value.mul(value).div(9));
+            const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
+            const far = vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).toVar();
+            kilometers.addAssign(far.x.mul(share));
+            wet.addAssign(far.y.div(9));
+            coverage.addAssign(share);
+          }
         }
-      }
+      };
+      // Two loops, because the questions above cost time in every pixel and only a few rows need them.
+      If(isNear, () => gather(true)).Else(() => gather(false));
       const fresh = sum.div(weights).toVar();
 
       // Where this point of the cloud was in the previous picture. A place moves with the storm, so only the eye has moved.
@@ -486,7 +512,8 @@ export class Cloud {
 
       const deviation = squares.sub(mean.mul(mean)).max(0).sqrt().mul(config.spread).toVar();
       const old = vec4(this.#old.sample(point).level(int(0))).clamp(mean.sub(deviation).min(fresh), mean.add(deviation).max(fresh));
-      const own = exp(off.dot(off).mul(-2)).mul(config.newest).max(0.02);
+      const newest = mix(float(config.newest), config.newestInRain, wet.div(config.muchRain).min(1));
+      const own = exp(off.dot(off).mul(-2)).mul(newest).max(0.02);
       const share = isInside.select(own, 1).max(this.#newOnly);
       return mix(old, fresh, share);
     })();

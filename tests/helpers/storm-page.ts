@@ -361,6 +361,7 @@ export async function compareRain(forceWebGL: boolean) {
     const read = (kind: 'rain' | 'hail', p: Vec3) => readMap(before[kind], p) * (1 - mapShare) + readMap(after[kind], p) * mapShare;
     storm.update(moment, state.pos);
     cloud.show(moment, state.pos);
+    rain.veil.value = 1; // the picture shows less rain than the map, on purpose
     for (const from of eyes) {
       const directions = Array.from({ length: 400 }, (): Vec3 => {
         // Half of the rays go to a place in the storm, so that there are enough that meet rain.
@@ -438,6 +439,7 @@ export async function compareRainBetween(forceWebGL: boolean) {
   storm.update(moment, state.pos);
   cloud.show(moment, state.pos);
   rain.shaftShare.value = 0;
+  rain.veil.value = 1; // the picture shows less rain than the map, on purpose
   const random = createRandom(11, streams.cloud);
   const results = [];
   for (const first of [1, 0]) {
