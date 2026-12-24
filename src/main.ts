@@ -1,4 +1,16 @@
+import { isWebGLForced, NoBackendError } from './render/renderer';
+import { createView } from './render/view';
+
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('index.html has no #app element');
 
-app.textContent = 'Stormchaser: the scene is not implemented yet.';
+try {
+  const view = await createView(app, { forceWebGL: isWebGLForced(location.search) });
+  // Set after the first frame: the browser tests wait for it.
+  app.dataset['backend'] = view.backend;
+} catch (error) {
+  if (!(error instanceof NoBackendError)) throw error;
+  app.textContent = 'Stormchaser needs WebGPU or WebGL 2, and this browser could not start either. '
+    + 'Update the browser or turn on hardware acceleration in its settings.';
+  console.error(error);
+}
