@@ -356,10 +356,10 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 ### Stage 2. Storm prototype
 
-- [ ] Cloud: tower, base, anvil, wall cloud, RFD clear slot
+- [x] Cloud: tower, base, anvil, wall cloud, RFD clear slot
 - [ ] Funnel from pressure, dust, rope stage
 - [ ] Rain curtains, light by time of day, lightning
-- [ ] Field, grass in the wind, free camera
+- [x] Field, grass in the wind, free camera
 - [ ] Two quality levels
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
