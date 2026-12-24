@@ -119,3 +119,11 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The reflectivity of hail is that of small, dry stones. Wet stones reflect more, and stones of several centimeters differ from this law; a limit of 70 dBZ stands in for that.
 - Snow and ice aloft are treated as rain in the reflectivity, so the echo there is too strong.
 - A day without an LFC has no precipitation, although weak showers are possible.
+
+## The storm on the page and on the GPU
+
+`src/storm/moment.ts`, `src/render/wind-nodes.ts`, `src/render/storm-nodes.ts`
+
+- Between two steps of 0.1 s everything moves in a straight line. The subvortices are the exception: their angle follows from the time.
+- When a phase or a tornado begins, the page shows it at the next step, up to 0.1 s of the storm late.
+- The GPU calculates with 32 bits and reads the gusts and the rain through the texture filter. The differences from the CPU are measured in SPEC section 10, task 2.1. Only the CPU decides anything in the game.

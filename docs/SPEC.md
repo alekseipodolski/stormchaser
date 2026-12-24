@@ -35,7 +35,7 @@ src/
   radar/        delayed volume scan
   render/       three.js and TSL
   audio/
-  game/         forecast, scoring, progress
+  game/         forecast, scoring, progress, the storm's thread and its client
   config/       all values tagged TUNE
   debug/        panel and 2D viewer
 tests/
@@ -107,6 +107,7 @@ interface StormSim {
   windAt(p: Vec3, out: Float64Array): void;   // wind relative to the ground
   pressureDeficitAt(p: Vec3): number;         // Pa
   precipAt(p: Vec3): { rain: number; hail: number };   // mm/h; diameter, mm
+  precipitation(): Precipitation;             // the two maps that precipAt blends, for the GPU
 }
 
 declare function createStorm(sounding: Sounding, seed: number): StormSim;
@@ -326,7 +327,7 @@ The code is in `src/storm/precipitation.ts` and `src/storm/reflectivity.ts`, the
 - **Hail** is the mean diameter by mass, up to 35 mm. It goes to 0 where little ice falls.
 - **Strength:** `x² (3 - 2x)` of `mesoV / 10`, at most 1. So precipitation grows in `tower`, stays between two cycles, and fades in the last `decay`. Without an LFC `mesoV` stays 0, and there is no precipitation at all.
 - **Time:** there is a map for every full minute, and between two of them the precipitation is a linear blend. A map depends only on the day, the seed, and `mesoV`, `mesoR`, `rfd`, `motion`, and `cycle` at its time, so a jump gives the same result as playing. The storm runs a second copy of the phases ahead to know the next state.
-- **Parts:** 232, one per step of the storm while somebody asks for precipitation. If nobody does, no maps are computed. After a jump the first `precipAt` computes two maps at once. There is no separate thread yet: `startMap`, `advanceMap`, and `finishMap` need no DOM, so a worker can run them.
+- **Parts:** 232, one per step of the storm while somebody asks for precipitation. If nobody does, no maps are computed. After a jump the first `precipAt` computes two maps at once, which takes about 0.1 s. The scene leaves this to a separate thread, section 10, task 2.1.
 - **Particles:** 9000 for rain, 600 for hail, and 1200 for the hook, with different weights. They are evenly spread by an additive recurrence, moved by the stream `precipitation`, and the same for all maps of a run. The result is smoothed with a standard deviation of 1.3 cells.
 - **Reflectivity:** `reflectivity(rain, hail)` adds `Z = 300 R^1.4`, at most 53 dBZ, and `Z = 0.19 * 720 * 200 * (D/7)^2.89` for hail, at most 70 dBZ. The second follows from the size distributions in [Carlin and Ryzhkov (2013)](https://ams.confex.com/ams/36Radar/webprogram/Manuscript/Paper228617/extended%20abstract.pdf). Without precipitation it is -32 dBZ.
 
@@ -478,3 +479,56 @@ The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside
 3. **Storm chasers.** The agent prepares a draft of a post with the 10 pictures without labels. Only Aleksei publishes it.
 
 Only the third step can meet the criterion of the plan, 8 cases out of 10. Without answers the criterion is reported as not checked.
+
+### Task 2.1: the storm in a thread and on the GPU
+
+**Where the code is.** No dependency rule had to change.
+
+| File | What it does |
+| --- | --- |
+| `src/storm/playback.ts` | Plays `createStorm` in slices for requests of the page. Needs no browser, so it is tested in Node |
+| `src/storm/moment.ts` | `StormMoment`, what the page knows about the storm, and the state between two steps |
+| `src/game/storm-worker.ts`, `storm-client.ts` | The worker and its client. They are in `game`, because the simulation may not use the clock of the browser, and because the sound and the vehicle need the storm as well as the picture |
+| `src/render/storm-nodes.ts`, `wind-nodes.ts` | Wind, pressure and precipitation for shaders |
+
+**Use:**
+
+```ts
+const storm = new StormClient((message) => { /* the storm cannot be calculated */ });
+storm.start(run);                       // { seed, day }; the day is generated or a Sounding
+storm.playing = true;
+storm.speed = 10;                       // s of the storm per second
+storm.seek(3600);                       // s, forward or back
+
+const nodes = createStormNodes();       // one for the scene
+view.onFrame((dt) => {
+  const moment = storm.update(dt);      // null until the first run has arrived
+  if (moment) nodes.update(moment);     // moment.state is a StormState, moment.run.indices are the DayIndices
+});
+
+nodes.windAt(positionWorld)             // vec3, m/s, in the axes of the scene: x = east, y = up, z = minus north
+nodes.pressureDeficitAt(positionWorld)  // float, Pa
+nodes.precipAt(positionWorld)           // vec2: rain, mm/h, and diameter of hail, mm
+```
+
+On the page `windAt(windFrame(moment.run.wind, moment.state), p, out)` gives the same wind on the CPU.
+
+- **Time:** the page has the clock, and the worker stays half a second of real time ahead of it. If the worker is late, the storm plays more slowly. The page never waits and never guesses a state.
+- **Between two steps** the state is a linear blend. The phase, its progress, the cycle, and the presence of a tornado change only at the step. The place, the speeds and the radii have no jumps there and always move on.
+- **Jumps:** until a jump is calculated, `update` gives the moment before it, and `seeking` is true. Every jump has a number, the answers carry it, and the client drops those of older jumps. The worker looks for a new request every 20 ms, but the two maps after a jump, about 0.1 s, are not divided. If somebody drags a slider faster than this, the picture changes only when the slider rests.
+- **Rain maps:** both maps of a minute are in one texture with four channels, so rain and hail cost one read. The worker packs them as half floats.
+- **Precision:** the CPU subtracts the zero point of the scene with 64 bits before anything goes to the GPU. `nodes.update(moment, origin)` takes the point of the storm's coordinates that lies at that zero point; without it that is the start of the storm. A place 30 km from the zero point is known to 2 mm. A scene that goes much farther has to move its zero point along.
+- **Reads:** `windAt` reads two values of a table and one filtered value of the gusts, `precipAt` one filtered value. The cost on a GPU has not been measured.
+
+**A jump over an hour** while the page draws: the longest time without a free moment on the main thread was 6 ms forward and 6 ms back, on an M4 Max with other work running. The new moment came after 0.06 to 0.2 s. The test fails from 50 ms on, where browsers begin to call a task [long](https://www.w3.org/TR/longtasks-1/).
+
+**Comparison of the CPU and the GPU,** `tests/browser/storm-nodes.spec.ts`. The tolerance was set and committed before the first comparison; the reasons are in `tests/helpers/gpu-tolerance.ts`. There are 92,584 points in 36 states: the four generated days, all six phases, tornadoes with `rm` of 30 and 500 m and 2 to 5 subvortices, and a storm more than 100 km from its start. The points lie on the axis and from 0.01 to 20 `rm` around it, at the ground and up to 16 km, and up to 100 km away.
+
+| Quantity | Tolerance | Largest difference, SwiftShader | Largest difference, M4 Max |
+| --- | --- | --- | --- |
+| Wind, m/s | 0.05 + 1% | 0.005 | 0.088 |
+| Pressure, Pa | 1 + 0.5% | 0.31 | 0.50 |
+| Rain, mm/h | 0.3 + 1% | 0.02 | 0.10 |
+| Hail, mm | 0.1 + 1% | 0.009 | 0.036 |
+
+No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same largest differences. The run on the real GPU was made by hand; the test suite uses SwiftShader. The real GPU differs more, because its texture filter has only 256 steps between two cells.
