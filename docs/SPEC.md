@@ -46,7 +46,7 @@ docs/
 
 Dependencies go one way: `atmosphere` → `storm` → `vehicle`, `radar`, `render`, `audio` → `game`. The `world` module does not depend on the weather. A linter rule catches violations.
 
-The exact rules are in `.oxlintrc.json`, and `tests/dependency-direction.test.ts` checks them. `config` imports nothing and is open to every module; `debug` may import everything, and no module imports it. Only `vehicle` imports Rapier; only `render` and `debug` import three. In `config`, `atmosphere`, `storm`, `world`, `vehicle`, and `radar`, the system clock and `Math.random` are forbidden.
+The exact rules are in `.oxlintrc.json`, and `tests/dependency-direction.test.ts` checks them. `config` imports nothing and is open to every module; `debug` may import everything, and no module imports it. Only `vehicle` imports Rapier; only `render` and `debug` import three. The entry point `src/main.ts` is not restricted. In `config`, `atmosphere`, `storm`, `world`, `vehicle`, and `radar`, the system clock and `Math.random` are forbidden.
 
 ## 3. Interfaces
 
