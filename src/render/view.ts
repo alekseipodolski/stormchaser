@@ -4,7 +4,7 @@ import { camera as cameraConfig, scene as sceneConfig } from '../config/view';
 import { headingToYaw, toScene } from './coordinates';
 import { createGround } from './ground';
 import { createRenderer } from './renderer';
-import type { Backend } from './renderer';
+import type { Backend, GpuProblem } from './renderer';
 
 export interface View {
   readonly renderer: WebGPURenderer;
@@ -17,9 +17,18 @@ export interface View {
   onFrame(listener: (dt: number) => void): void;
 }
 
+export interface ViewOptions {
+  forceWebGL: boolean;
+  /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
+  onProblem: (problem: GpuProblem) => void;
+}
+
 /** Creates the scene inside the container, draws the first frame and starts the frame loop. */
-export async function createView(container: HTMLElement, options: { forceWebGL: boolean }): Promise<View> {
-  const { renderer, backend } = await createRenderer(options.forceWebGL);
+export async function createView(container: HTMLElement, options: ViewOptions): Promise<View> {
+  const { renderer, backend } = await createRenderer(options.forceWebGL, (problem) => {
+    if (problem === 'lost') void renderer.setAnimationLoop(null);
+    options.onProblem(problem);
+  });
   const canvas = renderer.domElement;
   container.append(canvas);
 
