@@ -7,3 +7,5 @@ playwright-report/
 *.tsbuildinfo
 .venv/
 __pycache__/
+# Model sources, see docs/ASSETS.md
+/assets-src/
