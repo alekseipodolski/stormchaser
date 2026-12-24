@@ -811,8 +811,8 @@ passing(sunThickness)                           // share of the sunlight that ar
 ```
 
 - **Funnel and dust:** done in task 2.6, with rays of their own.
-- **Rain curtains.** Either as a thin medium in the same loop, with `precipAt` and `cloud.light.sample` for the light, or as a transparent pass after `cloud`. Such a pass is right only where the rain is in front of the cloud, because the cloud writes no depth. To fade behind it, it has to read the distance of the cloud, the second texture of `#rays`, which is not public yet.
-- **Lightning** can be added to `source` in `#trace`. The grid cannot take it, because it needs 10 frames.
+- **Rain curtains:** done in task 2.7, after the loop of the cloud.
+- **Lightning** is added to `source` in `#trace`, task 2.7. The grid cannot take it, because it needs 10 frames.
 
 **Passes.** `cloud` is a pass of its own in the debug panel and in the benchmark. It contains the grid, the rays, the picture and the mesh. `cloud=0` in the address leaves out all of it with its shadows, also in the benchmark, whose report then has `cloud: false`, a warning and another file name.
 
@@ -867,11 +867,23 @@ cloud.funnel.shown                               // the frame on the screen
 
 **Detail.** Two patterns of the noise of the cloud turn with the wind at their radius, each for 8 s and half of that apart. Each begins anew while the other one is seen, at a place drawn from the seed and the number of its life. So nothing winds up or jumps, and a jump in time gives the same picture.
 
-**The ray.** `clear` and `cloudBox` do not know the funnel, unlike planned in 2.4. Down to the ground the box would have made the cells of the light grid larger and so changed the accepted light of the cloud. Instead there is a pass before the rays of the cloud, only in the rectangle of the picture that contains the tornado. Its rays go through an upright cylinder around the leaning axis with at most 96 steps of 2 to 12 m or more. In the second half the steps are long enough to reach the end. `#trace` puts the result before the cloud if the ray goes up and behind it if it goes down. A funnel thinner than 0.6 of the distance between two rays is drawn this wide and more transparent, so a thin rope gets fainter instead of breaking into pieces.
+**The ray.** `clear` and `cloudBox` do not know the funnel, unlike planned in 2.4. Down to the ground the box would have made the cells of the light grid larger and so changed the accepted light of the cloud. Instead there is a pass before the rays of the cloud, only in the rectangle of the picture that contains the tornado. Its rays go through an upright cylinder around the leaning axis with at most 96 steps of 2 to 12 m or more. In the second half the steps are long enough to reach the end. `#trace` puts the result before the cloud if the ray goes up and behind it if it goes down. In heavy rain at the camera `rain.limit` ends these rays too. A funnel thinner than 0.6 of the distance between two rays is drawn this wide and more transparent, so a thin rope gets fainter instead of breaking into pieces.
 
-**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with twice the color of the soil, lit by `sky.irradiance` with the shares of the grid.
+**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with twice the color of the soil, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
 
-**Debris.** 900 plates of 0.3 to 2.5 m fly from `vm` = 35 m/s on [TUNE]. The path of each is a formula of its number and the time in the vertex shader. They are drawn before the cloud. Beyond about 1 km they are smaller than two pixels.
+**With the rain.** `RainNodes.between` replaces `addTo` of 2.7. It gets the cloud and the tornado, each with its own mean distance, and gives the light of the rain and what the rain before each of them lets through:
+
+```ts
+const rain = this.rain.between(cloud, vortex, vortexFirst, ray, phases);  // { light, seen, passed, beforeCloud, beforeVortex }
+cloud.throughTornado(distance)                   // share of the light from this distance that the tornado lets through at this pixel
+```
+
+- So rain is before the tornado, between it and the cloud, and behind both. A step of the rain ends at the tornado. Without this a step of 900 m and more took rain from behind the dust to its front.
+- Rays that end at the tornado have a short way, so they had shorter steps than their neighbors, found more of the narrow shafts, and drew a bright rim around the dust. Now each ray decides by chance whether it takes the short steps up to the tornado, more often the more the tornado hides. Where there is no tornado the steps of the rain are those of 2.7.
+- A channel of lightning is multiplied by `throughTornado`, so one behind the tornado does not shine through it.
+- The bright line at the horizon, which the rain does not hide would cross the dust. Where the dust hides more than half, the layer of the cloud comes before the ground within two pixels of the horizon. Beside the dust the line goes on.
+
+**Debris.** 900 plates of 0.3 to 2.5 m fly from `vm` = 35 m/s on [TUNE]. The path of each is a formula of its number and the time in the vertex shader. They are drawn between the ground and the cloud, and without a pass of their own: that cost 0.3 ms even while nothing flew. Beyond about 1 km they are smaller than two pixels.
 
 **Checks.** The limits were set before the first run. `tests/funnel.test.ts`, `tests/browser/storm-nodes.spec.ts`, WebGPU and WebGL 2, SwiftShader:
 
@@ -884,26 +896,42 @@ cloud.funnel.shown                               // the frame on the screen
 | Opacity of a rope of `rm` 12 and 25 m along its axis, relative to that of its thickness | 0.5 to 2 | 0.75 to 1.57 |
 | Rays from 2 to 1500 m up to the axis that see through the funnel | 0 | 0; 23 of 500 in the worst view before the steps were changed |
 
-The last check was added after the fault was seen in a picture. Its first limit, 10% of the light, was wrong for a rope: 24 to 30 m of cloud let 10 to 16% pass. It now uses the opacity of the line above it.
+| Rain before a tornado and a cloud at 3.3 and 7.1 km, in both orders, against the map of the radar, 1600 rays: mean difference | 0.03, as in 2.7 | 0.019 |
+| The same, 95th percentile | 0.1, as in 2.7 | 0.081; 0.101 before the shorter steps |
+
+The check of the rays through the funnel was added after the fault was seen in a picture. Its first limit, 10% of the light, was wrong for a rope: 24 to 30 m of cloud let 10 to 16% pass. It now uses the opacity of the line above it.
 
 **In motion.** In six pictures 0.5 s apart from 1.5 km the detail on the near side moves by 18 to 23 pixels to the right each time, about 58 to 74 m/s, with `vm` = 61 m/s. In 3 of 15 places the comparison found the opposite direction, with a weak match. Nobody has watched it on a screen yet.
 
-**Measured** on an Apple M4 Max in headless Chromium, 1920×1080, seed 1, against the version before, in turn, 21 pairs of 30 frames. The median of the differences:
+**Measured** on an Apple M4 Max in headless Chromium, 1920×1080, seed 1 at 1230 s, against the version with rain and without the tornado, in turn, 21 pairs of 30 frames drawn in a row. "Added" is the median of the differences, "whole frame" the median with everything in it: sky, field, cloud, rain, tornado.
 
-| View | Added, WebGPU | Added, WebGL 2 |
-| --- | --- | --- |
-| 500 m from the tornado | 0.2 ms | -0.3 ms |
-| 1.5 km | 1.0 ms | 0.3 ms |
-| 3 km | 1.1 ms | -0.1 ms |
-| 6 km | 0.5 ms | 0.4 ms |
-| 15 km | 0.5 ms | 0.4 ms |
-| 6 km, looking away | 0.0 ms | 0.0 ms |
-| From above, 14 km up | 0.3 ms | 0.3 ms |
-| No tornado, 300 s: 3 km, looking away, from above | 0.1 to 0.2 ms | -0.1 to 0.1 ms |
+| View | Added, WebGPU | Whole frame, WebGPU | Added, WebGL 2 | Whole frame, WebGL 2 |
+| --- | --- | --- | --- | --- |
+| 500 m from the tornado | 0.0 ms | 7.7 ms | 0.1 ms | 8.2 ms |
+| 1.5 km | 0.8 ms | 8.2 ms | 0.5 ms | 9.4 ms |
+| 3 km | 0.5 ms | 8.4 ms | 0.2 ms | 9.3 ms |
+| 6 km | 0.4 ms | 8.2 ms | 0.6 ms | 9.9 ms |
+| 15 km | 0.4 ms | 7.6 ms | 0.4 ms | 9.0 ms |
+| 6 km, looking away | 0.1 ms | 5.4 ms | 0.2 ms | 6.5 ms |
+| From above, 14 km up | 0.0 ms | 6.4 ms | 0.3 ms | 7.7 ms |
+| No tornado, 300 s, 15 pairs: 3 km, looking away, from above | -0.1 to 0.1 ms | 4.6 to 7.8 ms | 0.0 to 0.2 ms | 4.9 to 8.4 ms |
 
-Close by, the cloud behind the funnel is not followed, which saves about as much as the funnel costs.
+Close by, the cloud and the rain behind the funnel are not followed, which saves about as much as the funnel costs. The goal of 2 ms is met here. Two equal versions differ by up to 0.15 ms, and other work ran on the machine at the same time.
 
-The goal of 2 ms is met here. Two equal versions differ by up to 0.15 ms. Other work ran on the same GPU at times.
+**Seen in the rain,** seed 1 at the strongest moment, 18:30, `vm` = 61 m/s. The number is the largest difference to the same picture without the tornado, steps of 255, over blocks of 8×8 pixels. Whether it stands out was judged by looking at the pictures.
+
+| From | 1.5 and 3 km | 6 km | 15 km |
+| --- | --- | --- | --- |
+| Southeast | Clear, 73 and 59: brighter and bluer than the rain | Pale funnel, 23; the dust can hardly be told from the rain | 20, only a slightly brighter spot |
+| East | not taken | Clear, 64 | Small, 37, the dust is what one sees |
+| Northeast | Clear at 3 km, 96 | Clear, 67 | not taken |
+| North | not taken | Clear, 60, before a bright gap | not taken |
+| Northwest | Clear at 3 km, 84, before a bright gap | Clear, 63 | not taken |
+| West | not taken | Only a shadow, 8 | not taken |
+| Southwest | Clear at 3 km, 97 | Not seen, 2: heavy rain at the camera | not taken |
+| South | not taken | Not seen, 2: heavy rain at the camera | Not seen, 5 |
+
+At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust from 1.5 km as a faint low strip. In the rope stage (1700 s) it is the same. At 1715 s the dust is gone.
 
 **Compared with photos** on Wikimedia Commons, which were only looked at:
 

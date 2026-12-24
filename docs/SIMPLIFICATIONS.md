@@ -207,6 +207,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The light of the sky at the horizon is added with one tuned height of the strip, also where rain or the cloud hides it. Light that goes through the dust is a tuned share of it.
 - Light, haze and the share of the sun on the dust are taken once for a ray, in the middle of its way through the tornado.
 - For a ray that goes up the funnel is before the cloud, and for one that goes down behind it. Pieces of cloud below the base in front of the funnel are drawn behind it.
+- For the rain and for a channel of lightning the tornado is at one distance for each pixel, the mean of what the ray has met. Rain inside the dust is not drawn. A flash lights the whole tornado as from its middle.
+- The steps of the rain are shorter in front of the tornado than beside it, so a little more of the narrow shafts is found there.
 - Debris is flat plates of three colors on tuned paths. They hit nothing, come from nowhere in particular and leave nothing on the ground. The dust has one distance for each pixel: a piece nearer than that is not covered by dust at all, and one farther away is behind all of it.
 
 ## Rain, hail and lightning in the picture
