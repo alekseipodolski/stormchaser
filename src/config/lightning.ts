@@ -70,14 +70,33 @@ export const flashLight = {
   after: 0.85, // s after the last stroke when nothing is left: 6 times `fade`
 } as const;
 
-/** The shape of the channel: a line whose middles are moved sideways again and again. */
+/**
+ * The shape of the channel: a line whose middles are moved sideways again and again, with branches that have branches.
+ */
 export const channelShape = {
-  segment: 70, // TUNE, m, about the length of the straight pieces of the main channel
-  roughness: 0.17, // TUNE, how far a middle moves, as a share of the length of the piece
-  smoother: 1, // TUNE, the same from one round to the next
-  branches: { toGround: 9, inCloud: 6, cloudToCloud: 12 }, // TUNE
-  branchLength: [0.12, 0.4], // TUNE, share of the length of the main channel
-  branchAngle: [15, 50], // TUNE, degrees
-  branchStrength: 0.05, // TUNE
-  twigs: 2, // TUNE, branches of a branch
+  roughness: 0.17, // TUNE, how far a middle moves, as a share of the length of the piece. The same at every size
+  /** Pieces longer than this are halved, m: below the cloud, where most of a line is seen, and higher up. */
+  longest: { low: 16, high: 60 }, // TUNE
+  low: 2000, // TUNE, m, up to this height
+  mostRounds: 10, // TUNE, a line is halved this many times at most
+  uneven: [0.45, 1.25], // TUNE, the brightness changes along a line between these shares
+  unevenLength: 9, // pieces between two such values
+  fading: 0.35, // TUNE, a line that ends in the air gets fainter over this last share of it
+  branches: {
+    count: { toGround: 12, inCloud: 7, cloudToCloud: 14 }, // TUNE
+    length: [0.05, 0.3], // TUNE, share of the length of the main channel
+    angle: [15, 55], // TUNE, degrees
+    strength: [0.05, 0.35], // TUNE, of the line it leaves
+    mostRounds: 6,
+  },
+  /** Branches of a branch. */
+  twigs: {
+    count: 4, // TUNE
+    length: [0.15, 0.5], // TUNE, share of the length of the branch
+    angle: [20, 65], // TUNE, degrees
+    strength: [0.25, 0.8], // TUNE
+    mostRounds: 4,
+  },
+  /** A strike has most of its branches near the ground, and none of them reaches it: they end above these shares of the height. */
+  lowest: [0.15, 0.7], // TUNE
 } as const;

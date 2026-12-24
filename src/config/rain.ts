@@ -104,14 +104,26 @@ export const lightningDrawing = {
    * is seen from below is 3 km and more away from it and gets up to a third of that. See `flashLight.ripple`.
    */
   glowLimit: 1.2, // TUNE
+  /** The bright line itself. Pixels are those of a picture with 1080 rows. */
   channel: {
-    luminance: 900, // TUNE, kcd/m², of the channel with this width
-    width: 3, // TUNE, m, with its glare
-    pixels: 1.7, // TUNE, the least width on the screen
-    halo: 7, // TUNE, times the width, how far the glare around it reaches
-    haloShare: 0.05, // TUNE
-    mostPieces: 6000, // straight pieces of all channels at the same time
-    steps: 18, // TUNE, to find out how much cloud and rain is in front of it
+    /**
+     * In units of the light that the exposure shows as white. A real channel is far brighter than any exposure can show, by day
+     * and at night, so it is always white, and the glare around it has always the same size.
+     */
+    brightness: 9, // TUNE
+    excess: 80, // TUNE, how many times brighter it really is: rain has to hide all of this before the line gets paler
+    width: 2.6, // TUNE, m, with its glare
+    pixels: 1.5, // TUNE, half the least width on the screen, where the light has fallen to nothing
+    paling: 0.4, // TUNE, power with which the part of that width that is really covered dims it
+    /** Pixels, but at least so many times half its width, and shares of the brightness: near the line and farther away. */
+    glare: { radius: 26, widths: 6, near: 0.3, shares: [0.05, 0.022] }, // TUNE, `near` is a share of the radius
+    glaring: 0.35, // TUNE, a line with less than this strength has no glare
+  },
+  /** How the cloud covers it. */
+  cover: {
+    steps: 40, // TUNE, the most on the way to the camera
+    softness: 160, // TUNE, m along the channel, over which it fades into the cloud
+    visible: 500, // TUNE, m, a part of the main channel that is much shorter than this is not drawn
   },
   most: 3, // flashes whose light is added at the same time, and new ones in a second of real time
 } as const;

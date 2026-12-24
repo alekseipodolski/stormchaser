@@ -1,8 +1,8 @@
 import { Object3D } from 'three/webgpu';
 import type { PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import type { Cloud } from './cloud';
-import { LightningChannels } from './lightning';
 import type { LightningLight } from './lightning';
+import { LightningChannels } from './lightning-channels';
 import { NearRain } from './near-rain';
 import type { Sky } from './sky';
 
@@ -31,7 +31,12 @@ export class Weather {
     if (!shown) return;
     const { moment, origin } = shown;
     this.#lightning.update(moment, seconds, renderer.toneMappingExposure);
-    this.#channels.update(renderer, moment.run.seed, origin);
+    this.#channels.update(renderer, camera, moment.run.seed, origin);
     this.#near?.update(renderer, camera, moment, origin, seconds);
+  }
+
+  /** Draws what the objects need into textures. Call it before the scene is drawn. */
+  render(renderer: WebGPURenderer): void {
+    this.#channels.render(renderer);
   }
 }

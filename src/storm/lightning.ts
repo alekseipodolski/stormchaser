@@ -31,11 +31,20 @@ export interface Flash {
   readonly strength: number;    // of the whole flash, about 1
 }
 
+/** A line of the channel: the main one or a branch. */
+export interface ChannelPath {
+  readonly points: readonly Vec3[];
+  readonly strengths: readonly number[];  // brightness at every point, about 1 in the main channel
+  /** The line that it leaves and the number of the point there. The main channel is the first line and has -1. */
+  readonly parent: number;
+  readonly at: number;
+}
+
 /** A straight piece of a channel. */
 export interface ChannelPiece {
   readonly from: Vec3;
   readonly to: Vec3;
-  readonly strength: number;    // 1 in the main channel
+  readonly strength: number;    // about 1 in the main channel
   readonly isBranch: boolean;   // branches shine only in the first stroke
 }
 
@@ -218,37 +227,59 @@ export function lightOf({ strokes }: Flash, age: number): { channel: number; fir
   return { channel, first: Math.exp(-age / strokeFade), glow: held * (1 - ripple * (1 - channel)) };
 }
 
-/** The channel of a flash with its branches. The same flash always gets the same one. */
-export function channelOf(seed: number, { slot, kind, start, end }: Flash): ChannelPiece[] {
+/** The lines of the channel of a flash. A line comes after the one that it leaves. The same flash always gets the same ones. */
+export function channelPaths(seed: number, { slot, kind, start, end }: Flash): ChannelPath[] {
   const random = sequence(seed, slot, draws.channel);
-  const { branches, branchLength, branchAngle, branchStrength, twigs } = channelShape;
-  const pieces: ChannelPiece[] = [];
-  const add = (path: Vec3[], strength: number, isBranch: boolean) => {
-    for (let i = 1; i < path.length; i++) {
-      const [from, to] = [path[i - 1], path[i]];
-      if (from && to) pieces.push({ from, to, strength, isBranch });
-    }
-  };
-  const main = crooked(start, end, random);
-  add(main, 1, false);
+  const { branches, twigs, lowest, mostRounds } = channelShape;
+  const isStrike = kind === 'toGround';
+  const paths: ChannelPath[] = [];
+  const add = (points: Vec3[], strength: number, parent: number, at: number, isLoose: boolean) =>
+    paths.push({ points, strengths: brightness(points.length, strength, isLoose, random), parent, at });
 
-  const length = distance(start, end);
-  const branchFrom = (path: Vec3[], size: number, strength: number): Vec3[] => {
-    const i = Math.floor((0.1 + 0.75 * random()) * (path.length - 1));
-    const [at, ahead] = [path[i] ?? start, path[Math.min(i + 4, path.length - 1)] ?? end];
-    const way = size * between(branchLength, random());
-    let tip = tilted(at, ahead, way, between(branchAngle, random()) * Math.PI / 180, 2 * Math.PI * random());
-    // Branches of a strike hang in the air, and nothing goes into the ground.
-    if (tip[2] < 60) tip = [tip[0], tip[1], Math.min(60 + 200 * random(), Math.max(at[2], 60))];
-    const path2 = crooked(at, tip, random);
-    add(path2, strength, true);
-    return path2;
+  add(crooked(start, end, mostRounds, random), 1, -1, 0, !isStrike);
+  const branchFrom = (parent: number, size: number, shape: typeof branches | typeof twigs) => {
+    const { points = [], strengths = [] } = paths[parent] ?? {};
+    const drawn = random();
+    const share = isStrike && parent === 0 ? 0.97 - 0.87 * drawn : 0.1 + 0.8 * drawn;
+    const i = Math.floor(share * (points.length - 1));
+    const [at, ahead] = [points[i] ?? start, points[Math.min(i + Math.ceil(points.length / 12), points.length - 1)] ?? end];
+    const way = size * between(shape.length, random());
+    let tip = tilted(at, ahead, way, between(shape.angle, random()) * Math.PI / 180, 2 * Math.PI * random());
+    const bottom = isStrike ? at[2] * between(lowest, random()) : 0;
+    if (tip[2] < bottom) {
+      const less = (at[2] - bottom) / Math.max(at[2] - tip[2], 1);
+      tip = [at[0] + (tip[0] - at[0]) * less, at[1] + (tip[1] - at[1]) * less, bottom];
+    }
+    add(crooked(at, tip, shape.mostRounds, random), (strengths[i] ?? 1) * between(shape.strength, random()), parent, i, true);
   };
-  for (let i = 0; i < branches[kind]; i++) {
-    const branch = branchFrom(main, length, branchStrength);
-    for (let j = 0; j < twigs; j++) branchFrom(branch, length * 0.4, branchStrength / 2);
+  const length = distance(start, end);
+  for (let i = 0; i < branches.count[kind]; i++) branchFrom(0, length, branches);
+  for (let i = 1; i <= branches.count[kind]; i++) {
+    const { points = [] } = paths[i] ?? {};
+    const size = distance(points[0] ?? start, points.at(-1) ?? end);
+    for (let j = 0; j < twigs.count; j++) branchFrom(i, size, twigs);
   }
-  return pieces;
+  return paths;
+}
+
+/** The same as straight pieces, first those of the main channel in their order. */
+export function channelOf(seed: number, flash: Flash): ChannelPiece[] {
+  return channelPaths(seed, flash).flatMap(({ points, strengths, parent }) => points.slice(1).map((to, i) => ({
+    from: points[i] ?? to, to, strength: ((strengths[i] ?? 0) + (strengths[i + 1] ?? 0)) / 2, isBranch: parent >= 0,
+  })));
+}
+
+/** Uneven along a line, and fading toward its end if it hangs in the air. */
+function brightness(count: number, strength: number, isLoose: boolean, random: Random): number[] {
+  const { uneven, unevenLength, fading } = channelShape;
+  const values = Array.from({ length: Math.ceil(count / unevenLength) + 1 }, () => between(uneven, random()));
+  return Array.from({ length: count }, (_, i) => {
+    const [cell, rest] = [Math.floor(i / unevenLength), i % unevenLength / unevenLength];
+    const value = between([values[cell] ?? 1, values[cell + 1] ?? 1], ease(rest));
+    // A branch gets weaker on its whole way.
+    const left = 1 - i / (count - 1);
+    return strength * value * (isLoose ? ease(left / fading) * (0.3 + 0.7 * left) : 1);
+  });
 }
 
 function distance(a: Vec3, b: Vec3): number {
@@ -272,22 +303,24 @@ function tilted(at: Vec3, ahead: Vec3, length: number, angle: number, turn: numb
   return [to(0), to(1), to(2)];
 }
 
-/** A crooked way between two points. */
-function crooked(start: Vec3, end: Vec3, random: Random): Vec3[] {
+/** A crooked way between two points, in shorter pieces near the ground. */
+function crooked(start: Vec3, end: Vec3, mostRounds: number, random: Random): Vec3[] {
+  const { roughness, longest, low } = channelShape;
   let path: Vec3[] = [start, end];
-  let share: number = channelShape.roughness;
-  const rounds = Math.max(Math.round(Math.log2(distance(start, end) / channelShape.segment)), 2);
-  for (let round = 0; round < rounds; round++) {
+  for (let round = 0; round < mostRounds; round++) {
     const finer: Vec3[] = [start];
     for (let i = 1; i < path.length; i++) {
       const [a, b] = [path[i - 1] ?? start, path[i] ?? end];
-      const { first, second } = acrossOf(a, b);
-      const [p, q] = [(2 * random() - 1) * share * distance(a, b), (2 * random() - 1) * share * distance(a, b)];
-      const middle = (k: 0 | 1 | 2) => (a[k] + b[k]) / 2 + first[k] * p + second[k] * q;
-      finer.push([middle(0), middle(1), Math.max(middle(2), 0)], b);
+      const size = distance(a, b);
+      if (round < 2 || size > (Math.min(a[2], b[2]) < low ? longest.low : longest.high)) {
+        const { first, second } = acrossOf(a, b);
+        const [p, q] = [(2 * random() - 1) * roughness * size, (2 * random() - 1) * roughness * size];
+        const middle = (k: 0 | 1 | 2) => (a[k] + b[k]) / 2 + first[k] * p + second[k] * q;
+        finer.push([middle(0), middle(1), Math.max(middle(2), 0)]);
+      }
+      finer.push(b);
     }
     path = finer;
-    share *= channelShape.smoother;
   }
   return path;
 }
