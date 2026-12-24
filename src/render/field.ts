@@ -15,6 +15,8 @@ export interface FieldOptions {
   readonly grid?: boolean;
   /** An even wind of this speed, m/s, instead of the wind of the storm. */
   readonly windSpeed?: number;
+  /** Share of the blades that is drawn, 0 to 1. A thinner stand has wider blades. */
+  readonly blades?: number;
 }
 
 /** The ground and the grass with what they share. */
@@ -27,13 +29,13 @@ export interface Field {
   renderWind(renderer: WebGPURenderer): void;
 }
 
-export function createField(sky: Sky, storm: StormNodes, { grid = false, windSpeed }: FieldOptions = {}): Field {
+export function createField(sky: Sky, storm: StormNodes, { grid = false, windSpeed, blades = 1 }: FieldOptions = {}): Field {
   const seconds = uniform(0);
   const anchor = new Anchor();
   const surface = new GroundSurface(anchor);
   const light = createFieldLight(sky);
   const wind = new WindMap(windSpeed === undefined ? storm.windAt : createEvenWind(seconds, windSpeed));
-  const grass = new Grass({ anchor, surface, wind, light, seconds });
+  const grass = new Grass({ anchor, surface, wind, light, seconds, blades });
   return {
     ground: createGround({ anchor, surface, wind, light, grid }),
     grass: grass.object,

@@ -10,6 +10,11 @@ it('reads the options of the field from the address', () => {
   for (const wrong of ['-1', 'strong', '', 'Infinity']) expect(parseFieldOptions(`?wind=${wrong}`)).toEqual({ grid: false });
 });
 
+it('reads the share of the blades from the address', () => {
+  for (const share of [0, 0.5, 1]) expect(parseFieldOptions(`?grass=${share}`)).toEqual({ grid: false, blades: share });
+  for (const wrong of ['-1', '2', 'much', '']) expect(parseFieldOptions(`?grass=${wrong}`)).toEqual({ grid: false });
+});
+
 it('reads the moment of the storm from the address', () => {
   expect(parseStorm('')).toEqual({ time: playback.start, playing: true });
   expect(parseStorm('?storm=0&pause')).toEqual({ time: 0, playing: false });

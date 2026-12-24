@@ -24,8 +24,8 @@ for (const { backend, search, method } of [
   test(`measures a flight and gives the report on ${backend}`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await start(page, search);
-    // On the CI machine the page was still waiting for the last GPU times after the default 5 s.
-    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible({ timeout: 20_000 });
+    // The CI machine needs several seconds for a frame of 1080p with grass, and the flight has to be drawn twice.
+    await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText('This is a shortened run')).toBeVisible();
 
     const downloading = page.waitForEvent('download');
@@ -118,7 +118,7 @@ test('explains that neither WebGPU nor WebGL 2 works', async ({ page }) => {
 });
 
 test('is linked from the scene and lets choose the renderer', async ({ page }) => {
-  await page.goto('./?renderer=webgl');
+  await page.goto('./?grass=0&renderer=webgl');
   await page.getByRole('link', { name: 'Benchmark' }).click();
   await expect(page.getByText('Renderer: WebGPU')).toBeVisible();
   await page.getByRole('link', { name: 'Use WebGL 2' }).click();

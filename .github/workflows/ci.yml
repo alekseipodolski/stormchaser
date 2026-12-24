@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 
+# Together the jobs `check` and `browser` run everything that `bun run check` does.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -21,23 +22,45 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
+
+  # The machines have no graphics card and draw every pixel on the processor, so the tests are divided between several.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps --only-shell chromium
-      - run: bun run check
+      # One test at a time: a single one already uses all cores.
+      - run: bun run test:browser --workers=1 --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: test-results
           if-no-files-found: ignore
-      # The same build that the browser tests have just checked.
+      # The same build that the browser tests check. Every part makes it from the same commit.
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: matrix.part == 1 && github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

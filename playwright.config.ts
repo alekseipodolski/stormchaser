@@ -8,8 +8,8 @@ export default defineConfig({
   // renderer bundled with it, so macOS and Linux give nearly the same pixels. The tolerance covers the rest.
   snapshotPathTemplate: '{testDir}/{arg}{ext}',
   // SwiftShader needs 0.2 to 0.4 s for a frame with grass on a free Mac, and more next to other tests or on the CI machine.
-  timeout: 90_000,
-  expect: { timeout: 30_000, toHaveScreenshot: { threshold: 0.1, maxDiffPixelRatio: 0.005 } },
+  timeout: 180_000,
+  expect: { timeout: 60_000, toHaveScreenshot: { threshold: 0.1, maxDiffPixelRatio: 0.005 } },
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 960, height: 540 },

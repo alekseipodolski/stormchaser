@@ -390,6 +390,7 @@ Address parameters, which can be combined:
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
 | `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
+| `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
 | `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |

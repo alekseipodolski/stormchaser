@@ -59,7 +59,7 @@ test('fits the scene to a resized window', async ({ page }) => {
 });
 
 test('stops flying when the window loses focus', async ({ page }) => {
-  await openScene(page, 'renderer=webgl');
+  await openScene(page, 'renderer=webgl&grass=0');
   const picture = async () => (await page.screenshot()).toString('base64');
 
   const start = await picture();

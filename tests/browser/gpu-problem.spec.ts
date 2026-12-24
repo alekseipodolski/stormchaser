@@ -1,6 +1,6 @@
 import { chromium, expect, test } from '@playwright/test';
 
-for (const [backend, url] of [['webgpu', './'], ['webgl', './?renderer=webgl']] as const) {
+for (const [backend, url] of [['webgpu', './?grass=0'], ['webgl', './?grass=0&renderer=webgl']] as const) {
   test(`explains that the GPU was lost on ${backend}`, async () => {
     // A browser of its own, because this really crashes the GPU process, and Chromium turns the GPU off after a few crashes.
     const browser = await chromium.launch();
@@ -25,7 +25,7 @@ test('reports a GPU error and keeps the scene', async ({ page }) => {
       return window.device = await requestDevice.apply(this, options);
     };
   `);
-  await page.goto('./');
+  await page.goto('./?grass=0');
   await page.locator('#app[data-backend=webgpu]').waitFor();
   await expect(page.locator('#problem')).toHaveCount(0);
 

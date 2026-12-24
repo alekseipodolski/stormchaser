@@ -30,6 +30,8 @@ export interface GrassOptions {
   readonly light: FieldLight;
   /** Time of the scene, s. */
   readonly seconds: Node<'float'>;
+  /** Share of the blades of the configuration, 0 to 1. */
+  readonly blades: number;
 }
 
 export interface GrassLayer {
@@ -196,7 +198,8 @@ export class Grass {
 
   constructor(options: GrassOptions) {
     this.object.name = 'grass';
-    const layers = grassLayers();
+    const { density, distance } = config;
+    const layers = options.blades > 0 ? grassLayers({ density: density * options.blades, distance }) : [];
     this.#layers = layers.map((layer, i) => {
       const size = layer.spacing * config.tileBlades;
       const tiles = tilesAround(layer.radius, size);
