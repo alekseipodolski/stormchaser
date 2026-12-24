@@ -46,3 +46,24 @@ export async function createRenderer(
   }
   return { renderer, backend: 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl' };
 }
+
+/** What the browser tells about the graphics adapter, by the names that its API uses. Browsers may hide or blur it. */
+export function describeAdapter({ backend }: WebGPURenderer): Record<string, string | boolean> {
+  if ('isWebGPUBackend' in backend) {
+    const info = (backend as unknown as { device: Partial<GPUDevice> }).device.adapterInfo; // missing in older browsers
+    // The properties are getters of the prototype, so the object cannot be copied or serialized as a whole.
+    return info ? {
+      vendor: info.vendor,
+      architecture: info.architecture,
+      device: info.device,
+      description: info.description,
+      isFallbackAdapter: info.isFallbackAdapter,
+    } : {};
+  }
+  const gl = (backend as unknown as { gl: WebGL2RenderingContext }).gl;
+  const names = gl.getExtension('WEBGL_debug_renderer_info');
+  return {
+    vendor: String(gl.getParameter(names?.UNMASKED_VENDOR_WEBGL ?? gl.VENDOR)),
+    renderer: String(gl.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)),
+  };
+}
