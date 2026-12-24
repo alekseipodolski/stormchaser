@@ -1,11 +1,18 @@
 import { FloatType, NodeMaterial, QuadMesh, RenderTarget, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node, WebGPURenderer } from 'three/webgpu';
 import { Fn, int, screenCoordinate, sin, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { generateSounding } from '../../src/atmosphere/hodograph';
+import { hodographs } from '../../src/config/day';
+import { windMap } from '../../src/config/field';
 import { Anchor } from '../../src/render/anchor';
 import { WindMap } from '../../src/render/field-wind';
 import { placeBlade } from '../../src/render/grass';
 import { bendBladeNode, bladePointNode } from '../../src/render/grass-bend';
 import { createRenderer } from '../../src/render/renderer';
+import { createStormNodes } from '../../src/render/storm-nodes';
+import { packMaps } from '../../src/storm/precipitation';
+import { createStorm } from '../../src/storm/storm';
+import { createWindField, windAt, windFrame } from '../../src/storm/wind';
 
 // Runs parts of the shaders on the GPU of a browser and returns numbers instead of a picture. tests/browser/grass.spec.ts
 // builds this file into a script.
@@ -79,4 +86,38 @@ export function windOnGpu(
   wind.render(renderer);
   const places = uniformArray(offsets.map((offset) => new Vector2(...offset)));
   return evaluate(renderer, offsets.length, (index) => vec4(wind.at(places.element(index) as unknown as Node<'vec2'>), 0, 1));
+}
+
+/**
+ * The wind on the ground around the scene from the storm, for two runs one after the other. The map is drawn before the first
+ * moment too, as on the page. For each run, wind on the GPU and on the CPU, east and north, m/s.
+ */
+export async function stormWindOnGpu(renderer: WebGPURenderer, offsets: readonly (readonly [x: number, z: number])[]) {
+  const nodes = createStormNodes();
+  const map = new WindMap(nodes.windAt);
+  map.update({ x: 0, z: 0 });
+  const places = uniformArray(offsets.map((offset) => new Vector2(...offset)));
+  const read = () => {
+    map.render(renderer);
+    return evaluate(renderer, offsets.length, (index) => vec4(map.at(places.element(index) as unknown as Node<'vec2'>), 0, 1));
+  };
+  const before = await read();
+  const runs: { gpu: number[][]; cpu: number[][] }[] = [];
+  for (const [seed, hodograph] of [[1, hodographs.moderate], [2, hodographs.extreme]] as const) {
+    const sounding = generateSounding({ qv0: 0.014, hodograph });
+    const storm = createStorm(sounding, seed);
+    const wind = createWindField(sounding, seed);
+    const maps = storm.precipitation();
+    const state = storm.state();
+    nodes.update({ run: { seed, indices: storm.indices, wind }, state, maps: { minute: 0, data: packMaps(maps.before, maps.after) }, mapShare: 0 });
+    const gpu = await read(); // oxlint-disable-line no-await-in-loop
+    const frame = windFrame(wind, state);
+    const cpu = offsets.map(([x, z]) => {
+      const out = new Float64Array(3);
+      windAt(frame, [x, -z, windMap.height], out);
+      return [...out];
+    });
+    runs.push({ gpu, cpu });
+  }
+  return { before, runs };
 }

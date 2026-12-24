@@ -95,4 +95,22 @@ for (const webgl of [false, true]) {
       expect(Math.abs((winds[i]?.[1] ?? NaN) - north)).toBeLessThan(0.03);
     }
   });
+
+  test(`follows the storm from before its first moment to another run on ${name}`, async ({ page }) => {
+    // Middles of the cells of the map, so that nothing is blended.
+    const offsets = [[2, 2], [-38, 82], [202, -310], [-250, 22]] as const;
+    await open(page);
+    const { before, runs } = await page.evaluate(async ({ forceWebGL, places }) => {
+      const { start, stormWindOnGpu } = (window as unknown as Gpu).fieldGpu;
+      return stormWindOnGpu(await start(forceWebGL), places);
+    }, { forceWebGL: webgl, places: offsets });
+    for (const [east, north] of before) expect([east, north]).toEqual([0, 0]);
+    expect(runs).toHaveLength(2);
+    for (const { gpu, cpu } of runs) {
+      for (const [i, wind] of cpu.entries()) {
+        const allowed = 0.05 + 0.01 * Math.hypot(...wind); // m/s, as in gpu-tolerance.ts
+        for (const axis of [0, 1]) expect(Math.abs((gpu[i]?.[axis] ?? NaN) - (wind[axis] ?? NaN))).toBeLessThan(allowed);
+      }
+    }
+  });
 }
