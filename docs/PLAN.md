@@ -199,6 +199,29 @@ We build the map in advance from open US data and serve it as our own files. The
 
 Target: up to 50 MB before the game starts and up to 150 MB per run. Elevations for the whole area at 10 m spacing take 32 MB uncompressed. An image at 2.5 m resolution is 256 megapixels, roughly 16 MB at 0.5 bits per pixel. That is why we draw the close-up view procedurally.
 
+## Models
+
+We take the main models ready-made from free libraries and build the simple repeating shapes in code. The storm prototype needs no models; most of them are needed in stage 4.
+
+| What | Where from | Stage |
+| --- | --- | --- |
+| Player's pickup with an interior | [Lightbody Lifted '85](https://sketchfab.com/3d-models/67beae18c3d24be68f9c8f0ec382d8e3), a fictional model | 4 |
+| Grain elevator | [A complex in Fort Scott, Kansas](https://sketchfab.com/3d-models/1e08ba699f544bb7809126e99a53df46) | 4 |
+| Houses and shed | [Fleetwood](https://sketchfab.com/3d-models/bd4f4d5b7fca476cb7d260a605192bc2), [American House](https://sketchfab.com/3d-models/798ffaeadacf4e08a2665785422fb45d), [metal shed](https://sketchfab.com/3d-models/2f48782f3c924079a2554113e086b539) | 4 |
+| Poles, signs, trees | [Poles](https://sketchfab.com/3d-models/cbc37f2a61a9416eaa33aad157507670), [47 signs](https://sketchfab.com/3d-models/c39bf97110494b5db3de84165211f592), [cottonwoods](https://sketchfab.com/3d-models/c1de6e55a7f541639f750b6467ac24f3) | 4 |
+| Radar tablet, interior parts | [NVIDIA dataset](https://huggingface.co/datasets/nvidia/simready-assets) | 4 |
+| Debris: panels, pallets, drums, tires | NVIDIA dataset, [Poly Haven](https://polyhaven.com/models) | 5 |
+| Roof instruments | [Two sensor racks](https://sketchfab.com/3d-models/2fb71c228e114496bfb32ee408451b99) | 5 |
+| Other vehicles, water tower, pumpjack | [Cars](https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), [towers](https://sketchfab.com/3d-models/2a3963db4c1a41b2be7efccccdb0e597), [pumpjack](https://sketchfab.com/3d-models/7c5fdd845bf54d3e80d954bd4b08c5b5) | 5 |
+| Grain bins, fences, wires, crops, grass | Built in code | 4 |
+
+- **Licenses:** CC0 and CC BY 4.0 only. The Sketchfab models in the table and the NVIDIA dataset are CC BY, so the game needs a Credits screen. Everything on Poly Haven is CC0.
+- **Brands:** we do not use real cars or logos. A model license gives no rights to the brand.
+- **Size:** all stage 4 models together take up to 25 MB after compression.
+- **Main technical risk:** the NVIDIA dataset is stored as USD and is heavy. We first test the conversion to glTF on a single wood panel.
+
+The full list, budgets, and preparation steps are in `docs/ASSETS.md`.
+
 ## Graphics
 
 Realism rests on the sky, light, rain, and scale, so the storm gets the largest share of frame time.
@@ -356,6 +379,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [ ] Cab, windows, rain, hail, damage
 - [ ] Forecast before departure and debrief afterward
 - [ ] Sound: wind, thunder, hail, engine, two-way radio
+- [ ] Stage 4 models: pickup, buildings, poles, signs, trees, Credits screen
 
 **Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
 
@@ -401,6 +425,7 @@ The code is written by an agent in Claude Code. Aleksei accepts the stages, deci
 - `CLAUDE.md`: rules for the agent's work;
 - `docs/PLAN.md`: this plan;
 - `docs/SPEC.md`: formulas, interfaces, initial values, and tasks for stages 0 and 1;
+- `docs/ASSETS.md`: list of models, licenses, and preparation;
 - `reference/`: the reference calculation of the atmosphere and precipitation, `golden.json` for tests.
 
 The agent breaks down the tasks of stages 2–6 itself when it reaches each stage, and shows the list before starting work. If the plan and `SPEC.md` disagree, the formulas and numbers in `SPEC.md` are correct.
@@ -428,6 +453,7 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
 - [ ] Which people who know storms will look at the sky prototype?
 - [ ] What is the game called?
+- [ ] Where do we keep the model source files: Git LFS or separate storage?
 
 ## Sources
 

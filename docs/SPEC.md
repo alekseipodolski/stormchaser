@@ -40,6 +40,10 @@ src/
   debug/        panel and 2D viewer
 tests/
 tools/map/      map building (Python, GDAL)
+tools/assets/   model download and preparation, see ASSETS.md
+assets/         manifest.json: source, author, license of each model
+assets-src/     model source files, not in regular git
+public/models/  finished .glb files
 reference/      reference, do not edit by hand
 docs/
 ```

@@ -2,7 +2,7 @@
 
 A browser semi-simulator: TypeScript, three.js (WebGPU), Rapier. The weather is computed from meteorological formulas.
 
-Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (formulas, interfaces, tasks). If their numbers disagree, `SPEC.md` is correct.
+Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (formulas, interfaces, tasks). Before any work with models, read `docs/ASSETS.md`. If the numbers in the plan and the spec disagree, `SPEC.md` is correct.
 
 ## Workflow
 
@@ -37,3 +37,4 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 - Do not download, trace, or transfer anything from Google Maps.
 - Keep OpenStreetMap data in a separate file with ODbL attribution. Maintain the list of sources in `docs/ATTRIBUTION.md`.
 - Do not put raw geodata in git. Keep the download script and checksums.
+- Take models only from `docs/ASSETS.md` or with Aleksei's consent. Each one needs an entry in `assets/manifest.json`. Aleksei downloads the Sketchfab files.
