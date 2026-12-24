@@ -1035,7 +1035,8 @@ The goal of 1 ms is kept from afar and in the core and missed by up to 0.3 ms at
 | Flash at 1.3 km, WebGPU | −0.46 ± 0.27 | −0.66 ± 0.24 |
 | Flash from cloud to cloud, WebGPU | +0.25 ± 0.28 | +0.51 ± 0.30 |
 | Flash at 1.3 km, WebGL 2 | −0.01 ± 0.27 | −0.11 ± 0.20 |
+| Below the base, WebGL 2 | +0.20 ± 0.31 | +0.31 ± 0.24 |
 
 No difference can be seen, but the limit of 0.1 ms is smaller than the noise, so this does not prove that it is kept. The frame in which a flash begins was not measured on its own: it draws the two tables and computes the lines, about 0.3 ms on the CPU against 0.1 ms before.
 
-**Compared with photographs** after 2.7a: [NOAA, wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg) and those named above. In the photographs, which are exposed for long, the main channel is wider and brighter and has fewer branches. Some of our branches run nearly parallel, some bend upward, and a flash seen from its end is a knot of lines. In front of a sky that is already white, as at 20:30 near the sun, a channel cannot be seen.
+**Compared with photographs** after 2.7a: [NOAA, wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg) and two others on Wikimedia Commons, of a strike and of a flash from cloud to cloud. In the photographs, which are exposed for long, the main channel is wider and brighter and has fewer branches. Some of our branches run nearly parallel, some bend upward, and a flash seen from its end is a knot of lines. In front of a sky that is already white, as at 20:30 near the sun, a channel cannot be seen.
