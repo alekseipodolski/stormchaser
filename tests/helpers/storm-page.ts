@@ -538,7 +538,7 @@ export async function compareFunnel(forceWebGL: boolean) {
       // The nodes end it at the wall cloud, as the funnel does.
       const atRadius = Math.min(funnelRadius(up, frame.base, frame.vm, frame.rm), frame.reach);
       // At the axis the smallest error of the place turns the pattern.
-      const beside = [0, 1].map((axis) => (p[axis] ?? NaN) - (frame.foot[axis] ?? NaN) - axisAt(up, frame.base, frame.top[axis] ?? NaN, frame.bend[axis] ?? NaN));
+      const beside = [0, 1].map((axis) => (p[axis] ?? NaN) - (frame.foot[axis] ?? NaN) - axisAt(up, frame.base, frame.top[axis] ?? NaN, frame.bend[axis as 0 | 1]));
       if (Math.hypot(...beside) > 10) {
         for (const [j, strands] of [swirl, dustConfig].entries()) {
           swirlErrors.push(Math.abs(swirlAt(frame, run.cloud.noise, p, strands) - (details[4 * i + j] ?? NaN)));

@@ -12,7 +12,7 @@ export const funnel = {
   mostDetail: 30, // TUNE, m, on the column
   calm: 0.55, // TUNE, share of the detail that is left on the lowest part of the column
   /** Where the funnel leaves the wall cloud the detail moves the surface up and down by this much, m. */
-  flareDetail: 60, // TUNE
+  flareDetail: 40, // TUNE
   flareShare: 0.2, // TUNE, but by no more than this share of how far the funnel hangs down
   flare: [50, 120], // TUNE, m below the base over which the first kind of detail gives way to the second
   /** The detail and the waves together move the surface of the column by at most this, m and share of the radius. */
@@ -29,22 +29,30 @@ export const funnel = {
    * come and go. Density, and radius in `rm`.
    */
   foot: { density: 0.55, radius: 0.15 }, // TUNE
+  /**
+   * Light of a low sun from the side, which gives the tornado a light and a dark side also where the cloud hides most of the sun.
+   * It is there for the picture, not from a calculation: its share of the sunlight, the part of it that no cloud takes away, how
+   * much it comes from the brightest side of the horizon and from above, between which cosines the surface
+   * becomes light, and the share of it on a thin rope, which else is the brightest thing in the picture, with the radii, m, between
+   * which it grows to all of it.
+   */
+  key: { strength: 0.2, least: 0.4, fromSky: 0.25, up: 0, edge: [-0.55, 1], thin: [0.6, 15, 90] }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
-  rough: [0.4, 0.7], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
-  shaded: 0.1, // TUNE, share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
+  rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
+  shaded: [0.36, 0.4, 0.48], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
   darkSide: 0.03, // TUNE, share of the light of the horizon that a surface gets which is turned away from its brightest part
   /**
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not
    * know this strip: its lowest direction is 28 degrees up. On an upright wall it is the brightest light there is.
    */
-  horizon: 5.5, // TUNE
+  horizon: 4, // TUNE
   shadow: 450, // TUNE, m below the wall cloud, whose edge hides this strip from what is higher
   rainGlow: 0.24, // TUNE, light of a curtain of rain that hides the horizon, as a share of the mean light of the clear sky
-  glow: 0.5, // TUNE, share of the light behind thin cloud that comes through it
-  dense: 0.5, // TUNE, how fast this light is lost on its way through the funnel, as a share of the extinction
+  glow: 0.35, // TUNE, share of the light behind thin cloud that comes through it
+  dense: 1.2, // TUNE, how fast this light is lost on its way through the funnel, as a share of the extinction
   baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
-  toWall: [30, 150], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
+  toWall: [20, 110], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
 
@@ -59,7 +67,7 @@ export const swirl = {
    * of that in a turn, like the air. Outward it repeats when the radius grows by e^`out`, and runs inward by `inward` tiles in a
    * turn. The largest lumps are an eighth of a tile.
    */
-  strands: { around: 1, up: 1.5, turns: 3, out: 2, inward: 0 }, // TUNE, whole numbers but for `up` and `out`
+  strands: { around: 1, up: 2.4, turns: 2, out: 2, inward: 0 }, // TUNE, whole numbers but for `up` and `out`
   finer: 3, // TUNE, a whole number: how much smaller the small detail is
   smallShare: 0.26, // TUNE
   patches: 0.4, // TUNE, how much stronger the lumps are in some places than in others
@@ -88,16 +96,17 @@ export const dust = {
   // TUNE, the dust that climbs around the vortex: density when it is complete, which it is only in the strongest wind, height as a share of that of the skirt and at most of the base of the
   // cloud, width in `rm`
   sheath: { share: 0.7, height: 4, ofBase: 0.9, width: 0.55 },
-  strands: { around: 5, up: 2, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
-  billows: 0.42, // TUNE, how much of the density below the detail adds or takes away
+  strands: { around: 4, up: 2.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
+  billows: 0.36, // TUNE, how much of the density below the detail adds or takes away
   uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height
   edge: [0.05, 0.75], // TUNE, density without the detail at which the dust begins and at which it is complete
   smallShare: 0, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
+  dark: 0.8, // TUNE, share of the light from all sides on the side turned away from the sun
   veil: [0.75, 0.62, 0.5], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
-  gray: 0.15, // TUNE, how much paler its color is than that of the soil
-  lightness: 4.5, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
+  gray: 0.3, // TUNE, how much paler its color is than that of the soil
+  lightness: 3, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
 } as const;
 
 /** The ray through the funnel and the dust. */
