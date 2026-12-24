@@ -466,3 +466,11 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 4. 2.8, then 2.9.
 
 **The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
+
+**Who judges the sky.** Aleksei knows no meteorologists, so there are three steps:
+
+1. **Reference photos.** Real supercells from public domain material of NOAA, with captions that name the base, wall cloud, RFD, and rain core. The picture is compared with them during the work. Sources go to `docs/ATTRIBUTION.md`.
+2. **Blind test.** Aleksei learns from a part of the photos and the spotter guide of the weather service, checks himself on the rest, and then labels our pictures. An agent that has not seen the project does the same. Its answers are only a hint.
+3. **Storm chasers.** The agent prepares a draft of a post with the 10 pictures without labels. Only Aleksei publishes it.
+
+Only the third step can meet the criterion of the plan, 8 cases out of 10. Without answers the criterion is reported as not checked.

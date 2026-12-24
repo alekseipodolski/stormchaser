@@ -456,7 +456,7 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 - [x] Which computer do we measure speed on? For now on Macs: M4 Max, M2, and M5. A computer close to an RTX 3060 is still to be found.
 - [ ] Should the first release be in English, Russian, or both languages?
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
-- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so another way is needed before task 2.9.
+- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so storm chasers on a forum are asked in task 2.9, see section 10 of `SPEC.md`.
 - [ ] What is the game called?
 - [ ] Where do we keep the model source files: Git LFS or separate storage?
 
