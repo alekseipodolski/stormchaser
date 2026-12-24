@@ -199,6 +199,16 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
 
+## Contrast, color and light
+
+Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
+
+- Below the base a third of the rain is drawn, except in the core. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
+- When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
+- The shadow of the storm is slate blue, and plants in it have the color of straw, whatever grows there.
+- Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
+- Contrast and saturation of the whole picture are changed after the tone mapping, and shadows are tinted blue and lights yellow. The brightness on the screen does not follow from the light alone.
+
 ## Funnel, dust and debris
 
 `src/storm/funnel.ts`, `src/render/funnel-nodes.ts`, `src/render/funnel-rays.ts`, `src/render/debris.ts`, `src/config/funnel.ts`
