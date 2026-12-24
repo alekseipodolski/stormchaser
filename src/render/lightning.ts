@@ -103,7 +103,7 @@ export class LightningLight implements LightningNodes {
   inCloud(place: Vector3Node): Vector3Node {
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
     return this.#sum(this.#insideNode, counts.inside, (to, power) => {
-      const r = to.dot(to).add(config.core ** 2).sqrt().toVar();
+      const r = to.dot(to).add(config.spread.inCloud ** 2).sqrt().toVar();
       return power.mul(3 * s).div(r).mul(exp(r.div(-config.reach)));
     }, place).div(16 * Math.PI ** 2).mul(tint);
   }
@@ -111,7 +111,7 @@ export class LightningLight implements LightningNodes {
   /** Spread evenly over a sphere, and the light of the cloud as if it came from its middle. */
   #around(place: Vector3Node, share: (toLight: Vector3Node, rSquared: Float) => Float): Float {
     const free = (to: Vector3Node, power: Float) => {
-      const rSquared = to.dot(to).add(config.core ** 2).toVar();
+      const rSquared = to.dot(to).add(config.spread.open ** 2).toVar();
       return power.div(rSquared.mul(4 * Math.PI)).mul(share(to, rSquared));
     };
     return this.#sum(this.#belowNode, counts.below, free, place)
@@ -142,7 +142,8 @@ export class LightningLight implements LightningNodes {
 
     // At dusk the exposure is open, and the same flash would fill the screen with white.
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
-    const brightest = config.power.inCloud * 3 * s / (16 * Math.PI ** 2 * config.core); // kcd/m²
+    const { inCloud: spread } = config.spread;
+    const brightest = config.power.inCloud * 3 * s / (16 * Math.PI ** 2 * spread) * Math.exp(-spread / config.reach); // kcd/m²
     const limited = Math.min(1, config.glowLimit / (brightest * exposure));
     const [east, north] = state.pos;
     const set = (light: Vector4 | undefined, place: Vec3, power: number) => light?.set(place[0] - east, place[1] - north, place[2], power * limited);

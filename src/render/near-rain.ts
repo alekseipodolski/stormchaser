@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CustomBlending, Float32BufferAttribute, Group, InstancedBufferGeometry, Mesh, NodeMaterial, OneFactor,
+  BufferGeometry, CustomBlending, Float32BufferAttribute, InstancedBufferGeometry, Mesh, NodeMaterial, Object3D, OneFactor,
   OneMinusSrcAlphaFactor, Vector2, Vector3,
 } from 'three/webgpu';
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
@@ -38,7 +38,7 @@ const wrap = (value: number, period: number) => value - Math.floor(value / perio
 
 export class NearRain {
   /** Has to be in the scene, after the cloud. */
-  readonly object = new Group();
+  readonly object = new Object3D();
   readonly #rain: RainNodes;
   readonly #cloud: Cloud;
   readonly #sky: Sky;
@@ -181,13 +181,15 @@ export class NearRain {
     const shown = max(seen, float(config.leastPixels)).toVar();
     // A streak hides only for the time in which the drop is in front of a point.
     const way = velocity.length().mul(falling.exposure).max(width);
-    const alpha = varying(fade.mul(seen.div(shown)).mul(width.div(way).mul(name === 'hail' ? 3 : 8).min(1)));
+    const alpha = varying(fade.mul(seen.div(shown)).mul(width.div(way).mul(falling.strength).min(0.85)));
     const light = varying(this.#light(at.div(distance)).mul(falling.brightness));
 
+    const [a, b] = [clip(at).toVar(), clip(tail).toVar()];
+    const half = this.#size.mul(0.5);
+    const along = b.xy.div(b.w.max(1e-3)).sub(a.xy.div(a.w.max(1e-3))).mul(half).toVar();
+    /** Half its length, in halves of its width, and half its width in pixels. */
+    const size = vec2(along.length().div(shown), shown.div(2).max(1));
     material.vertexNode = Fn(() => {
-      const [a, b] = [clip(at).toVar(), clip(tail).toVar()];
-      const half = this.#size.mul(0.5);
-      const along = b.xy.div(b.w.max(1e-3)).sub(a.xy.div(a.w.max(1e-3))).mul(half).toVar();
       const unit = along.div(along.length().max(1e-3)).toVar();
       const own = mix(a, b, positionGeometry.x).toVar();
       const across = vec2(unit.y.negate(), unit.x).mul(positionGeometry.y);
@@ -196,8 +198,11 @@ export class NearRain {
       return a.w.min(b.w).lessThan(0.3).select(vec4(0, 0, -2, 1), placed);
     })();
     material.fragmentNode = Fn(() => {
-      const side = varying(positionGeometry.y);
-      const covered = alpha.mul(side.mul(side).oneMinus().max(0).sqrt());
+      // A band with round ends: far from its ends only the distance from its middle counts. All in halves of its width.
+      const long = varying(size.x);
+      const beyond = varying(positionGeometry.x.mul(2).sub(1).mul(size.x.add(1))).abs().sub(long).max(0);
+      const r = vec2(beyond, varying(positionGeometry.y)).length();
+      const covered = alpha.mul(r.oneMinus().mul(varying(size.y)).clamp(0, 1));
       return vec4(light.mul(covered), covered);
     })();
     const mesh = new Mesh(geometry, material);

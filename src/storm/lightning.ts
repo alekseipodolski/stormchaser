@@ -2,7 +2,7 @@ import { ease } from '../atmosphere/numeric';
 import type { DayIndices, Vec2, Vec3 } from '../atmosphere/types';
 import { channelShape, flashKinds, flashLight, flashPlaces, flashRate, flashTiming, strokes as strokeConfig } from '../config/lightning';
 import { precipitationAmount } from '../config/precipitation';
-import { cloudFrame } from './cloud';
+import { cloudAt, cloudFrame } from './cloud';
 import type { CloudField, CloudFrame } from './cloud';
 import { createPhases, stepsPerSecond } from './phases';
 import { randomAt, streams } from './random';
@@ -152,7 +152,7 @@ function drawPlaces(frame: CloudFrame, kind: FlashKind, draw: (what: number) => 
 
   // Somewhere between the tower and the heaviest rain, where there is cloud at these heights.
   const startZ = bottom + depth * between(flashPlaces.start, draw(draws.startHeight));
-  const share = flashPlaces.rainward * draw(draws.rainward);
+  const share = kind === 'cloudToCloud' ? 0 : flashPlaces.rainward * draw(draws.rainward);
   const axis: Vec2 = [tower.x + field.lean[0] * (startZ - field.base), tower.y + field.lean[1] * (startZ - field.base)];
   const middle: Vec2 = [axis[0] + (flank.heavyX - axis[0]) * share, axis[1] + (flank.heavyY - axis[1]) * share];
   const from = around(middle, flashPlaces.spread * tower.radius, draw(draws.startAway), draw(draws.startAngle));
@@ -170,11 +170,15 @@ function drawPlaces(frame: CloudFrame, kind: FlashKind, draw: (what: number) => 
   }
   if (kind === 'cloudToCloud') {
     const length = between(flashPlaces.anvilLength, draw(draws.endAway));
-    const angle = (2 * draw(draws.endAngle) - 1) * flashPlaces.anvilAngle * Math.PI / 180;
+    const angle = -between(flashPlaces.anvilAngle, draw(draws.endAngle)) * Math.PI / 180;
     const [wx, wy] = field.anvilWind;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const underside = field.top - anvil.thickness - between(flashPlaces.belowAnvil, draw(draws.endHeight));
-    return { start, end: place(from[0] + length * (wx * cos - wy * sin), from[1] + length * (wx * sin + wy * cos), underside) };
+    const [x, y] = [from[0] + length * (wx * cos - wy * sin), from[1] + length * (wx * sin + wy * cos)];
+    // Through the open air to just below the anvil, wherever that is there.
+    let underside = bottom;
+    while (underside < field.top - anvil.thickness && cloudAt(frame, place(x, y, underside)) === 0) underside += 100;
+    const end = Math.max(underside - between(flashPlaces.belowAnvil, draw(draws.endHeight)), bottom);
+    return { start, end: place(x, y, end) };
   }
   const angle = 2 * Math.PI * draw(draws.endAngle);
   const length = between(flashPlaces.length, draw(draws.endAway));

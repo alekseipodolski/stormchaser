@@ -34,10 +34,10 @@ export const rainDrawing = {
 
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
-  tiles: [8200, 2300], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
-  shares: [0.65, 0.35], // TUNE
-  stretch: 7, // TUNE, how much longer they are along their fall
-  contrast: 1.5, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
+  shares: [0.55, 0.45], // TUNE
+  stretch: 9, // TUNE, how much longer they are along their fall
+  contrast: 2.2, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
   least: 0.12, // TUNE, share of the rain that is left between two shafts
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean
@@ -51,21 +51,23 @@ export const nearRain = {
   least: 0.05, // TUNE, mm/h, with less rain than this around the camera nothing is drawn near it
   /** Streaks fill a box around the camera and come in again on the other side. */
   drops: {
-    box: [34, 18, 34], // TUNE, m
-    most: 9000, // TUNE
+    box: [22, 14, 22], // TUNE, m
+    most: 14_000, // TUNE
     full: 90, // TUNE, mm/h, with this much rain all of them are drawn
     power: 0.6, // TUNE, how their number falls with less rain
     exposure: 1 / 45, // TUNE, s, a streak is as long as the way of a drop in this time
     width: 0.0022, // m, about the size of a large drop
     sizes: [1.2, 4], // TUNE, mm
+    strength: 110, // TUNE, a streak drawn stands for many: 1 mm and larger, 50 mm/h have about 700 in a m³
     brightness: 2.6, // TUNE, a drop shows the bright sky, upside down, and is brighter than the rain behind it
   },
   hail: {
     box: [40, 20, 40], // TUNE, m
     most: 2600, // TUNE
     full: 25, // TUNE, mm, with this diameter all of them are drawn
-    exposure: 1 / 160, // TUNE, s, shorter than for drops, so that the stones can be told from them
+    exposure: 1 / 500, // TUNE, s, shorter than for drops, so that the stones can be told from them
     sizes: [0.6, 1.4], // TUNE, of the diameter of the map
+    strength: 3, // TUNE
     brightness: 3.2, // TUNE
   },
   leastPixels: 1.1, // TUNE, a thinner streak gets this width and is paler
@@ -80,13 +82,17 @@ export const lightningDrawing = {
    * about 0.1 ms. A picture of 1/60 s would get about 1e6 klm of it. By day nothing of that could be seen, so it is more here.
    */
   power: { inCloud: 1.6e8, below: 5e7 }, // TUNE
-  /** m, in the cloud the light has gone astray so often that it is even; it fades over this distance. */
-  reach: 1500, // TUNE
-  core: 350, // TUNE, m, closer to the light it does not get brighter: a channel is long
+  /** m, light that has been scattered again and again fades over this distance in the cloud, because the cloud lets it out. */
+  reach: 3500, // TUNE
+  /** m, closer to the light it does not get brighter: a channel is long and has branches. In the cloud and in the open air. */
+  spread: { inCloud: 2000, open: 350 }, // TUNE
   throughBase: 0.12, // TUNE, share of the light in the cloud that comes out below
   color: [0.86, 0.95, 1.25], // TUNE, bluish white
-  /** The highest light on the ground, in units of the light that the exposure shows as white. See `flashLight.ripple`. */
-  glowLimit: 0.5, // TUNE
+  /**
+   * The highest light in the cloud, right at the flash, in units of the light that the exposure shows as white. The surface that
+   * is seen from below is 3 km and more away from it and gets up to a third of that. See `flashLight.ripple`.
+   */
+  glowLimit: 1.2, // TUNE
   channel: {
     luminance: 900, // TUNE, kcd/m², of the channel with this width
     width: 3, // TUNE, m, with its glare

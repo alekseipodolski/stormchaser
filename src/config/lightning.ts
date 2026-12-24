@@ -37,7 +37,8 @@ export const flashPlaces = {
   rise: [0.05, 0.25], // TUNE, how much higher a flash in the cloud ends
   length: [2500, 7000], // TUNE, m, horizontal length of a flash in the cloud
   anvilLength: [9000, 20_000], // TUNE, m, the same under the anvil
-  anvilAngle: 60, // TUNE, degrees to both sides of the wind of the anvil
+  /** Degrees to the right of the wind of the anvil. There the air below the anvil is clear, on the other side it rains. */
+  anvilAngle: [25, 75], // TUNE
   belowAnvil: [200, 900], // TUNE, m, how far under the anvil such a flash ends
   strikeSpread: 4500, // TUNE, m, around a point between the tower and the heaviest rain
   outsideShare: 0.15, // TUNE, of the strikes to the ground, which hit far from the rain

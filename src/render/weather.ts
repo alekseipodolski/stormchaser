@@ -1,4 +1,4 @@
-import { Group } from 'three/webgpu';
+import { Object3D } from 'three/webgpu';
 import type { PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import type { Cloud } from './cloud';
 import { LightningChannels } from './lightning';
@@ -9,7 +9,7 @@ import type { Sky } from './sky';
 /** What is drawn over the cloud: the channels of lightning, and the rain and hail around the camera. */
 export class Weather {
   /** Has to be in the scene and is drawn after the cloud. */
-  readonly object = new Group();
+  readonly object = new Object3D(); // a Group with a renderOrder below 0 would come before everything else
   readonly #cloud: Cloud;
   readonly #lightning: LightningLight;
   readonly #channels: LightningChannels;
