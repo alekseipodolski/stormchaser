@@ -27,6 +27,12 @@
 //   only from a tenth of `rm` on. There 0.5% of the pressure are up to 3% of the radius.
 // - The dust has no textures. 0.01 of its density cannot be seen.
 
+// The detail of the funnel, set on 2026-12-25 before its first comparison: three reads of the noise, whose neighbors differ by up
+// to 1 from -1 to 1, with weights that are off by up to 1/512 on each axis, are off by up to 0.006 each. The small detail is read
+// at a place that the large one moves by up to 0.3 tiles, which adds as much again. 0.02 moves the surface by 0.6 m at most.
+// Where the angle jumps from -180 to 180 degrees single points may differ more, so the 99th percentile is compared.
+export const swirlTolerance = 0.02;
+
 export interface Tolerance {
   readonly fixed: number;
   /** Share of the value on the CPU, for the wind of the length of its vector. */

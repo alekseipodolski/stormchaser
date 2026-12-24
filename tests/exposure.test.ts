@@ -177,7 +177,7 @@ describe('the adaptation', () => {
 });
 
 const camera = (place: Vec3) => toScene(place, new Vector3());
-const momentAt = (time: number) => ({ run, state: stateAt(time) }) as StormMoment;
+const momentAt = (time: number) => ({ run, state: stateAt(time), maps: { minute: 0, data: new Uint16Array() }, mapShare: 0 }) as unknown as StormMoment;
 
 describe('the exposure of the picture', () => {
   it('is that of the clear day without a cloud, before the storm has come, and outside the shadow', () => {

@@ -4,13 +4,13 @@ import type { Vec2, Vec3 } from '../../src/atmosphere/types';
 import { cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
 import { land } from '../../src/config/field';
-import { funnel as funnelConfig, vortexRay } from '../../src/config/funnel';
+import { dust as dustConfig, funnel as funnelConfig, swirl, vortexRay } from '../../src/config/funnel';
 import { startTime } from '../../src/config/sky';
 import { mesocyclone } from '../../src/config/storm';
 import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
 import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt } from '../../src/storm/cloud';
-import { dustAt, funnelDepthAt, funnelFrame } from '../../src/storm/funnel';
+import { dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../../src/storm/funnel';
 import type { FunnelFrame } from '../../src/storm/funnel';
 import { stateBetween } from '../../src/storm/moment';
 import type { CloudFrame } from '../../src/storm/cloud';
@@ -515,16 +515,19 @@ export async function compareFunnel(forceWebGL: boolean) {
   const nodes = createCloudNodes();
   const funnel = createFunnelNodes(nodes);
   const probe = createProbe(renderer, Fn(([position]: [Node<'vec3'>]) => funnel.probe(nodes.placeOf(position).toVar())));
+  const swirls = createProbe(renderer, Fn(([position]: [Node<'vec3'>]) => funnel.probeSwirl(nodes.placeOf(position).toVar())));
   const results = [];
   for (const { name, run, state, origin } of funnelCases()) {
     const cloud = nodes.update(run.cloud, state, origin);
     const frame = funnelFrame(cloud, windFrame(run.wind, state), state);
     if (!frame) continue;
-    funnel.update({ run, state } as unknown as StormMoment, cloud);
+    funnel.update({ run, state, maps: { minute: 0, data: new Uint16Array() }, mapShare: 0 }, cloud);
     const input = new Float32Array(4 * width * width);
     const places = funnelPlaces(frame);
     for (const [i, [x, y, up]] of places.entries()) input.set([cloud.pos[0] + x - origin[0], up, origin[1] - cloud.pos[1] - y], 4 * i);
     const pixels = await probe.read(input);
+    const details = await swirls.read(input);
+    const swirlErrors: number[] = [];
     const worst = { depth: 0, radius: 0, dust: 0 };  // shares of what is allowed
     const met = { inside: 0, surface: 0, dust: 0, radius: 0 };
     for (const i of places.keys()) {
@@ -534,6 +537,13 @@ export async function compareFunnel(forceWebGL: boolean) {
       const [atDepth, atDust] = [funnelDepthAt(frame, p), dustAt(frame, p)];
       // The nodes end it at the wall cloud, as the funnel does.
       const atRadius = Math.min(funnelRadius(up, frame.base, frame.vm, frame.rm), frame.reach);
+      // At the axis the smallest error of the place turns the pattern.
+      const beside = [0, 1].map((axis) => (p[axis] ?? NaN) - (frame.foot[axis] ?? NaN) - axisAt(up, frame.base, frame.top[axis] ?? NaN, frame.bend[axis as 0 | 1]));
+      if (Math.hypot(...beside) > 10) {
+        for (const [j, strands] of [swirl, dustConfig].entries()) {
+          swirlErrors.push(Math.abs(swirlAt(frame, run.cloud.noise, p, strands) - (details[4 * i + j] ?? NaN)));
+        }
+      }
       if (atDepth > 0) met.inside++;
       if (Math.abs(atDepth) < 20) met.surface++;
       if (atDust > 0.1) met.dust++;
@@ -544,7 +554,9 @@ export async function compareFunnel(forceWebGL: boolean) {
         worst.radius = Math.max(worst.radius, shareOfAllowed(tolerances.funnelRadius, atRadius, radius));
       }
     }
-    results.push({ name, points: places.length, met, worst });
+    swirlErrors.sort((a, b) => a - b);
+    const swirlError = { p99: swirlErrors[Math.floor(swirlErrors.length * 0.99)] ?? NaN, count: swirlErrors.length };
+    results.push({ name, points: places.length, met, worst, swirlError });
   }
   return { backend, adapter: describeAdapter(renderer), results };
 }

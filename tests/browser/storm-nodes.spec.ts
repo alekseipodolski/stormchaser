@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cloudHoles, cloudShadow, drawnFunnel, rainAlongRays, tolerances } from '../helpers/gpu-tolerance';
+import { cloudHoles, cloudShadow, drawnFunnel, rainAlongRays, swirlTolerance, tolerances } from '../helpers/gpu-tolerance';
 import type * as StormPage from '../helpers/storm-page';
 import { buildStormPage, openStormPage } from '../helpers/storm-page-build';
 
@@ -90,7 +90,8 @@ for (const backend of ['webgl', 'webgpu']) {
     await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
     expect(found.backend).toBe(backend);
     expect(found.results.length).toBeGreaterThan(4 * 4);
-    for (const { name, worst, met } of found.results) {
+    for (const { name, worst, met, swirlError } of found.results) {
+      expect(swirlError.p99, `${name}, ${swirlError.count} points`).toBeLessThanOrEqual(swirlTolerance);
       expect(worst.depth, name).toBeLessThanOrEqual(1);
       expect(worst.radius, name).toBeLessThanOrEqual(1);
       expect(worst.dust, name).toBeLessThanOrEqual(1);

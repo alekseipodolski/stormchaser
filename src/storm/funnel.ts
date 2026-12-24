@@ -4,14 +4,16 @@ import type { Vec2, Vec3 } from '../atmosphere/types';
 import { dust as dustConfig, funnel as funnelConfig, swirl } from '../config/funnel';
 import { tornadoWind } from '../config/wind';
 import type { CloudFrame, Lowering } from './cloud';
+import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
+import type { CloudNoise, NoiseChannel } from './cloud-noise';
 import { randomAt, streams } from './random';
 import type { StormState } from './types';
-import { deficitShare, funnelRadius, vortexProfile } from './vortex';
+import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
 import { axisAt } from './wind';
 import type { Bend, WindFrame } from './wind';
 
 // The funnel and the dust of the tornado at one moment, docs/SPEC.md section 10, task 2.6. Everything follows from the state,
-// without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and adds the fine detail: change both together,
+// without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and puts the detail on the surface: change both together,
 // tests/browser/storm-nodes.spec.ts compares them. Places are [east, north, up] in m from the mesocyclone at the ground.
 //
 // The vortex lowers the pressure, and with it the height at which the rising air becomes cloud, by `vm² F(r / rm) / g`. So the
@@ -25,6 +27,7 @@ export interface DustFrame {
   readonly core: number;        // m, radius of the vortex that carries it
   readonly radius: number;      // m, where it ends at the ground
   readonly height: number;      // m, over which its skirt gets thin
+  readonly climbs: number;      // 0 to 1, density of what climbs around the vortex
   readonly top: number;         // m, no dust above
   readonly reach: number;       // m, no dust farther from the axis at any height
 }
@@ -46,6 +49,8 @@ export interface FunnelFrame {
   readonly dust: DustFrame;
   /** Two patterns of detail: s since the middle of the life of each, how much each is seen, where in the noise each begins. */
   readonly swirl: readonly { readonly time: number; readonly weight: number; readonly start: Vec3 }[];
+  /** Angles, radians, of the slow waves of `funnel.waves` that go around the vortex. */
+  readonly waves: Vec3;
 }
 
 /** Wind of the tornado at the ground at the radius `rm`, m/s, with the air that flows in. */
@@ -60,18 +65,18 @@ function soilFlux(speed: number): number {
   return share < 1 ? speed ** 3 * (1 + share) * (1 - share * share) : 0;
 }
 
-/** `inner`: radius of the funnel at the ground, m, around which the dust has to be. */
-function dustFrame(vm: number, rm: number, inner: number): DustFrame {
-  const { threshold, fullSpeed, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
+function dustFrame(vm: number, rm: number, base: number): DustFrame {
+  const { threshold, fullSpeed, fluxPower, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
   const speed = vm * groundShare;
   // Far from the core the speed falls as `scale / x`.
-  const core = Math.max(rm, inner);
+  // The dust has to be around the funnel.
+  const core = Math.max(rm, funnelRadius(0, base, vm, rm));
   const radius = core * Math.min(Math.max(vortexProfile.scale * speed / threshold, 1.1), widest);
   const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight), 1);
-  const top = height * sheath.height;
+  const top = Math.min(height * sheath.height, base * sheath.ofBase);
+  const strength = Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
-    strength: Math.sqrt(Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1)),
-    core, radius, height, top, reach: radius * (1 + spread),
+    strength, climbs: sheath.share * strength, core, radius, height, top, reach: radius * (1 + spread),
   };
 }
 
@@ -79,7 +84,7 @@ function dustFrame(vm: number, rm: number, inner: number): DustFrame {
 export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, tornado }: StormState): FunnelFrame | null {
   if (!tornado) return null;
   const { vm, rm, base, pos, topOffset } = tornado;
-  const dust = dustFrame(vm, rm, funnelRadius(0, base, vm, rm));
+  const dust = dustFrame(vm, rm, base);
   const depth = vm * vm / g * vortexProfile.centralShare;
   // They are so far apart that at each of them the others add little.
   const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
@@ -105,6 +110,8 @@ export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, t
       const start = (axis: number) => randomAt(cloud.field.seed, streams.cloud, number, cycle, i, 10 + axis);
       return { time: (share - 0.5) * swirl.period, weight: 1 - Math.abs(2 * share - 1), start: [start(0), start(1), start(2)] };
     }),
+    waves: funnelConfig.waveTimes.map((seconds, i) =>
+      2 * Math.PI * ((time / seconds + randomAt(cloud.field.seed, streams.cloud, i, cycle, 0, 13)) % 1)) as unknown as Vec3,
   };
 }
 
@@ -132,16 +139,50 @@ export function funnelDepthAt(frame: FunnelFrame, place: Vec3): number {
   return depth * ease(share / funnelConfig.taper) - (bottom - place[2]);
 }
 
+/** Windings of the noise around the axis, as in `swirl.strands`. */
+export interface Strands {
+  readonly strands: { readonly around: number; readonly up: number; readonly turns: number; readonly out: number; readonly inward: number };
+  readonly smallShare: number;
+}
+
+/** The detail at a place, -1 to 1, as it is seen from close by: 1 pushes the surface outward the most. `shape`: `swirl` or `dust`. */
+export function swirlAt(frame: FunnelFrame, noise: CloudNoise, place: Vec3, { strands, smallShare }: Strands = swirl): number {
+  const { vm, rm } = frame;
+  const [x, y] = fromAxis(frame, place);
+  const r = Math.hypot(x, y);
+  const size = Math.max(rm, swirl.leastRadius);
+  const most = 2 * swirl.mostShear / swirl.period;
+  const rate = vm / rm;
+  const own = rate + Math.min(Math.max(rate * angularShare((r / rm) ** 2) - rate, -most), most);
+  const tile = size * strands.up;
+  const out = Math.log(Math.max(r, 1) / size) / strands.out;
+  let [sum, squares] = [0, 0];
+  for (const { time, weight, start } of frame.swirl) {
+    const turns = (Math.atan2(y, x) - own * time) / (2 * Math.PI);
+    const at: Vec3 = [
+      turns * strands.around + start[0], (place[2] - vm * swirl.climb * time) / tile - turns * strands.turns + start[1],
+      out + turns * strands.inward + start[2],
+    ];
+    const read = (channel: NoiseChannel, scale: number, [dx, dy, dz]: Vec3) => readCloudNoise(
+      noise, channel, (at[0] * scale + dx) * noiseSize - 0.5, (at[1] * scale + dy) * noiseSize - 0.5, (at[2] * scale + dz) * noiseSize - 0.5);
+    const [lumps, wisps] = [read(noiseChannels.lumps, 1, [0, 0, 0]), read(noiseChannels.wisps, 1, [0, 0, 0])];
+    const small = read(noiseChannels.lumps, swirl.finer, [0, wisps * swirl.warp, lumps * swirl.warp]);
+    sum += ((lumps + (small - lumps) * smallShare) * (1 + swirl.patches * wisps) + swirl.broad * wisps) * weight;
+    squares += weight * weight;
+  }
+  return Math.min(Math.max(sum / Math.sqrt(squares), -1), 1);
+}
+
 /** Shape of the dust at a place, 0 to 1, without its billows. Its density is this times `strength`. */
 export function dustAt(frame: FunnelFrame, place: Vec3): number {
-  const { strength, core, radius, height, top } = frame.dust;
+  const { strength, climbs, core, radius, height, top } = frame.dust;
   const z = place[2];
   if (strength === 0 || z >= top) return 0;
   const [x, y] = fromAxis(frame, place);
   // The dust is thrown outward while it rises, so the cloud opens upward.
   const r = Math.hypot(x, y) / (1 + dustConfig.spread * (1 - Math.exp(-z / height)));
-  const { share, width } = dustConfig.sheath;
-  const skirt = (1 - ease((r - core) / (radius - core))) * (0.35 + 0.65 * ease(r / core)) * Math.exp(-z / height);
-  const climbing = share * Math.exp(-(((r / core - 0.9) / width) ** 2)) * (1 - ease(z / top));
-  return Math.min(skirt + climbing, 1);
+  const { width } = dustConfig.sheath;
+  const skirt = (1 - ease((r - core) / (radius - core))) * (1 - dustConfig.hollow * (1 - ease(r / core))) * Math.exp(-z / height);
+  const climbing = climbs * Math.exp(-(((r / core - 0.9) / width) ** 2)) * (1 - ease(z / top));
+  return Math.min(skirt + climbing, 1) * (1 - ease((z / top - 0.4) / 0.6));
 }

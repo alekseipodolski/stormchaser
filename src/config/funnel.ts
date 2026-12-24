@@ -5,18 +5,57 @@
 export const funnel = {
   // Where the pressure lowers the base by less than this, the wall cloud alone is drawn. In between, both are.
   leastDepth: [8, 25], // TUNE, m
+  rim: [20, 70], // TUNE, m of lowering over which the drawn funnel gives way to the base of the cloud, which has a relief of its own
+  tornRim: 0.6, // TUNE, by which share the detail changes this, so that the rim ends in scraps
   taper: 0.35, // TUNE, share of the radius of the wall cloud or the collar over which the lowering ends toward its edge
   edge: [2, 12], // TUNE, m, over which the density grows from 0 to 1, half of it on each side of the surface
   edgeShare: 0.15, // TUNE, the same as a share of the radius, between these limits
   detail: 0.1, // TUNE, how far the detail moves the surface in and out, share of the radius
-  mostDetail: 14, // TUNE, m
-  crevice: 0.6, // TUNE, share of the light of the sky that reaches the deepest creases of the detail, which are shallow here
+  mostDetail: 30, // TUNE, m, on the column
+  calm: 0.55, // TUNE, share of the detail that is left on the lowest part of the column
+  /** Where the funnel leaves the wall cloud the detail moves the surface up and down by this much, m. */
+  flareDetail: 40, // TUNE
+  flareShare: 0.2, // TUNE, but by no more than this share of how far the funnel hangs down
+  flare: [50, 120], // TUNE, m below the base over which the first kind of detail gives way to the second
+  /** The detail and the waves together move the surface of the column by at most this, m and share of the radius. */
+  most: [2.5, 0.145], // TUNE
+  /** Slow waves that go around the vortex, as shares of the radius: they push it aside, make it oval, and swell and pinch it. */
+  waves: [0.08, 0.05, 0.04], // TUNE
+  waveTimes: [23, 17, 31], // TUNE, s, in which each goes around once: the wind at `rm` needs 23 s on the day of the start
+  waveLengths: [900, 520, 330], // TUNE, m of height, after which each repeats
+  softness: [0.6, 2.4], // TUNE, `edge` is this much wider or narrower from place to place
+  scraps: { density: 0.14, reach: 0.3, most: 45, from: 0.1 }, // TUNE, thin cloud outside the surface: density, how far, share of the radius and m, and from which value of the detail
+  tip: { density: 0.42, height: 90, uneven: 0.35, below: 100 }, // TUNE, density at the tip, m over which it becomes complete, how much the detail changes that, and how far scraps hang below
+  /**
+   * Below a tip that hangs lower than `tip.below` over the ground a narrow foot of thin cloud goes on to the ground: there droplets
+   * come and go. Density, and radius in `rm`.
+   */
+  foot: { density: 0.55, radius: 0.15 }, // TUNE
+  /**
+   * Light of a low sun from the side, which gives the tornado a light and a dark side also where the cloud hides most of the sun.
+   * It is there for the picture, not from a calculation: its share of the sunlight, the part of it that no cloud takes away, how
+   * much it comes from the brightest side of the horizon and from above, between which cosines the surface
+   * becomes light, and the share of it on a thin rope, which else is the brightest thing in the picture, with the radii, m, between
+   * which it grows to all of it.
+   */
+  key: { strength: 0.2, least: 0.4, fromSky: 0.25, up: 0, edge: [-0.55, 1], thin: [0.6, 15, 90] }, // TUNE
+  crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
+  relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
+  rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
+  shaded: [0.38, 0.4, 0.45], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
+  darkSide: 0.03, // TUNE, share of the light of the horizon that a surface gets which is turned away from its brightest part
   /**
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not
    * know this strip: its lowest direction is 28 degrees up. On an upright wall it is the brightest light there is.
    */
   horizon: 4, // TUNE
-  toWall: [30, 150], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
+  shadow: 450, // TUNE, m below the wall cloud, whose edge hides this strip from what is higher
+  rainGlow: 0.24, // TUNE, light of a curtain of rain that hides the horizon, as a share of the mean light of the clear sky
+  glow: 0.35, // TUNE, share of the light behind thin cloud that comes through it
+  dense: 1.2, // TUNE, how fast this light is lost on its way through the funnel, as a share of the extinction
+  baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
+  toWall: [30, 130], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
+  melt: 40, // TUNE, m around the base over which a thin rope dissolves in the cloud
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
 
@@ -26,11 +65,19 @@ export const swirl = {
   // time while the other one is seen.
   period: 8, // TUNE, s
   mostShear: 2.5, // TUNE, radians by which a pattern is wound up at most before it begins anew
-  tiles: [4, 1.3], // TUNE, in `rm`, after which the large and the small detail repeat; the largest lumps are an eighth of it
-  smallShare: 0.35, // TUNE
-  stretch: 0.35, // TUNE, the detail is longer upward by 1 / this
+  /**
+   * The noise is wound around the axis. It repeats `around` times in a turn and after `up` upward, in `rm`, and climbs `turns`
+   * of that in a turn, like the air. Outward it repeats when the radius grows by e^`out`, and runs inward by `inward` tiles in a
+   * turn. The largest lumps are an eighth of a tile.
+   */
+  strands: { around: 1, up: 2.4, turns: 2, out: 2, inward: 0 }, // TUNE, whole numbers but for `up` and `out`
+  finer: 3, // TUNE, a whole number: how much smaller the small detail is
+  smallShare: 0.26, // TUNE
+  patches: 0.4, // TUNE, how much stronger the lumps are in some places than in others
+  broad: 0.7, // TUNE, share of a smooth noise of the size of the large lumps, without which they look like scales
+  warp: 0.3, // TUNE, tiles, by which the large detail bends the small one
   climb: 0.3, // TUNE, speed at which it rises, as a share of `vm`
-  leastRadius: 30, // TUNE, m, a thinner vortex keeps the detail of this one
+  leastRadius: 90, // TUNE, m, a thinner vortex keeps the detail of this one
 } as const;
 
 /** Dust that the wind of the tornado lifts from the field. */
@@ -41,20 +88,28 @@ export const dust = {
    * height of 10 m. Most of the field is covered with plants, so it takes more.
    */
   threshold: 20, // TUNE
-  fullSpeed: 60, // TUNE, m/s, at which the dust has its full density; it follows the flux of B. White (1979)
-  extinction: 0.007, // TUNE, 1/m, where it is densest
-  heightPerSpeed: 2.5, // TUNE, m of height for every m/s over the threshold
+  fullSpeed: 95, // TUNE, m/s, at which the dust has its full density; it follows the flux of B. White (1979)
+  fluxPower: 0.45, // TUNE, power of that flux with which the density grows: less than 1 shows the dust of weak tornadoes too
+  extinction: 0.01, // TUNE, 1/m, where it is densest
+  heightPerSpeed: 1.7, // TUNE, m of height for every m/s over the threshold
   mostHeight: 250, // TUNE, m
   widest: 3, // TUNE, in `rm`: the dust ends where the wind falls below the threshold, but not farther out
+  hollow: 0.35, // TUNE, how much less dust there is at the axis than at the core
   spread: 0.5, // TUNE, how much wider it is above than at the ground
-  sheath: { share: 0.35, height: 3, width: 0.4 }, // TUNE, the dust that climbs around the vortex: density, height, width in `rm`
-  billows: 0.5, // TUNE, how much of the density below the detail adds or takes away
+  // TUNE, the dust that climbs around the vortex: density when it is complete, which it is only in the strongest wind, height as a share of that of the skirt and at most of the base of the
+  // cloud, width in `rm`
+  sheath: { share: 0.7, height: 4, ofBase: 0.9, width: 0.55 },
+  strands: { around: 4, up: 2.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
+  billows: 0.36, // TUNE, how much of the density below the detail adds or takes away
+  uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height
   edge: [0.05, 0.75], // TUNE, density without the detail at which the dust begins and at which it is complete
-  smallShare: 0.5, // TUNE, as in `swirl`
-  stretch: 0.8, // TUNE, as in `swirl`
+  smallShare: 0, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
-  lucid: 0.5, // TUNE, share of the light at the horizon behind the dust that comes through to this side
-  lightness: 2, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
+  lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
+  dark: 0.8, // TUNE, share of the light from all sides on the side turned away from the sun
+  veil: [0.75, 0.62, 0.5], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
+  gray: 0.3, // TUNE, how much paler its color is than that of the soil
+  lightness: 3, // TUNE, airborne dust is dry and fine, so it is this much lighter than the soil of the field
 } as const;
 
 /** The ray through the funnel and the dust. */
