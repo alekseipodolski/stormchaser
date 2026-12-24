@@ -5,6 +5,7 @@ import { headingToYaw, toScene } from './coordinates';
 import { createGround } from './ground';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
+import { FrameTimer } from './timing';
 
 export interface View {
   readonly renderer: WebGPURenderer;
@@ -13,6 +14,7 @@ export interface View {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   readonly canvas: HTMLCanvasElement;
+  readonly timer: FrameTimer;
   /** Calls the listener before every frame with the time since the previous one, s. */
   onFrame(listener: (dt: number) => void): void;
 }
@@ -56,18 +58,23 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   };
 
   const listeners: ((dt: number) => void)[] = [];
-  let previous: number | undefined;
+  const timer = new FrameTimer(renderer);
+  let previous: number | null = null;
   const frame = (time: number) => {
-    const dt = previous === undefined ? 0 : (time - previous) / 1000;
+    const interval = previous === null ? null : time - previous;
     previous = time;
-    for (const listener of listeners) listener(dt);
-    resize();
-    renderer.render(scene, camera);
+    timer.frame(time, interval, () => {
+      for (const listener of listeners) listener((interval ?? 0) / 1000);
+      resize();
+      timer.pass('scene', () => renderer.render(scene, camera));
+    });
   };
+  // The browser draws no frames for a hidden page, and that pause is not a slow frame.
+  document.addEventListener('visibilitychange', () => { previous = null; });
 
   resize();
   renderer.render(scene, camera);
   await renderer.setAnimationLoop(frame);
 
-  return { renderer, backend, scene, camera, canvas, onFrame: (listener) => void listeners.push(listener) };
+  return { renderer, backend, scene, camera, canvas, timer, onFrame: (listener) => void listeners.push(listener) };
 }
