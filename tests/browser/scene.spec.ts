@@ -19,6 +19,14 @@ test('draws the same scene on WebGPU', async ({ page }) => {
   await expect(page).toHaveScreenshot('scene.png');
 });
 
+// The highest point of the benchmark flight: distant ground and wide grid lines, which the start of the scene lacks.
+for (const [backend, search] of [['webgpu', ''], ['webgl', 'renderer=webgl']]) {
+  test(`draws the middle of the benchmark flight on ${backend}`, async ({ page }) => {
+    expect(await openScene(page, `flyover=0.5&${search}`)).toBe(backend);
+    await expect(page).toHaveScreenshot('flyover.png');
+  });
+}
+
 test('falls back to WebGL 2 without a WebGPU adapter', async ({ page }) => {
   await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
   expect(await openScene(page)).toBe('webgl');

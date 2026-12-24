@@ -1,5 +1,7 @@
+import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
 import { createRun } from './game/run';
+import { placeCamera } from './render/coordinates';
 import { FreeCamera } from './render/free-camera';
 import { isWebGLForced, NoBackendError } from './render/renderer';
 import type { GpuProblem } from './render/renderer';
@@ -31,6 +33,8 @@ try {
     onProblem: showProblem,
   });
   const freeCamera = new FreeCamera(view.camera);
+  const stop = parseFlyover(location.search);
+  if (stop !== null) placeCamera(view.camera, flyover(stop));
   freeCamera.connect(view.canvas);
   view.onFrame((dt) => freeCamera.update(dt));
   const panel = new DebugPanel({ run, timer: view.timer, backend: view.backend, webGLForced });
