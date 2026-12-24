@@ -21,13 +21,13 @@ export function isPanelHidden(search: string): boolean {
   return new URLSearchParams(search).get('panel') === 'off';
 }
 
-const milliseconds = (time: number | null) => time === null ? 'no data' : `${time.toFixed(2)} ms`;
+export const milliseconds = (time: number | null) => time === null ? 'no data' : `${time.toFixed(2)} ms`;
 
-function describeStep(step: number): string {
+export function describeStep(step: number): string {
   return step === Infinity ? 'step not known yet' : `step ${step.toFixed(4)} ms or finer`;
 }
 
-function describeBackend({ backend, webGLForced }: DebugPanelOptions): string {
+export function describeBackend({ backend, webGLForced }: Pick<DebugPanelOptions, 'backend' | 'webGLForced'>): string {
   if (backend === 'webgpu') return 'WebGPU';
   return webGLForced ? 'WebGL 2, chosen in the address' : 'WebGL 2, because WebGPU did not start';
 }

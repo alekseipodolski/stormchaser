@@ -1,3 +1,5 @@
+import { openBenchmark } from './debug/benchmark';
+import { isBenchmark } from './debug/benchmark-report';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
 import { createRun } from './game/run';
@@ -27,23 +29,28 @@ const showProblem = (problem: GpuProblem) => {
 const run = createRun(location.search);
 const webGLForced = isWebGLForced(location.search);
 
-try {
-  const view = await createView(app, {
-    forceWebGL: webGLForced,
-    onProblem: showProblem,
-  });
-  const freeCamera = new FreeCamera(view.camera);
-  const stop = parseFlyover(location.search);
-  if (stop !== null) placeCamera(view.camera, flyover(stop));
-  freeCamera.connect(view.canvas);
-  view.onFrame((dt) => freeCamera.update(dt));
-  const panel = new DebugPanel({ run, timer: view.timer, backend: view.backend, webGLForced });
-  app.append(panel.element);
-  panel.visible = !isPanelHidden(location.search);
-  // Set after the first frame: the browser tests wait for it.
-  app.dataset['backend'] = view.backend;
-} catch (error) {
-  if (!(error instanceof NoBackendError)) throw error;
-  app.textContent = error.message;
-  console.error(error);
+async function openScene(container: HTMLElement): Promise<void> {
+  try {
+    const view = await createView(container, {
+      forceWebGL: webGLForced,
+      onProblem: showProblem,
+    });
+    const freeCamera = new FreeCamera(view.camera);
+    const stop = parseFlyover(location.search);
+    if (stop !== null) placeCamera(view.camera, flyover(stop));
+    freeCamera.connect(view.canvas);
+    view.onFrame((dt) => freeCamera.update(dt));
+    const panel = new DebugPanel({ run, timer: view.timer, backend: view.backend, webGLForced });
+    container.append(panel.element);
+    panel.visible = !isPanelHidden(location.search);
+    // Set after the first frame: the browser tests wait for it.
+    container.dataset['backend'] = view.backend;
+  } catch (error) {
+    if (!(error instanceof NoBackendError)) throw error;
+    container.textContent = error.message;
+    console.error(error);
+  }
 }
+
+if (isBenchmark(location.search)) openBenchmark(app, location.search);
+else await openScene(app);
