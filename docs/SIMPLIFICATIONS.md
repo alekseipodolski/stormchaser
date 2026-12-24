@@ -141,7 +141,9 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The ground of the game is flat and the air is round. At a distance of 100 km the round ground would be 800 m lower.
 - After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
-- The exposure follows the light of a clear day by a formula. It does not adapt to the dark under a storm, so the field there is nearly black, where an eye or a camera would open.
+- The exposure follows the light by a formula and not the picture: that of a clear day, and under the cloud a part of what the cloud leaves around the camera, from 7 places and without the detail of the cloud. An eye would also react to where it looks, for example to the bright strip at the horizon.
+- The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white, and at dusk the field there stays nearly black.
+- How far and how fast the exposure opens is tuned. While the storm is paused it changes at once.
 
 ## Ground and grass
 

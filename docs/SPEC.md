@@ -580,7 +580,7 @@ Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, b
 
 The last four are the same on WebGPU and WebGL 2. They check the tables, not the model: both sides have the same multiple scattering.
 
-**Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX with more contrast) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and never the picture, so the base of a storm stays dark. At 18:30 a gray surface with 0.1, 0.3, 1, 3, 10 and 30 kcd/m² gets about 14, 37, 80, 132, 189 and 228 of 255 on the screen.
+**Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX with more contrast) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and, in part, the light that the cloud leaves around the camera, see 2.4. It never follows the picture, so the base of a storm stays dark. At 18:30 a gray surface with 0.1, 0.3, 1, 3, 10 and 30 kcd/m² gets about 14, 37, 80, 132, 189 and 228 of 255 on the screen.
 
 **For other tasks:** `view.sky`, the class `Sky` in `src/render/sky.ts`. All of these return nodes and only read small tables, so they can be used in every material, in the vertex stage, and in a loop.
 
@@ -594,6 +594,8 @@ The last four are the same on WebGPU and WebGL 2. They check the tables, not the
 | `radiance(direction)` | The clear sky without the disc of the sun, kcd/m² |
 | `light(material, normal)` | Makes an unlit material matte and lit: its `colorNode` becomes the reflectance |
 | `lights` | A directional and a hemisphere light with the same values, for the lit materials of three.js. They are in the scene |
+| `daylight` | Light of the clear day on level ground, klx, and the part of it that comes straight from the sun |
+| `exposure` | That of a clear day. The view multiplies it by the opening under the cloud |
 | `setTime(time)` | Moves the sun, the lights and the exposure |
 
 The haze is `scene.fogNode`, so every material has it unless its `fog` is off. A material that puts the haze in by itself, like the cloud, has to turn it off.
@@ -759,6 +761,35 @@ No code was taken from them.
 **Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or before the ground where that is nearer, at 0.8 of its distance. The distance of the ground is that of the pixel itself: the ray belongs to a neighbor, and near the horizon the ground there can be several times as far. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
 
 **The picture from several frames.** A ray stands for 2×2 pixels, another one of them in each frame. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
+
+**Exposure under the cloud** (`src/render/exposure.ts`, values `opening` in `src/config/sky.ts`). With the exposure of a clear day the field 6 km from the storm was nearly black. Now the exposure of 2.2 is multiplied by an opening:
+
+- **Light.** The CPU computes the share of the light of a clear day that arrives at the camera and at 6 places 1.5 km around it: a sum of the large shape of the cloud, without noise, toward the sun and in the 6 directions of the sky that the grid of the light uses, with the same formula for what passes. Nothing is read back from the GPU.
+- **Rule.** The opening is `(0.5 / share)^0.5`, and 1 where the share is above 0.5. So outside the shadow and with `cloud=0` the exposure is exactly that of 2.2. Under the storm the picture stays darker than outside. At night the limit `darkest` holds for the light under the cloud too.
+- **Time.** The opening follows with a delay, 5 s toward the dark and 2 s toward the light, in seconds of the storm if it plays faster than the clock. It has its value at once in the first frame, after a jump of the storm by more than 20 s or back in time, after a jump of the camera by more than 1 km, with a new run or another sun, and while the storm stands still, so a picture with `pause` depends only on the address.
+- **Direction.** It does not depend on where the camera looks, so turning changes nothing.
+
+| Place, storm of seed 1 | Share of the light | Opening | Median of the field on the screen, before and after, of 255 |
+| --- | --- | --- | --- |
+| 6 km, 1230 s | 0.07 | 2.7 | 7, 31 |
+| 6 km, 640 s | 0.07 | 2.7 | 18, 51 |
+| Near the base, 1230 s | 0.05 | 3.3 | not in the picture |
+| 15 km, 1230 s | 0.12 | 2.0 | 22, 44 |
+| 15 km, 20:30 | 0.44 | 1.06 | 30, 32 |
+| 6 km, 13:30 | 0.10 | 2.2 | 21, 46 |
+| 6 km, 20:55 | 0.26 | 1.4 | 3, 5 |
+| 40 km, 1230 s | 0.99 | 1 | 92, 92 |
+
+The largest opening found is 5.5, under and in the middle of the storm. There the strip of sky at the horizon toward the sun becomes nearly white, with a 95th percentile of 239 above the horizon, but at most 0.01% of the pixels there reach 250 in all colors. At dusk the field under the storm is still nearly black.
+
+| Check | Limit | Result |
+| --- | --- | --- |
+| Share against a sum of `cloudAt` in steps of 50 m, 20 places, mean difference | 0.05 | 0.033, at most 0.29 at the edge of the shadow |
+| Change of the opening for 30 m of the way under the storm | 3% | 0.7% |
+| For 50 m up through the cloud | 10% | 6% |
+| In a second while the storm passes over the first place | 3% | 0.6%; at two others 1.0 and 1.6% |
+
+When the limits were written down, the light and the opening at 13 places, among them those of the table above, and the agreement with the sum there were already known. The changes in the last three rows were not. On an M4 Max it takes the CPU 0.1 ms per frame in Chromium, median of 400 frames, and the GPU nothing. In the benchmark this is part of the CPU time of the frame, but of no pass.
 
 **For tasks 2.6 and 2.7:**
 
