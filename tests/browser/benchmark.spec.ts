@@ -53,7 +53,8 @@ for (const { backend, search, method } of [
     expect(Object.keys(raw)).toEqual(['time', 'interval', 'cpu', 'scene cpu', 'scene gpu']);
     for (const values of Object.values(raw)) expect(values).toHaveLength(report.frameCount);
     expect(raw.time[0]).toBe(0);
-    expect(raw.time.at(-1)).toBeLessThan(1000);
+    // The last frame starts before the end, but its time is rounded in the report: 999.99999 becomes 1000.
+    expect(raw.time.at(-1)).toBeLessThanOrEqual(1000);
 
     await page.getByRole('button', { name: 'Copy JSON' }).click();
     await expect(page.getByText('Copied')).toBeVisible();
