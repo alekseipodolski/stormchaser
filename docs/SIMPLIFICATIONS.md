@@ -101,3 +101,21 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Subvortices add to the rotation of the tornado, so far from it the wind is 12 to 30% stronger than without them.
 - Pressure deficits are added, although the pressure depends on the square of the total speed. The funnel does not take the subvortices into account.
 - The pressure deficit of the mesocyclone is left out.
+
+## Precipitation
+
+`src/storm/precipitation.ts`, `src/storm/reflectivity.ts`
+
+- The hook and the area without rain under the updraft do not follow from the flow. The hook has its own source of drops, and the area is cut out of the finished map.
+- Each map shows a storm that has always been in its present state. Particles need up to an hour to fall, so in reality the forward flank grows over tens of minutes. Here it has its full length from the start, only weaker, and it fades everywhere at once.
+- When the mesocyclone moves to a new cycle the whole precipitation moves along with it. In a real storm the old rain stays behind.
+- The day changes only where the precipitation falls. Its amount, the size of the hail and the speed of the updraft are the same with little and with much CAPE and moisture.
+- Drops keep their size. They do not collide, break up or evaporate, and hail does not melt or grow. In dry air real rain near the edges would not reach the ground.
+- Ice turns into rain between 4.8 and 4 km on every day, whatever the temperature.
+- Rain does not act on the wind: it does not cool the air, and the RFD does not depend on it. The wind does not take the updraft of the particles into account.
+- Water that hangs in the updraft is not in the map. It contains only what falls through a level.
+- The precipitation has no cells or streaks. The map is smooth over about 2 km, so the hook is a little wider and weaker than the traced particles make it.
+- Hail has one diameter at each place, and the reflectivity takes it for the largest stone. Really the largest stones are rare and bigger than the mean.
+- The reflectivity of hail is that of small, dry stones. Wet stones reflect more, and stones of several centimeters differ from this law; a limit of 70 dBZ stands in for that.
+- Snow and ice aloft are treated as rain in the reflectivity, so the echo there is too strong.
+- A day without an LFC has no precipitation, although weak showers are possible.
