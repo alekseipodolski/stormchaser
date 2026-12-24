@@ -7,7 +7,7 @@ export const benchmark = {
   duration: 30, // s, docs/SPEC.md section 8
   warmUp: 3, // TUNE, s, flies the whole path once before measuring, so that everything on it is compiled and uploaded
   refreshProbe: 1, // TUNE, s, empty frames that show the refresh rate of the display
-  drainTimeout: 10, // TUNE, s, the longest wait for the GPU times of the last frames, which takes a few frames
+  drainTimeout: 30, // TUNE, s, the longest wait for the GPU times of the last frames, which takes a few frames
 } as const;
 
 /** The camera flies a circle and climbs to its opposite side and back. */

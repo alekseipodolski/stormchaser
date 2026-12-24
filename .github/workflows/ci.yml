@@ -43,7 +43,9 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps --only-shell chromium
+      # Chromium runs without the packages of `--with-deps`: they are fonts, and the mirror once took 15 minutes for them.
+      - run: bunx playwright install --only-shell chromium
+        timeout-minutes: 5
       # One test at a time: a single one already uses all cores.
       - run: bun run test:browser --workers=1 --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v7

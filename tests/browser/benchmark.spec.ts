@@ -5,8 +5,8 @@ import type { Page } from '@playwright/test';
 test.describe.configure({ mode: 'parallel' });
 
 /** Starts a short run. The software renderer draws 1080p slowly, so even that gives only a few frames. */
-async function start(page: Page, search = ''): Promise<void> {
-  await page.goto(`./?benchmark&seconds=1&${search}`);
+async function start(page: Page, search = '', seconds = 1): Promise<void> {
+  await page.goto(`./?benchmark&seconds=${seconds}&${search}`);
   await page.getByRole('button', { name: 'Start' }).click();
 }
 
@@ -23,7 +23,7 @@ for (const { backend, search, method } of [
 ]) {
   test(`measures a flight and gives the report on ${backend}`, async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await start(page, search);
+    await start(page, search, 4); // the CI machine has needed 1.3 s for a frame, and the report has to have several
     // The CI machine needs several seconds for a frame of 1080p with grass, and the flight has to be drawn twice.
     await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText('This is a shortened run')).toBeVisible();
@@ -39,7 +39,7 @@ for (const { backend, search, method } of [
       schemaVersion: 1,
       build: { commit: expect.stringMatching(/^[0-9a-f]{40}$/), dirty: expect.any(Boolean), devServer: false },
       shortened: true,
-      durationSeconds: 1,
+      durationSeconds: 4,
       backend,
       drawingBuffer: { width: 1920, height: 1080 }, // the window is 960×540
       gpuTimer: { method },
@@ -60,8 +60,8 @@ for (const { backend, search, method } of [
       ['cpu', 'interval', 'time', ...drawn.flatMap(([name]) => [`${name} cpu`, `${name} gpu`])].toSorted());
     for (const values of Object.values(raw)) expect(values).toHaveLength(report.frameCount);
     expect(raw.time[0]).toBe(0);
-    // The last frame starts before the end, but its time is rounded in the report: 999.99999 becomes 1000.
-    expect(raw.time.at(-1)).toBeLessThanOrEqual(1000);
+    // The last frame starts before the end, but its time is rounded in the report: 3999.9999 becomes 4000.
+    expect(raw.time.at(-1)).toBeLessThanOrEqual(4000);
 
     await page.getByRole('button', { name: 'Copy JSON' }).click();
     await expect(page.getByText('Copied')).toBeVisible();
