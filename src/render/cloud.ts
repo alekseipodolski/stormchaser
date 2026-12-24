@@ -11,10 +11,11 @@ import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
 import type { StormMoment } from '../storm/moment';
-import { CloudLight, passing } from './cloud-light';
+import { CloudLight, passing, scatteredSun } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
+import { createFunnelNodes } from './funnel-nodes';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 
@@ -59,6 +60,8 @@ export class Cloud {
   /** The curtains of rain in the rays. */
   readonly rain: RainNodes | null;
   readonly #lightning: LightningNodes | null;
+  /** The funnel and the dust of the tornado, which the rays of the cloud meet too. */
+  readonly funnel = createFunnelNodes(this.nodes);
   readonly #sky: Sky;
   readonly #eye = createEye();
   readonly #before = createEye();       // the same in the previous frame
@@ -105,6 +108,7 @@ export class Cloud {
     this.#shape = this.nodes.update(moment.run.cloud, moment.state, origin);
     this.light.update(this.#shape);
     this.rain?.update(moment);
+    this.funnel.update(moment, this.#shape);
     this.object.visible = true;
   }
 
@@ -208,7 +212,7 @@ export class Cloud {
   #trace() {
     const { nodes, light } = this;
     const sky = this.#sky;
-    const { extinction, asymmetry, second, diffuse, deepCosine } = cloudOptics;
+    const { extinction, asymmetry, second, deepCosine } = cloudOptics;
     const depth = property('vec4', 'cloudRayDepth');
     const color = Fn(() => {
       const pixel = uv().mul(this.#small).floor().toVar();
@@ -227,9 +231,14 @@ export class Cloud {
       const facing = direction.dot(toSun).toVar();
       const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
 
-      const gathered = vec3(0).toVar();
-      const through = float(1).toVar();
-      const seenAt = float(0).toVar();
+      // The funnel and the dust are below the cloud: before it for a ray that goes up, and behind it for one that goes down.
+      const spacing = this.#eye.down.length().mul(2 * config.scale).div(this.#full.y);
+      const vortex = this.funnel.trace(sky, light, { eye, direction, toSun, random, phases, spacing });
+      const vortexFirst = direction.z.greaterThan(0).toVar();
+      const gathered = vortexFirst.select(vortex.gathered, vec3(0)).toVar();
+      const through = vortexFirst.select(vortex.through, 1).toVar();
+      const seenAt = vortexFirst.select(vortex.seenAt, 0).toVar();
+      If(through.lessThan(config.opaque), () => { end.assign(-1); });
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const climb = direction.z.max(1e-4).toVar();
@@ -282,8 +291,7 @@ export class Cloud {
             const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
             const open = mix(float(config.crevice), 1, crease).toVar();
             const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
-            const scattered = phases.x.mul(exp(thickness.negate())).add(phases.y.mul(exp(thickness.mul(-second.attenuation))))
-              .add(cosine.mul(diffuse.strength / (4 * PI)).div(thickness.mul(diffuse.fading).add(1)));
+            const scattered = scatteredSun(phases, thickness, cosine);
             const { above, below } = sky.ambient(place.z);
             const source = sky.sunlight(place.z).mul(scattered)
               .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI)).toVar();
@@ -298,6 +306,11 @@ export class Cloud {
           });
         });
         t.addAssign(step);
+      });
+      If(vortexFirst.not(), () => {
+        gathered.addAssign(vortex.gathered.mul(through));
+        seenAt.addAssign(vortex.seenAt.mul(through));
+        through.mulAssign(vortex.through);
       });
       If(through.lessThan(config.opaque), () => {
         gathered.divAssign(through.oneMinus());
@@ -345,6 +358,14 @@ export class Cloud {
     return Fn(() => {
       const pixel = uv().mul(this.#full).floor().toVar();
       const inRays = pixel.sub(this.#offset).div(config.scale).toVar();
+      // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So with a tornado the
+      // pixels on one side of this line take little from the rays on the other.
+      const toFoot = this.funnel.foot.sub(this.#eye.place.xy).length().toVar();
+      const isBeyond = (place: Node<'vec2'>) => {
+        const direction = this.#direction(place.add(0.5).div(this.#full)).toVar();
+        return direction.z.mul(toFoot).add(this.#eye.place.z.mul(direction.xy.length())).greaterThan(0).select(float(1), 0);
+      };
+      const pixelIsBeyond = isBeyond(pixel).toVar();
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
       const sum = vec4(0).toVar();
@@ -359,6 +380,8 @@ export class Cloud {
           const value = ray(cell).toVar();
           const away = cell.sub(inRays).toVar();
           const weight = exp(away.dot(away).mul(-2.5)).toVar();
+          const isOther = isBeyond(cell.mul(config.scale).add(this.#offset)).sub(pixelIsBeyond).abs().mul(this.funnel.present);
+          weight.mulAssign(isOther.mul(-0.999).add(1));
           sum.addAssign(value.mul(weight));
           weights.addAssign(weight);
           mean.addAssign(value.div(9));

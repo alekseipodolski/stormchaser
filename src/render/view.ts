@@ -7,6 +7,7 @@ import { camera as cameraConfig } from '../config/view';
 import type { StormMoment } from '../storm/moment';
 import { Cloud } from './cloud';
 import { placeCamera } from './coordinates';
+import { Debris } from './debris';
 import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
@@ -74,7 +75,8 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const weather = cloud && new Weather(sky, cloud, lightning);
   const field = createField(sky, cloud, storm, options.field);
   scene.add(field.grass, field.ground, sky.lights);
-  if (cloud) scene.add(cloud.object);
+  const debris = cloud && new Debris(sky, cloud);
+  if (cloud && debris) scene.add(debris.object, cloud.object);
   if (weather) scene.add(weather.object);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
@@ -109,6 +111,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const drawer = new SceneDrawer(renderer, scene, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
+    ...debris ? [{ name: 'debris', object: debris.object }] : [],
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
     ...weather ? [{ name: 'rain and particles', object: weather.object }] : [],
   ]);
@@ -143,6 +146,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     show(moment, origin) {
       storm.update(moment, origin);
       cloud?.show(moment, origin);
+      debris?.update(moment.state, origin);
       stormTime = moment.state.time;
     },
     onFrame: (listener) => void listeners.push(listener),

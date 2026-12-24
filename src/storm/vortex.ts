@@ -51,7 +51,7 @@ for (let i = cells - 1; i >= 0; i--) {
 const centralShare = at(table, 0);
 
 /** For the same formulas on the GPU, src/render/wind-nodes.ts. */
-export const vortexProfile = { A, scale, rho, table, tableEnd } as const;
+export const vortexProfile = { A, scale, rho, table, tableEnd, centralShare } as const;
 
 /**
  * Pressure deficit as a share of rho * vm²: the integral of (V/vm)² / x from x to infinity. Linear between the points
@@ -66,7 +66,7 @@ export function deficitShare(x: number): number {
 }
 
 /** The x where `deficitShare` has this value, more than 0 and less than at the axis. */
-function radiusOfDeficit(share: number): number {
+export function radiusOfDeficit(share: number): number {
   if (share <= at(table, cells)) return scale / Math.sqrt(2 * share);
   let inner = 0;
   let outer = cells;

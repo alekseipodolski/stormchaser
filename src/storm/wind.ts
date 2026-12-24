@@ -1,5 +1,6 @@
 import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { Sounding, Vec2, Vec3 } from '../atmosphere/types';
+import { tornadoLife } from '../config/storm';
 import { friction, gusts, inflow, mesocycloneDepth, rearFlank, subvortices, tornadoWind } from '../config/wind';
 import { createGustLattice, gustShare } from './gusts';
 import type { GustLattice } from './gusts';
@@ -42,6 +43,7 @@ export interface WindFrame {
   readonly rfdSpeed: number;    // its highest speed, m/s
   readonly gustOffset: Vec3;    // how far the pattern of the gusts has moved, m
   readonly tornado: TornadoState | null;
+  readonly bend: Vec2;          // how far the axis of the tornado bends to the side, m; see `axisAt`
   readonly vortices: readonly Vortex[];   // the tornado and its subvortices; empty without a tornado
 }
 
@@ -87,6 +89,13 @@ function vorticesOf(field: WindField, state: StormState, { pos: [east, north], v
   return vortices;
 }
 
+/** The more the tornado leans beyond its usual tilt, the more it bends. */
+export function bendOf({ topOffset: [x, y], base }: TornadoState): Vec2 {
+  const { tilt, ropeTilt } = tornadoLife;
+  const share = tornadoWind.bend * ease((Math.hypot(x, y) / Math.max(base, 1) - tilt) / (ropeTilt - tilt));
+  return [-share * y, share * x];
+}
+
 /** Everything about the wind that depends on the time but not on the place. Needed once per step of the storm. */
 export function windFrame(field: WindField, state: StormState): WindFrame {
   const { time, pos, motion, mesoV, mesoR, rfd, tornado } = state;
@@ -101,6 +110,7 @@ export function windFrame(field: WindField, state: StormState): WindFrame {
       background(field.backgroundU, friction.height) * time, background(field.backgroundV, friction.height) * time,
       -gusts.sinkSpeed * time,
     ],
+    bend: tornado ? bendOf(tornado) : [0, 0],
     vortices: tornado ? vorticesOf(field, state, tornado) : [],
   };
 }
@@ -126,9 +136,13 @@ function tornadoShare(z: number, base: number): number {
   return 1 - ease((z - base) / tornadoWind.fadeAbove);
 }
 
-/** Share of `topOffset` that the axis of the tornado has at the height `z`. Above the base the axis is vertical. */
-function tiltShare(z: number, base: number): number {
-  return z < base ? z / base : 1;
+/**
+ * How far the axis of the tornado is at the height `z` from its foot, m, in one direction: `top` and `bend` are the parts of
+ * `topOffset` and `bend` in it. A rope is bent like an S. Above the base the axis is vertical.
+ */
+export function axisAt(z: number, base: number, top: number, bend: number): number {
+  const share = z < base ? z / base : 1;
+  return bend === 0 ? top * share : top * share + bend * Math.sin(2 * Math.PI * share);
 }
 
 /**
@@ -156,7 +170,7 @@ export function stormWindAt(frame: WindFrame, east: number, north: number, z: nu
 
 /** Writes the wind relative to the ground at `p`, m/s east, north and up, to `out`. Below the ground it is that at z = 0. */
 export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
-  const { field, pos, motion, gustOffset, tornado, vortices } = frame;
+  const { field, pos, motion, gustOffset, tornado, bend, vortices } = frame;
   const z = Math.max(p[2], 0);
   stormWindAt(frame, p[0], p[1], z, out);
   let u = at(out, 0);
@@ -168,19 +182,20 @@ export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
   if (tornado) {
     const { topOffset, rm, base } = tornado;
     const strength = tornadoShare(z, base);
-    const tilt = tiltShare(z, base);
+    const leanX = axisAt(z, base, topOffset[0], bend[0]);
+    const leanY = axisAt(z, base, topOffset[1], bend[1]);
     const inward = tornadoWind.inflowShare * Math.exp(-z / tornadoWind.inflowDepth);
     const rise = tornadoWind.updraftShare * Math.min(z / tornadoWind.updraftDepth, 1);
-    const axisX = p[0] - pos[0] - topOffset[0] * tilt;
-    const axisY = p[1] - pos[1] - topOffset[1] * tilt;
+    const axisX = p[0] - pos[0] - leanX;
+    const axisY = p[1] - pos[1] - leanY;
     const carried = Math.min(strength * tornado.vm / tornadoWind.carriedSpeed, 1)
       * Math.exp(-(axisX * axisX + axisY * axisY) / (tornadoWind.carriedRadius * rm) ** 2);
     free = 1 - carried;
     u = free * u + carried * motion[0];
     v = free * v + carried * motion[1];
     for (const vortex of vortices) {
-      const dx = p[0] - vortex.east - topOffset[0] * tilt;
-      const dy = p[1] - vortex.north - topOffset[1] * tilt;
+      const dx = p[0] - vortex.east - leanX;
+      const dy = p[1] - vortex.north - leanY;
       const speed = strength * vortex.vm;
       const rSquared = (dx * dx + dy * dy) / vortex.rm ** 2;
       const spin = speed / vortex.rm * angularShare(rSquared);
@@ -200,16 +215,17 @@ export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
 }
 
 /** How far the tornado and its subvortices lower the pressure at `p`, Pa. The mesocyclone is not included. */
-export function pressureDeficitAt({ tornado, vortices }: WindFrame, p: Vec3): number {
+export function pressureDeficitAt({ tornado, bend, vortices }: WindFrame, p: Vec3): number {
   if (!tornado) return 0;
   const { topOffset, base } = tornado;
   const z = Math.max(p[2], 0);
   const strength = tornadoShare(z, base);
-  const tilt = tiltShare(z, base);
+  const leanX = axisAt(z, base, topOffset[0], bend[0]);
+  const leanY = axisAt(z, base, topOffset[1], bend[1]);
   let deficit = 0;
   for (const { east, north, vm, rm } of vortices) {
-    const dx = p[0] - east - topOffset[0] * tilt;
-    const dy = p[1] - north - topOffset[1] * tilt;
+    const dx = p[0] - east - leanX;
+    const dy = p[1] - north - leanY;
     deficit += pressureDeficit(Math.sqrt(dx * dx + dy * dy), strength * vm, rm);
   }
   return deficit;

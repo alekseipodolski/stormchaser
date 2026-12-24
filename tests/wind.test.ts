@@ -52,9 +52,11 @@ function around(frame: WindFrame, from: Vec2, r: number, angle: number, z: numbe
   return [u * x + v * y, v * x - u * y];
 }
 
-/** The axis of the tornado at the height `z`, up to the base. */
-function axis({ pos, topOffset, base }: TornadoState, z: number): Vec3 {
-  return [pos[0] + topOffset[0] * z / base, pos[1] + topOffset[1] * z / base, z];
+/** The axis of the tornado at the height `z`, up to the base. It leans, and beyond a tilt of 0.15 it bends to the left like an S. */
+function axis({ pos, topOffset: [east, north], base }: TornadoState, z: number): Vec3 {
+  const beyond = Math.min(Math.max((Math.hypot(east, north) / base - 0.15) / (2 - 0.15), 0), 1);
+  const side = 0.12 * beyond * beyond * (3 - 2 * beyond) * Math.sin(2 * Math.PI * z / base);
+  return [pos[0] + east * z / base - north * side, pos[1] + north * z / base + east * side, z];
 }
 
 function* range(from: number, to: number, step: number): Generator<number, void> {

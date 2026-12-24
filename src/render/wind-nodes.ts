@@ -27,7 +27,7 @@ const mostVortices = 1 + subvortices.count[1];
 const ease = (x: Float): Float => x.smoothstep(0, 1);
 
 /** `angularShare` of src/storm/vortex.ts. Shaders have no `expm1`, so near the axis the first terms of its series stand in. */
-function angularShare(xSquared: Float): Float {
+export function angularShare(xSquared: Float): Float {
   const { A, scale } = vortexProfile;
   const t = xSquared.mul(A).toVar();
   const series = float(1).sub(t.div(2).mul(float(1).sub(t.div(3).mul(float(1).sub(t.div(4).mul(float(1).sub(t.div(5))))))));
@@ -62,6 +62,22 @@ function gustPattern(noise: Uint16Array<ArrayBuffer>, width: number, height: num
   return pattern;
 }
 
+/** `deficitShare` of src/storm/vortex.ts, with its table as a texture. */
+export function createDeficitShare(): (x: Float) => Float {
+  const { scale, table, tableEnd } = vortexProfile;
+  const values = new DataTexture(Float32Array.from(table), table.length, 1, RedFormat, FloatType);
+  values.needsUpdate = true;
+  const node = texture(values);
+  const cells = table.length - 1;
+  const entry = (index: Float) => vec4(node.load(ivec2(int(index), 0))).x;
+  return (x) => {
+    const position = x.mul(cells / tableEnd).min(cells).toVar();
+    const i = position.floor().toVar();
+    const inside = mix(entry(i), entry(i.add(1).min(cells)), position.sub(i));
+    return select(x.lessThan(tableEnd), inside, float(scale * scale / 2).div(x.mul(x).max(1)));
+  };
+}
+
 /** Everything that shaders need to know about the wind. `update` puts in a new moment. */
 export function createWindNodes() {
   const pos = shared(uniform(new Vector2()));
@@ -73,6 +89,7 @@ export function createWindNodes() {
   const rfdSpeed = shared(uniform(0));
   const gustOrigin = shared(uniform(new Vector3()));
   const topOffset = shared(uniform(new Vector2()));
+  const bend = shared(uniform(new Vector2()));
   const base = shared(uniform(1));
   const vortexCount = shared(uniform(0, 'int'));
   const vortexValues = Array.from({ length: mostVortices }, () => new Vector4(0, 0, 0, 1)); // east, north, vm, rm
@@ -86,9 +103,7 @@ export function createWindNodes() {
   const backgroundLast = shared(uniform(0)); // its highest level
   const lattice = texture3D(gustPattern(new Uint16Array(2), 1, 1));
 
-  const deficitTexture = new DataTexture(Float32Array.from(vortexProfile.table), vortexProfile.table.length, 1, RedFormat, FloatType);
-  deficitTexture.needsUpdate = true;
-  const deficitTable = texture(deficitTexture);
+  const deficitShare = createDeficitShare();
 
   /** Wind of the sounding, linear between the levels of the table. Read without a filter, which 32-bit textures may lack. */
   function background(z: Float): Vector2Node {
@@ -99,7 +114,11 @@ export function createWindNodes() {
   }
 
   const tornadoShare = (z: Float): Float => ease(z.sub(base).div(tornadoWind.fadeAbove)).oneMinus();
-  const tiltShare = (z: Float): Float => z.div(base).min(1);
+  /** `axisAt` in both directions. */
+  const axisAt = (z: Float): Vector2Node => {
+    const share = z.div(base).min(1).toVar();
+    return topOffset.mul(share).add(bend.mul(share.mul(2 * Math.PI).sin()));
+  };
 
   /** `stormWindAt` */
   function stormWind(place: Vector2Node, z: Float): Vector2Node {
@@ -135,7 +154,7 @@ export function createWindNodes() {
     const free = float(1).toVar();
     If(vortexCount.greaterThan(0), () => {
       const strength = tornadoShare(z).toVar();
-      const lean = topOffset.mul(tiltShare(z)).toVar();
+      const lean = axisAt(z).toVar();
       const inward = exp(z.div(-tornadoWind.inflowDepth)).mul(tornadoWind.inflowShare).toVar();
       const rise = z.div(tornadoWind.updraftDepth).min(1).mul(tornadoWind.updraftShare).toVar();
       const main = vortices.element(0);
@@ -159,22 +178,11 @@ export function createWindNodes() {
     return vec3(horizontal.add(gust), up);
   });
 
-  /** `deficitShare` of src/storm/vortex.ts. */
-  function deficitShare(x: Float): Float {
-    const { scale, table, tableEnd } = vortexProfile;
-    const cells = table.length - 1;
-    const position = x.mul(cells / tableEnd).min(cells).toVar();
-    const i = position.floor().toVar();
-    const entry = (index: Float) => vec4(deficitTable.load(ivec2(int(index), 0))).x;
-    const inside = mix(entry(i), entry(i.add(1).min(cells)), position.sub(i));
-    return select(x.lessThan(tableEnd), inside, float(scale * scale / 2).div(x.mul(x).max(1)));
-  }
-
   /** `pressureDeficitAt`, Pa. */
   const pressureDeficit = Fn(([place, height]: [Vector2Node, Float]) => {
     const z = height.max(0).toVar();
     const strength = tornadoShare(z).toVar();
-    const lean = topOffset.mul(tiltShare(z)).toVar();
+    const lean = axisAt(z).toVar();
     const deficit = float(0).toVar();
     Loop(vortexCount, ({ i }) => {
       const vortex = vortices.element(i).toVar();
@@ -234,6 +242,7 @@ export function createWindNodes() {
         wrap(frame.gustOffset[0] - east, periodX), wrap(frame.gustOffset[1] - north, periodX), wrap(frame.gustOffset[2], periodZ),
       );
       topOffset.value.set(...frame.tornado?.topOffset ?? [0, 0]);
+      bend.value.set(...frame.bend);
       base.value = frame.tornado?.base ?? 1;
       vortexCount.value = frame.vortices.length;
       for (const [i, vortex] of frame.vortices.entries()) {

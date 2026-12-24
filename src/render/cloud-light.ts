@@ -26,6 +26,17 @@ export const reflection = (1 - cloudOptics.asymmetry) / 2;
 export const passing = (thickness: Float): Float => thickness.mul(reflection).add(1).reciprocal();
 const thicknessOf = (share: Float): Float => share.max(1e-3).reciprocal().sub(1).div(reflection);
 
+/**
+ * Light of the sun that a cloud sends to the eye, 1/sr, for one unit of sunlight, docs/SPEC.md section 10, "Light scattered many
+ * times". `phases`: the phase function for the asymmetry of the droplets and for the lower one of the second term. `cosine`:
+ * between the sun and the surface.
+ */
+export function scatteredSun(phases: Node<'vec2'>, thickness: Float, cosine: Float): Float {
+  const { second, diffuse } = cloudOptics;
+  return phases.x.mul(thickness.negate().exp()).add(phases.y.mul(thickness.mul(-second.attenuation).exp()))
+    .add(cosine.mul(diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1)));
+}
+
 /** Directions as places that stand for the upper half of the sphere, and their shares of the light on a level surface. */
 const zenith = { vertical: Math.sin(40 * Math.PI / 180) ** 2, tilt: 62 * Math.PI / 180, count: 5 };
 export const directions = [

@@ -273,6 +273,9 @@ export function createCloudNodes() {
     shapeAt,
     surfaceAt,
     densityFrom,
+    detailAt,
+    /** The noise of the run, -1 to 1, at a place given in tiles: round heads in `x`, smooth in `y`. For the funnel too. */
+    noiseAt: read,
 
     /** `cloudAt` at a position in the scene, 0..1. */
     densityAt: Fn(([position]: [Vector3Node]) => {
