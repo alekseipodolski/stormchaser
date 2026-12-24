@@ -1,11 +1,16 @@
-import { Color, PerspectiveCamera, Scene } from 'three/webgpu';
-import type { WebGPURenderer } from 'three/webgpu';
-import { camera as cameraConfig, scene as sceneConfig } from '../config/view';
+import { PerspectiveCamera, Scene } from 'three/webgpu';
+import type { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { vec3 } from 'three/tsl';
+import type { LocalTime } from '../atmosphere/sun';
+import { startTime } from '../config/sky';
+import { camera as cameraConfig } from '../config/view';
 import { placeCamera } from './coordinates';
 import { createGround } from './ground';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
+import { Sky } from './sky';
 import { FrameTimer } from './timing';
+import { setToneMapping } from './tone-mapping';
 
 export interface View {
   readonly renderer: WebGPURenderer;
@@ -14,6 +19,7 @@ export interface View {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   readonly canvas: HTMLCanvasElement;
+  readonly sky: Sky;
   readonly timer: FrameTimer;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
   onFrame(listener: FrameListener): void;
@@ -25,6 +31,8 @@ export interface ViewOptions {
   forceWebGL: boolean;
   /** Draws exactly this many pixels and scales the picture to the container. Without it the size follows the window. */
   size?: { readonly width: number; readonly height: number };
+  /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
+  time?: LocalTime;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
@@ -38,9 +46,14 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const canvas = renderer.domElement;
   container.append(canvas);
 
+  setToneMapping(renderer);
   const scene = new Scene();
-  scene.background = new Color(sceneConfig.sky);
-  scene.add(createGround());
+  const sky = new Sky(options.time ?? startTime);
+  scene.backgroundNode = sky.background();
+  scene.fogNode = sky.fog();
+  const ground = createGround();
+  sky.light(ground.material as MeshBasicNodeMaterial, vec3(0, 1, 0));
+  scene.add(ground, sky.lights);
 
   const camera = new PerspectiveCamera(cameraConfig.fov, 1, cameraConfig.near, cameraConfig.far);
   placeCamera(camera, cameraConfig.start);
@@ -78,6 +91,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     timer.frame(time, interval, () => {
       for (const listener of listeners) listener((interval ?? 0) / 1000, time);
       resize();
+      if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       timer.pass('scene', () => renderer.render(scene, camera));
     });
   };
@@ -85,8 +99,9 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   document.addEventListener('visibilitychange', () => { previous = null; });
 
   resize();
+  sky.update(renderer, camera.position.y);
   renderer.render(scene, camera);
   await renderer.setAnimationLoop(frame);
 
-  return { renderer, backend, scene, camera, canvas, timer, onFrame: (listener) => void listeners.push(listener) };
+  return { renderer, backend, scene, camera, canvas, sky, timer, onFrame: (listener) => void listeners.push(listener) };
 }

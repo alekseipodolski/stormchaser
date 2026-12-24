@@ -43,14 +43,17 @@ for (const { backend, search, method } of [
       framesWithoutTimings: 0,
       frameInterval: distribution,
       cpuPerFrame: distribution,
-      passes: [{ name: 'scene', budget: null, cpu: distribution, gpu: distribution, lostGpuSamples: 0 }],
     });
+    // The tables of the sky are drawn only in frames in which the camera has gone up or down.
+    const passes = Object.fromEntries(report.passes.map((pass: { name: string }) => [pass.name, pass]));
+    const measured = { budget: null, cpu: distribution, gpu: distribution, lostGpuSamples: 0 };
+    expect(passes).toEqual({ scene: { name: 'scene', ...measured }, sky: { name: 'sky', ...measured } });
     expect(report.display.refreshRateHz).toBeGreaterThan(0);
     expect(report.adapter.vendor).not.toBe('');
     // A software renderer needs time for every pixel, so a zero would mean that nothing was measured.
-    expect(report.passes[0].gpu.median).toBeGreaterThan(0);
+    expect(passes['scene'].gpu.median).toBeGreaterThan(0);
 
-    expect(Object.keys(raw)).toEqual(['time', 'interval', 'cpu', 'scene cpu', 'scene gpu']);
+    expect(Object.keys(raw).toSorted()).toEqual(['cpu', 'interval', 'scene cpu', 'scene gpu', 'sky cpu', 'sky gpu', 'time']);
     for (const values of Object.values(raw)) expect(values).toHaveLength(report.frameCount);
     expect(raw.time[0]).toBe(0);
     // The last frame starts before the end, but its time is rounded in the report: 999.99999 becomes 1000.

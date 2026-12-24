@@ -27,7 +27,6 @@ export const flight = {
 } as const;
 
 export const scene = {
-  sky: 0x9fb8cc, // TUNE
   ground: 0x6b7a45, // TUNE
   gridLine: 0xd8d6b0, // TUNE
   groundSize: 200_000, // TUNE, m, wider than the 40 km game area so that its edge stays near the horizon

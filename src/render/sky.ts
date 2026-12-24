@@ -1,0 +1,196 @@
+import {
+  DirectionalLight, Group, HalfFloatType, HemisphereLight, LinearFilter, NodeMaterial, QuadMesh,
+  RenderTarget, Vector2, Vector3,
+} from 'three/webgpu';
+import type { Node, NodeMaterial as Material, WebGPURenderer } from 'three/webgpu';
+import { cameraPosition, float, output, positionLocal, positionWorld, uniform, vec4 } from 'three/tsl';
+import { sunPosition, toJulianDay } from '../atmosphere/sun';
+import type { LocalTime, SunPosition } from '../atmosphere/sun';
+import { exposure as exposureConfig, place, tables } from '../config/sky';
+import { toScene } from './coordinates';
+import { ambientLight, buildSkyTables, luminance, sunlight } from './sky-model';
+import type { Rgb } from './sky-model';
+import { createSkyReaders, drawHaze, drawSkyView, hazeSize, readHaze, readSkyView, skyAngles, solarLight, sunDisc } from './sky-nodes';
+import type { Haze } from './sky-nodes';
+
+const { cos, max, PI, sin } = Math;
+
+type Float = Node<'float'>;
+type Color3 = Node<'vec3'>;
+
+/**
+ * The clear sky, the sun and the haze for one moment, docs/SPEC.md section 10. Light falling on a surface is in
+ * kilolux, light seen by the camera in kilocandelas per m². A white, matte surface with E klx sends out E / π kcd/m².
+ *
+ * The methods that return nodes only read small tables, so they work in every material, in the vertex stage, and
+ * inside a loop through a cloud.
+ */
+export class Sky {
+  /** Unit vector to the sun in scene axes. */
+  readonly toSun: Node<'vec3'>;
+  /** For the materials of three.js that need lights: the sun and the sky at the ground, in klx. */
+  readonly lights = new Group();
+  readonly #direction = uniform(new Vector3(0, 1, 0));
+  readonly #heading = uniform(new Vector2(1, 0)); // the horizontal part of `toSun`, a unit vector
+  readonly #state = { height: uniform(1), muSun: uniform(1) };
+  readonly #model = buildSkyTables();
+  readonly #read = createSkyReaders(this.#model);
+  readonly #view = target(tables.view);
+  readonly #haze = target(hazeSize);
+  readonly #quads: { quad: QuadMesh; target: RenderTarget }[];
+  readonly #sunLight = new DirectionalLight();
+  readonly #skyLight = new HemisphereLight();
+  #sun: SunPosition = { azimuth: 0, elevation: 0, apparentElevation: 0 };
+  #exposure = 1;
+  #isCurrent = false;
+
+  constructor(time: LocalTime) {
+    this.toSun = this.#direction;
+    this.#quads = [
+      { quad: quad('sky view', drawSkyView(this.#read, this.#state)), target: this.#view },
+      { quad: quad('haze', drawHaze(this.#read, this.#state)), target: this.#haze },
+    ];
+    this.lights.name = 'sky lights';
+    this.lights.add(this.#sunLight, this.#sunLight.target, this.#skyLight);
+    this.setTime(time);
+  }
+
+  get sun(): SunPosition {
+    return this.#sun;
+  }
+
+  /** What the light is multiplied by before the tone mapping. */
+  get exposure(): number {
+    return this.#exposure;
+  }
+
+  /** Puts the sun where it is in Kansas at this time. */
+  setTime(time: LocalTime): void {
+    this.#sun = sunPosition(toJulianDay(time), place);
+    const { azimuth, apparentElevation } = this.#sun;
+    const flat = cos(apparentElevation);
+    const muSun = sin(apparentElevation);
+    toScene([sin(azimuth) * flat, cos(azimuth) * flat, muSun], this.#direction.value);
+    this.#heading.value.set(this.#direction.value.x, this.#direction.value.z).normalize();
+    this.#state.muSun.value = muSun;
+
+    const direct = sunlight(this.#model, 0, muSun);
+    const { above, below } = ambientLight(this.#model, 0, muSun);
+    this.#sunLight.position.copy(this.#direction.value);
+    setLight(this.#sunLight, direct);
+    setLight(this.#skyLight, above);
+    this.#skyLight.groundColor.setRGB(...below).multiplyScalar(1 / this.#skyLight.intensity);
+
+    const { reference, white, adaptation, darkest } = exposureConfig;
+    const onGround = max(luminance(direct) * max(muSun, 0) + luminance(above), darkest);
+    this.#exposure = white * PI / reference * (reference / onGround) ** adaptation;
+    this.#isCurrent = false;
+  }
+
+  /** Whether the tables have to be drawn again for a camera at this height, m. */
+  needsUpdate(height: number): boolean {
+    const drawn = this.#state.height.value;
+    return !this.#isCurrent || Math.abs(max(height, 1) - drawn) > tables.heightStep * drawn;
+  }
+
+  /** Draws the tables that depend on the camera and the sun, and sets the exposure. Call it before the scene is drawn. */
+  update(renderer: WebGPURenderer, height: number): void {
+    this.#state.height.value = max(height, 1);
+    this.#isCurrent = true;
+    renderer.toneMappingExposure = this.#exposure;
+    const previous = renderer.getRenderTarget();
+    for (const { quad: mesh, target: into } of this.#quads) {
+      renderer.setRenderTarget(into);
+      mesh.render(renderer);
+    }
+    renderer.setRenderTarget(previous);
+  }
+
+  /** The background of the scene: the sky and the disc of the sun. */
+  background(): Node<'vec4'> {
+    const direction = positionLocal.normalize(); // of the sphere that three.js draws around the camera
+    return vec4(this.radiance(direction).add(sunDisc(this.#read, this.#state.height, direction, this.toSun)), 1);
+  }
+
+  /** Light of the clear sky from a direction, kcd/m², without the disc of the sun. Below the horizon, that of the ground. */
+  radiance(direction: Color3): Color3 {
+    const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
+    return readSkyView(this.#view.texture, this.#state.height, elevation, cosAzimuth);
+  }
+
+  /** Sunlight on a surface that faces the sun at a height in m, klx: its color and how much the air has left of it. */
+  sunlight(height: Float): Color3 {
+    return this.#read.sunlight(max0(height), this.#state.muSun).mul(solarLight);
+  }
+
+  /**
+   * Light on a level surface at a height in m, klx: `above` from the sky on one facing up, `below` from the ground and
+   * the air under it on one facing down. Divided by π it is the mean radiance of that half of the sphere, kcd/m².
+   */
+  ambient(height: Float): { above: Color3; below: Color3 } {
+    const side = (name: 'above' | 'below') =>
+      this.#read.ambient(max0(height), this.#state.muSun, name).mul(solarLight);
+    return { above: side('above'), below: side('below') };
+  }
+
+  /**
+   * Light on a surface with this normal, klx. `sunShare` and `skyShare`, 0 to 1, say how much of the sun and of the sky
+   * the clouds leave.
+   */
+  irradiance(normal: Color3, height: Float, sunShare: Float = float(1), skyShare: Float = float(1)): Color3 {
+    const { above, below } = this.ambient(height);
+    const direct = this.sunlight(height).mul(normal.dot(this.toSun).max(0)).mul(sunShare);
+    const upward = normal.y.mul(0.5).add(0.5);
+    return below.mul(upward.oneMinus()).add(above.mul(upward)).mul(skyShare).add(direct);
+  }
+
+  /** Air between the camera and a point `distance` m away in a direction, a unit vector. */
+  hazeAlong(direction: Color3, distance: Float): Haze {
+    const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
+    return readHaze(this.#haze.texture, this.#state.height, elevation, cosAzimuth, distance);
+  }
+
+  /** Air between the camera and a point in scene axes. */
+  hazeTo(position: Color3): Haze {
+    const way = position.sub(cameraPosition);
+    const distance = way.length().max(1e-3);
+    return this.hazeAlong(way.div(distance), distance);
+  }
+
+  /** For `scene.fogNode`: puts the haze over every material whose `fog` is on, which is the default. */
+  fog(): Node<'vec4'> {
+    const { light, transmittance } = this.hazeTo(positionWorld);
+    // The haze belongs to the part of the pixel that the surface covers.
+    return vec4(output.rgb.mul(transmittance).add(light), output.a);
+  }
+
+  /** Makes an unlit material matte and lit by the sun and the sky: its color becomes the share of the light it reflects. */
+  light(material: Material, normal: Color3): void {
+    if (!material.colorNode) throw new Error('The material has no colorNode');
+    const albedo = vec4(material.colorNode as Node<'vec4'>).rgb;
+    material.colorNode = albedo.mul(this.irradiance(normal, positionWorld.y)).div(PI);
+  }
+}
+
+const max0 = (value: Float) => value.max(0);
+
+function target({ width, height }: { width: number; height: number }): RenderTarget {
+  return new RenderTarget(width, height, {
+    type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false,
+  });
+}
+
+function quad(name: string, color: Node<'vec4'>): QuadMesh {
+  const material = new NodeMaterial();
+  material.name = name;
+  material.fragmentNode = color;
+  material.depthTest = false;
+  material.depthWrite = false;
+  return new QuadMesh(material);
+}
+
+/** three.js keeps the color between 0 and 1 and the strength apart. */
+function setLight(light: DirectionalLight | HemisphereLight, color: Rgb): void {
+  light.intensity = max(...color, 1e-6);
+  light.color.setRGB(...color).multiplyScalar(1 / light.intensity);
+}
