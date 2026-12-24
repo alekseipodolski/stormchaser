@@ -18,3 +18,15 @@ export interface DayIndices {
   motion: Vec2;                 // m/s
   stp: number;
 }
+
+/** Parameters of the hodograph of a generated day, m/s; the formula is in docs/SPEC.md, section 4. */
+export interface Hodograph {
+  u0: number; v0: number;       // wind at the ground
+  L: number;                    // size of the turn in the lowest 2 km
+  S: number;                    // westerly shear above 2 km
+}
+
+export interface GeneratedDay {
+  qv0: number;                  // moisture at the ground, kg/kg
+  hodograph: Hodograph;
+}
