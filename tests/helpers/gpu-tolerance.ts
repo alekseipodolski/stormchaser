@@ -36,7 +36,7 @@ export const tolerances = {
 
 /**
  * The same for the share of the sunlight that the cloud leaves on the ground, set before the first comparison. The GPU keeps it
- * in cells of 1 to 3 km, so near the edge of the shadow single places are far off. The mean and the 90th percentile say
+ * in cells of 0.4 to 4 km, so near the edge of the shadow single places are far off. The mean and the 90th percentile say
  * whether the shadow is in its place and as dark as it should be.
  */
 export const cloudShadow = { mean: 0.04, p90: 0.15 } as const;

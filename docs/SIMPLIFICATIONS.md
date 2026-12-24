@@ -133,15 +133,15 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 - The whole game area has the sun of one place, 38.5° N, 98.5° W. The present rules of daylight saving time are used for every year.
 - Refraction moves only the position of the sun. Its disc is not flattened, and light goes in straight lines.
-- The air is clear everywhere. The storm does not shade the haze, and does not reflect light into it, so the haze in front of a dark base is too bright. The light from the sky does not know about clouds; whoever draws a surface multiplies it by a share.
+- The air is clear everywhere. The storm shades the haze only in the pass of the cloud, see "Drawing the cloud", and does not reflect light into it. The light from the sky does not know about clouds; whoever draws a surface multiplies it by a share.
 - The haze does not depend on the day. It has one density profile, a visual range of about 100 km at the ground, and no layers, although moist days are hazier. It scatters all colors equally.
 - Light that was scattered more than twice is taken as equal in all directions and as if the surroundings were like the point itself. This is the approximation of the method, and it is least exact in dusk.
 - Light has three colors instead of a spectrum. They were fitted for the sky and the sunlight. Sunlight within a few degrees of the horizon has too much or too little blue.
-- The planet has one ground color. The light that it sends up does not change with the shadows of the clouds or the fields.
+- The planet has one ground color. The light that it sends up does not change with the fields, and with the shadow of the cloud only where it falls on the cloud.
 - The ground of the game is flat and the air is round. At a distance of 100 km the round ground would be 800 m lower.
 - After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
-- The exposure follows the light of a clear day by a formula. It does not adapt to the dark under a storm.
+- The exposure follows the light of a clear day by a formula. It does not adapt to the dark under a storm, so the field there is nearly black, where an eye or a camera would open.
 
 ## Ground and grass
 
@@ -175,3 +175,18 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
 - A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.
+
+## Drawing the cloud
+
+`src/render/cloud.ts`, `src/render/cloud-light.ts`, `src/render/cloud-nodes.ts`, `src/config/cloud-drawing.ts`
+
+- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no rainbow, glory, halo or green light in the cloud.
+- Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
+- The parts of the cloud do not light each other, and the ground gets only what the sky and the sun send through the cloud. Light that the cloud scatters down to the ground from its sides is missing.
+- The light more than 400 m from a point comes from cells of 0.4 km near the storm and up to 4 km far from it. The edge of the shadow on the ground is blurred, mostly outward, and small gaps in the cloud make no rays of light.
+- The light is up to 20 frames old, so a fast playback shows it late.
+- The haze in the shadow gets darker by a tuned share. It is not computed how much of it is direct sunlight, and the shadow is read in 16 places along a ray up to 60 km.
+- The cloud over the rain ends at its underside. The rain below it is not drawn yet, and it does not darken the light.
+- Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
+- The darker creases of the surface follow the noise and not the real openness of a place.
+- The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.

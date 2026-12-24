@@ -391,6 +391,7 @@ Address parameters, which can be combined:
 | `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
+| `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
 | `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |
@@ -624,7 +625,7 @@ The GPU lowers its clock when it has little to do. Drawn 40 times in a row, the 
 - **Ground** (`ground-map.ts`, `ground-surface.ts`): a map of 512×512 cells of 402 m, made from a seed, with six crops, sections of one mile, and circles of pivot irrigation. The map repeats after 206 km. Patches, strips, rows and tracks come from noise and fade out before they are smaller than a pixel. The land has its own seed, not that of the run.
 - **Bend** (`grass-bend.ts`): the load is `(speed / bendSpeed)²`, and the bend is `load / (1 + load)` of the largest angle. A blade is an arc, whose length is exact for every angle, so it cannot stretch. The largest angle is 1.5 rad at the tip, just above the horizontal.
 - **Wind** (`field-wind.ts`): `WindMap` computes `StormNodes.windAt` 1 m above the ground once per frame, on three nested grids of 256×256 cells of 4, 16 and 64 m. The blades and the ground read it from there. Any function of the type `WindFunction` can take the place of `windAt`.
-- **Light** (`field-light.ts`): `sky.irradiance` on a level surface, times the albedo, over π. Leaning blades mirror a part of the sky and the sun, and that is what makes the gusts visible. **The shadow of the cloud** belongs into `shares` in `createFieldLight`: a function from the offset from the camera to what is left of the sun and of the sky.
+- **Light** (`field-light.ts`): `sky.irradiance` on a level surface, times the albedo, over π. Leaning blades mirror a part of the sky and the sun, and that is what makes the gusts visible. **The shadow of the cloud** comes from `shares` in `createFieldLight`, `Cloud.shares` of 2.4: a function from the offset from the camera to what is left of the sun and of the sky.
 - **Precision:** shaders never see a large coordinate. The CPU splits the place of the camera with 64 bits into whole cells and a rest (`anchor.ts`), and everything is drawn relative to the camera. So these materials have their `fog` off and add the haze by themselves.
 - **Settings** for task 2.8: `grass.density` and `grass.distance` in `src/config/field.ts`.
 
@@ -666,7 +667,7 @@ cloudDistanceAt(frame, east, north, z)                                   // m th
 cloudBox(frame)                                                          // { from, to }, no cloud outside
 ```
 
-- `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStorm` does not make it yet.
+- `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStormRun` makes it with the run.
 - **Two steps:** the large shape is a distance in m, negative inside. Noise moves the surface by at most `lumps`, and from there the density grows over `edge`. Beyond `lumps` no noise is read. In a box of 80×80×13 km around the storm that is 85% of the places.
 - **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 40 m under the base. It is divided by `field.steepness`, 1.2 to 1.6, because leaning and sloping surfaces make the distance too large.
 - **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), and up to eight where the looks of parts blend. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
@@ -716,3 +717,82 @@ The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It wa
 **Cost on the CPU,** M4 Max, one thread, Node 24: `cloudAt` 0.19 µs on average and 0.24 µs where noise is needed, `cloudShapeAt` 0.17 µs, `cloudDistanceAt` 0.20 µs, `cloudFrame` 0.5 µs. The noise takes 55 ms, `createCloudField` 0.3 s with it. The cost on a GPU has not been measured.
 
 Whether the shape resembles a real storm has not been judged by a person yet.
+
+### 2.4 Drawing the cloud
+
+**Choice of the method.** One ray for each pixel of a smaller picture goes through the density of 2.3 in steps, and the full picture is put together over several frames.
+
+| Taken from | What | How well it is known |
+| --- | --- | --- |
+| Schneider, [Nubis Cubed](https://advances.realtimerendering.com/s2023/), SIGGRAPH 2023 | A distance to the cloud makes long steps in empty air safe. The summed density toward the sun is kept on a coarse grid that is renewed over several frames, and only the nearest density is read directly | The slides were read |
+| Wrenninge, Kulla, Lundqvist, Oz, SIGGRAPH 2013 | Light scattered many times is a sum of terms with less extinction and a flatter phase function | The paper was read |
+| Stephens, lecture notes AT622, Colorado State University, section 15 | Two-stream approximation: a cloud without absorption passes 1 / (1 + (1 - g) τ / 2) of the light | Read |
+| Karis (2014), Salvi (2016), Jimenez (2014) | Building a picture from frames, limiting the old picture by mean and deviation of the new one, noise for the start of the rays | General knowledge, the talks were not read again |
+
+No code was taken from them.
+
+**Where the code is.** Values in `src/config/cloud-drawing.ts`.
+
+| File | What it does |
+| --- | --- |
+| `src/render/cloud-nodes.ts` | The density and the distance of `src/storm/cloud.ts` for shaders, the same formulas line by line. Places are relative to the mesocyclone, which the CPU subtracts with 64 bits |
+| `src/render/cloud-light.ts` | `CloudLight`, the light in and around the cloud on a grid of 128×112×40 cells |
+| `src/render/cloud.ts` | `Cloud`: the rays, the picture from several frames, the mesh in the scene, and the shadow for others |
+| `src/storm/playback.ts` | `createStormRun` makes the `CloudField` in the worker, once for a run, and sends it with the run as `moment.run.cloud` |
+
+**Optics.** Extinction 0.072 1/m at the density 1, asymmetry 0.866, no absorption: cumulus in OPAC has 0.054 to 0.122 1/m, about 0.85 to 0.87 and 1.0 ([Hess, Koepke, Schult 1998](https://doi.org/10.1175/1520-0477(1998)079<0831:OPOAAC>2.0.CO;2), Table 2). The anvil gets 0.02 1/m from its lower density.
+
+**Light scattered many times.** With its published values the sum of Wrenninge et al. gave a thick cloud in the sun 2 to 3 times too little light. So our formula was fitted to a simulation of single photons in flat clouds with optical thicknesses of 1, 5, 20 and 100. The light toward the eye for one unit of sunlight, with the thickness τ toward the sun, is `HG(g) e^(-τ) + HG(0.85 g) e^(-0.3 τ) + c · 2.2 / (4π (1 + 0.035 τ))`. `c` is the cosine between the sun and the surface with its lumps, 0.4 deep inside. The typical error against the simulation is a factor of 1.4, without the light that thin clouds send back, which was left out of the fit; there clouds with τ around 5 come out too bright. With the published values the factor was 7.5. The simulation is not in the repository.
+
+**Light from the sky and the ground.** The grid keeps three shares, 0 to 1: of the sunlight, of the light of the sky, and of the light that comes up from the ground, which knows the shadow on the ground. It moves with the storm and reaches from 34 km upwind to 110 km downwind; its cells are 0.4 km wide near the storm, 1.3 km at 35 km and 4 km at the far end, and 0.4 km high. A tenth of it is computed in each frame, all of it after a jump. Creases of the surface get less of this light.
+
+**Haze.** The cloud has its `fog` off. A ray adds the haze up to the cloud. It also takes away the light that the air in the shadow does not send, in 8 steps before the cloud and 8 behind it, up to 60 km. This is drawn over the ground and the sky too, so the haze under the storm is dark. It costs 16 reads of the grid for a ray, and no new pass. How much of the haze is direct sunlight is a tuned share, 0.6 aside and 0.97 toward the sun.
+
+**Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or just before the ground where there is no cloud. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
+
+**The picture from several frames.** A ray stands for 2×2 pixels, another one of them in each frame. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
+
+**For tasks 2.6 and 2.7:**
+
+```ts
+const cloud = view.cloud;                       // null with ?cloud=0
+cloud.shares(offset)                            // { sun, sky }, 0..1, left on a level surface at an offset from the camera, m
+cloud.nodes.placeOf(position)                   // from the scene to a place around the mesocyclone: east, north, up
+cloud.nodes.densityAt(position)                 // cloudAt in a shader
+cloud.light.sample(place)                       // { sunThickness, sky, ground }
+passing(sunThickness)                           // share of the sunlight that arrives, for the light of drops and dust
+```
+
+- **Funnel.** It is cloud, so it fits best into the ray of `Cloud`: join its distance to `shape.distance` in `shapeAt`, or add its density in the loop of `#trace`. Then light, haze, depth and the seam at `frame.wall` or `frame.collar` come with it. Two things have to change for it: the shortest step is 18 m or 0.25% of the distance, too long for a thin rope, and `clear` and `cloudBox` have to know it. The cells of the light grid are too large for a funnel, but the first 400 m toward the sun are read directly.
+- **Rain curtains.** Either as a thin medium in the same loop, with `precipAt` and `cloud.light.sample` for the light, or as a transparent pass after `cloud`. Such a pass is right only where the rain is in front of the cloud, because the cloud writes no depth. To fade behind it, it has to read the distance of the cloud, the second texture of `#rays`, which is not public yet.
+- **Dust and debris:** solid things are drawn before `cloud` like the ground. Transparent ones are in the same position as the rain. Their light is `sky.irradiance` with `cloud.shares`, as on the ground.
+- **Lightning** can be added to `source` in `#trace`. The grid cannot take it, because it needs 10 frames.
+
+**Passes.** `cloud` is a pass of its own in the debug panel and in the benchmark. It contains the grid, the rays, the picture and the mesh. `cloud=0` in the address leaves out all of it with its shadows, also in the benchmark, whose report then has `cloud: false`, a warning and another file name.
+
+| Check | Limit, set before | Result |
+| --- | --- | --- |
+| Density on the GPU against `cloudAt`, 28 moments, 115,000 points | 0.03 | 0.005 on the M4 Max, 0.00002 with SwiftShader |
+| Distances of the large shape | 0.2 m + 10⁻⁵ | 5% of that |
+| Sunlight left on the ground against a sum of `cloudAt` in steps of 50 m, 500 places, mean difference | 0.04 | 0.037 |
+| The same, 90th percentile | 0.15 | 0.018 |
+| First picture after a jump in time against that of a cloud that has drawn nothing else | 0.001 | Within the limit |
+
+All of them pass on WebGPU and WebGL 2. The mean of the shadow is close to its limit because of about 6% of the places, all at the edge of the shadow, which is blurred, mostly outward. Inside and outside it agrees.
+
+**In motion,** measured on the M4 Max: a picture taken while something moves was compared with the settled picture of the same moment, in steps of 255. From 6 and 15 km, while driving at 30 m/s, turning by 30 and 90° per second, flying at 300 m/s and with the storm 20 times as fast, the mean difference is 0.5 to 0.9 and the 99th percentile 2 to 8; standing still it is 0.6 and 4. Two frames of a still picture differ by 0.15 on average and by up to 60 in single pixels on thin bright gaps. In the pictures there were no traces of the old place. Nobody has watched it on a screen yet.
+
+**Measured** on an Apple M4 Max in headless Chromium, 1920×1080, storm of seed 1 at 1230 s, playing. "Added" is the whole frame in one pass with the cloud minus the same without it, 40 frames drawn in a row, median of 5; "pass" is the time of the pass `cloud` alone, which on this GPU contains waiting, see 2.5.
+
+| View | Added, WebGPU | Pass, WebGPU | Added, WebGL 2 |
+| --- | --- | --- | --- |
+| From the field, 6 km | 3.7 to 4.1 ms | 5.0 to 5.9 ms | 4.0 ms |
+| From the field, 15 km | 3.5 ms | 5.3 to 5.5 ms | 3.4 ms |
+| From the field, 40 km | 2.0 ms | 3.5 to 3.9 ms | 2.3 ms |
+| Below the base | 3.8 ms | 5.5 to 5.7 ms | 4.0 ms |
+| Inside, 4 km up | 1.4 ms | 3.4 ms | 1.4 ms |
+| From above, 14 km up | 2.7 ms | 4.9 to 5.1 ms | 2.8 ms |
+
+By the added time the cloud keeps its 5 ms here, by the time of the pass it is up to 0.9 ms over. All of it is below 7 ms. After a jump the whole grid takes 4 ms once. **This is an M4 Max. It says nothing certain about the target, an RTX 3060,** and other Macs were not measured.
+
+**Purple soil from 3 km up** is not a fault of the colors. Bare soil sends about 2.1, 1.4 and 0.8 kcd/m² in red, green and blue, and 6 km of haze make it 2.3, 2.0 and 2.2: red and blue with less green is purple. It is there before the tone mapping, which adds a little saturation.
