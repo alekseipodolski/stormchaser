@@ -40,3 +40,9 @@ export const tolerances = {
  * whether the shadow is in its place and as dark as it should be.
  */
 export const cloudShadow = { mean: 0.04, p90: 0.15 } as const;
+
+/**
+ * Share of the pixels in the middle of a thick cloud that may show something behind it, in any view. Set before the test ran
+ * for the first time. 0.1% are 1 to 10 pixels of the small picture: single rays may miss, a slit may not appear.
+ */
+export const cloudHoles = 0.001;

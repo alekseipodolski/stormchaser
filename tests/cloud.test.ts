@@ -398,6 +398,34 @@ describe('the density', () => {
 });
 
 describe('the bound', () => {
+  it('lets a nearly level ray go far under the base without missing any cloud', () => {
+    const moments: Partial<StormState>[] = [
+      {}, { phase: 'organizing', phaseProgress: 0.5, rfd: 0 }, { phase: 'tower', phaseProgress: 0.6, time: 270, mesoV: 6, rfd: 0 },
+      { phase: 'decay', phaseProgress: 0.8, mesoV: 3, rfd: 0.1 },
+    ];
+    for (const day of days) {
+      for (const change of moments) {
+        const frame = cloudFrame(day.field, stateOf(day, change));
+        let skipped = 0;
+        for (let i = 0; i < 60; i++) {
+          const angle = i * 2.4;
+          const [x, y] = [frame.pos[0] - 9000 + i * 7919 % 18_000, frame.pos[1] - 9000 + i * 3571 % 18_000];
+          const z = frame.bottom * (0.5 + i * 37 % 50 / 100);
+          const climb = 0.02 + i % 5 * 0.03;
+          const flat = Math.sqrt(1 - climb * climb);
+          const free = cloudDistanceAt(frame, x, y, z, climb);
+          if (free <= 0) continue;
+          skipped = Math.max(skipped, free);
+          for (const way of range(0, free * 0.999, free / 40)) {
+            const p: Vec3 = [x + way * flat * Math.cos(angle), y + way * flat * Math.sin(angle), z + way * climb];
+            expect(cloudAt(frame, p)).toBe(0);
+          }
+        }
+        expect(skipped).toBeGreaterThan(2000);
+      }
+    }
+  });
+
   it('lets a ray skip empty space without missing any cloud', () => {
     for (const change of [{}, { rfd: 0.5, phase: 'rfd' }, { phase: 'tower', phaseProgress: 0.4, time: 180, mesoV: 3.5, rfd: 0 }] satisfies Partial<StormState>[]) {
       const frame = cloudFrame(strong.field, stateOf(strong, change));

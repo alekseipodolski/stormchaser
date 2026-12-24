@@ -38,10 +38,14 @@ export const cloudLight = {
 
 export const cloudDrawing = {
   scale: 2, // TUNE, a ray for a square of this many pixels along each side, another pixel of it in every frame
-  steps: 110, // TUNE, the most steps of a ray
+  steps: 128, // TUNE, the most steps of a ray
+  // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So
+  // after `patience` steps the shortest step grows by (steps since then / `haste`)² times its length.
+  patience: 70, // TUNE
+  haste: 12, // TUNE
   leastStep: 18, // TUNE, m
   stepAngle: 0.0025, // TUNE, m of the shortest step for every m of the distance
-  surfaceShare: 0.4, // TUNE, a step in front of the surface as a share of the distance to it, which the lumps make inexact
+  surfaceShare: 0.55, // TUNE, a step in front of the surface as a share of the distance to it, which the lumps make inexact
   depthPerStep: 0.6, // TUNE, optical thickness
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
   crevice: 0.35, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface

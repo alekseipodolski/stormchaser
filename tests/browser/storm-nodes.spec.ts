@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cloudShadow, tolerances } from '../helpers/gpu-tolerance';
+import { cloudHoles, cloudShadow, tolerances } from '../helpers/gpu-tolerance';
 import type * as StormPage from '../helpers/storm-page';
 import { buildStormPage, openStormPage } from '../helpers/storm-page-build';
 
@@ -86,6 +86,22 @@ for (const backend of ['webgl', 'webgpu']) {
       expect(found.hidden, `${height} m`).toEqual(found.hidden.map(() => 0));
     }
   });
+}
+
+// A ray that runs out of steps along the surface of the cloud shows the sky where there is cloud behind it.
+for (const backend of ['webgl', 'webgpu']) {
+  for (const [day, seed] of [['weak', 1], ['moderate', 1], ['moderate', 2], ['strong', 3], ['extreme', 1]] as const) {
+    test(`shows no sky through the cloud of a ${day} day, seed ${seed}, on ${backend}`, async ({ page }, info) => {
+      test.setTimeout(120_000);
+      const found = await page.evaluate(([forceWebGL, ...run]) => (window as unknown as Exposed).stormPage.seeThroughCloud(forceWebGL, ...run),
+        [backend === 'webgl', day, seed] as const);
+      await info.attach('holes', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
+      expect(found.backend).toBe(backend);
+      expect(found.results).toHaveLength(3 * 5);
+      for (const { name, thick } of found.results) expect(thick, name).toBeGreaterThan(500);
+      expect(found.results.filter(({ thick, holes }) => holes / thick > cloudHoles)).toEqual([]);
+    });
+  }
 }
 
 for (const backend of ['webgl', 'webgpu']) {

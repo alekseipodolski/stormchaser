@@ -554,13 +554,18 @@ export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
 /**
  * A distance, m, within which there is certainly no cloud, or 0 or less where there may be some. A ray can go this far
  * without looking. No noise is read.
+ *
+ * `climb` is how much the ray rises for every m of its way, more than 0. Below the base there are only the lowerings, so a
+ * ray that is nearly level can go far there. With 1 the distance holds in all directions.
  */
-export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, z: number): number {
+export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, z: number, climb = 1): number {
   cloudShapeAt(frame, east, north, z, shape);
-  const far = at(shape, cloudShape.distance) - cloudDetail.towerLumps;
-  // Below the base there are only the lowerings, and the lumps are small. The roundings lower the surface a little more.
-  const below = Math.min(frame.bottom - z, wallDistance(frame, east, north, z)) - frame.ragged - wallCloud.merge / 2;
-  return Math.max(far, below) / frame.field.steepness;
+  const distance = at(shape, cloudShape.distance);
+  const { steepness } = frame.field;
+  // Under the base the lumps are small. `distance` is less than the way to the base where a rounding lowers the surface.
+  const toBase = (Math.min(frame.bottom - z, distance) - frame.ragged) / climb;
+  const toLowerings = (wallDistance(frame, east, north, z) - frame.ragged - wallCloud.merge / 2) / steepness;
+  return Math.max((distance - cloudDetail.towerLumps) / steepness, Math.min(toBase, toLowerings));
 }
 
 /** A box relative to the ground, m, outside of which there is no cloud. */

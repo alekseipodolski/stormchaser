@@ -206,12 +206,14 @@ export class Cloud {
       const seenAt = float(0).toVar();
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
+      const climb = direction.z.max(1e-4).toVar();
 
-      Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, () => {
+      Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
         const place = eye.add(direction.mul(t)).toVar();
-        const shape = nodes.shapeAt(place);
-        const least = t.mul(config.stepAngle).max(config.leastStep).toVar();
+        const shape = nodes.shapeAt(place, climb);
+        const late = float(taken).sub(config.patience).max(0).div(config.haste).toVar();
+        const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
         const step = shape.clear.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
           const surface = nodes.surfaceAt(place, shape);

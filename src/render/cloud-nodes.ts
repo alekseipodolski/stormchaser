@@ -126,8 +126,8 @@ export function createCloudNodes() {
     return cut(side, lowering.w.sub(z), 100).max(z.sub(wallTop));
   }
 
-  /** `cloudShapeAt` and `cloudDistanceAt`. Has to be called inside `Fn`. */
-  function shapeAt(place: Vector3Node): CloudShapeNodes {
+  /** `cloudShapeAt` and `cloudDistanceAt`, whose `climb` it takes. Has to be called inside `Fn`. */
+  function shapeAt(place: Vector3Node, climb: Float = float(1)): CloudShapeNodes {
     const { x, y, z } = place;
     const up = z.sub(base).toVar();
     const side = vec2(x, y).sub(tower.xy).sub(lean.mul(up)).length().sub(tower.z).toVar();
@@ -183,14 +183,15 @@ export function createCloudNodes() {
     const lumps = sheetLumps.sub(towerLumps).mul(spread).add(towerLumps).mul(scale);
     const grown = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth)));
     const distance = join(body, flat, scale.mul(anvilConfig.flare)).toVar();
-    const below = bottom.sub(z).min(lowered).sub(ragged).sub(wallCloud.merge / 2);
+    const toBase = bottom.sub(z).min(distance).sub(ragged).div(climb);
+    const toLowerings = lowered.sub(ragged).sub(wallCloud.merge / 2).div(steepness);
     return {
       distance,
       lumps: ragged.add(lumps.max(ragged).sub(ragged).mul(grown)).toVar(),
       edge: edge.add(sheetEdge.sub(edge).mul(streaky)).toVar(),
       density: sheet.sub(1).mul(spread).add(1).mul(present).toVar(),
       spread: streaky,
-      clear: distance.sub(towerLumps).max(below).div(steepness).toVar(),
+      clear: distance.sub(towerLumps).div(steepness).max(toBase.min(toLowerings)).toVar(),
     };
   }
 

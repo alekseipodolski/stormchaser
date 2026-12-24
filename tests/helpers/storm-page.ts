@@ -22,7 +22,7 @@ import type { StormState } from '../../src/storm/types';
 import { pressureDeficitAt, windAt, windFrame } from '../../src/storm/wind';
 import {
   DataTexture, FloatType, Mesh, NearestFilter, NodeMaterial, PerspectiveCamera, QuadMesh, RenderTarget, RGBAFormat, Scene,
-  WebGPURenderer,
+  Vector3, WebGPURenderer,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
@@ -31,7 +31,7 @@ import {
 import { describeAdapter } from '../../src/render/renderer';
 import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
-import { placeCamera } from '../../src/render/coordinates';
+import { fromScene, placeCamera } from '../../src/render/coordinates';
 import { createDisc } from '../../src/render/ground';
 import { Sky } from '../../src/render/sky';
 import { createStormNodes } from '../../src/render/storm-nodes';
@@ -457,6 +457,72 @@ export async function hideCloudBehindGround(forceWebGL: boolean, height: number)
   return { backend, hidden, covered };
 }
 
+/** Places to look from: east and north of the mesocyclone, height, m, heading and pitch, degrees. */
+const cloudViews = {
+  'field, 15 km': [10_600, -10_600, 2, 315, 16],
+  'field, 6 km': [4240, -4240, 2, 315, 16],
+  'edge of the base': [2000, -2800, 2, 330, 30],
+  'southwest, 300 m up': [-12_000, -12_000, 300, 45, 16],
+  'above': [18_000, -26_800, 14_000, 330, -15],
+} as const;
+
+/**
+ * Looks for places where the picture shows the sky through a thick cloud. In the first picture after a jump a pixel comes from
+ * the 3x3 rays around it, so only pixels are taken around which `cloudAt` lets nothing pass as far as these rays reach.
+ */
+export async function seeThroughCloud(forceWebGL: boolean, day: keyof typeof hodographs, seed: number) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h] = [160, 90];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const { cloud, camera } = createCloudScene(renderer);
+  const sounding = generateSounding({ qv0: 0.014, hodograph: hodographs[day] });
+  const run = createStormRun(sounding, dayIndices(sounding), seed);
+  const step = 50; // m
+  const reach = [-3, -2, -1, 0, 1, 2, 3]; // pixels
+  const results: { name: string; thick: number; holes: number }[] = [];
+  for (const time of [300, 640, 1230]) {
+    const moment = momentAt(run, time);
+    const { pos } = moment.state;
+    const frame = cloudFrame(run.cloud, moment.state);
+    cloud.show(moment);
+    for (const [name, [x, y, height, heading, pitch]] of Object.entries(cloudViews)) {
+      const eye: Vec3 = [pos[0] + x, pos[1] + y, height];
+      placeCamera(camera, { position: eye, heading: heading * Math.PI / 180, pitch: pitch * Math.PI / 180 });
+      cloud.render(renderer, camera);
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.render(cloud.object, camera);
+      renderer.setRenderTarget(null);
+      const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array; // oxlint-disable-line no-await-in-loop
+
+      const isThick = Array.from({ length: w * h }, (_, i) => {
+        const point = new Vector3((i % w + 0.5) / w * 2 - 1, 1 - (Math.floor(i / w) + 0.5) / h * 2, 0.5);
+        const [east, north, up] = fromScene(point.unproject(camera).sub(camera.position).normalize());
+        let thickness = 0;
+        for (let t = 0; t < 60_000 && thickness < 7;) {
+          const p: Vec3 = [eye[0] + t * east, eye[1] + t * north, eye[2] + t * up];
+          thickness += cloudAt(frame, p) * cloudOptics.extinction * step;
+          t += Math.max(cloudDistanceAt(frame, ...p), step);
+        }
+        return thickness >= 7;
+      });
+      let [thick, holes] = [0, 0];
+      for (let row = 3; row < h - 3; row++) {
+        for (let column = 3; column < w - 3; column++) {
+          const isInside = reach.every((down) => reach.every((right) => isThick[(row + down) * w + column + right]));
+          if (!isInside) continue;
+          thick++;
+          const line = backend === 'webgl' ? h - 1 - row : row; // WebGL reads from below
+          if ((pixels[4 * (line * w + column) + 3] ?? 0) < 0.9) holes++;
+        }
+      }
+      results.push({ name: `${time} s, ${name}`, thick, holes });
+    }
+  }
+  return { backend, results };
+}
+
 /** The wind and the rain at one point, calculated in a vertex shader and in a compute shader, next to those of the CPU. */
 export async function compareStages(forceWebGL: boolean) {
   const { renderer } = await createRenderer(forceWebGL);
@@ -651,4 +717,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareCloudShadow, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
