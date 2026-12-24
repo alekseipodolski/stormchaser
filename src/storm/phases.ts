@@ -116,6 +116,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
   const develops = indices.lfc !== null;
 
   let cycle = planCycle();
+  let cycleNumber = 0;
   let steps = 0;
   let phase: Phase = 'tower';
   let phaseStart = 0;
@@ -160,6 +161,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
       case 'decay':
         if (to.mesoV === 0) break; // the end: the storm stays as it is and only moves on
         cycle = planCycle();
+        cycleNumber++;
         enter('organizing', { mesoV: cycle.mesoV });
         break;
     }
@@ -186,6 +188,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
         time,
         phase,
         phaseProgress: x,
+        cycle: cycleNumber,
         pos,
         motion: [u + shiftSpeed, v],
         mesoV: blend(from.mesoV, to.mesoV, x),

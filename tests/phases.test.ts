@@ -173,11 +173,15 @@ describe('course of events', () => {
       for (const seed of seeds) {
         let before: Phase = 'tower';
         let highest = NaN;
-        for (const { phase, mesoV, rfd } of play(indices, seed)) {
+        let cycles = 0;
+        for (const { phase, cycle, mesoV, rfd } of play(indices, seed)) {
           if (phase !== before) {
             if (phase === 'organizing') {
               expect([mesoV, rfd]).toEqual([10, 0]);
-              if (before === 'decay') laterCycles++;
+              if (before === 'decay') {
+                laterCycles++;
+                cycles++;
+              }
             } else if (phase === 'rfd') {
               expect(mesoV).toBeGreaterThanOrEqual(20);
               expect(mesoV).toBeLessThanOrEqual(30);
@@ -186,6 +190,7 @@ describe('course of events', () => {
             } else {
               expect([mesoV, rfd]).toEqual([highest, 1]); // tornado, rope and decay
             }
+            expect(cycle).toBe(cycles);
           }
           before = phase;
         }

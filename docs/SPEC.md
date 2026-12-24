@@ -92,6 +92,7 @@ interface StormState {
   time: number;                 // s from scenario start
   phase: Phase;
   phaseProgress: number;        // 0..1
+  cycle: number;                // 0 for the first mesocyclone, 1 for the next one
   pos: Vec2;                    // mesocyclone center
   motion: Vec2;                 // velocity of pos and of the tornado, m/s
   mesoV: number; mesoR: number; // max tangential speed, m/s; its radius, m
