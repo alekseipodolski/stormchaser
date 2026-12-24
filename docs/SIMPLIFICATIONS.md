@@ -25,6 +25,16 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Without an LFC, CAPE and CIN are both 0, although such a day has a barrier. The absence shows in `lfc` and `el`, which are `null`.
 - The search for the cloud base stops at 40% of the surface pressure, about 7 km up. Only air with almost no moisture gets there.
 
+## Real soundings
+
+`src/atmosphere/raob.ts`
+
+- The balloon drifts tens of kilometers and rises for more than an hour. The sounding is taken as a vertical column at one moment.
+- Between reported levels temperature, dew point and wind change linearly with height. The levels are chosen by the weather service so that this is nearly true, but thin layers are lost.
+- Missing parts are not guessed: an incomplete sounding is discarded. Above its last level nothing is known, so a second layer of rising air there would go unnoticed.
+- The values are not checked for errors of the instruments, except that the pressure has to fall with height. A calm wind at the ground may be a missing value: KOUN 2013-05-21 has 0 knots.
+- The dew point is always that over liquid water, also in the cold air aloft.
+
 ## Generated wind
 
 `src/atmosphere/hodograph.ts`
