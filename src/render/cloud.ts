@@ -238,12 +238,13 @@ export class Cloud {
             thickness.addAssign(light.sample(place.add(toSun.mul(from)).add(outward).toVar()).sunThickness);
             const around = light.sample(place.add(outward).toVar());
 
-            const cosine = mix(float(deepCosine), slope, exp(thickness.div(-10)));
+            // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
+            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
+            const open = mix(float(config.crevice), 1, crease).toVar();
+            const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
             const scattered = phases.x.mul(exp(thickness.negate())).add(phases.y.mul(exp(thickness.mul(-second.attenuation))))
               .add(cosine.mul(diffuse.strength / (4 * PI)).div(thickness.mul(diffuse.fading).add(1)));
             const { above, below } = sky.ambient(place.z);
-            const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
-            const open = mix(float(config.crevice), 1, crease);
             const source = sky.sunlight(place.z).mul(scattered)
               .add(above.mul(around.sky).add(below.mul(around.ground)).mul(open).div(PI));
 
@@ -272,13 +273,15 @@ export class Cloud {
 
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
+      const [aside, toward] = config.hazeSunShare;
+      const sunShare = mix(float(aside), toward, facing.max(0).pow(config.hazeForward)).toVar();
       const dimmed = (from: Float, to: Float, steps: number, seen: Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
         Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
           const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
           const middle = mix(from, to, mix(p.mul(p), q.mul(q), random)).toVar();
           const { sunThickness, sky: open } = light.sample(eye.add(direction.mul(middle)).toVar());
-          const share = mix(open, passing(sunThickness), config.hazeSunShare);
+          const share = mix(open, passing(sunThickness), sunShare);
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           result.subAssign(until.sub(before).mul(share.oneMinus()).mul(seen));
           before.assign(until);

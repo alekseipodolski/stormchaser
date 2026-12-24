@@ -50,7 +50,8 @@ export const cloudDrawing = {
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hazeSteps: 8, // TUNE, places along a ray where the shadow on the haze is read
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
-  hazeSunShare: 0.6, // TUNE, how much of the light of the haze is sunlight that was scattered once
+  hazeSunShare: [0.6, 0.97], // TUNE, how much of the light of the haze is sunlight that was scattered once: aside and toward the sun
+  hazeForward: 6, // TUNE, power of the cosine from the sun with which the first becomes the second
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it
   spread: 1.25, // TUNE, standard deviations around the new pixels in which the old picture is believed
