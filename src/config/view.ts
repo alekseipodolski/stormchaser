@@ -1,4 +1,4 @@
-// Values of the free camera and the placeholder scene. All of them are TUNE.
+// Values of the free camera, the placeholder scene and the debug panel. All of them are TUNE.
 
 const degree = Math.PI / 180;
 
@@ -38,4 +38,9 @@ export const scene = {
     { spacing: 100, width: 1 }, // TUNE, m
     { spacing: 1000, width: 10 }, // TUNE, m
   ],
+} as const;
+
+export const panel = {
+  window: 1000, // TUNE, ms, the numbers are averages over this time
+  refresh: 250, // TUNE, ms
 } as const;

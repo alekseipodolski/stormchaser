@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+
+/** Opens the page and returns the panel once it shows measured frames. */
+async function openPanel(page: Page, search = ''): Promise<Locator> {
+  await page.goto(`./?${search}`);
+  const panel = page.getByRole('region', { name: 'Debug panel' });
+  await expect(panel).toHaveText(/Frame interval\d/);
+  return panel;
+}
+
+const passRow = (panel: Locator) => panel.getByRole('row', { name: /^scene/ }).getByRole('cell');
+
+for (const { name, search, renderer, timer } of [
+  { name: 'WebGPU', search: '', renderer: 'WebGPU', timer: 'timestamp-query' },
+  {
+    name: 'WebGL 2',
+    search: 'renderer=webgl',
+    renderer: 'WebGL 2, chosen in the address',
+    timer: 'EXT_disjoint_timer_query_webgl2',
+  },
+]) {
+  test(`shows the backend and the times on ${name}`, async ({ page }) => {
+    const panel = await openPanel(page, search);
+    await expect(panel.getByRole('definition').first()).toHaveText(renderer);
+    await expect(panel).toContainText(`GPU timer${timer}, step`);
+    await expect(passRow(panel).nth(1)).toHaveText(/^\d+\.\d\d ms$/);
+    await expect(passRow(panel).nth(2)).toHaveText(/^\d+\.\d\d ms$/);
+    // A software renderer needs time for every pixel, so a zero would mean that nothing was measured.
+    await expect(passRow(panel).nth(2)).not.toHaveText('0.00 ms');
+  });
+
+  test(`says that the GPU time is unavailable without a timer on ${name}`, async ({ page }) => {
+    await page.addInitScript(`
+      const { has } = GPUSupportedFeatures.prototype;
+      GPUSupportedFeatures.prototype.has = function (name) {
+        return name !== 'timestamp-query' && has.call(this, name);
+      };
+      const timer = 'EXT_disjoint_timer_query_webgl2';
+      const { getExtension, getSupportedExtensions } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.getExtension = function (name) {
+        return name === timer ? null : getExtension.call(this, name);
+      };
+      WebGL2RenderingContext.prototype.getSupportedExtensions = function () {
+        return getSupportedExtensions.call(this).filter((name) => name !== timer);
+      };
+    `);
+    const panel = await openPanel(page, search);
+    await expect(panel).toContainText('GPU timerunavailable');
+    await expect(passRow(panel).nth(1)).toHaveText(/^\d+\.\d\d ms$/);
+    await expect(passRow(panel).nth(2)).toHaveText('unavailable');
+  });
+}
+
+test('says that WebGL 2 was not chosen but is a fallback', async ({ page }) => {
+  await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
+  await expect(await openPanel(page)).toContainText('WebGL 2, because WebGPU did not start');
+});
+
+test('keeps an edited seed in the address', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl&seed=42');
+  const seed = panel.getByLabel('Seed');
+  await expect(seed).toHaveValue('42');
+
+  await seed.fill('7');
+  await seed.press('Enter');
+  await expect(page).toHaveURL(/\?renderer=webgl&seed=7$/);
+
+  await seed.fill('1.5');
+  await seed.press('Enter');
+  await expect(seed).toHaveValue('7');
+  await page.reload();
+  await expect(seed).toHaveValue('7');
+});
+
+test('sets the atmosphere with presets and sliders', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl');
+  await expect(panel).toContainText('Not connected yet');
+  await expect(panel.getByLabel('qv0')).toHaveValue('14');
+  await expect(panel.getByRole('button', { name: 'moderate' })).toHaveAttribute('aria-pressed', 'true');
+
+  await panel.getByRole('button', { name: 'extreme' }).click();
+  await expect(panel.getByLabel('L, m/s')).toHaveValue('15');
+  await panel.getByLabel('L, m/s').press('ArrowRight');
+  await expect(panel.locator('label', { hasText: 'L, m/s' }).locator('output')).toHaveText('15.5');
+  await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
+});
+
+test('is hidden by the address and by P', async ({ page }) => {
+  await page.goto('./?renderer=webgl&panel=off');
+  await page.locator('#app[data-backend]').waitFor();
+  const panel = page.locator('.debug-panel');
+  await expect(panel).toBeHidden();
+  await page.keyboard.press('KeyP');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveText(/Frame interval\d/);
+  await page.keyboard.press('Control+KeyP');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('KeyP');
+  await expect(panel).toBeHidden();
+});
+
+test('shares the keyboard with the camera', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl');
+  const height = page.viewportSize()?.height ?? 0;
+  // The corner without the panel, the hint and the numbers.
+  const picture = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: height - 60 } })).toString('base64');
+  const start = await picture();
+
+  const seed = panel.getByLabel('Seed');
+  await seed.focus();
+  await page.keyboard.press('KeyP');
+  await page.keyboard.press('KeyE', { delay: 300 });
+  await expect(panel).toBeVisible();
+  expect(await picture()).toBe(start);
+  await seed.press('Escape');
+
+  await panel.getByLabel('qv0').click();
+  await page.keyboard.press('KeyE', { delay: 300 });
+  expect(await picture()).not.toBe(start);
+});
