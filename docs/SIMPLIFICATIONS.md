@@ -58,3 +58,18 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The funnel ignores the energy of the rising air. With the updraft of the game, 0.7 of the maximum speed, a funnel that does not reach the ground would hang up to 14% longer.
 - Cloud appears at once where the pressure is low enough. Droplets need about a second or more to grow, so a real funnel can be narrower by tens of meters.
 - Water does not leave the funnel, and dust and debris do not weigh on the air.
+
+## Life of the storm
+
+`src/storm/phases.ts`
+
+- The life of the storm is a fixed row of phases with random durations. It is not computed from the flow: the day decides only whether there is a storm, how likely and how strong a tornado is, and where the storm moves.
+- Every day with an LFC gives a supercell with a mesocyclone of 20–30 m/s, even with little CAPE, weak shear, or a strong barrier (CIN).
+- The outcome is settled at one moment, the end of `rfd`. Between two cycles nothing is remembered: a second tornado is as likely as the first.
+- There is one mesocyclone at a time. Before a new cycle the old one weakens and slides 3–5 km east. In a real storm a new one forms there while the old one dies behind it.
+- New cycles always appear exactly to the east, and the storm otherwise moves in a straight line at a constant speed.
+- The mesocyclone keeps its radius, and its speed does not change while there is a tornado.
+- The tornado stands exactly under the center of the mesocyclone and moves with it. Real ones often stand near its edge, and in the rope stage they fall behind the storm and turn off its path.
+- The tilt is a straight offset of the top. It does not follow from the wind.
+- The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex narrows and weakens at the same time.
+- Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
