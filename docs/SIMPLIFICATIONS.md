@@ -142,3 +142,18 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
 - The exposure follows the light of a clear day by a formula. It does not adapt to the dark under a storm.
+
+## Ground and grass
+
+`src/render/ground*.ts`, `src/render/grass*.ts`, `src/render/field*.ts`, `src/config/field.ts`
+
+- The ground is flat, without the curve of the Earth, hills, creeks, trees, houses or roads. It ends 100 km from the camera.
+- The fields are random. Only the grid of one mile, the sizes of the fields and the kinds of crops follow central Kansas; the shares and colors of the crops are tuned by eye and not taken from statistics.
+- A blade bends at once and takes the shape for the wind of this moment. It has no mass and does not swing back after a gust. The small swinging is a sine wave.
+- The law of the bend is chosen for its shape: in proportion to the square of the wind at first, with a limit in a storm. It was not fitted to measurements, and `bendSpeed` of each crop is tuned.
+- All blades feel the wind 1 m above the ground, short grass too, which stands in much weaker wind. The stand does not slow the wind down.
+- Grass never breaks, lies down for good, or flies away, not even in a tornado, and nothing flattens it: no vehicle, hail or rain.
+- Blades cast no shadows. The dark between them is painted by the height along the blade. The light on a stand is that on a level surface, brighter with the sun behind the viewer.
+- A blade stands for many real ones: there are about 165 per square meter close to the camera, and wheat has several hundred stalks. All plants of a field have nearly the same height.
+- Farther than 8 km from the camera the ground shows the wind of the edge of the wind map. In the coarse grids gusts smaller than 16 or 64 m are missing.
+- In calm air the field within about 20 m is slightly brighter than beyond, because there one sees single blades.

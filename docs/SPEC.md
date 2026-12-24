@@ -116,7 +116,7 @@ declare function createStorm(sounding: Sounding, seed: number): StormSim;
 The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
 
 ```ts
-const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4 };   // append only, never renumber
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5 };   // append only, never renumber
 declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
 declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
 ```
@@ -387,6 +387,10 @@ Address parameters, which can be combined:
 | `date=2016-05-24` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here |
 | `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
 | `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
+| `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
+| `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
+| `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
+| `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
 | `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |
 | `seconds=2` | With `benchmark`: flies the same path in less than 30 s, to try the page out. The report is marked `shortened` |
@@ -601,3 +605,49 @@ The haze is `scene.fogNode`, so every material has it unless its `fog` is off. A
 | Pass `scene` with the sky, the haze and the light | 0.87 ms | 1.61 ms |
 
 The GPU lowers its clock when it has little to do. Drawn 40 times in a row, the tables took 0.13 and 0.31 ms. Not measured: the RTX 3060 and other Macs.
+
+### 2.5 Ground and grass, first part
+
+**Comparison of the methods.** The descriptions come from summaries and not from the full texts, so check them there before relying on a detail.
+
+| | Idea | Why not taken as it is |
+| --- | --- | --- |
+| [Ghost of Tsushima](https://gdcvault.com/play/1027214), GDC 2021 | Every blade is a curve. A compute shader places the blades of each tile, drops the invisible ones, and reads the wind from a texture | Needs compute shaders and indirect drawing, which WebGL 2 lacks |
+| [GPU Gems, chapter 7](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass) | Crossed quads with a picture of many blades, moved at their upper edge | Needs textures and transparency, and the quads show from above and in strong wind |
+| [GPU Gems 3, chapter 16](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis) | Bends whole plants and then corrects their length | Good for bushes; for a strong bend the shape is only corrected, not right |
+| [Jahrmann and Wimmer, 2017](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/) | Blades as curves with forces, culled one by one | Compute shaders, and the state of every blade has to be stored |
+
+**Choice:** blades made of triangles as in Ghost of Tsushima, but placed in the vertex shader. The CPU picks the square tiles of 16×16 blades that may be visible, and each blade gets its place, height and color from a hash of its cell in the world. So nothing is stored, a blade is always the same, and WebGPU and WebGL 2 run the same code. The price is that blades that have ended still pass through the vertex shader.
+
+- **Three sets of blades** lie over one another and end at 18, 50 and 220 m, the denser the closer. Every blade ends at its own distance and shrinks before it. From 3 to 35 m the blades lose their own shade and lean until they have the color of the ground, which is drawn as a stand of plants everywhere.
+- **Ground** (`ground-map.ts`, `ground-surface.ts`): a map of 512×512 cells of 402 m, made from a seed, with six crops, sections of one mile, and circles of pivot irrigation. The map repeats after 206 km. Patches, strips, rows and tracks come from noise and fade out before they are smaller than a pixel. The land has its own seed, not that of the run.
+- **Bend** (`grass-bend.ts`): the load is `(speed / bendSpeed)²`, and the bend is `load / (1 + load)` of the largest angle. A blade is an arc, whose length is exact for every angle, so it cannot stretch. The largest angle is 1.5 rad at the tip, just above the horizontal.
+- **Wind** (`field-wind.ts`): `WindMap` computes `StormNodes.windAt` 1 m above the ground once per frame, on three nested grids of 256×256 cells of 4, 16 and 64 m. The blades and the ground read it from there. Any function of the type `WindFunction` can take the place of `windAt`.
+- **Light** (`field-light.ts`): `sky.irradiance` on a level surface, times the albedo, over π. Leaning blades mirror a part of the sky and the sun, and that is what makes the gusts visible. **The shadow of the cloud** belongs into `shares` in `createFieldLight`: a function from the offset from the camera to what is left of the sun and of the sky.
+- **Precision:** shaders never see a large coordinate. The CPU splits the place of the camera with 64 bits into whole cells and a rest (`anchor.ts`), and everything is drawn relative to the camera. So these materials have their `fog` off and add the haze by themselves.
+- **Settings** for task 2.8: `grass.density` and `grass.distance` in `src/config/field.ts`.
+
+**Passes.** A GPU can only be timed between render passes, and each pass has to store and load the whole picture. So `SceneDrawer` in `passes.ts` draws `scene` (the sky), `grass and crops` (with the wind map), `ground and roads` and `post-processing` one by one only while somebody listens to the timer: in the benchmark and with the open debug panel. Otherwise everything is one pass. The grass comes first, because it hides much of the ground.
+
+**The storm on the page.** `view.show(moment)` puts a moment into the shaders. The debug panel plays the storm, stops it and jumps, and a new seed or day begins a new run at the same second. The benchmark does not use the worker: `recordFlightStorm` calculates 30 s near the strongest tornado of a fixed run before the flight, in about 0.2 s, and the moment depends only on the share of the flight.
+
+| Check | Limit, set before | Result |
+| --- | --- | --- |
+| Length of a blade, 0 to 150 m/s | 10⁻⁵ of it | Within the limit |
+| Blade on the GPU against the CPU | 0.1 mm for 1 m | Within the limit |
+| Movement of a blade in the world when the camera creeps by 0.3 mm, 43 km from the origin | 0.05 mm | Within the limit |
+| Wind from the map against `windAt` on the CPU, before the first moment and over two runs | 0.05 m/s + 1% | Within the limit |
+
+All four pass on WebGPU and WebGL 2 with SwiftShader; the first is a test of the formula on the CPU.
+
+**Measured** on an Apple M4 Max in headless Chromium, WebGPU, 1920×1080, with the storm of the benchmark, median of the GPU time. Each number is the difference between the whole frame with and without the part, with the frame rate not limited, so that the GPU runs at its full clock:
+
+| | Cost |
+| --- | --- |
+| Whole frame in one pass, flight | 0.6 to 0.7 ms |
+| Ground, from 3 km, where it fills most of the picture | 0.5 ms |
+| Grass, from 1.7 m, with 200,000 blades | 0.25 ms |
+| Wind map, calculated 500 times in a row, storm with a tornado | 0.03 ms |
+| The same with the even wind | 0.03 ms |
+
+**The times of the single passes are higher and overlap.** Apple GPUs begin a pass before the one before it has ended, so a pass also contains waiting: `post-processing`, one simple copy, shows as much as the ground before it. At 60 frames per second, where the GPU also lowers its clock, the flight gives 1.8 ms for `grass and crops` with the storm and 2.4 ms with the even wind (the difference is noise), and 1.9 ms for `ground and roads`; the whole frame in one pass takes 2.7 ms. So by these numbers the grass misses its goal of 1.5 ms, and by the difference it is far below. WebGL 2 at 60 frames per second: 3.0 and 4.1 ms, and 3.7 ms for the whole frame. Not measured: the RTX 3060 and other Macs.
