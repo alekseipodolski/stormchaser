@@ -1,0 +1,205 @@
+import { at, ease, interpolate } from '../atmosphere/numeric';
+import type { Sounding, Vec2, Vec3 } from '../atmosphere/types';
+import { friction, gusts, inflow, mesocycloneDepth, rearFlank, subvortices, tornadoWind } from '../config/wind';
+import { createGustLattice, gustShare } from './gusts';
+import type { GustLattice } from './gusts';
+import { randomAt, streams } from './random';
+import type { StormState, TornadoState } from './types';
+import { angularShare, pressureDeficit } from './vortex';
+
+// The wind relative to the ground, docs/SPEC.md section 5. All positions are [east, north, up] in m, in the frame of
+// `StormState.pos`. The same formulas will run on the GPU: `WindField` is what it needs once, `WindFrame` once per step.
+//
+// Horizontal flow around, toward or away from a point is written as a rate, 1/s, times the vector from that point. So it
+// needs no unit vector, which does not exist at the point itself.
+
+const spacing = 10; // m, between the values of the background. Real soundings have levels a few meters apart
+
+/** What does not change during a run. */
+export interface WindField {
+  readonly seed: number;
+  readonly backgroundU: Float64Array;   // wind of the sounding every `spacing` m from the ground, m/s
+  readonly backgroundV: Float64Array;
+  readonly gusts: GustLattice;
+}
+
+interface Vortex {
+  readonly east: number; readonly north: number;    // at the ground, m
+  readonly vm: number; readonly rm: number;         // m/s, m
+}
+
+/** The storm at one moment. */
+export interface WindFrame {
+  readonly field: WindField;
+  readonly pos: Vec2;           // center of the mesocyclone, m
+  readonly motion: Vec2;        // m/s
+  readonly mesoV: number;       // m/s
+  readonly mesoR: number;       // m
+  readonly inflowSpeed: number; // highest speed of the inflow, m/s
+  readonly rfdPos: Vec2;        // point from which the RFD spreads, m
+  readonly rfdSpeed: number;    // its highest speed, m/s
+  readonly gustOffset: Vec3;    // how far the pattern of the gusts has moved, m
+  readonly tornado: TornadoState | null;
+  readonly vortices: readonly Vortex[];   // the tornado and its subvortices; empty without a tornado
+}
+
+/** Prepares the wind of a run. It takes a few milliseconds, most of them for the gusts. */
+export function createWindField({ z, u, v }: Sounding, seed: number): WindField {
+  const levels = Math.ceil(at(z, z.length - 1) / spacing) + 1;
+  const resample = (values: Float64Array) => Float64Array.from({ length: levels }, (_, i) => interpolate(i * spacing, z, values));
+  return { seed, backgroundU: resample(u), backgroundV: resample(v), gusts: createGustLattice(seed) };
+}
+
+/** Linear between the values, constant above the last one. `z` is not negative. */
+function background(values: Float64Array, z: number): number {
+  const position = z / spacing;
+  const i = Math.floor(position);
+  if (i >= values.length - 1) return at(values, values.length - 1);
+  const value = at(values, i);
+  return value + (at(values, i + 1) - value) * (position - i);
+}
+
+/** What is drawn for each cycle. Adding a line does not change the others. */
+const draws = { rfdSpeed: 0, subvortexCount: 1, subvortexAngle: 2 } as const;
+
+function draw({ seed }: WindField, { cycle }: StormState, what: number): number {
+  return randomAt(seed, streams.wind, cycle, what, 0, 0);
+}
+
+/**
+ * The tornado, followed by its subvortices if it is wide enough. They are equal and evenly spaced, so at the axis of the
+ * tornado their winds cancel out. The angle grows with the time of the storm, so it needs no memory.
+ */
+function vorticesOf(field: WindField, state: StormState, { pos: [east, north], vm, rm }: TornadoState): Vortex[] {
+  const vortices: Vortex[] = [{ east, north, vm, rm }];
+  const { count: [fewest, most], minRadius, fullRadius, speedShare, radiusShare, orbitRate } = subvortices;
+  if (rm > minRadius) {
+    const count = fewest + Math.floor(draw(field, state, draws.subvortexCount) * (most - fewest + 1));
+    const speed = vm * speedShare * ease((rm - minRadius) / (fullRadius - minRadius));
+    const start = draw(field, state, draws.subvortexAngle) * 2 * Math.PI + orbitRate * state.time;
+    for (let i = 0; i < count; i++) {
+      const angle = start + 2 * Math.PI * i / count;
+      vortices.push({ east: east + rm * Math.cos(angle), north: north + rm * Math.sin(angle), vm: speed, rm: rm * radiusShare });
+    }
+  }
+  return vortices;
+}
+
+/** Everything about the wind that depends on the time but not on the place. Needed once per step of the storm. */
+export function windFrame(field: WindField, state: StormState): WindFrame {
+  const { time, pos, motion, mesoV, mesoR, rfd, tornado } = state;
+  const [slowest, fastest] = rearFlank.speed;
+  const back = rearFlank.distance / Math.max(Math.hypot(motion[0], motion[1]), rearFlank.minMotion);
+  return {
+    field, pos, motion, mesoV, mesoR, tornado,
+    inflowSpeed: inflow.speed * Math.min(mesoV / inflow.fullMesoSpeed, 1),
+    rfdPos: [pos[0] - motion[0] * back, pos[1] - motion[1] * back],
+    rfdSpeed: rfd * (slowest + (fastest - slowest) * draw(field, state, draws.rfdSpeed)),
+    gustOffset: [
+      background(field.backgroundU, friction.height) * time, background(field.backgroundV, friction.height) * time,
+      -gusts.sinkSpeed * time,
+    ],
+    vortices: tornado ? vorticesOf(field, state, tornado) : [],
+  };
+}
+
+/** Logarithmic wind profile near the ground: 0 at the ground, 1 from 50 m up. */
+function frictionShare(z: number): number {
+  const { height, roughness } = friction;
+  return z >= height ? 1 : Math.log((z + roughness) / roughness) / Math.log((height + roughness) / roughness);
+}
+
+/** Speed over distance for a flow that has its highest speed, 1, at x = 1 and falls slowly, as 2 / x. */
+function wideShare(xSquared: number): number {
+  return 2 / (1 + xSquared);
+}
+
+/** Speed over distance for a flow that has its highest speed, 1, at x = 1 and almost none from x = 4. */
+function compactShare(xSquared: number): number {
+  return Math.exp((1 - xSquared) / 2);
+}
+
+/** Strength of the tornado at the height `z`: 1 up to the base, 0 from `fadeAbove` over it. */
+function tornadoShare(z: number, base: number): number {
+  return 1 - ease((z - base) / tornadoWind.fadeAbove);
+}
+
+/** Share of `topOffset` that the axis of the tornado has at the height `z`. Above the base the axis is vertical. */
+function tiltShare(z: number, base: number): number {
+  return z < base ? z / base : 1;
+}
+
+/** Writes the wind relative to the ground at `p`, m/s east, north and up, to `out`. Below the ground it is that at z = 0. */
+export function windAt(frame: WindFrame, p: Vec3, out: Float64Array): void {
+  const { field, pos, motion, mesoR, rfdPos, gustOffset, tornado, vortices } = frame;
+  const z = Math.max(p[2], 0);
+
+  // The storm without the tornado.
+  const x = p[0] - pos[0];
+  const y = p[1] - pos[1];
+  const distanceSquared = x * x + y * y;
+  const { full, top } = mesocycloneDepth;
+  const turn = frame.mesoV / mesoR * angularShare(distanceSquared / mesoR ** 2)
+    * Math.min(Math.max((top - z) / (top - full), 0), 1);
+  const pull = frame.inflowSpeed / inflow.radius * wideShare(distanceSquared / inflow.radius ** 2) * (1 - ease(z / inflow.top));
+  const rfdX = p[0] - rfdPos[0];
+  const rfdY = p[1] - rfdPos[1];
+  const push = frame.rfdSpeed / rearFlank.radius * compactShare((rfdX * rfdX + rfdY * rfdY) / rearFlank.radius ** 2)
+    * (1 - ease(z / rearFlank.top));
+  const slowed = frictionShare(z);
+  const above = Math.max(z, friction.height); // the logarithm describes the wind below the height where it is 1
+  let u = slowed * (background(field.backgroundU, above) - turn * y - pull * x + push * rfdX);
+  let v = slowed * (background(field.backgroundV, above) + turn * x - pull * y + push * rfdY);
+  let w = 0;
+
+  // Around the axis of the tornado the air moves along with it instead.
+  let free = 1; // share of the storm in the wind
+  if (tornado) {
+    const { topOffset, rm, base } = tornado;
+    const strength = tornadoShare(z, base);
+    const tilt = tiltShare(z, base);
+    const inward = tornadoWind.inflowShare * Math.exp(-z / tornadoWind.inflowDepth);
+    const rise = tornadoWind.updraftShare * Math.min(z / tornadoWind.updraftDepth, 1);
+    const axisX = x - topOffset[0] * tilt;
+    const axisY = y - topOffset[1] * tilt;
+    const carried = Math.min(strength * tornado.vm / tornadoWind.carriedSpeed, 1)
+      * Math.exp(-(axisX * axisX + axisY * axisY) / (tornadoWind.carriedRadius * rm) ** 2);
+    free = 1 - carried;
+    u = free * u + carried * motion[0];
+    v = free * v + carried * motion[1];
+    for (const vortex of vortices) {
+      const dx = p[0] - vortex.east - topOffset[0] * tilt;
+      const dy = p[1] - vortex.north - topOffset[1] * tilt;
+      const speed = strength * vortex.vm;
+      const rSquared = (dx * dx + dy * dy) / vortex.rm ** 2;
+      const spin = speed / vortex.rm * angularShare(rSquared);
+      u -= spin * (dy + inward * dx);
+      v += spin * (dx - inward * dy);
+      w += speed * rise * Math.exp(-rSquared);
+    }
+  }
+
+  const gust = free * Math.sqrt(u * u + v * v);
+  const gustX = p[0] - gustOffset[0];
+  const gustY = p[1] - gustOffset[1];
+  const gustZ = z - gustOffset[2];
+  out[0] = u + gust * gustShare(field.gusts.east, gustX, gustY, gustZ);
+  out[1] = v + gust * gustShare(field.gusts.north, gustX, gustY, gustZ);
+  out[2] = w;
+}
+
+/** How far the tornado and its subvortices lower the pressure at `p`, Pa. The mesocyclone is not included. */
+export function pressureDeficitAt({ tornado, vortices }: WindFrame, p: Vec3): number {
+  if (!tornado) return 0;
+  const { topOffset, base } = tornado;
+  const z = Math.max(p[2], 0);
+  const strength = tornadoShare(z, base);
+  const tilt = tiltShare(z, base);
+  let deficit = 0;
+  for (const { east, north, vm, rm } of vortices) {
+    const dx = p[0] - east - topOffset[0] * tilt;
+    const dy = p[1] - north - topOffset[1] * tilt;
+    deficit += pressureDeficit(Math.sqrt(dx * dx + dy * dy), strength * vm, rm);
+  }
+  return deficit;
+}
