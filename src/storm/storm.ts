@@ -4,7 +4,7 @@ import { precipitationMap } from '../config/precipitation';
 import { createPhases } from './phases';
 import { advanceMap, createPrecipitationField, finishMap, readMap, startMap } from './precipitation';
 import type { MapJob } from './precipitation';
-import type { CreateStorm, StormState } from './types';
+import type { CreateStorm, Precipitation, StormState } from './types';
 import { createWindField, pressureDeficitAt, windAt, windFrame } from './wind';
 
 const stepsPerMap = precipitationMap.interval * 10;
@@ -13,12 +13,12 @@ const stepsPerMap = precipitationMap.interval * 10;
  * The whole storm. The same sounding and seed give the same storm, whatever is asked of it and in which order.
  *
  * Rain and hail are a blend of the maps before and after the present time. Maps are computed only while somebody asks for
- * precipitation: the first `precipAt` computes two of them at once, and then every `step` computes a small part of the next.
+ * precipitation: the first question computes two of them at once, and then every `step` computes a small part of the next.
  */
 export const createStorm: CreateStorm = (sounding, seed) => {
   const indices = dayIndices(sounding);
   const windField = createWindField(sounding, seed);
-  const precipitation = createPrecipitationField(sounding, indices, windField, seed);
+  const precipitationField = createPrecipitationField(sounding, indices, windField, seed);
   const phases = createPhases(indices, seed);
 
   // The same course of events, ahead of the storm: a map is needed before its time comes.
@@ -38,9 +38,20 @@ export const createStorm: CreateStorm = (sounding, seed) => {
     }
     const mapState = mapStates[number];
     if (!mapState) throw new RangeError(`There is no map ${number}.`);
-    const job = jobs.get(number) ?? startMap(precipitation, mapState);
+    const job = jobs.get(number) ?? startMap(precipitationField, mapState);
     jobs.set(number, job);
     return job;
+  }
+
+  function precipitation(): Precipitation {
+    asked = true;
+    const minute = Math.floor(steps / stepsPerMap);
+    return {
+      minute,
+      share: steps / stepsPerMap - minute,
+      before: finishMap(mapJob(minute)),
+      after: finishMap(mapJob(minute + 1)),
+    };
   }
 
   return {
@@ -64,17 +75,15 @@ export const createStorm: CreateStorm = (sounding, seed) => {
     pressureDeficitAt: (p) => pressureDeficitAt(frame, p),
 
     precipAt([east, north, up]) {
-      asked = true;
-      const current = Math.floor(steps / stepsPerMap);
-      const share = steps / stepsPerMap - current;
+      const { share, before, after } = precipitation();
       const p: Vec3 = [east - state.pos[0], north - state.pos[1], up];
-      const before = finishMap(mapJob(current));
-      const after = finishMap(mapJob(current + 1));
       const mix = (from: number, to: number) => from + (to - from) * share;
       return {
         rain: mix(readMap(before.rain, p), readMap(after.rain, p)),
         hail: mix(readMap(before.hail, p), readMap(after.hail, p)),
       };
     },
+
+    precipitation,
   };
 };

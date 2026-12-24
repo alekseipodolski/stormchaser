@@ -258,6 +258,21 @@ function finishLevel({ field, strength, rain, hail, hailSize }: MapJob, level: n
   }
 }
 
+/** Levels of a packed pair of maps. The top one is empty, because `readMap` falls to 0 over a level above the map. */
+export const packedLevels = levels + 1;
+
+/**
+ * Two maps for one texture: rain and hail of the first, then of the second, as half floats. Each cell needs to be read only
+ * once, and the edges are 0, so a texture that repeats its edge gives 0 outside the map as `readMap` does.
+ */
+export function packMaps(before: PrecipitationMap, after: PrecipitationMap): Uint16Array<ArrayBuffer> {
+  const packed = new Float16Array(layer * packedLevels * 4);
+  [before.rain, before.hail, after.rain, after.hail].forEach((values, channel) => {
+    for (let i = 0; i < values.length; i++) packed[4 * i + channel] = values[i] ?? NaN;
+  });
+  return new Uint16Array(packed.buffer);
+}
+
 /** Linear between the cells and levels, 0 outside the map. The position is relative to the mesocyclone, m. */
 export function readMap(values: Float32Array, [x, y, up]: Vec3): number {
   const column = (x - west) / spacing;

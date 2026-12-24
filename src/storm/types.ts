@@ -1,4 +1,5 @@
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
+import type { PrecipitationMap } from './precipitation';
 
 export type Phase = 'tower' | 'organizing' | 'rfd' | 'tornado' | 'rope' | 'decay';
 
@@ -22,6 +23,14 @@ export interface StormState {
   tornado: TornadoState | null;
 }
 
+/** Rain and hail around the storm at one moment: a linear blend of the maps at two full minutes, read with `readMap`. */
+export interface Precipitation {
+  readonly minute: number;      // of the map `before`; `after` belongs to the next one
+  readonly share: number;       // of `after`, 0 to less than 1
+  readonly before: PrecipitationMap;  // complete, and the storm still uses it: do not change it
+  readonly after: PrecipitationMap;
+}
+
 export interface StormSim {
   readonly indices: DayIndices;
   step(dt: number): void;       // dt is always 0.1 s
@@ -29,6 +38,7 @@ export interface StormSim {
   windAt(p: Vec3, out: Float64Array): void;   // wind relative to the ground
   pressureDeficitAt(p: Vec3): number;         // Pa
   precipAt(p: Vec3): { rain: number; hail: number };   // mm/h; diameter, mm
+  precipitation(): Precipitation;             // what precipAt reads, for the GPU
 }
 
 // A type rather than `declare function`, which would let callers import a value that does not exist yet.
