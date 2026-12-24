@@ -34,7 +34,7 @@ export const cloudLight = {
   sunSteps: 20, // TUNE
   skySteps: 7, // TUNE
   groundSteps: 4, // TUNE
-  sideSteps: 8, // TUNE
+  sideSteps: 5, // TUNE
   sideElevation: 3, // TUNE, degrees, of the way to the strip of open sky under the base, see also `lowSun`
 } as const;
 
@@ -61,10 +61,10 @@ export const lowSun = {
   /** Degrees, how steeply it comes in. It decides how far it reaches under the base: 1 km / tan(8°) = 7 km. */
   slant: 8, // TUNE
   /**
-   * Color of the light of the sky and the ground in the shadow of the storm, slate blue against the warm side: it keeps its
+   * Color of the light of the sky and the ground in the shadow of the storm, slate blue against the warm side: it nearly keeps its
    * brightness, and its own color by the share `own`.
    */
-  shade: { color: [0.76, 1, 1.32], own: 0.35 }, // TUNE
+  shade: { color: [0.95, 1.18, 1.46], own: 0.35 }, // TUNE
   /** The light of the sky on the field under the storm is at least this share of that outside, or its shadows would be black. */
   leastOnField: 0.05, // TUNE
 } as const;
