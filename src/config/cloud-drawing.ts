@@ -102,6 +102,13 @@ export const cloudDrawing = {
   // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So
   // after `patience` steps the shortest step grows by (steps since then / `haste`)² times its length.
   patience: 70, // TUNE
+  /**
+   * Rays under the base in the distance took most of the time near a tornado. For them it begins after this many steps, but only the steps
+   * count that are farther away than between these distances, m, and not in the anvil. Close by its scraps would lose their edges, and the
+   * rim of the anvil would be grainy.
+   */
+  farPatience: 30, // TUNE
+  farFrom: [2000, 4000], // TUNE
   haste: 12, // TUNE
   leastStep: 18, // TUNE, m
   stepAngle: 0.0025, // TUNE, m of the shortest step for every m of the distance

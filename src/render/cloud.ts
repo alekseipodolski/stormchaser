@@ -315,13 +315,17 @@ export class Cloud {
       const climb = direction.z.max(1e-4).toVar();
       const [shortest, longest] = config.surfaceShare;
       const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
+      const tired = float(0).toVar(); // steps after which the shortest one grows
       this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
         const place = eye.add(direction.mul(t)).toVar();
         const shape = nodes.shapeAt(place, climb);
-        const late = float(taken).sub(config.patience).max(0).div(config.haste).toVar();
+        If(taken.greaterThanEqual(config.farPatience), () => {
+          tired.addAssign(taken.greaterThanEqual(config.patience).select(float(1), t.smoothstep(...config.farFrom).mul(shape.spread.oneMinus())));
+        });
+        const late = tired.div(config.haste).toVar();
         const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
         const step = shape.clear.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
