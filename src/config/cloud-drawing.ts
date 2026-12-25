@@ -88,9 +88,10 @@ export const cloudDrawing = {
   /**
    * Toward the sun a thin rim of cloud shines. From afar the rim of the anvil and that of the base are so narrow that they would
    * be bright scratches. Between these distances, m, their sunlight goes down to `share`. `spread`: from where the cloud
-   * counts as anvil. The rims of the tower keep it all.
+   * counts as anvil. `toSun`: cosines of the angle to the sun. `eye`: m from the mesocyclone, up to where one
+   * is under the storm, and from where one sees the whole anvil and its bright rim is wide. The rims of the tower keep it all.
    */
-  farRims: { distance: [3500, 7000], spread: [0.3, 0.6], share: 0.15 }, // TUNE
+  farRims: { distance: [3500, 7000], spread: [0.3, 0.6], toSun: [0.6, 0.85], eye: [8000, 14_000], share: 0.15 }, // TUNE
   scale: 2, // TUNE, a ray for a square of this many pixels along each side, another pixel of it in every frame
   steps: 128, // TUNE, the most steps of a ray
   // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So
