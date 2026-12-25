@@ -194,8 +194,9 @@ export class CloudLight {
     const [near, far] = [lowest.min(highest).toVar(), lowest.max(highest).toVar()];
     const enter = near.x.max(near.y).max(near.z).max(0).toVar();
     const hits = far.x.min(far.y).min(far.z).greaterThan(enter);
-    const sunlit = this.#read(at.add(toSun.mul(enter)).toVar()).x;
     const here = this.#read(at).toVar();
+    const sunlit = here.x.toVar();
+    If(enter.greaterThan(0), () => { sunlit.assign(this.#read(at.add(toSun.mul(enter)).toVar()).x); });
     const outside = at.sub(at.clamp(vec3(...config.from, 0), vec3(vec2(...config.to), this.#top))).length();
     const away = outside.div(config.fine).negate().exp().oneMinus();
     return {

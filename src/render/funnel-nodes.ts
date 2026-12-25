@@ -529,14 +529,14 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const chord = sqrt(across.mul(across).sub(sunSquare.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(across).div(sunSquare)
                 .clamp(0, 2000).mul(isWall.oneMinus()).toVar();
               const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
-              const beyond = light.sample(place.add(toSun.mul(chord.min(400))).add(outward).toVar()).sunThickness;
+              const beyond = light.sampleInside(place.add(toSun.mul(chord.min(400))).add(outward).toVar()).sunThickness;
               // Where the surface of the wall cloud is turned away from the sun, there is cloud on the way to it that the grid does not know.
               const hidden = normal.dot(toSun).negate().smoothstep(...config.wallShade.slopes).mul(config.wallShade.way * cloudOptics.extinction).mul(isWall);
               // The way through a wide funnel is that through its dense middle: with the density of its soft edge the low sun would shine through it in stripes.
               const onTheWay = cloudLoss.max(rm.smoothstep(...wallCloud.calmed).mul(cloudOptics.extinction));
               const thickness = chord.mul(onTheWay).add(beyond).add(hidden).toVar();
               const cosine = mix(open.mul(cloudOptics.deepCosine), normal.dot(toSun).max(0), exp(thickness.div(-10)));
-              const near = light.sample(place.add(outward).toVar());
+              const near = light.sampleInside(place.add(outward).toVar());
               // The edge of the wall cloud hides the horizon from what is close below it.
               const seenStrip = wall.w.sub(z).div(config.shadow).clamp(0, 1).mul(isWall.oneMinus());
               const lit = relief.smoothstep(...config.key.edge).max(ropeLike.mul(mix(...config.key.rope, z.div(base).smoothstep(...config.key.ropeHeights)))).toVar();
