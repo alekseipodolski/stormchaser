@@ -1397,7 +1397,7 @@ All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they 
 
 Other programs used the GPU. Single readings went from 4.1 to 34 ms, and the first run of the second view gave 6.79, 10.83 and 4.31, so it was repeated. The differences are not larger than the noise. Counted on the CPU over the cumulus alone, a ray from the ground takes 9.6 steps on average instead of 24.6. The maps take 0.3 to 0.45 s at the start of a run, in the thread of the storm, on a busy machine.
 
-**Not checked:** a real sounding, WebGL 2, a Retina window with this version, other computers, and the browser tests with their pictures, which are taken again together with the other clouds. Nobody has looked at this version moving on a screen yet.
+**Not checked:** a real sounding, a Retina window with this version, other computers, and the cost since the last corrections of the small clouds and of the rim. Pictures were taken while the camera turned and flew, and 60 of a running storm: no trails and no cloud that pops up were seen, and the largest changes from one to the next came also without the small clouds. Nobody has looked at it moving on a screen yet. On WebGL 2 only the pictures of the browser tests were compared.
 
 **Accepted** by Aleksei on 2026-12-25, with the corrections of the small clouds and of the rim described above, which he has not seen himself yet.
 
@@ -1457,4 +1457,4 @@ The noise is about ±0.5 ms, more than the cost. A version that did the work of 
 
 Measured again after that change, also on a Retina window, while other programs used the GPU: the readings went from 4.3 to 17 ms, and no difference between the three can be told from them.
 
-**Not checked:** a real sounding, a reliable time on a Retina screen, other computers, and the browser tests with their pictures, which are taken again together with the other clouds. On WebGL 2 only paused pictures were looked at.
+**Not checked:** a real sounding, a reliable time on a Retina screen, and other computers. On WebGL 2 only paused pictures were looked at.
