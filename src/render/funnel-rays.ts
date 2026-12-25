@@ -51,6 +51,7 @@ export class FunnelRays {
   // Not a `QuadMesh`: that always covers the whole picture.
   readonly #quad: Mesh;
   readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  #isReady = false;
 
   /** `rayAt` gives the ray of a pixel of the small picture, `size` in pixels. */
   constructor(funnel: FunnelNodes, sky: Sky, light: CloudLight, lightning: LightningNodes | null, size: Node<'vec2'>, rayAt: (pixel: Node<'vec2'>) => VortexRay) {
@@ -84,6 +85,8 @@ export class FunnelRays {
     const bounds = frame && boundsOf(frame, eye);
     if (!bounds) {
       this.#bounds.value.set(0, 0, 0, 0);
+      // Once without a tornado and without a pixel, so that the shader is ready before the first one comes down.
+      if (!this.#isReady) this.#draw(renderer);
       return;
     }
     this.#target.setSize(size.x, size.y);
@@ -92,6 +95,11 @@ export class FunnelRays {
     this.#bounds.value.set(
       Math.floor(left * size.x) / size.x, Math.floor(top * size.y) / size.y, Math.ceil(right * size.x) / size.x, Math.ceil(bottom * size.y) / size.y,
     );
+    this.#draw(renderer);
+  }
+
+  #draw(renderer: WebGPURenderer): void {
+    this.#isReady = true;
     renderer.setRenderTarget(this.#target);
     renderer.render(this.#quad, this.#camera);
   }

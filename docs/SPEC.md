@@ -878,6 +878,21 @@ Measured for the 4×4 squares at 3456×1944 on the M4 Max, headless Chromium, We
 
 Another run gave 27.6 and 19.0 ms for the first two views with 2×2, so the clock of the GPU matters. On the real page at this size, 15 s from 1.5 km, 166 of 734 frames came late with 2×2 and none of 900 with 4×4. A picture taken while the storm plays, the camera turns by 30° per second or drives at 30 m/s differs from the settled one of the same moment by 0.5 to 0.9 of 255 on average (0.4 to 0.6 with 2×2) and by 3 at the 99th percentile (2 to 3). Two frames of a still picture differ by 0.23 to 0.28 (0.30 to 0.37). The brightness of the picture during the flashes of 15 s follows that with 2×2 within 0.13 of 255 on average.
 
+**The whole frame after the work on speed,** measured in the same way, median of 4 to 7 runs. The page has to contain only one scene: the first measurements of this work drew a second one next to it and were 4 to 5 ms too long.
+
+| View | 1920×1080, 2×2 | 3456×1944, 4×4 |
+| --- | --- | --- |
+| 1.5 km southeast | 10.1 ms | 10.1 ms |
+| 3 km northeast | 7.5 ms | 7.3 ms |
+| 6 km southeast | 8.4 ms | 9.4 ms |
+| 15 km southwest | 6.5 ms | 6.3 ms |
+| Below the wall cloud | 9.0 ms | 7.9 ms |
+| From above, 14 km up | 4.2 ms | 5.7 ms |
+
+Nearly all of it are the rays of the cloud and the funnel; ground, grass and rain take less than 1 ms each. On the real page at 3456×1944 no frame of 3 times 15 s came late: 1.5 km, under the wall cloud and 3 km. All of this is headless Chromium on the M4 Max, not a screen, and says nothing about other machines.
+
+**The first flash** was a jerk of 25 to 29 ms on the CPU, because the shaders of what had been hidden were built in the middle of the game. Now `view.ts` draws everything hidden once, together with the first moment of the storm, and the frame is drawn over it (`drawHidden`). A new flash still takes 10 to 15 ms for its lines in one frame, which fits into 16.7 ms here.
+
 **Exposure under the cloud** (`src/render/exposure.ts`, values `opening` in `src/config/sky.ts`). With the exposure of a clear day the field 6 km from the storm was nearly black. Now the exposure of 2.2 is multiplied by an opening:
 
 - **Light.** The CPU computes the share of the light of a clear day that arrives at the camera and at 6 places 1.5 km around it: a sum of the large shape of the cloud, without noise, toward the sun and in the 6 directions of the sky that the grid of the light uses, with the same formula for what passes. Nothing is read back from the GPU.

@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Scene } from 'three/webgpu';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
 import { startTime } from '../config/sky';
@@ -117,6 +117,19 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   // Solid like the ground, so it comes before the cloud. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
   if (cloud && debris) debris.object.renderOrder = cloud.object.renderOrder - 0.5;
   const exposure = new Exposure(sky, cloud);
+  /**
+   * Draws once what is hidden now: lightning, debris, rain near the camera. Their shaders are built when they are drawn for the first time,
+   * and in the middle of the game that would be a jerk. The frame is drawn over it before anybody sees it.
+   */
+  const drawHidden = () => {
+    const hidden: Object3D[] = [];
+    scene.traverse((object) => { if (!object.visible) hidden.push(object); });
+    for (const object of hidden) object.visible = true;
+    weather?.render(renderer);
+    renderer.render(scene, camera);
+    for (const object of hidden) object.visible = false;
+  };
+  let isReady = false;
   let stormTime = 0;
   let previous: number | null = null;
   const frame = (time: number) => {
@@ -129,6 +142,10 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
+      if (!isReady && (!cloud || cloud.shown)) {
+        isReady = true;
+        drawHidden();
+      }
       drawer.draw(camera, timer);
     });
   };
