@@ -1,7 +1,7 @@
 import { ease } from '../atmosphere/numeric';
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { wallCloud } from '../config/cloud';
-import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength, weakStage } from '../config/storm';
+import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength, weakStage, wideTornado } from '../config/storm';
 import { createRandom, randomAt, streams } from './random';
 import type { Phase, StormSim, StormState, TornadoState } from './types';
 
@@ -74,6 +74,12 @@ function planTornado({ stp, motion }: DayIndices, random: Random): TornadoPlan {
   };
 }
 
+/** The highest `rm` of a wide tornado, m, or null for a usual one. Has a stream of its own, so the usual ones do not depend on it. */
+function planWidth(seed: number, cycle: number): number | null {
+  const draw = (index: number) => randomAt(seed, streams.width, index, cycle, 0, 0);
+  return draw(0) < wideTornado.chance ? between(wideTornado.radius, draw(1)) : null;
+}
+
 /** Has a stream of its own, so the storm is the same with and without it, only later. null for a tornado that grows at once. */
 function planBirth(seed: number, cycle: number, peak: number): Birth | null {
   // The last number is chosen so that the first storm of the default seed grows at once, as in the pictures made before.
@@ -95,7 +101,10 @@ function birthSpeed({ speeds }: Birth, x: number): number {
   return blend(speeds[i] ?? 0, speeds[i + 1] ?? 0, place - i);
 }
 
-/** Radius of the thin rope, m. `rm` is the highest value that the tornado had. Always less than the one it begins with. */
+/** The highest `rm` of a tornado as it counts for its rope, m. */
+const forRope = (rm: number): number => Math.min(rm, tornadoLife.ropeWidest);
+
+/** Radius of the thin rope, m. `rm` is the highest value that counts. Always less than the one with which the phase begins. */
 function ropeRadius(rm: number): number {
   return tornadoLife.ropeRadius * Math.sqrt(rm / tornadoStrength.medianRadius);
 }
@@ -114,7 +123,7 @@ function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, birth: Birth |
     pos,
     topOffset: [tilt[0] * offset, tilt[1] * offset],
     vm: birth && x < 0 ? birthSpeed(birth, 1 + x) : vm * riseAndFall((birth?.speeds.at(-1) ?? 0) / vm, vmPeak, ropeStartSpeed, x),
-    rm: rm * riseAndFall(startRadius, rmPeak, ropeStartRadius, Math.max(x, 0)),
+    rm: rm * riseAndFall(startRadius, rmPeak, ropeStartRadius * (forRope(rm) / rm), Math.max(x, 0)),
     base,
   };
 }
@@ -145,13 +154,14 @@ export function ropeSpeeds(vm: number, x: number): { held: number; before: numbe
  */
 function ropeAt({ vm, rm, tilt }: TornadoPlan, x: number, pos: Vec2, base: number, reach: number): TornadoState {
   const { ropeStartSpeed, ropeSpeed, ropeStartRadius, ropeLean } = tornadoLife;
+  const widest = forRope(rm);
   const { thin, alive } = ropeCourse(x);
   const offset = blend(base * tornadoLife.tilt, reach, x / ropeLean);
   return {
     pos,
     topOffset: [tilt[0] * offset, tilt[1] * offset],
     vm: ((1 - thin) * ropeStartSpeed * vm + thin * ropeSpeed.speed * Math.sqrt(vm / ropeSpeed.of)) * alive,
-    rm: (1 - thin) * rm * ropeStartRadius + thin * ropeRadius(rm),
+    rm: (1 - thin) * widest * ropeStartRadius + thin * ropeRadius(widest),
     base,
   };
 }
@@ -183,6 +193,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
       newCycleDistance: between(mesocyclone.newCycleDistance, phaseRandom()),
       tornado: planTornado(indices, tornadoRandom),
     };
+    plan.tornado.rm = planWidth(seed, number) ?? plan.tornado.rm;
     const birth = planBirth(seed, number, plan.tornado.vm);
     lengths.tornado += birth?.steps ?? 0;
     return { ...plan, birth };

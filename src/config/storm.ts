@@ -26,7 +26,7 @@ export const tornadoChance = {
   minMesoSpeed: 15, // TUNE, m/s, no tornado under a weaker mesocyclone
 } as const;
 
-/** The highest `vm` and `rm` that a tornado reaches. Both are lognormal; `spread` is the standard deviation of the logarithm. */
+/** The highest `vm` and `rm` that a tornado reaches. Both are lognormal; `spread` is the standard deviation of the logarithm. Without the wide ones. */
 export const tornadoStrength = {
   speed: [30, 100], // TUNE, m/s
   medianSpeed: 35, // TUNE, m/s, with STP = 0
@@ -37,6 +37,18 @@ export const tornadoStrength = {
   radiusSpread: 0.6, // TUNE
   correlation: 0, // TUNE, between the logarithms of `vm` and `rm`: radars found almost none
   baseShare: 0.55, // TUNE, base under the mesocyclone as a share of the LCL: the inflow is rain-cooled. Two measured storms had 0.40 to 0.51
+} as const;
+
+/**
+ * Some tornadoes are wide instead: their highest `rm` lies evenly between these limits, whatever their speed. Mobile radars found a distance between
+ * the strongest winds on both sides, 2 `rm`, of more than 1 km in 10 to 15% of 120 tornadoes of supercells on the Plains when their wind was
+ * strongest; 12 of these 14 had up to 1.5 km. The size is almost independent of the wind, R² = 0.016. J. Wurman et al. (2021), PNAS 118,
+ * e2021535118, figures 2 and 4, https://doi.org/10.1073/pnas.2021535118. When the wind is strongest `rm` is mostly less than its highest value,
+ * so the chance is higher than the share in the measurement.
+ */
+export const wideTornado = {
+  chance: 0.15, // TUNE
+  radius: [500, 750], // TUNE, m
 } as const;
 
 /**
@@ -63,6 +75,8 @@ export const tornadoLife = {
    */
   ropeSpeed: { speed: 32, of: 60 }, // TUNE
   ropeStartRadius: 0.7, // TUNE
+  /** For the end of its life a tornado counts as no wider than this, m: a wide one shrinks earlier, or it would become a rope within half a minute. */
+  ropeWidest: 500, // TUNE
   ropeRadius: 15, // TUNE, m, of the thin rope if the highest `rm` was `medianRadius`; it grows with the root of that
   ropeThin: 0.5, // TUNE, share of the phase `rope` after which it is as thin as this
   ropeLean: 0.8, // TUNE, share after which the top has its greatest offset

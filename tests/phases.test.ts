@@ -4,7 +4,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import type { DayIndices } from '../src/atmosphere/types';
 import { wallCloud } from '../src/config/cloud';
 import { hodographs, startDay } from '../src/config/day';
-import { mesocyclone, phaseMinutes, tornadoLife, tornadoStrength, weakStage } from '../src/config/storm';
+import { mesocyclone, phaseMinutes, tornadoLife, tornadoStrength, weakStage, wideTornado } from '../src/config/storm';
 import { createPhases, ropeSpeeds, tornadoProbability } from '../src/storm/phases';
 import type { Phase, StormState, TornadoState } from '../src/storm/types';
 import { expectShare } from './helpers/soundings';
@@ -57,16 +57,17 @@ function firstOutcome(indices: DayIndices, seed: number): Phase {
   }
 }
 
-type Peak = Pick<TornadoState, 'vm' | 'rm'>;
+/** The highest `vm` and `rm`, and `rm` at the time of the highest `vm`. */
+type Peak = Pick<TornadoState, 'vm' | 'rm'> & { seed: number; rmThen: number };
 
-/** The highest `vm` and `rm` of the first tornado of each run that has one. */
+/** The first tornado of each run that has one. */
 function peaks(indices: DayIndices, runs: number): Peak[] {
   const found: Peak[] = [];
   for (let seed = 0; seed < runs; seed++) {
-    const peak = { vm: 0, rm: 0 };
+    const peak = { seed, vm: 0, rm: 0, rmThen: 0 };
     for (const { tornado } of play(indices, seed)) {
       if (tornado) {
-        peak.vm = Math.max(peak.vm, tornado.vm);
+        if (tornado.vm > peak.vm) [peak.vm, peak.rmThen] = [tornado.vm, tornado.rm];
         peak.rm = Math.max(peak.rm, tornado.rm);
       } else if (peak.vm > 0) {
         found.push(peak);
@@ -95,6 +96,11 @@ function shortest(phase: Phase): number {
 
 function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/** Of the tornadoes that are wider than this between the strongest winds, m, when their wind is strongest. */
+function share(group: Peak[], width: number): number {
+  return group.filter(({ rmThen }) => 2 * rmThen > width).length / group.length;
 }
 
 function median(values: number[]): number {
@@ -239,7 +245,7 @@ describe.each([...days, { name: 'no LFC', indices: noLfc }])('state on the day "
           && (tornado !== null) === (phase === 'tornado' || phase === 'rope');
         if (tornado) {
           numbers.push(...tornado.pos, ...tornado.topOffset, tornado.vm, tornado.rm, tornado.base);
-          valid &&= tornado.vm >= 0 && tornado.vm <= 100 && tornado.rm > 5 && tornado.rm <= 500
+          valid &&= tornado.vm >= 0 && tornado.vm <= 100 && tornado.rm > 5 && tornado.rm <= 750
             && tornado.base === 0.55 * indices.lcl;
         }
         if (!valid || !numbers.every(Number.isFinite)) expect.unreachable(`Wrong state at ${time} s with the seed ${seed}.`);
@@ -249,15 +255,15 @@ describe.each([...days, { name: 'no LFC', indices: noLfc }])('state on the day "
 
   it('has no jumps, and every position moves with `motion`', () => {
     // An eased change is at most 1.5 times as fast as a steady one. The limits are for the shortest phases, per step of 0.1 s.
-    const { startRadius, tilt, ropeTilt, ropeThin, ropeLean, ropeFall, ropeStartSpeed, ropeStartRadius, peakTime: [earliest] } = tornadoLife;
-    const [fastest, widest] = [tornadoStrength.speed[1], tornadoStrength.radius[1]];
+    const { startRadius, tilt, ropeTilt, ropeThin, ropeLean, ropeFall, ropeStartSpeed, ropeStartRadius, ropeWidest, peakTime: [earliest] } = tornadoLife;
+    const [fastest, widest] = [tornadoStrength.speed[1], wideTornado.radius[1]];
     const limits = {
       mesoV: 1.5 * mesocyclone.peakSpeed[1] / shortest('decay'),
       rfd: 1.5 / shortest('rfd'),
       motion: 6 * mesocyclone.newCycleDistance[1] / (shortest('decay') * 0.1) ** 2 * 0.1, // the largest second derivative
       // A tornado grows in a part of the phase `tornado`, and gets thin and dies in a part of `rope`.
       vm: 1.5 * fastest * Math.max(1 / (earliest * shortest('tornado')), ropeStartSpeed / ((1 - ropeFall) * shortest('rope'))),
-      rm: 1.5 * widest * Math.max((1 - startRadius) / (earliest * shortest('tornado')), ropeStartRadius / (ropeThin * shortest('rope'))),
+      rm: 1.5 * Math.max(widest * (1 - startRadius) / (earliest * shortest('tornado')), ropeWidest * ropeStartRadius / (ropeThin * shortest('rope'))),
       tilt: 1.5 * (ropeTilt - tilt) * tornadoStrength.baseShare * indices.lcl / (ropeLean * shortest('rope')),
       pos: 1e-4, // m, from the position that the mean of the two motions gives
     };
@@ -293,9 +299,9 @@ describe.each([...days, { name: 'no LFC', indices: noLfc }])('state on the day "
 });
 
 describe('tornado', () => {
-  it('reaches a speed with the median 35 + 12 STP and a weakly related radius', () => {
+  it('reaches a speed with the median 35 + 12 STP and a weakly related radius, if it is not a wide one', () => {
     // About 1300 tornadoes: the standard error of the median is 1.25 * 0.25 / sqrt(1300) = 0.9%.
-    const found = peaks(withStp(2.35), 2200);
+    const found = peaks(withStp(2.35), 2600).filter(({ rm }) => rm < wideTornado.radius[0] * (1 - 1e-4));
     expect(found.length).toBeGreaterThan(1200);
     expectShare(median(found.map(({ vm }) => vm)), 35 + 12 * 2.35, 0.025);
     expectShare(median(found.map(({ rm }) => rm)), tornadoStrength.medianRadius, 0.06);
@@ -307,14 +313,60 @@ describe('tornado', () => {
     expect(Math.abs(covariance / Math.sqrt(variances) - tornadoStrength.correlation)).toBeLessThan(0.1);
   });
 
-  it('is never weaker than 30 m/s, stronger than 100 m/s, narrower than 30 m or wider than 500 m at its peak', () => {
+  it('is never weaker than 30 m/s, stronger than 100 m/s, narrower than 30 m or wider than 750 m at its peak', () => {
     const found = [...peaks(withStp(0), 1500), ...peaks(withStp(6), 500)];
     const [vm, rm] = [found.map((peak) => peak.vm), found.map((peak) => peak.rm)];
     // The highest value falls between two steps, so the largest one that is seen can be a little lower.
     expectShare(Math.min(...vm), 30, 1e-4);
     expectShare(Math.max(...vm), 100, 1e-4);
     expect(Math.min(...rm)).toBeGreaterThanOrEqual(30 * (1 - 1e-4));
-    expect(Math.max(...rm)).toBeLessThanOrEqual(500);
+    expect(Math.max(...rm)).toBeLessThanOrEqual(750);
+  });
+
+  // J. Wurman et al. (2021), https://doi.org/10.1073/pnas.2021535118: 10 to 15% of 120 tornadoes had more than 1 km between the strongest winds on both
+  // sides, 2 `rm`, when their wind was strongest, and 95% less than 1268 m. R² between this and the speed was 0.016. The limits were set before the first run.
+  it('is wider than 1 km in 10 to 15% of all cases when its wind is strongest, up to 1.5 km, whatever its speed', () => {
+    const found = peaks(withStp(2.35), 6000); // the standard error of the share is 0.6 percentage points
+    expect(found.length).toBeGreaterThan(3000);
+    expect(share(found, 1000)).toBeGreaterThan(0.1);
+    expect(share(found, 1000)).toBeLessThan(0.15);
+    expect(share(found, 1268)).toBeGreaterThan(0.02);
+    expect(share(found, 1268)).toBeLessThan(0.08);
+    expect(Math.max(...found.map(({ rm }) => 2 * rm))).toBeGreaterThan(1490);
+
+    const [meanV, meanR] = [mean(found.map(({ vm }) => vm)), mean(found.map(({ rmThen }) => rmThen))];
+    const covariance = mean(found.map(({ vm, rmThen }) => (vm - meanV) * (rmThen - meanR)));
+    const variances = mean(found.map(({ vm }) => (vm - meanV) ** 2)) * mean(found.map(({ rmThen }) => (rmThen - meanR) ** 2));
+    expect(covariance ** 2 / variances).toBeLessThan(0.016);
+    const middle = median(found.map(({ vm }) => vm));
+    const [slow, fast] = [found.filter(({ vm }) => vm < middle), found.filter(({ vm }) => vm >= middle)];
+    expect(Math.abs(share(slow, 1000) - share(fast, 1000))).toBeLessThan(0.04);
+  }, 30_000);
+
+  it('has the width that it had before there were wide ones, if it is not one', () => {
+    // Highest `rm`, m, of the first tornado of the seeds 1 to 12, computed with the version before. Those of the seeds 4 and 11 are wide now.
+    const before = [206.61771, 163.20613, 55.77851, null, 104.92189, 324.5377, 110.27767, 89.47638, 398.00415, 124.93278, null, 71.94284];
+    const now = peaks(withStp(5), 13).filter(({ seed }) => seed > 0);
+    expect(now.map(({ seed }) => seed)).toEqual(before.map((_, i) => i + 1));
+    for (const [i, { rm }] of now.entries()) {
+      const old = before[i] ?? null;
+      if (old === null) expect(rm).toBeGreaterThan(500);
+      else expect(rm).toBeCloseTo(old, 4);
+    }
+  });
+
+  it('shrinks before the rope phase if it is wide, so that its rope is no thicker and not made faster than that of others', () => {
+    let wide = 0;
+    for (const { seed, rm } of peaks(withStp(5), 80)) {
+      if (rm < 501) continue;
+      wide++;
+      for (const { phase, tornado } of play(withStp(5), seed)) {
+        if (phase !== 'rope' || !tornado) continue;
+        expect(tornado.rm).toBeCloseTo(350, 0);
+        break;
+      }
+    }
+    expect(wide).toBeGreaterThan(4);
   });
 
   it('tilts more and more in the rope phase, with the top over a point ahead of the bottom', () => {
