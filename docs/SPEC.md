@@ -1318,6 +1318,8 @@ The look was accepted before, so nothing here may be seen. The values are in `sr
 
 So by day from 3 km the passes alone keep the limit of 7 ms, at dusk they are at it, and by the panel it is missed by about 0.5 ms. From 1.5 km it is not kept in either way. The goal of 5 ms is not reached near a tornado.
 
+**With the new sky and the waves of the wheat,** row `cloud` of the panel, 1920×1080, 15:00, median of 3 rounds each, before → now: seed 1 from 3 km 10.0 → 7.2 ms, seed 383 from 3 km 9.4 → 6.8 ms, the storm with cumulus and cirrus from 22 km east, 20 km south 6.2 → 6.2 ms. The waves changed the time of the grass by about 0.1 ms. Retina is not measured yet: the GPU was used by other programs.
+
 **Where the time went,** ms alone, before, from 3 km, seed 1 and seed 383. The rays of the storm cloud took most of it, not the funnel, but the funnel took more than the older tables say.
 
 | Part | Seed 1 | Seed 383 |
