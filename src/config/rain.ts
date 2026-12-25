@@ -44,17 +44,33 @@ export const rainDrawing = {
   ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions
 } as const;
 
+/**
+ * The light strip: open sky under the base behind the storm, seen through rain. Rain scatters light mostly forward, so in front of a
+ * bright sky it glows in the color of that sky and is no gray wall. Where the storm closes the sky behind, nothing changes.
+ */
+export const openStrip = {
+  beyond: 9000, // TUNE, m behind the mesocyclone, seen from the camera, where the light of the sky is read
+  height: 500, // TUNE, m, the same place
+  open: [0, 0.2], // TUNE, shares of the light of the sky there between which it goes from closed to open
+  strength: 2.5, // TUNE, brightness of the rain in units of the sky behind it. The next one takes away more than half in most rain
+  shadow: 0.65, // TUNE, how much the rain around a place takes of this light: dense shafts are darker than the gaps
+  spread: 0.1, // TUNE, sine of the elevation over which it fades away from the horizon
+  elevation: 0.05, // TUNE, slope of the way to the point of the sky whose color it has: at the horizon it is pale, higher up blue
+  /** Shares of the distance of the mesocyclone between which it begins: the storm hides that sky from the rain in front of it. */
+  from: [0.65, 1], // TUNE
+} as const;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
   shares: [0.55, 0.45], // TUNE
   stretch: 9, // TUNE, how much longer they are along their fall
-  contrast: 2, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  contrast: 2.7, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
   /**
    * Added to the noise. 0.037 makes its mean 0. The rest is there because gaps let through more light than shafts take away:
-   * with it the curtains let through as much as the smooth rain of the map, and have about a tenth more rain than it.
+   * with it the curtains let through as much as the smooth rain of the map, and have about a quarter more rain than it.
    */
-  balance: 0.09, // TUNE
+  balance: 0.12, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean

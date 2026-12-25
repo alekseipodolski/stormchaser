@@ -54,8 +54,11 @@ export const funnel = {
    * becomes light, and the share of it on a thin rope, which else is the brightest thing in the picture, with the radii, m, between
    * which it grows to all of it. A funnel that only begins to hang down gets less, `young`, m. Between the depths `fades`, shares of the height of
    * the base, it grows from nothing at the cloud, but not on a thin rope, which would be lost before the cloud. At the outline only `limb` of it is left.
+   * Seen from places between `behind`, cosines between the directions to the light and to the eye, it begins to come from the front by `turns` of this
+   * cosine. A rope with an `rm` between `ropes`, m, gets at least the shares `rope` of it all around: less at the ground, where the sky
+   * behind it is bright, more before the cloud, changing between `ropeHeights`, shares of the height of the base.
    */
-  key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.85, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.45 }, // TUNE
+  key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.85, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.35, behind: [-0.98, -0.75], turns: 0.3, rope: [0.15, 0.5], ropeHeights: [0.1, 0.6], ropes: [25, 70] }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   level: 0.35, // TUNE, share of `rough` and of `key` that is left where the surface is level: from the side its strands would shine there like rays
@@ -83,7 +86,7 @@ export const funnel = {
   ropes: [60, 200], // TUNE
   ropeRim: 0.25, // TUNE, share of `rim`
   melt: 35, // TUNE
-  melts: [20, 260], // TUNE
+  melts: [0, 110], // TUNE
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
 } as const;
 
