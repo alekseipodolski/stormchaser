@@ -66,7 +66,7 @@ export const wallCloud = {
   lopsided: [0.2, 0.13], // TUNE
   tilt: 0.25, // TUNE, how much lower the bottom is at one side of the rim, as a share of its depth under the base
   mostTilt: 100, // TUNE, m
-  lumps: 220, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
+  lumps: 210, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
   lumpsShare: 0.55, // TUNE, at most this share of its depth
   lumpsFrom: [0.4, 0.8], // TUNE, in radii from its middle, where it has the lumps of the base, to where these are complete
 } as const;
@@ -124,7 +124,7 @@ export const tiers = {
   lumps: 0.55, // TUNE, how much of the greater lumps of the wall cloud they have, 0 would be those of the base
   even: 0.4, // TUNE, share of it that is left where the cloud is calm, so that a tier ends somewhere on its way around
   crooked: 0.25, // TUNE, in tiers, how far the bands bend the lips
-  scraps: [0.24, 0.28], // TUNE, shares of the two sizes of bands where the base is torn, in place of those in `baseShares`
+  scraps: [0.22, 0.3], // TUNE, shares of the two sizes of bands where the base is torn, in place of those in `baseShares`
   hollows: 0.3, // TUNE, share of them that is left in the hollows: most scraps hang at the lips
   below: [30, 160], // TUNE, m under the base, between which everything is as torn as here, also the tail cloud
   calm: 0.35, // TUNE, share of the bands that is left farther out
@@ -197,7 +197,7 @@ export const cloudDetail = {
    * within `spiralFrom`. The last two are also drawn out to bands: their noise goes around the middle in `around` tiles. The
    * large ones bend these bands a little and make them wide here and narrow there. The smallest are torn scraps along them.
    */
-  baseTile: 1100, // TUNE, m, after which the smallest lumps repeat; the largest of them are an eighth of it
+  baseTile: 1700, // TUNE, m, after which the smallest lumps repeat; the largest of them are an eighth of it
   baseShares: [0.12, 0.56, 0.26], // TUNE; the last one times `scraps`
   baseRise: 3, // TUNE, m/s, at which the smallest climb
   spiral: 2.6, // TUNE
@@ -210,8 +210,8 @@ export const cloudDetail = {
   wallRing: [1.9, 2.4], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
   // Only the picture has these: they are too small for the light and for the CPU.
   finestTile: 320, // TUNE, m, the same for the smallest scraps
-  finestShare: 0.3, // TUNE, in lumps of the base, how far they are cut into the surface
-  finestCalm: 0.35, // TUNE, share of it where the base is not torn
+  finestShare: 0.12, // TUNE, in lumps of the base, how far they are cut into the surface
+  finestCalm: 0.9, // TUNE, share of it where the base is not torn
   finestReach: [3500, 9000], // TUNE, m from the eye, over which they fade out before they are smaller than the rays
   smallestReach: [14_000, 30_000], // TUNE, m, the same for the lumps of `baseTile`
   streaks: 4.5, // TUNE, how much longer the detail of the anvil is along the wind
