@@ -81,7 +81,9 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The mesocyclone keeps its radius, and its speed does not change while there is a tornado.
 - The tornado stands exactly under the center of the mesocyclone and moves with it. Real ones often stand near its edge, and in the rope stage they fall behind the storm and turn off its path.
 - The tilt is an offset of the top. It does not follow from the wind. A rope also bends, by tuned curves with drawn directions.
-- The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex gets narrow while its wind stays the same, so it loses 64 to 91% of its spin before the wind dies.
+- The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex gets narrow and its wind weaker, so it loses 81 to 97% of its spin before the wind dies. At Union City it was about 73%.
+- The weak stage at the beginning of some tornadoes is a drawn row of rises and falls of the wind. It lasts 2 to 5 min, for the game; the two well-timed cases took 10 and 14 min.
+- The width and the strength of a tornado are drawn independently.
 - A rope gets thin because the radius of the strongest wind shrinks. Radars have seen this in some tornadoes. In others that radius stayed or grew, and probably drier air narrowed the funnel (docs/SPEC.md section 5). In the game a thin rope always has a narrow core.
 - Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
 
@@ -172,7 +174,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
 - The rain falls from the cloud of the same moment. On days with a low EL the particles start above the top of the cloud.
 - When a new cycle begins, the whole cloud moves 3 to 5 km with the mesocyclone. In a real storm a new updraft grows beside the old one.
-- The base of the wall cloud is 0.7 LCL on every day. With an LCL of 5 km it is lowered by 1.5 km, much more than real ones.
+- The base of the wall cloud is 0.55 LCL on every day. With an LCL of 5 km it is lowered by 2.2 km, much more than real ones.
 - The detail turns like a solid body at a constant rate, whatever `mesoV` is. In a real mesocyclone the parts at different distances turn at different rates.
 - Where the upwind side of the anvil has round heads is a tuned blend by place. It does not follow from the strength of the updraft or of the wind. Small pieces of cloud float free in front of this side.
 - The detail repeats every 12.8 km, along the wind of the anvil every 38 km. From above the repetition can be seen in the anvil.
@@ -207,7 +209,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 - Below the base a third of the rain is drawn, except in the core. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
-- The shadow of the storm is teal by day, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
+- The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
 - Contrast and saturation of the whole picture are changed after the tone mapping, and shadows and lights are tinted, all of it by the height of the sun. The brightness on the screen does not follow from the light alone.
 
@@ -217,10 +219,11 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 - In the picture the funnel is longer than its pressure allows: from `vm` = 44 m/s on it always stands on the ground. Moist air from the ground explains only a part of this. The wind, the pressure and the danger keep the calculated values, so the funnel does not show exactly where the pressure is low.
 - A sunlit side of the funnel and the dust is painted with a tuned light, also where the cloud hides the sun and on days when the sun is behind the storm. The dark side is tuned too, and takes its hue from the light at the cloud beside it.
-- The strands, scraps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
+- The width of the drawn funnel is not only that from the pressure: thin ones are drawn up to a quarter slimmer, wide ones open toward the cloud by a drawn share of 10 to 50%, and a tip in the air is pointed. The wind and the danger do not know this.
+- The bands, wisps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
-- Dust has the color of bare soil everywhere, also over a dense crop, and one threshold of the wind for all fields. Rain does not hold it down.
+- Dust is that of a grass field everywhere, thin and gray-brown: there is no map with bare fields yet. The thick red-brown dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.
 - The funnel and the dust throw no shadow on the ground, on the cloud or on each other. The funnel shades only itself, as a cylinder.
 - The light of the sky at the horizon is added with one tuned height of the strip, also where rain or the cloud hides it. Light that goes through the dust is a tuned share of it.
