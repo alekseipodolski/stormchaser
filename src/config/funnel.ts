@@ -134,7 +134,7 @@ export const wisps = {
  * which it is only in the strongest wind. `gray`: how much paler its color is than that of the soil. `lightness`: airborne dust is dry and fine, so it is this much lighter than the soil.
  */
 export const grounds = {
-  grass: { extinction: 0.0048, higher: 0.85, climbs: 0.4, gray: 0.65, lightness: 2.2 }, // TUNE
+  grass: { extinction: 0.0048, higher: 0.85, climbs: 0.4, gray: 0.8, lightness: 2.2 }, // TUNE
   soil: { extinction: 0.014, higher: 1.5, climbs: 0.9, gray: 0.15, lightness: 2.6 }, // TUNE
 } as const;
 export type Ground = keyof typeof grounds;
@@ -150,7 +150,7 @@ export const dust = {
   fullSpeed: 95, // TUNE, m/s, at which the dust has its full density; it follows the flux of B. White (1979)
   fluxPower: 0.35, // TUNE, power of that flux with which the density grows: less than 1 shows the dust of weak tornadoes too
   heightPerSpeed: 1.7, // TUNE, m of height for every m/s over the threshold
-  leastStrength: { share: 0.5, over: 4 }, // TUNE, density in the weakest wind that lifts it, m/s over the threshold until it is reached: a weak whirl is seen too
+  leastStrength: { share: 0.5, over: 5 }, // TUNE, density in the weakest wind that lifts it, m/s over the threshold until it is reached: a weak whirl is seen too
   leastHeight: 25, // TUNE, m, in the weakest wind that lifts it
   mostHeight: 250, // TUNE, m
   widest: 3, // TUNE, in `rm`: the dust ends where the wind falls below the threshold, but not farther out

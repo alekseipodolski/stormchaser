@@ -113,7 +113,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
   const stretch = number();
   const length = number(1);
   const slim = number(1);
-  const flare = number();
+  const flareShare = number();
   const shadow = number(1);             // m, radius of its shadow, that in the middle of its height
   const reach = number();
   const ceiling = number();
@@ -150,7 +150,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     const { height, blunt, near } = config.point;
     const tip = base.sub(length);
     const pointed = tip.div(near).clamp(0, 1).mul(1 - blunt).mul(ease(z.sub(tip).div(height)).oneMinus());
-    return slim.mul(ease(z.div(base).sub(flareFrom).div(1 - flareFrom)).mul(flare).add(1)).mul(pointed.oneMinus());
+    return slim.mul(ease(z.div(base).sub(flareFrom).div(1 - flareFrom)).mul(flareShare).add(1)).mul(pointed.oneMinus());
   };
 
   /** Radius at which the tornado alone lowers the base by a share of `depth`, m. 0 if it does not. */
@@ -428,10 +428,10 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const overTip = under.negate();
               body.mulAssign(mix(float(config.tip.density), 1, ease(overTip.div(config.tip.height).add(detail.mul(config.tip.uneven)))));
               // Scraps that are torn off, outside the surface.
-              const { density: thickest, from: begins, low, high, middle } = wisps;
+              const { density: thickest, from: begins, low: lowDown, high: atCloud, middle: between } = wisps;
               // Most of them hang low down and where the funnel leaves the cloud.
               const share = z.div(base).toVar();
-              const often = share.smoothstep(...low).oneMinus().max(share.smoothstep(...high)).mul(1 - middle).add(middle);
+              const often = share.smoothstep(...lowDown).oneMinus().max(share.smoothstep(...atCloud)).mul(1 - between).add(between);
               const away = smooth.sub(wave).div(reachOut.max(1)).max(0).toVar();
               const torn = detail.sub(away.mul(wisps.thinner)).smoothstep(...begins).mul(ease(away.oneMinus().mul(2.5))).mul(often).mul(thickest)
                 .mul(depth.smoothstep(60, 250)).toVar();
@@ -490,9 +490,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
               If(envelope.greaterThan(0.004), () => {
                 billows.assign(detailAt(q, r, z, dustConfig, apart).x);
                 // Where the tip is near the ground, dust is drawn up around it and hides its end.
-                const { width, density: thickest, above: over, reach: highest } = dustConfig.pillar;
+                const { width: across, density: thickest, above: over, reach: highest } = dustConfig.pillar;
                 const tip = base.sub(length).max(0).toVar();
-                const pillar = exp(squared(r.div(dust.core.mul(width))).negate()).mul(ease(up.sub(tip).add(billows.mul(over / 2)).div(over)).oneMinus())
+                const pillar = exp(squared(r.div(dust.core.mul(across))).negate()).mul(ease(up.sub(tip).add(billows.mul(over / 2)).div(over)).oneMinus())
                   .mul(ease(tip.div(highest)).oneMinus()).mul(billows.mul(0.7).add(1)).mul(thickest);
                 smoke.assign(dust.strength.mul(envelope.add(billows.mul(ease(envelope.div(0.3))).mul(dustConfig.billows)).smoothstep(...dustConfig.edge).add(pillar)).mul(tongues.mul(denser).add(1)));
               });
@@ -662,7 +662,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       top.value.set(...shown.top);
       bendEast.value.set(...shown.bend[0]);
       bendNorth.value.set(...shown.bend[1]);
-      for (const [name, node] of Object.entries({ base, vm, rm, extra, stretch, length, slim, flare, reach, ceiling })) node.value = shown[name as 'base'];
+      for (const [name, node] of Object.entries({ base, vm, rm, extra, stretch, length, slim, flare: flareShare, reach, ceiling })) node.value = shown[name as 'base'];
       depth.value = Math.max(shown.depth, 0.01);
       shadow.value = Math.min(drawnRadius(shown.base / 2, { ...shown, slim: 1, flare: 0 }), 400);
       count.value = shown.vortices.length;
