@@ -11,7 +11,7 @@ The main principle: everything visible in the sky, on radar, and in the behavior
 **Decisions made**
 
 - **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
-- **Location:** a 40×40 km area in central Kansas with real terrain and roads: Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain. Chosen by Aleksei on 2026-12-25 from five areas. About a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn.
+- **Location:** a 40×40 km area in the spirit of central Kansas. The atmosphere matters more than a true copy (Aleksei, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The base is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn.
 - **Wheat:** there must be wheat fields, and the wind runs over them in waves (his wish of 2026-12-25).
 - **Run:** 20–30 minutes. The chase happens in real time; waiting can be sped up.
 - **Data:** open US datasets. Nothing from Google Maps goes into the game.
@@ -404,8 +404,8 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 ### Stage 4. Complete run
 
-- [ ] Building a real 10×10 km area, around the town of Wilson (center 38.79° N, 98.45° W)
-- [ ] Water towers at their real places, as landmarks: one in Wilson, seven in the whole area by OpenStreetMap (Aleksei's wish of 2026-12-25)
+- [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
+- [ ] Water towers with a wide flat tank as landmarks, placed where they are seen well (Aleksei's wish of 2026-12-25)
 - [ ] The storm from stage 2 and the chase from stage 3 in one scene
 - [ ] Cab, windows, rain, hail, damage
 - [ ] Forecast before departure and debrief afterward
