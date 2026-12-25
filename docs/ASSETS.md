@@ -121,6 +121,8 @@ All stage 4 models together: up to 25 MB. Only what is visible at the start load
 
 Three levels of detail: 100%, about 30%, about 8%. Beyond 800 m, buildings and trees are drawn as impostors.
 
+Buildings stand 200 m or more from the roads (`PLAN.md`, decisions), so the level of 100% is hardly ever needed for them: start from the one of about 30% and check it through the longest lens. The limits in the table stay as upper limits.
+
 ## 5. Preparation
 
 Tool: `@gltf-transform/cli` 4.5.1 (MIT). The `optimize` command below was tested on a synthetic mesh, not on real models yet. Converting USD also needs Blender. Neither tool is part of the project yet: ask Aleksei for consent in task M.1.
