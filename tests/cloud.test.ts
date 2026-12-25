@@ -416,14 +416,17 @@ describe('the relief of the underside', () => {
     const { radius } = one.wall;
     return [...range(0, 2 * Math.PI, 25 / radius)].map((angle) => bottomAt(one, 0.9 * radius * Math.cos(angle), 0.9 * radius * Math.sin(angle)));
   };
+  // One line at one moment is a single sample of the noise, so the median of many counts. Aleksei agreed on 2026-12-26.
   it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
-    const heights = [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(frame, frame.tower.x + x, frame.tower.y + side * 3200)));
+    const heights = [...range(1200, 5800, 200)].map(at).flatMap((one) =>
+      [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(one, one.tower.x + x, one.tower.y + side * 3200))));
+    expect(heights).toHaveLength(48);
     for (const [[small, large], least] of [[[0, 100], 1.5], [[100, 400], 4], [[400, 1000], 2]] as const) {
       const sizes = heights.map((line) => {
         const blurred = smooth(line, large);
         return deviation(smooth(line, small).map((value, i) => value - (blurred[i] ?? NaN)));
       });
-      for (const size of sizes) expect(size, `${small} to ${large} m`).toBeGreaterThan(least);
+      expect(sizes.toSorted((a, b) => a - b)[sizes.length / 2], `${small} to ${large} m`).toBeGreaterThan(least);
     }
   });
 

@@ -223,7 +223,9 @@ export const cloudDetail = {
   baseTile: 1700, // TUNE, m, after which the smallest lumps repeat; the largest of them are an eighth of it
   baseShares: [0.12, 0.56, 0.26], // TUNE; the last one times `scraps`
   baseRise: 3, // TUNE, m/s, at which the smallest climb
-  spiral: 2.6, // TUNE
+  // The turning also shears the lumps, by up to half of this. With 2.6 they were three times as long as wide, a fan of rays from one
+  // point for somebody near the wall cloud, who looks along them.
+  spiral: 0.75, // TUNE
   spiralFrom: 2000, // TUNE, m from the middle
   around: [2, 6], // TUNE, whole numbers, or there would be a seam
   bent: [0.02, 350], // TUNE, how far the large lumps push the bands: in turns around the middle, and outward in m

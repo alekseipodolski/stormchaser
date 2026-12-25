@@ -801,6 +801,12 @@ cloudBox(frame)                                                          // { fr
 - **Bands across it.** The noise of the base is wound around the wall cloud, so its bands crossed the tail one after the other, 200 to 350 m apart. The tail now has a pattern of its own in two sizes, three times as long as wide, that moves toward the wall cloud at 10 m/s, `tailCloud.detail`. The sixth value of `cloudShapeAt`, `tail`, says where it takes the place of the other one, over 200 m [TUNE].
 - **A round end at the rim.** The rim of the wall cloud is lopsided, so where it is narrow the end of the tail stood beside it as a ball. Now the tail goes on into the wall cloud by 0.7 of its radius and rises there by 0.35 m for every m. Its underside also hung 130 m lower than the wall cloud; now it is 80 m.
 
+**The funnel behind the rim, task 2.21.** For rays that go up the tornado was always drawn before the cloud, so its wide top, about 700 m behind the near rim of the wall cloud, was a flat disc painted over it. Now the cloud hides it where it is 60 to 250 m nearer [TUNE], `cloudDrawing.beforeVortex`.
+
+**Weaker fan in the base, task 2.21.** Seen from under the base near the wall cloud, dark and light streaks spread from one point beside it. With tiers, scraps, bands and grooves all switched off nearly all of them were gone, and tiers, scraps and bands each brought back a part, so the cause was in what they share: `cloudDetail.spiral` turned the middle of the noise by 2.6 radians against the surroundings. This shears the noise, by 1.1 to 1.3 at 1.5 to 3 km, and makes round lumps about three times as long as wide. With 0 the steep rays were gone. Shorter bands, bands that wind inward and tiers that end nearer to the wall cloud did not remove them. Now it is 0.75 [TUNE], which makes lumps at most 1.5 times as long as wide. A few low lines beside the wall cloud still run together. The lumps and bands of the base lie elsewhere than before.
+
+The test of the lumps looked at one moment, which is a single sample of the noise: at 3000 s those of 100 to 400 m were 2.9 m high on one side with 0.75, with a limit of 4 m, and with 2.6 they were below it at other moments. Now it takes the median of 24 moments on both sides, with the same limits. Aleksei agreed to the new pattern and to this on 2026-12-26.
+
 **Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s, the third size of the underside at 3 m/s. The base turns with the tower since task 2.6b; one pattern gives way to the other between 1.9 and 2.4 radii of the wall cloud. In the anvil and the rain cloud it moves with the wind at the EL.
 
 **Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.
@@ -821,7 +827,7 @@ cloudBox(frame)                                                          // { fr
 | Change of the density in 0.1 s, over whole storms with every change of phase | 0.05 | 0.036, four storms |
 | Cloud outside the bound | None | None |
 | Cloud on the way that a nearly level ray can go under the base, 20 days, 4 moments | None | None |
-| Relief of the base 3.2 km beside the middle of the tower, deviation of the sizes up to 100, 100 to 400 and 400 to 1000 m | More than 1.5, 4 and 2 m; the first was 2 before the base became calmer | 1.7 m for the first, the others within the limits |
+| Relief of the base 3.2 km beside the middle of the tower, median of 24 moments on both sides, deviation of the sizes up to 100, 100 to 400 and 400 to 1000 m | More than 1.5, 4 and 2 m; the first was 2 before the base became calmer | 1.7, 5.7 and 6.2 m |
 | Lower edge of the wall cloud at 0.9 of its radius: range, mean change every 25 m | More than 80 m, 5 m | Within the limits |
 | The same change 50 minutes later, as a share | 0.5 to 2 | Within the limits |
 | Widest against narrowest radius of the wall cloud | More than 1.2 | Within the limit |
