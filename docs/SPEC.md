@@ -536,7 +536,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 **The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
 
-**Speed on each Mac [TUNE]:** At the end of stage 2 all Macs are measured with the only level there is, the full one. The goals for the simple one wait for stage 6: the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
+**Speed on each Mac [TUNE]:** All Macs are measured with the only level there is, the full one. Since 2026-12-26 this is a check outside the stages, no stage waits for it. The goals for the simple one wait for stage 6: the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
 
 The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
 
@@ -546,7 +546,7 @@ The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside
 2. **Blind test.** Aleksei learns from a part of the photos and the spotter guide of the weather service, checks himself on the rest, and then labels our pictures. An agent that has not seen the project does the same. Its answers are only a hint.
 3. **Storm chasers.** The agent prepares a draft of a post with the 10 pictures without labels. Only Aleksei publishes it.
 
-Only the third step can meet the criterion of the plan, 8 cases out of 10. Without answers the criterion is reported as not checked.
+Only the third step can meet the criterion of the plan, 8 cases out of 10. Since 2026-12-26 this is a check outside the stages: no stage waits for it, and without answers it is reported as not checked.
 
 ### Task 2.1: the storm in a thread and on the GPU
 

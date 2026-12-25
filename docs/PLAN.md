@@ -393,7 +393,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
-**Done when** a frame fits into 16.7 ms on the target GPU. A person familiar with storms should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10.
+**Done when** a frame fits into 16.7 ms on the M4 Max and Aleksei accepts the look of the storm. The speed on the other computers and the judgment of people who know storms are checks outside the stages, see below.
 
 ### Stage 3. Chase prototype
 
@@ -450,6 +450,15 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 **Done when** a beginner completes the first run without outside hints and understands what happened in it.
 
+### Checks outside the stages
+
+Taken out of stage 2 by Aleksei on 2026-12-26. They go on beside the work, and no stage waits for them. Until there are results, they are reported as not checked.
+
+- [ ] **Speed on the other Macs:** MacBook Air M2, MacBook Air M5 and the 16-inch MacBook Pro of 2019. Aleksei opens the page with `?benchmark` on each, plugged in, and passes on the reports. The target GPU, close to an RTX 3060, waits for such a computer
+- [ ] **People who know storms:** they should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10. The 10 pictures and a draft of a post for storm chasers are prepared. Only Aleksei publishes it, and he decides when
+
+If a result is bad, the correction becomes a task of its own, and Aleksei decides when it is done.
+
 ## How the agent works
 
 The code is written by an agent in Claude Code. Aleksei accepts the stages, decides the fate of the concept, and checks what the agent cannot see.
@@ -498,7 +507,7 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 - [x] Which computer do we measure speed on? For now on Macs: M4 Max, MacBook Air M2, MacBook Air M5, and MacBook Pro 16 of 2019 (Intel). A computer close to an RTX 3060 is still to be found.
 - [ ] Should the first release be in English, Russian, or both languages?
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
-- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so storm chasers on a forum are asked in task 2.9, see section 10 of `SPEC.md`.
+- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so storm chasers on a forum are asked, see "Checks outside the stages" and section 10 of `SPEC.md`.
 - [ ] What is the game called?
 - [ ] Where do we keep the model source files: Git LFS or separate storage?
 
