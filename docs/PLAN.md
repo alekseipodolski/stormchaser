@@ -359,7 +359,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [x] Cloud: tower, base, anvil, wall cloud, RFD clear slot
 - [ ] Funnel from pressure, dust, rope stage
 - [ ] Rain curtains, light by time of day, lightning
-- [ ] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
+- [x] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
 - [x] Field, grass in the wind, free camera
 - [ ] Two quality levels
 

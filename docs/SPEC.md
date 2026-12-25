@@ -916,12 +916,12 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 
 **Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ends when 1% of the light would pass, before 0.5%, because the thin veil made the core about 1.4 ms slower. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
 
-**Low sun** [TUNE]. From -1° to 45° of the sun, complete from 3° to 27°, 0.16 of the sunlight comes in under the storm from the side of the sun, 8° steep, in a warm color. `side` of the grid says how much of it arrives, so the cloud shades it and there is a terminator. To that end `nodes.toOpen` turns from the inflow to the azimuth of the sun. It lights undersides and the wall cloud, not walls above the base: there a young tower in the shadow of the anvil looked like a bright square. Of the real sunlight only 0.2 is left on the underside then, because near sunset it made the base as orange as the sky.
+**Low sun** [TUNE]. From -1° to 45° of the sun, complete from 3° to 27°, a share of the sunlight, 0.16 to 0.26, comes in under the storm from the side of the sun, 8° steep, in a warm color, see 2.4d. `side` of the grid says how much of it arrives, so the cloud shades it and there is a terminator. To that end `nodes.toOpen` turns from the inflow to the azimuth of the sun. It lights undersides and the wall cloud, not walls above the base: there a young tower in the shadow of the anvil looked like a bright square. Of the real sunlight only 0.2 is left on the underside then, because near sunset it made the base as orange as the sky.
 
 | Shared function of `CloudLight` | Gives |
 | --- | --- |
 | `fromHorizon(smooth, rough, side, sunny?)` | Light of the strip of sky at the horizon and of the low sun on the underside, klx. The wall cloud in `funnel-nodes.ts` uses it too, or a disc is seen around the funnel |
-| `shade(light, sky)` | Light of the sky and the ground in the slate blue of the shadow |
+| `shade(light, sky)` | Light of the sky and the ground in the color of the shadow, see 2.4d |
 | `direct(under)` | Share of the real sunlight that is drawn on the underside |
 | `onField(side)` | The light of `fromHorizon` for the field, klx |
 
@@ -929,7 +929,7 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 
 **Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there.
 
-**Grading** after AgX: contrast 1.45 around 0.52, saturation 1.4 for pale colors and 0.85 for strong ones, so that the sky and the sunset do not get garish, cool shadows and warm lights.
+**Grading** after AgX: contrast around 0.52, more saturation for pale colors and 0.85 for strong ones, so that the sky and the sunset do not get garish, cool shadows and warm lights. The values follow the sun, see 2.4d.
 
 **Steps of the rays.** The thin veil showed a grid of dots in front of a bright sky. Where rain takes 0.2 of the light or more, a new ray now has a share of 0.1 in its pixel and not 0.3. The deviation from the mean of 4×4 pixels, 3 km from the northeast at 18:30, fell from 2.2 to 1.0 at the left and from 1.3 to 0.7 at the right. Four times as many steps gave the same.
 
@@ -946,6 +946,24 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 | 15 km southwest, southeast | 0.18 and -0.02, one run |
 
 The limit was 0.2 ms, and from the northeast it is not kept. Where the time goes there was not found; the optimization is a task of its own. Runs in which the frame took twice the normal time are left out.
+
+### 2.4d Colors that follow the sun
+
+Aleksei found the storm still too gray and chose on 2026-12-25 from drawn variants: teal shadows by day, passing to gold light with violet shadows toward sunset. On the same day he accepted the colors in pictures from 18:30 to 20:45. `src/config/mood.ts` has a mood for some heights of the sun, and `moodAt` in `src/render/mood.ts` passes smoothly from one to the next. `Sky` sets them as uniforms, `sky.mood`, together with the sun.
+
+| Height of the sun [TUNE] | Time on the day of the start | Mood |
+| --- | --- | --- |
+| 45° and more | until 16:45 | Noon: teal, with more contrast and light on the field, because the storm has no warm side then |
+| 28° to 15.5° | 18:13 to 19:18 | Day: teal |
+| 10.5° | 19:44 | Evening: blue, because halfway teal and violet made gray |
+| 5.5° to 3° | 20:12 to 20:25 | Gold light, violet shadows |
+| -1.5° and less | from 20:51 | Night: the colors of 2.4c |
+
+A mood has the color of the light in the shadow of the storm, the strength and color of the low sun, the strength of the strip of sky on the field, and for the whole picture contrast, saturation of pale colors and the tint of shadows and lights. Most of the color is in the shadow of the storm, which leaves the open sky and the fields alone. It ends where 0.65 of the light of the sky arrives, and on the cloud between 2.5 and 8 km, so that the anvil stays white and blue from afar.
+
+**Funnel.** Its shaded side has the hue of the light that the cloud beside it gets: that of the sky and the ground in the shadow, plus a share `funnel` of the sunlight there [TUNE]. The brightness stays its own. 0.9 of the light from the horizon has this hue on that side too. With a color of its own the funnel was blue in a red cloud at 20:45.
+
+**Checks.** `tests/mood.test.ts`: no value changes by more than 0.05 while the sun sinks by 0.2°, about a minute. In pictures from 15 km southwest at 13:30 the saturation of the open sky is 0.35 (0.34 before), of the lit edge of the cloud 0.09 (0.07) and of the field 0.41 (0.41). The calculation of flashes of 2.7 was repeated with these colors: 7 views 1.5 to 9 km from the tornado, 18:30, 19:45, 20:15, 20:30, 20:45 and 21:12, 60 s each, WebGPU. The most in any cell is 3 a second.
 
 ### 2.6 Funnel, dust and rope
 
@@ -978,7 +996,7 @@ cloud.funnel.shown                               // the frame on the screen
 
 **The ray.** `clear` and `cloudBox` do not know the funnel, unlike planned in 2.4. Down to the ground the box would have made the cells of the light grid larger and so changed the accepted light of the cloud. Instead there is a pass before the rays of the cloud, only in the rectangle of the picture that contains the tornado. Its rays go through an upright cylinder around the leaning axis with at most 96 steps of 2 to 12 m or more. In the second half the steps are long enough to reach the end. `#trace` puts the result before the cloud if the ray goes up and behind it if it goes down. In heavy rain at the camera `rain.limit` ends these rays too. A funnel thinner than 0.6 of the distance between two rays is drawn this wide and more transparent, so a thin rope gets fainter instead of breaking into pieces.
 
-**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. For the style that Aleksei chose there is a light without a physical source, `funnel.key` [TUNE]: a share of the sunlight from the side of the sun and of the brightest horizon, also where the cloud hides the sun. It makes one side of the funnel and the dust cream. The other side keeps about half of the light of the sky and turns slate blue. Thin ropes and young funnels get less of it. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with three times the color of the soil, made a little grayer, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
+**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. For the style that Aleksei chose there is a light without a physical source, `funnel.key` [TUNE]: a share of the sunlight from the side of the sun and of the brightest horizon, also where the cloud hides the sun. It makes one side of the funnel and the dust cream. The other side keeps about half of the light of the sky and has the color of the cloud beside it, see 2.4d. Thin ropes and young funnels get less of it. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with three times the color of the soil, made a little grayer, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
 
 **With the rain.** `RainNodes.between` replaces `addTo` of 2.7. It gets the cloud and the tornado, each with its own mean distance, and gives the light of the rain and what the rain before each of them lets through:
 
