@@ -111,7 +111,7 @@ export const cloudDrawing = {
   depthPerStep: 0.6, // TUNE, optical thickness
   deeper: 1, // TUNE, the longest step inside, as a share of the way to the surface; with 2 the rim of the anvil is grainy
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
-  deepShadow: 50, // TUNE, optical thickness of the cloud toward the sun from which these are not read
+  deepShadow: [50, 20], // TUNE, optical thickness of the cloud toward the sun from which these are not read; and on the underside, which a low sun hardly reaches
   uneven: 8000, // TUNE, m, up to which the shortest steps have random lengths, or their ends are seen as lines on the relief
   crevice: 0.35, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface
   creaseContrast: 1.2, // TUNE, 0.5 would keep that share for the lowest value of the noise, which hardly ever occurs

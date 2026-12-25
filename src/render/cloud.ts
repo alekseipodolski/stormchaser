@@ -395,7 +395,7 @@ export class Cloud {
               const thickness = light.sampleInside(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
               const slope = float(0).toVar();
               // Deep in the shadow the lumps on the way to the sun change next to nothing: there the surface is taken as a plane.
-              const isShaded = thickness.greaterThan(config.deepShadow).toVar();
+              const isShaded = thickness.greaterThan(mix(...config.deepShadow, under)).toVar();
               If(isShaded, () => {
                 const outside = normal.dot(toSun).toVar();
                 for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(ahead)), shape).mul(length * extinction));
