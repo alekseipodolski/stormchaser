@@ -293,7 +293,7 @@ export class Cloud {
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
       const [shortest, longest] = config.surfaceShare;
-      const share = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
+      const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
@@ -307,8 +307,8 @@ export class Cloud {
           rising.assign(0);
           const surface = nodes.surfaceAt(place, shape, { reach: t, rising });
           // Steps of the same length would show their ends as lines on the relief of the base.
-          step.assign(surface.mul(share).max(least));
-          If(surface.mul(share).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
+          step.assign(surface.mul(ofDistance).max(least));
+          If(surface.mul(ofDistance).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const density = nodes.densityFrom(surface, shape).toVar();
           const { vapor } = config;
           const over = place.z.sub(nodes.bottom).toVar();
