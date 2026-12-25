@@ -153,15 +153,15 @@ export function createFunnelNodes(cloud: CloudNodes) {
     return slim.mul(ease(z.div(base).sub(flareFrom).div(1 - flareFrom)).mul(flareShare).add(1)).mul(pointed.oneMinus());
   };
 
-  /** Radius at which the tornado alone lowers the base by a share of `depth`, m. 0 if it does not. */
-  function radiusFor(share: Float): Float {
+  /** Radius at which the tornado alone lowers the base by a share of `depth`, m, as it is drawn with a `widthAt`. 0 if it does not. */
+  function radiusFor(share: Float, width: Float): Float {
     const position = share.clamp(0, 1).mul(radiusCells).toVar();
     const i = position.floor().min(radiusCells - 1).toVar();
     const entry = (index: Float) => vec4(radii.load(ivec2(int(index), 0))).x;
     const near = mix(entry(i), entry(i.add(1)), position.sub(i));
     const far = share.max(1e-6).mul(2 * vortexProfile.centralShare / vortexProfile.scale ** 2).reciprocal();
     // The tail is exact, and near 0 the table is too coarse for it.
-    return sqrt(select(share.lessThan(tailShare), far, near)).mul(rm).min(reach.max(1));
+    return sqrt(select(share.lessThan(tailShare), far, near)).mul(rm).mul(width).min(reach.max(1));
   }
 
   /** The lowering, m, and its change with `q`. */
@@ -349,7 +349,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const needed = neededAt(z).toVar();
           const bound = needed.sub(extra.div(depth)).toVar();
           const width = widthAt(z).toVar();
-          const radius = radiusFor(needed).mul(width).toVar();
+          const radius = radiusFor(needed, width).toVar();
           const seen = spacing.mul(t).mul(vortexRay.thinnest).toVar();
           const drawn = radius.max(seen).toVar();
           const least = drawn.mul(vortexRay.radiusShare).clamp(vortexRay.leastStep, 12).max(t.mul(vortexRay.angle)).toVar();
@@ -371,7 +371,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
             const move = drawn.mul(config.detail).min(config.mostDetail).toVar();
             const swell = float(config.waves[0] + config.waves[1] + config.waves[2]).mul(drawn).toVar();
             const reachOut = drawn.mul(wisps.reach).min(wisps.most).toVar();
-            const aside = r.sub(radiusFor(bound).mul(width).max(seen)).sub(move.add(swell).add(reachOut)).toVar();
+            const aside = r.sub(radiusFor(bound, width).max(seen)).sub(move.add(swell).add(reachOut)).toVar();
             const hangs = depth.mul(config.flareShare).min(config.flareDetail).min(drawn.mul(0.5)).toVar();
             const upward = shape.depth.negate().sub(config.flareDetail).toVar();
             step.assign(least);
@@ -642,7 +642,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     probe(place: Vector3Node): Node<'vec4'> {
       const q = place.xy.sub(axisAt(place.z)).toVar();
       const shape = shapeAt(place, q);
-      return vec4(shape.depth, dustAt(q.length(), place.z), lowering(q).depth, radiusFor(neededAt(place.z)).mul(widthAt(place.z)));
+      return vec4(shape.depth, dustAt(q.length(), place.z), lowering(q).depth, radiusFor(neededAt(place.z), widthAt(place.z)));
     },
 
     /** `swirlAt` for the funnel and for the dust. */
