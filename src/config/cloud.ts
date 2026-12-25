@@ -116,13 +116,14 @@ export const plates = {
  */
 export const tiers = {
   reach: [1.4, 2.15], // TUNE, in radii of the wall cloud from its middle, between which the torn part of the underside ends
+  from: [100, 450], // TUNE, m from the middle, between which they begin; rings do not become spokes there like the bands
   spacing: 520, // TUNE, m outward from one lip to the next
   threads: 1, // TUNE, whole number, how many tiers farther out the lip is after a way around
   slant: 0.8, // TUNE, m outward that count for every m up, so that the wall has them too
   hollow: 0.4, // TUNE, share of a tier that its steep side takes
   size: 0.3, // TUNE, in lumps of the base, how far they reach down and up. With `scraps` and the first of `baseShares` not more than 1 in all
   lumps: 0.55, // TUNE, how much of the greater lumps of the wall cloud they have, 0 would be those of the base
-  even: 0.4, // TUNE, share of it that is left where the cloud is calm, so that a tier ends somewhere on its way around
+  even: 0.6, // TUNE, share of it that is left where the cloud is calm, so that a tier ends somewhere on its way around
   crooked: 0.25, // TUNE, in tiers, how far the bands bend the lips
   scraps: [0.22, 0.3], // TUNE, shares of the two sizes of bands where the base is torn, in place of those in `baseShares`
   hollows: 0.3, // TUNE, share of them that is left in the hollows: most scraps hang at the lips

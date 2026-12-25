@@ -325,7 +325,8 @@ export function createCloudNodes() {
       .add(turns.add(large.y.mul(cloudDetail.bent[0])).mul(tiers.threads)).add(middle.mul(tiers.crooked)).toVar();
   /** How strong the scraps are: most of them hang at the lips. */
   const scrapsAt = (torn: Float, near: Float, tier: Float): Float => torn.mul(mix(float(tiers.hollows), 1, tier.max(near.oneMinus())));
-  const tierSize = (near: Float, wild: Float): Float => near.mul(mix(float(tiers.even), 1, wild)).mul(tiers.size);
+  const tierSize = (r: Float, near: Float, wild: Float): Float =>
+    near.mul(ease(r.sub(tiers.from[0]).div(tiers.from[1] - tiers.from[0]))).mul(mix(float(tiers.even), 1, wild)).mul(tiers.size);
   const bandShare = (r: Float): Float => ease(r.sub(cloudDetail.bandsFrom[0]).div(cloudDetail.bandsFrom[1] - cloudDetail.bandsFrom[0]));
 
   /**
@@ -369,7 +370,7 @@ export function createCloudNodes() {
     const way = tierWay(turns, r, z, both, middle);
     const tier = bandAt(way, 1 - tiers.hollow).toVar();
     const left = scrapsAt(torn, near, tier).toVar();
-    const reaches = tierSize(near, wild).mul(bands).toVar();
+    const reaches = tierSize(r, near, wild).toVar();
     const middleShare = calm.mul(small).sub(left.mul(tiers.scraps[0])).mul(bands).toVar();
     lumps.addAssign(middle.mul(middleShare).add(tier.mul(2).sub(1).mul(reaches)));
     const middleSide = sideOf(0);
@@ -422,7 +423,7 @@ export function createCloudNodes() {
     const middle = read('x', bandPlace(0, turns, r, z, large)).toVar();
     const tier = bandAt(tierWay(turns, r, z, large, middle), 1 - tiers.hollow).toVar();
     return torn.oneMinus().mul(tiers.calm * cloudDetail.baseShares[1]).sub(scrapsAt(torn, near, tier).mul(tiers.scraps[0])).mul(middle)
-      .add(tier.mul(2).sub(1).mul(tierSize(near, wildAt(large.y)))).mul(bandShare(r));
+      .mul(bandShare(r)).add(tier.mul(2).sub(1).mul(tierSize(r, near, wildAt(large.y))));
   }
 
   /** The heads of the tower and its plates. */

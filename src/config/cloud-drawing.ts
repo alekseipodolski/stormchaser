@@ -54,6 +54,8 @@ export const lowSun = {
   rainFrom: [0.2, 1.2], // TUNE
   relief: 0.3, // TUNE, how much the lumps of the base turn their surface to it and away, 1 would be their real slope
   around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
+  /** Shares of the light from the horizon that the hollows of the base and the lips between them get, and how far, in lumps, these hang out. */
+  lips: { hollow: 0.1, lip: 3.2, from: [-0.3, 0.6] }, // TUNE
   /** Walls get it from this far below the base, m, and undersides from this slope, 0..1. Walls above get this share of the strip of sky. */
   wallEdge: 150, // TUNE
   stripOnWalls: 0.4, // TUNE

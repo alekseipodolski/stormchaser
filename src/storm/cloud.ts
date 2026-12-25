@@ -664,8 +664,8 @@ function baseLumps({ field: { noise }, rise, plates: layered, wall, bottom }: Cl
     const left = torn * (tiers.hollows + (1 - tiers.hollows) * Math.max(tier, 1 - near));
     const calm = tiers.calm * (1 - torn);
     lumps += bands * ((calm * small - left * tiers.scraps[0]) * middle
-      + (calm * finest - left * tiers.scraps[1]) * band(baseTile, around[1], baseRise * time)
-      + tiers.size * (2 * tier - 1) * near * (tiers.even + (1 - tiers.even) * wild));
+      + (calm * finest - left * tiers.scraps[1]) * band(baseTile, around[1], baseRise * time))
+      + ease((r - tiers.from[0]) / (tiers.from[1] - tiers.from[0])) * tiers.size * (2 * tier - 1) * near * (tiers.even + (1 - tiers.even) * wild);
   }
   const waves = 2 * Math.PI * plates.baseSteps;
   return lumps + plates.baseShare * layered * Math.sin(waves * lumps) / waves;

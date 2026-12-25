@@ -378,13 +378,16 @@ export class Cloud {
               const around = light.sample(place.add(outward).toVar());
 
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
-              const crease = shape.distance.sub(surface).div(shape.lumps.max(1)).mul(config.creaseContrast).add(0.5).clamp(0, 1);
+              const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
+              const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
               const open = mix(float(config.crevice), 1, crease).toVar();
               const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
               const scattered = scatteredSun(phases, thickness, cosine);
               const { above, below } = sky.ambient(place.z);
               const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
-              const low = under.mul(around.side).toVar();
+              // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
+              const { hollow, lip, from: hangsFrom } = lowSun.lips;
+              const low = under.mul(around.side).mul(mix(float(hollow), lip, hangs.smoothstep(...hangsFrom))).toVar();
               If(low.greaterThan(0.01), () => {
                 // Not on the walls above the base: a young tower in the shadow of the anvil would shine like a lamp.
                 const isBelow = nodes.bottom.sub(place.z).div(lowSun.wallEdge);
