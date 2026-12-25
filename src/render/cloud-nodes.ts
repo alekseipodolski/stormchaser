@@ -254,6 +254,8 @@ export function createCloudNodes() {
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
     const lumps = sheetLumps.sub(towerLumps).mul(spread).add(towerLumps).mul(scale);
     const above = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth))).toVar();
+    const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
+    const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
     const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge)).toVar();
     const distance = join(body, flat, scale.mul(anvilConfig.flare)).toVar();
     const toBase = bottom.sub(z).min(distance).sub(ragged).div(climb);
@@ -261,7 +263,7 @@ export function createCloudNodes() {
       .min(toTail.sub(ragged.max(wallLumps)).sub(tailCloud.merge / 2)).div(steepness);
     return {
       distance,
-      lumps: least.add(lumps.max(least).sub(least).mul(above)).toVar(),
+      lumps: least.add(lumps.max(least).sub(least).mul(above).mul(calm.oneMinus())).toVar(),
       edge: uprightEdge.add(sheetEdge.sub(uprightEdge).mul(streaky)).toVar(),
       density: sheet.sub(1).mul(spread).add(1).mul(present).toVar(),
       spread: streaky,

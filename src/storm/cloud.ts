@@ -558,7 +558,10 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const least = ragged + (Math.max(frame.wallLumps, ragged) - ragged) * torn;
   const above = ease((z - bottom) / (baseDepth + (cloudDetail.flankDepth - baseDepth) * spread));
   const uprightEdge = frame.edge * (cloudDensity.baseEdge + (1 - cloudDensity.baseEdge) * above);
-  out[cloudShape.lumps] = least + (Math.max(lumps, least) - least) * above;
+  // While the slot opens, its sides become calm.
+  const opened = clamp((slot.top - bottom + clearSlot.edge) / (2 * clearSlot.edge), 0, 1);
+  const calm = clearSlot.calm * opened * ease(1 - gap / clearSlot.calmWithin) * ease(1 - (z - bottom) / clearSlot.calmDepth);
+  out[cloudShape.lumps] = least + (Math.max(lumps, least) - least) * above * (1 - calm);
   out[cloudShape.edge] = uprightEdge + (sheetEdge - uprightEdge) * streaky;
   out[cloudShape.density] = 1 + (sheet - 1) * spread;
   out[cloudShape.spread] = streaky;
