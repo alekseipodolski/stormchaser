@@ -17,7 +17,7 @@ import type { Sky } from './sky';
 
 const { exp, hypot, max, min } = Math;
 
-const shape = new Float64Array(5);
+const shape = new Float64Array(6);
 
 /**
  * Optical thickness of the cloud from a place in a direction, a unit vector. The surface is taken without its lumps and is

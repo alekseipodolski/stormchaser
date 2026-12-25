@@ -467,32 +467,42 @@ function collarDistance({ collar, wallTop }: CloudFrame, east: number, north: nu
   return loweringDistance(collar, wallTop, Math.hypot(east - collar.east, north - collar.north), z);
 }
 
-/** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
-function tailDistance({ wall, tail }: CloudFrame, east: number, north: number, z: number): number {
-  const { halfWidth, halfHeight, tip, rise, bend } = tailCloud;
-  const flatness = halfHeight / halfWidth;
+/** Where a place is along the tail cloud: m from the rim of the wall cloud, and m to the left of its bent middle line. */
+function alongTail({ wall, tail }: CloudFrame, east: number, north: number): Vec2 {
   const x = east - wall.east;
   const y = north - wall.north;
   const [ax, ay] = tail.along;
   const way = x * ax + y * ay - wall.radius;
-  const share = clamp(way / tail.length, 0, 1);
-  const across = y * ax - x * ay + bend * tail.length * share * share;
-  const beyond = way - share * tail.length;
-  const up = z - tail.height - rise * tail.depth * share;
-  return Math.hypot(across * flatness, beyond * flatness, up) - tail.radius + halfHeight * tail.depth * (1 - tip) * share;
+  return [way, y * ax - x * ay + tailCloud.bend * tail.length * clamp(way / tail.length, 0, 1) ** 2];
+}
+
+/** Half the height of the tail cloud so far from the rim of the wall cloud, m. Less than 0 while it is hidden. */
+const tailSize = ({ radius, length, depth }: CloudFrame['tail'], way: number) =>
+  radius - tailCloud.halfHeight * depth * (1 - tailCloud.tip) * clamp(way / length, 0, 1);
+
+/** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
+function tailDistance(frame: CloudFrame, east: number, north: number, z: number): number {
+  const { halfWidth, halfHeight, rise, into, climb } = tailCloud;
+  const { wall, tail } = frame;
+  const flatness = halfHeight / halfWidth;
+  const [way, across] = alongTail(frame, east, north);
+  const within = clamp(way, -into * wall.radius, tail.length);
+  const up = z - tail.height - rise * tail.depth * Math.max(within, 0) / tail.length + climb * Math.min(within, 0);
+  return Math.hypot(across * flatness, (way - within) * flatness, up) - tailSize(tail, way);
 }
 
 /** Positions in the output of `cloudShapeAt`. */
-export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 4 } as const;
+export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 4, tail: 5 } as const;
 
 /**
- * Writes the large shape at a place relative to the ground to `out`, which needs 5 places. No noise is read.
+ * Writes the large shape at a place relative to the ground to `out`, which needs 6 places. No noise is read.
  *
  * - `distance`: to the smooth surface, m, negative inside. Not exact, but not too large by more than `steepness`.
  * - `lumps`: how far the noise moves the surface here, m. If the distance is larger, there is no cloud.
  * - `edge`: way from the surface inward to the full density, m.
  * - `density`: that density, 0 to 1.
  * - `spread`: 0 where the detail is that of the tower, 1 where it is that of the anvil and the rain cloud.
+ * - `tail`: 1 where the detail under the base is that of the tail cloud.
  */
 export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: number, out: Float64Array): void {
   const { field, pos, bottom, ragged, tower: main, line, flank, anvil: top, slot } = frame;
@@ -548,10 +558,8 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   // How far this place belongs to the rim of the wall cloud: not where the base is as near as that.
   const [middle, outer] = wallCloud.lumpsFrom;
   const toTail = tailDistance(frame, east, north, z);
-  const torn = Math.max(
-    ease((body - toWall) / wallCloud.merge) * ease((Math.hypot(x, y) / frame.wall.radius - middle) / (outer - middle)),
-    tailCloud.lumps * ease((Math.min(body, toWall) - toTail) / tailCloud.merge),
-  );
+  const torn = ease((body - toWall) / wallCloud.merge) * ease((Math.hypot(x, y) / frame.wall.radius - middle) / (outer - middle));
+  const inTail = ease((Math.min(body, toWall) - toTail) / tailCloud.blend);
   body = join(body, join(toWall, collarDistance(frame, east, north, z), wallCloud.merge), wallCloud.merge);
   body = join(body, toTail, tailCloud.merge);
 
@@ -571,10 +579,15 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const sheetEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
   const lumps = (towerLumps + (sheetLumps - towerLumps) * spread) * field.scale;
   out[cloudShape.distance] = join(body, flat, anvil.flare * field.scale);
-  const least = Math.max(
-    ragged + (Math.max(frame.wallLumps, ragged) - ragged) * torn,
-    ragged + (frame.tierLumps - ragged) * nearAt(Math.hypot(x, y) / frame.wall.radius),
+  const rimLumps = Math.max(frame.wallLumps, ragged) - ragged;
+  const beside = Math.max(
+    ragged + rimLumps * torn, ragged + (frame.tierLumps - ragged) * nearAt(Math.hypot(x, y) / frame.wall.radius),
   );
+  const onTail = Math.min(
+    ragged + rimLumps * tailCloud.lumps,
+    Math.max(tailSize(frame.tail, alongTail(frame, east, north)[0]), 0) * tailCloud.lumpsOfSize + tailCloud.scraps,
+  );
+  const least = beside + (onTail - beside) * inTail;
   const above = ease((z - bottom) / (baseDepth + (cloudDetail.flankDepth - baseDepth) * spread));
   const uprightEdge = frame.edge * (cloudDensity.baseEdge + (1 - cloudDensity.baseEdge) * above);
   // While the slot opens, its sides become calm.
@@ -584,6 +597,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   out[cloudShape.edge] = uprightEdge + (sheetEdge - uprightEdge) * streaky;
   out[cloudShape.density] = 1 + (sheet - 1) * streaky;
   out[cloudShape.spread] = streaky;
+  out[cloudShape.tail] = inTail;
 }
 
 /** Large and small lumps together, -1 to 1. The place is in m in the coordinates of the pattern. */
@@ -685,8 +699,22 @@ function baseLumps({ field: { noise }, rise, plates: layered, wall, bottom }: Cl
 /** How much of the tiers there is at a distance from the middle in radii of the wall cloud, 0 to 1. */
 const nearAt = (away: number) => 1 - ease((away - tiers.reach[0]) / (tiers.reach[1] - tiers.reach[0]));
 
+/** The lumps of the tail cloud, in two sizes, drawn out along it. They move toward the wall cloud. */
+function tailLumps(frame: CloudFrame, share: number, east: number, north: number, z: number): number {
+  const { field: { noise }, rise } = frame;
+  const { longer, finer, shares: [large, small], speed } = tailCloud.detail;
+  const texels = noiseSize / cloudDetail.baseTile;
+  const time = rise / cloudDetail.rise;
+  const [way, across] = alongTail(frame, east, north);
+  const place = [(way + speed * time) / longer * texels, across * texels, (z - cloudDetail.baseRise * time) * texels] as const;
+  wildness += share * wildAt(readCloudNoise(noise, noiseChannels.wisps, ...place)) * cloudDensity.baseWild;
+  // Turned inside out like those of the torn part of the base.
+  return -large * readCloudNoise(noise, noiseChannels.lumps, ...place)
+    - small * readCloudNoise(noise, noiseChannels.lumps, place[0] * finer, place[1] * finer, place[2] * finer);
+}
+
 /** The lumps of the wall cloud, the tower, the flanking line and the upwind side of the anvil. All of them climb. */
-function uprightLumps(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
+function uprightLumps(frame: CloudFrame, spread: number, tail: number, east: number, north: number, z: number): number {
   const { field, pos, bottom, tower: main, wall, towerTurn, wallTurn } = frame;
   const up = z - field.base;
   const x = east - pos[0] - field.lean[0] * up;
@@ -701,10 +729,12 @@ function uprightLumps(frame: CloudFrame, spread: number, east: number, north: nu
   let lumps = 0;
   if (high < 1) {
     const [from, to] = cloudDetail.wallRing;
-    const beside = (1 - high) * ease((r / wall.radius - from) / (to - from));
-    const within = 1 - high - beside;
+    const low = (1 - high) * (1 - tail);
+    const beside = low * ease((r / wall.radius - from) / (to - from));
+    const within = low - beside;
     if (within > 0) lumps += within * baseLumps(frame, wallTurn, within, x, y, z);
     if (beside > 0) lumps += beside * baseLumps(frame, towerTurn, beside, x, y, z);
+    if (tail > 0) lumps += (1 - high) * tail * tailLumps(frame, (1 - high) * tail, east, north, z);
   }
   if (high > 0 && outside < 1) lumps += turning(towerTurn, high * (1 - outside));
   if (high > 0 && outside > 0) lumps += turning(still, high * outside);
@@ -714,11 +744,11 @@ function uprightLumps(frame: CloudFrame, spread: number, east: number, north: nu
 const still: Vec2 = [1, 0];
 
 /** The noise that moves the surface at this place, -1 to 1, and `wildness`. */
-function detailAt(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
+function detailAt(frame: CloudFrame, spread: number, tail: number, east: number, north: number, z: number): number {
   const { field, drift } = frame;
   let detail = 0;
   wildness = 0;
-  if (spread < 1) detail += (1 - spread) * uprightLumps(frame, spread, east, north, z);
+  if (spread < 1) detail += (1 - spread) * uprightLumps(frame, spread, tail, east, north, z);
   if (spread > 0) {
     const [wx, wy] = field.anvilWind;
     const x = east - drift[0];
@@ -728,7 +758,7 @@ function detailAt(frame: CloudFrame, spread: number, east: number, north: number
   return detail;
 }
 
-const shape = new Float64Array(5);
+const shape = new Float64Array(6);
 
 /** How much cloud there is at a place relative to the ground: 0 outside, 1 in the middle of the tower, less in the anvil. */
 export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
@@ -741,7 +771,7 @@ export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
   const [soft, crisp] = cloudDensity.softness;
   if (distance <= -lumps - soft * edge) return density;
   const spread = at(shape, cloudShape.spread);
-  const surface = distance - lumps * detailAt(frame, spread, east, north, z);
+  const surface = distance - lumps * detailAt(frame, spread, at(shape, cloudShape.tail), east, north, z);
   const softness = 1 + (1 - spread) * (soft + (crisp - soft) * wildness - 1);
   return density * ease(-surface / (edge * softness));
 }

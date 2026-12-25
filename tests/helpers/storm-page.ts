@@ -294,7 +294,7 @@ export async function compareCloud(forceWebGL: boolean) {
     return vec4(nodes.densityAt(position), shape.distance, shape.clear, shape.lumps);
   }));
   const results = [];
-  const shape = new Float64Array(5);
+  const shape = new Float64Array(6);
   for (const { name, run, state, origin } of cases()) {
     if (name.endsWith('narrow') || name.endsWith('wide')) continue; // the same cloud
     nodes.update(run.cloud, state, origin);

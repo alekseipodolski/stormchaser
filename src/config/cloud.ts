@@ -85,11 +85,24 @@ export const tailCloud = {
   halfWidth: 1.2, // TUNE, at the wall cloud, as a share of that depth
   halfHeight: 0.6, // TUNE, the same upward
   tip: 0, // TUNE, the share of both that is left at the tip
-  height: 0.2, // TUNE, of its middle above the bottom of the wall cloud, as a share of that depth
-  rise: -0.1, // TUNE, how much higher its tip is, as a share of that depth
+  height: 0.35, // TUNE, of its middle above the bottom of the wall cloud, as a share of that depth
+  rise: -0.25, // TUNE, how much higher its tip is, as a share of that depth
   bend: 0.3, // TUNE, how far its tip bends to the right, seen from the wall cloud, as a share of its length: air that spirals in
-  lumps: 0.8, // TUNE, share of the lumps of the rim of the wall cloud
+  // It goes on into the wall cloud, whose rim is uneven, and up: this far, in radii of that one, and m up for every m. With an end at
+  // the rim it was a ball beside it.
+  into: 0.7, // TUNE
+  climb: 0.35, // TUNE
+  // How far the noise moves its surface: at most this share of the lumps of the rim of the wall cloud, and at most `lumpsOfSize` of half
+  // of its height there and `scraps`, m. With more the noise cuts it through, and with nothing for the tip that would be a needle.
+  lumps: 0.8, // TUNE
+  lumpsOfSize: 0.7, // TUNE
+  scraps: 20, // TUNE
+  // Its lumps are drawn out along it, like the air that flows in. The bands of the base go around the wall cloud, so they would cross
+  // it, one after the other, like beads. How many times longer than wide, how many times smaller the small ones are, a whole number, the
+  // shares of both, not more than 1 in all, and how fast they move toward the wall cloud, m/s.
+  detail: { longer: 3, finer: 2, shares: [0.6, 0.25], speed: 10 }, // TUNE
   merge: 80, // TUNE, m
+  blend: 200, // TUNE, m, over which the lumps of the base and the wall cloud give way to its own
   hidden: 400, // TUNE, m, how much smaller than nothing its height is before it appears
 } as const;
 

@@ -491,6 +491,19 @@ describe('the tail cloud', () => {
     }
   });
 
+  it('is one piece that gets thinner, not a row of beads', () => {
+    for (const time of range(1200, 4800, 300)) {
+      const frame = cloudFrame(strong.field, stateOf(strong, { time, rfd: 0 }));
+      // The thickest cloud, density times m of height, across the tail at places 40 m apart. Farther out its end may be torn.
+      const along = [...range(0.1, 0.55, 40 / frame.tail.length)].map((way) => Math.max(...[...range(-200, 200, 50)].map((aside) =>
+        column(frame, ...alongTail(frame, way, aside), 0, strong.indices.lcl - 100, 10).amount)));
+      for (const [i, one] of along.entries()) {
+        expect(one).toBeGreaterThan(12);
+        expect(one).toBeGreaterThan(0.2 * Math.max(...along.slice(i))); // no neck
+      }
+    }
+  });
+
   it('grows and fades with the wall cloud', () => {
     const grown = [0, 0.5, 0.75, 1].map((phaseProgress) => tailDepth({ phase: 'organizing', phaseProgress }));
     expect(grown[0]).toBeLessThan(100);
@@ -529,7 +542,7 @@ describe('the variety of the billows', () => {
     const widths = patches.map(({ angle, z }) => wayTo(angle, z, 0.05) - wayTo(angle, z, 0.6)).filter((width) => width > 0).toSorted((a, b) => a - b);
     const at = (share: number) => widths[Math.floor(share * widths.length)] ?? NaN;
     expect(at(0.8) / at(0.2)).toBeGreaterThan(1.5);
-    const out = new Float64Array(5);
+    const out = new Float64Array(6);
     const { x, y, length } = frame.anvil;
     const [wx, wy] = strong.field.anvilWind;
     cloudShapeAt(frame, frame.pos[0] + x + wx * length, frame.pos[1] + y + wy * length, strong.field.top - 500, out);
@@ -541,7 +554,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
   // Where the detail of the rain cloud began too early, the side of the tower was smooth and ended in a straight edge.
   it.each(days)('keeps the heads of the tower on its side up to the surface of the rain cloud on the day $name', (day) => {
     const { field } = day;
-    const out = new Float64Array(5);
+    const out = new Float64Array(6);
     const depth = field.top - field.base;
     let near = 0;
     for (const change of [{ rfd: 0 }, { phase: 'organizing', phaseProgress: 0.5, mesoV: 15, rfd: 0 }] satisfies Partial<StormState>[]) {
