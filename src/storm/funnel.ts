@@ -11,7 +11,7 @@ import type { CloudNoise, NoiseChannel } from './cloud-noise';
 import { ropeSpeeds } from './phases';
 import { randomAt, streams } from './random';
 import type { StormState } from './types';
-import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
+import { angularShare, deficitShare, funnelRadius, radiusOfDeficit, vortexProfile } from './vortex';
 import { axisAt } from './wind';
 import type { Bend, WindFrame } from './wind';
 
@@ -101,6 +101,14 @@ export function drawnRadius(z: number, frame: Width & Pick<FunnelFrame, 'vm' | '
   const { base, vm, rm, stretch } = frame;
   const below = base - z;
   return funnelRadius(base - (below > 0 ? below / (1 + stretch * below) : below), base, vm, rm) * widthAt(z, frame);
+}
+
+/** m from the axis: farther out the base is lowered too little, by less than `funnel.rim` with its scraps, for the funnel to be drawn at any height. */
+export function rimReach({ vm, rm, stretch, slim, flare, reach }: Pick<FunnelFrame, 'vm' | 'rm' | 'stretch' | 'slim' | 'flare' | 'reach'>): number {
+  const { rim: [none], ropeRim, ropes: [thin, wide], tornRim } = funnelConfig;
+  const drawn = none * (1 + (ropeRim - 1) * (1 - ease((rm - thin) / (wide - thin)))) / (1 + tornRim);
+  const needed = g * drawn / (1 + stretch * drawn) / (vm * vm);
+  return needed < deficitShare(0) ? Math.min(radiusOfDeficit(needed) * rm * slim * (1 + Math.max(flare, 0)), reach) : 0;
 }
 
 /** Wind of the tornado at the ground at the radius `rm`, m/s, with the air that flows in. */

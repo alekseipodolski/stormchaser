@@ -7,7 +7,7 @@ import { hodographs } from '../src/config/day';
 import { dust as dustConfig, funnel as funnelConfig } from '../src/config/funnel';
 import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
-import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, stretchFor, swirlAt, widthAt } from '../src/storm/funnel';
+import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, rimReach, stretchFor, swirlAt, widthAt } from '../src/storm/funnel';
 import type { FunnelFrame } from '../src/storm/funnel';
 import { createPhases } from '../src/storm/phases';
 import { createStormRun } from '../src/storm/playback';
@@ -77,6 +77,26 @@ describe('funnel', () => {
         expect(funnelDepthAt(frame, beside(frame, radius, z))).toBeCloseTo(0, 1);
         expect(funnelDepthAt(frame, beside(frame, radius * 0.9, z))).toBeGreaterThan(0);
         expect(funnelDepthAt(frame, beside(frame, radius * 1.1, z))).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('is lowered too little to be drawn farther out than its reach', () => {
+    const { rim: [none], ropeRim, tornRim } = funnelConfig;
+    for (const rm of [30, 60, 100, 200, 400, 750]) {
+      for (const vm of [35, 60, 95]) {
+        const frame = withTornado({ vm, rm });
+        const { base, stretch, reach } = frame;
+        const from = rimReach(frame);
+        expect(from).toBeGreaterThan(0);
+        expect(from).toBeLessThanOrEqual(reach);
+        const least = none * (rm <= 60 ? ropeRim : 1) / (1 + tornRim);
+        for (let z = 0; z < base; z += 50) {
+          for (const r of [1.001, 1.2, 2, 4].map((times) => times * from).filter((distance) => distance < reach)) {
+            const lowered = vm * vm * deficitShare(r / rm / widthAt(z, frame)) / g;
+            expect(lowered / (1 - stretch * lowered)).toBeLessThan(rm <= 60 || rm >= 200 ? least * 1.001 : none);
+          }
+        }
       }
     }
   });
