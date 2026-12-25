@@ -87,10 +87,11 @@ The interior parts were made for different cars and will not fit the pickup as t
 - wheat, corn, grass, and hay bales;
 - small debris: splinters, roofing sheets, straw.
 
-**Water towers with a wide flat tank** (chosen by Aleksei on 2026-12-25), one description with two supports:
+**Water towers** (chosen by Aleksei on 2026-12-25), one description with three shapes:
 
 - On legs, for the main town. By the table of a maker, 500,000 gallons: tank 17.1 m wide, water 9.1 m deep, 6 legs ([Caldwell](https://caldwelltanks.com/tank_types/multi-column-elevated-storage-tank-leg)). Far away, where a leg is thinner than a pixel, the legs become one pale strip, or the tank seems to float.
 - On a folded column, for a town on the horizon. 500,000 gallons: tank 17.4 m wide, water 9.8 m deep, column 9.1 m ([CB&I](https://www.cbi.com/wp-content/uploads/2025/02/Hydropillar_water_2021_v1.pdf)).
+- A ball on a thin stem with a flared foot (spheroid), like the one in Hays, Kansas, pale blue-green with dark letters. 500,000 gallons: tank 17.0 m wide, water 11.4 m deep ([CB&I](https://www.cbi.com/wp-content/uploads/2025/05/Waterspheroid_2025_digital.pdf)). Estimated from a photo of the tower in Hays, if its tank is 17 m wide: about 39 m high in all, stem 3 m, foot 6.5 m wide and 8 m high.
 - The tank is a body of revolution with 48 sides, with a walkway, a ladder and the name of an invented town. Estimate: 2,000 to 2,500 faces near and 60 far away.
 
 ### Considered and rejected
