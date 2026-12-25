@@ -1187,6 +1187,8 @@ The median is still lower than the measured one. This was not part of the task.
 
 **Measured** on an Apple M4 Max in headless Chromium, WebGPU, 1920×1080, median of 4 or 7 rounds, GPU time shown for the cloud with the funnel, before this task and now. Seed 383 at 1360 s, narrower in the version before: 10.2 and 6.7 ms from 1.5 km, 8.1 and 9.3 ms from 3 km. Seed 260 at 1514 s from 3 km: 9.0 and 10.2 ms. Seed 1, not wide, from 3 km: 9.6 and 9.4 ms, which is the scatter of the readings. The times of the passes overlap, see section 2.5.
 
+**Accepted** by Aleksei on 2026-12-25 from pictures, with the dark dust around a wide tornado by day. Nobody has watched it in motion yet.
+
 **What the next step needs.** The small vortices inside a wide tornado are still the 2 to 5 equal, permanent ones of section 5, and the picture of a wedge leaves them out. They need a relief and dust of their own. [Bluestein et al. (2018)](https://doi.org/10.1175/MWR-D-18-0073.1) measured at El Reno: they lie inside the radius of the strongest wind and live 16 s on average.
 
 ### 2.7 Rain, hail and lightning
