@@ -65,7 +65,7 @@ export const wallCloud = {
   lopsided: [0.16, 0.1], // TUNE
   tilt: 0.25, // TUNE, how much lower the bottom is at one side of the rim, as a share of its depth under the base
   mostTilt: 100, // TUNE, m
-  lumps: 155, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
+  lumps: 130, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
   lumpsShare: 0.6, // TUNE, at most this share of its depth
   lumpsFrom: [0.4, 0.8], // TUNE, in radii from its middle, where it has the lumps of the base, to where these are complete
 } as const;
@@ -115,6 +115,9 @@ export const clearSlot = {
   depthShare: 0.4, // TUNE, at most this share of the height of the storm
   deepening: 1.75, // TUNE, how fast it gets deeper at first; 1 is an even rate
   edge: 250, // TUNE, m, rounding
+  calm: 0.85, // TUNE, share of the lumps of the tower that is missing low beside the gap: behind it the tower is so thin that they would tear holes
+  calmWithin: 900, // TUNE, m from the gap
+  calmDepth: 1500, // TUNE, m above the base, where the lumps are whole again
 } as const;
 
 /** Smaller towers that grow to the right rear and are drawn into the main one. */
@@ -153,7 +156,7 @@ export const cloudDetail = {
    * and from the second.
    */
   wild: [-0.45, 0.45], // TUNE
-  fineShares: [0.3, 0.36], // TUNE, of the round heads of the tower where it is calm and wild; toward the streaks of the anvil it goes to 0
+  fineShares: [0.27, 0.32], // TUNE, of the round heads of the tower where it is calm and wild; toward the streaks of the anvil it goes to 0
   warp: 160, // TUNE, m, how far the large lumps push the small ones aside, which crowds them here and spreads them there
   fineWisps: 0.3, // TUNE, the same in the anvil and the cloud over the rain
   rimHeads: 0.7, // TUNE, share of round heads like those of the tower on the upwind side of the anvil; the rest are streaks
@@ -173,7 +176,7 @@ export const cloudDetail = {
   spiralFrom: 2000, // TUNE, m from the middle
   around: [2, 6], // TUNE, whole numbers, or there would be a seam
   bent: [0.02, 350], // TUNE, how far the large lumps push the bands: in turns around the middle, and outward in m
-  scraps: [0.55, 1.2], // TUNE, times the share of the smallest, where the cloud is calm and where it is wild
+  scraps: [0.75, 1], // TUNE, times the share of the smallest, where the cloud is calm and where it is wild
   bandsFrom: [150, 900], // TUNE, m from the middle, between which the bands begin: in the middle they would be spokes
   inward: 5, // TUNE, m/s, at which the bands move toward the middle
   wallRing: [1.4, 1.9], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
@@ -200,6 +203,6 @@ export const cloudDensity = {
   flankEdge: 900, // TUNE, m
   thinEdge: 0.1, // TUNE, for `flankEdge` at most this share of the height of the body
   anvilEdge: 700, // TUNE, m
-  softness: [1.9, 0.85], // TUNE, times the edge of the tower, where the cloud is calm and where it is wild
+  softness: [1.6, 0.85], // TUNE, times the edge of the tower, where the cloud is calm and where it is wild
   baseWild: 0.6, // TUNE, share of this that the base has, whose steps are steep
 } as const;

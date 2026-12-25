@@ -28,7 +28,7 @@ const layers = [{ cells: 8, share: 0.65 }, { cells: 16, share: 0.35 }] as const;
 /** The heads. Lengths in cells of their layer. */
 const heads = {
   sizes: 0.6, // TUNE, how much the square of the radius of the largest head exceeds that of the smallest
-  small: [0.12, 0.48], // TUNE, share of the second layer in the calmest and in the wildest region
+  small: [0.22, 0.6], // TUNE, share of the second layer in the calmest and in the wildest region
   bent: 0.3, // TUNE, how far smooth noise pushes the places of the second layer around, so that its heads are not round
   calm: 0.45, // TUNE, share of the relief that is left in the calmest region
   regions: 4, // cells across the cube
