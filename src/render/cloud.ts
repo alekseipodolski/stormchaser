@@ -309,13 +309,14 @@ export class Cloud {
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const source = vec3(0).toVar();
-      // The vapor in the gaps: what it lets through, its light and its distance.
-      const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
+      // The vapor in the gaps, up to four parts, the farthest one first: how much there is, m of the densest, and this times the distance.
+      const { vapor } = config;
+      const [amounts, places, lastVapor] = [vec4(0).toVar(), vec4(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
       const [shortest, longest] = config.surfaceShare;
-      const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       const tired = float(0).toVar(); // steps after which the shortest one grows
+      const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
@@ -335,31 +336,17 @@ export class Cloud {
           step.assign(surface.mul(ofDistance).max(least));
           If(surface.mul(ofDistance).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const density = nodes.densityFrom(surface, shape).toVar();
-          const { vapor } = config;
           const over = place.z.sub(nodes.bottom).toVar();
           If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
-            const around = light.sample(place);
-            const close = surface.div(vapor.reach).oneMinus().toVar();
-            const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus()).toVar();
-            // Not at an outer edge, where there is no cloud on one side: there it would be a pale strip along the tower.
-            If(share.greaterThan(0.01), () => {
-              const farther = float(-1e5).toVar();
-              Loop({ start: int(0), end: int(2), type: 'int', condition: '<' }, ({ i }) => {
-                const beside = vec3(direction.y, direction.x.negate(), 0).normalize().mul(i.equal(0).select(float(vapor.beside), -vapor.beside));
-                farther.assign(farther.max(nodes.shapeAt(place.add(beside).toVar()).distance));
-              });
-              share.mulAssign(farther.smoothstep(...vapor.open).oneMinus());
+            const isNext = amounts.x.greaterThan(vapor.part).or(amounts.x.greaterThan(0).and(t.sub(lastVapor).greaterThan(vapor.gap)));
+            If(isNext.and(amounts.w.equal(0)), () => {
+              amounts.assign(vec4(0, amounts.xyz));
+              places.assign(vec4(0, places.xyz));
             });
-            const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
-            const { above, below } = sky.ambient(place.z);
-            const weight = veil.mul(passed.oneMinus()).toVar();
-            // Lit like the cloud next to it.
-            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
-            const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus();
-            const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases, around.sunThickness, float(1))).mul(light.direct(under));
-            veilLight.addAssign(sunlit.add(everywhere.div(PI)).mul(weight));
-            veilAt.addAssign(t.mul(weight));
-            veil.mulAssign(passed);
+            const amount = surface.div(vapor.reach).oneMinus().mul(over.smoothstep(...vapor.from)).mul(over.smoothstep(...vapor.to).oneMinus()).mul(step).toVar();
+            amounts.x.addAssign(amount);
+            places.x.addAssign(amount.mul(t));
+            lastVapor.assign(t);
           });
           If(density.greaterThan(1e-3), () => {
             If(through.lessThan(0.999).and(edge.through.equal(1)).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
@@ -458,6 +445,38 @@ export class Cloud {
         through.assign(0);
       });
 
+      // The vapor only covers the sky that is still seen, so for most rays it is not needed. What it lets through, its light and its distance:
+      const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
+      If(through.greaterThan(0).and(amounts.x.greaterThan(0)), () => {
+        Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, () => {
+          If(amounts.x.equal(0), () => { Break(); });
+          const at = places.x.div(amounts.x).toVar();
+          const place = eye.add(direction.mul(at)).toVar();
+          const around = light.sampleInside(place);
+          const share = around.sky.smoothstep(...vapor.sky).oneMinus().toVar();
+          // Not at an outer edge, where there is no cloud on one side: there it would be a pale strip along the tower.
+          If(share.greaterThan(0.01), () => {
+            const farther = float(-1e5).toVar();
+            Loop({ start: int(0), end: int(2), type: 'int', condition: '<' }, ({ i }) => {
+              const beside = vec3(direction.y, direction.x.negate(), 0).normalize().mul(i.equal(0).select(float(vapor.beside), -vapor.beside));
+              farther.assign(farther.max(nodes.shapeAt(place.add(beside).toVar()).distance));
+            });
+            share.mulAssign(farther.smoothstep(...vapor.open).oneMinus());
+            const passed = exp(amounts.x.mul(share).mul(-vapor.extinction)).toVar();
+            const { above, below } = sky.ambient(place.z);
+            // Lit like the cloud next to it.
+            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+            const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus();
+            const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases, around.sunThickness, float(1))).mul(light.direct(under));
+            veilLight.assign(veilLight.mul(passed).add(sunlit.add(everywhere.div(PI)).mul(passed.oneMinus())));
+            veilAt.assign(veilAt.mul(passed).add(at.mul(passed.oneMinus())));
+            veil.mulAssign(passed);
+          });
+          amounts.assign(vec4(amounts.yzw, 0));
+          places.assign(vec4(places.yzw, 0));
+        });
+      });
+
       // The nearer one of the tornado and the cloud covers the other, and the rain is before, between and behind them.
       // It has two places for them, so the edge shares that of the nearer one: the tornado or the far part. Without a tornado it has its own,
       // or the rain behind the edge would not hide the far part.
@@ -483,7 +502,7 @@ export class Cloud {
       gathered.assign(gathered.mul(cloudShare).add(first.gathered.mul(firstShare)).add(rain?.light ?? 0));
       seenAt.assign(seenAt.mul(cloudShare).add(first.seenAt.mul(firstShare)).add(rain?.seen ?? 0));
       through.mulAssign(first.through.mul(rain?.passed ?? 1));
-      // The vapor only covers the sky that is still seen. Before another cloud it would be a flat piece with a sharp border.
+      // Before another cloud the vapor would be a flat piece with a sharp border.
       gathered.addAssign(veilLight.mul(through));
       seenAt.addAssign(veilAt.mul(through));
       through.mulAssign(veil);

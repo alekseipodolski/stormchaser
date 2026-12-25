@@ -134,9 +134,11 @@ export const cloudDrawing = {
    * Thin vapor close to the walls of the cloud, only drawn, and only before the open sky. It closes gaps of some 100 m between two
    * parts of the storm, where a hard piece of blue sky would shine through. 1/m at the surface and m to its end; m above the base
    * where it begins and ends; and only where the cloud leaves no more than such a share of the light of the sky. A gap has cloud on both
-   * sides: `beside`, m to the left and to the right, the farther one of the two surfaces is at most `open` away, m.
+   * sides: `beside`, m to the left and to the right, the farther one of the two surfaces is at most `open` away, m. This and its light are
+   * found after the steps, and only for a ray that is not hidden: for up to four parts of its way, each with `part` m of the densest
+   * vapor, or beginning after `gap` m without any.
    */
-  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600] }, // TUNE
+  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
