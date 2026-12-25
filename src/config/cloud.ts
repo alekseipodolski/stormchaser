@@ -32,7 +32,14 @@ export const anvil = {
   widening: 0.25, // TUNE, m to each side for every m downwind
   overRain: 0.2, // TUNE, how far it covers the cloud over the rain, 1 for all of it
   flare: 1500, // TUNE, m, over which tower and anvil merge
+  rainFlare: 3400, // TUNE, m, the same for the cloud over the rain
+  rainFlareFrom: 1500, // TUNE, m under the top, and m from the tower, over which that begins
+  rainFlareTo: [0.3, 0.8], // TUNE, shares of `edge` from the rim inward, between which it ends: only there the anvil is thin
   remnant: 0.6, // TUNE, share of its density and thickness that stays when the storm has ended
+  frays: 360, // TUNE, m, by how much more than elsewhere the noise moves its thin rim
+  frayed: 0.45, // TUNE, share of `edge` from the rim inward over which this ends
+  farDown: 15_000, // TUNE, m downwind over which `frays` and `rainFlare` begin: toward the wind the rim has round heads
+  fraysBelow: 600, // TUNE, m of height around the EL over which it ends upward
 } as const;
 
 /**

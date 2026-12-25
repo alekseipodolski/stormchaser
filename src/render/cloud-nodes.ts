@@ -275,7 +275,10 @@ export function createCloudNodes() {
     const streaky = spread.mul(heads.oneMinus()).toVar();
     const [rough, calmed] = cloudDetail.flankCalm;
     const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
-    const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).toVar();
+    const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
+    const frayed = icy.mul(ease(inward.div(anvilConfig.frayed)).oneMinus()).mul(anvilConfig.frays)
+      .mul(ease(topHeight.sub(z).div(anvilConfig.fraysBelow).add(0.5))).mul(farDown);
+    const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
     const sheetLumps = calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps);
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
     const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25));
@@ -285,7 +288,12 @@ export function createCloudNodes() {
     const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
     const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
     const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge)).toVar();
-    const distance = join(body, flat, scale.mul(anvilConfig.flare)).toVar();
+    const [thin, thick] = anvilConfig.rainFlareTo;
+    const wide = scale.mul(anvilConfig.rainFlare).toVar();
+    const close = wide.sub(sides.sub(flat).abs()).max(0).toVar();
+    const filled = close.mul(close).div(wide.mul(4)).mul(ease(topHeight.sub(z).div(anvilConfig.rainFlareFrom))).mul(ease(upright.sub(sides).div(anvilConfig.rainFlareFrom)))
+      .mul(ease(inward.sub(thin).div(thick - thin)).oneMinus()).mul(farDown);
+    const distance = join(body, flat, scale.mul(anvilConfig.flare)).sub(filled).toVar();
     const below = bottom.sub(z).min(distance).toVar();
     const toTiers = below.sub(tierLumps).div(climb).max(vec2(x, y).length().sub(wall.z.mul(tiers.reach[1])));
     const toBase = below.sub(ragged).div(climb).min(toTiers);

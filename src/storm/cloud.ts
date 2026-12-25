@@ -577,14 +577,24 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const streaky = spread * (1 - heads);
   const [rough, calmed] = cloudDetail.flankCalm;
   const smooth = Math.max(icy, ease((up / Math.max(flank.top - field.base, 1) - rough) / (calmed - rough)));
-  const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth;
+  const farDown = ease(downwind / anvil.farDown);
+  // The downwind rim of the anvil is frayed: from far away its small lumps cannot be seen, and it was as if cut with a knife. Its
+  // upper face stays level.
+  const frayed = anvil.frays * icy * (1 - ease(inward / anvil.frayed)) * ease((field.top - z) / anvil.fraysBelow + 0.5) * farDown;
+  const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth + frayed;
   const sheetLumps = calmLumps + (Math.max(billowLumps, calmLumps) - calmLumps) * heads;
   const sheetEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
   // The towers of the flanking line are hardly wider than the lumps of the main one are high, so with all of those they would be one round head.
   const besideTower = ease((mainTower - upright) / flankingLine.merge - 0.25);
   const heaps = towerLumps * (1 + (flankingLine.lumps - 1) * besideTower);
   const lumps = (heaps + (sheetLumps - heaps) * spread) * field.scale;
-  out[cloudShape.distance] = join(body, flat, anvil.flare * field.scale);
+  // Far downwind the side of the cloud over the rain goes over into the underside of the anvil in a wide curve, but not at its top, which is flat. With the
+  // short one of the tower its far end was a blunt block with a corner below the thin rim.
+  const wide = anvil.rainFlare * field.scale;
+  const close = Math.max(wide - Math.abs(sides - flat), 0);
+  const filled = close * close / (4 * wide) * ease((field.top - z) / anvil.rainFlareFrom) * ease((upright - sides) / anvil.rainFlareFrom)
+    * (1 - ease((inward - anvil.rainFlareTo[0]) / (anvil.rainFlareTo[1] - anvil.rainFlareTo[0]))) * farDown;
+  out[cloudShape.distance] = join(body, flat, anvil.flare * field.scale) - filled;
   const rimLumps = Math.max(frame.wallLumps, ragged) - ragged;
   const beside = Math.max(
     ragged + rimLumps * torn, ragged + (frame.tierLumps - ragged) * nearAt(Math.hypot(x, y) / frame.wall.radius),
