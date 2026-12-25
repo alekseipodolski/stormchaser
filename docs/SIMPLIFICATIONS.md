@@ -180,6 +180,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
 - A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.
 - The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
+- Calm and wild places of the cloud, the plates around the lower tower and the bands under the base come from noise and tuned rules, not from the updraft or from layers of moist and dry air. The plates have one spacing on all days. Only their strength follows `mesoV` and the storm-relative helicity.
+- The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its lumps turn with the base instead of running along it into the wall cloud.
 
 ## Drawing the cloud
 

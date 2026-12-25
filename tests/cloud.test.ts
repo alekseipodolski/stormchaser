@@ -4,6 +4,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import { interpolate } from '../src/atmosphere/numeric';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Vec3 } from '../src/atmosphere/types';
+import { tailCloud } from '../src/config/cloud';
 import { hodographs } from '../src/config/day';
 import {
   cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField,
@@ -72,6 +73,9 @@ function column(frame: CloudFrame, x: number, y: number, from: number, to: numbe
   return { lowest, highest, amount };
 }
 
+/** The same cloud without its tail, which reaches lower than the base also outside the mesocyclone. */
+const withoutTail = (frame: CloudFrame): CloudFrame => ({ ...frame, tail: { ...frame.tail, radius: -20_000 } });
+
 function median(values: number[]): number {
   return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? NaN;
 }
@@ -91,8 +95,9 @@ describe.each(days)('the cloud on the day $name', (day) => {
 
   it('has its base at the LCL, flat under the tower, and nothing lower but the wall cloud', () => {
     const bases: number[] = [];
+    const tailless = withoutTail(closed);
     for (const [x, y] of places(20_000, 500)) {
-      const { lowest } = column(closed, x, y, 0, lcl + 500);
+      const { lowest } = column(tailless, x, y, 0, lcl + 500);
       const r = Math.hypot(x, y);
       if (r > mesoR) expect(lowest).toBeGreaterThan(lcl - 100);
       if (r > mesoR && Math.hypot(x - frame.tower.x, y - frame.tower.y) < 0.8 * frame.tower.radius) bases.push(lowest);
@@ -138,8 +143,9 @@ describe.each(days)('the cloud on the day $name', (day) => {
 
   it('has a wall cloud that reaches down to 70% of the LCL, under the mesocyclone', () => {
     let [sumX, sumY, count, lowest] = [0, 0, 0, Infinity];
+    const tailless = withoutTail(frame);
     for (const [x, y] of places(6000, 100)) {
-      if (cloudAt(frame, [frame.pos[0] + x, frame.pos[1] + y, 0.85 * lcl]) > 0) {
+      if (cloudAt(tailless, [frame.pos[0] + x, frame.pos[1] + y, 0.85 * lcl]) > 0) {
         sumX += x;
         sumY += y;
         count++;
@@ -432,6 +438,85 @@ describe('the relief of the underside', () => {
     expect(inEdge).toBeGreaterThan(1000);
     expect(inPlace).toBeLessThan(0.15);
     expect(inTime).toBeLessThan(0.05);
+  });
+});
+
+/** Places along the tail, `way` from the rim of the wall cloud, 1 at the tip, `aside` in m to the left. */
+const alongTail = ({ wall, tail: { along: [ax, ay], length } }: CloudFrame, way: number, aside = 0): [number, number] => {
+  const [forward, left] = [wall.radius + way * length, aside - tailCloud.bend * length * way * way];
+  return [forward * ax - left * ay, forward * ay + left * ax];
+};
+/** Depth of the lowest cloud under the base, m. */
+const hangs = (day: Day, frame: CloudFrame, place: [number, number]) => day.indices.lcl - column(frame, ...place, 0, day.indices.lcl + 300, 10).lowest;
+
+/** The same for the strong day at 0.3 of the way along the tail. */
+const tailDepth = (change: Partial<StormState>) => {
+  const frame = cloudFrame(strong.field, stateOf(strong, { rfd: 0, ...change }));
+  return hangs(strong, frame, alongTail(frame, 0.3));
+};
+
+describe('the tail cloud', () => {
+  it.each(days)('joins the wall cloud, gets thinner outward and is the only low cloud there on the day $name', (day) => {
+    const frame = cloudFrame(day.field, stateOf(day, { rfd: 0 }));
+    const { lcl } = day.indices;
+    const { tail } = frame;
+    const lowest = [0, 0.15, 0.3, 0.45, 0.6].map((way) => hangs(day, frame, alongTail(frame, way)));
+    // Lower than the base may be anywhere, and no lower than the wall cloud with its lumps.
+    for (const depth of lowest) expect(depth).toBeGreaterThan(100 * tail.depth / tailCloud.depth);
+    for (const depth of lowest) expect(depth).toBeLessThan(0.3 * lcl + tail.depth);
+    expect(hangs(day, frame, alongTail(frame, 1.15))).toBeLessThan(100);
+    // Whatever is low outside the mesocyclone is less than this far from its middle line.
+    const reach = tailCloud.halfWidth * tail.depth + 250;
+    const line = Array.from({ length: 41 }, (_, i) => alongTail(frame, i / 40));
+    for (const [x, y] of places(8000, 250)) {
+      if (Math.hypot(x, y) < stateOf(day).mesoR || hangs(day, frame, [x, y]) < 100) continue;
+      expect(Math.min(...line.map(([a, b]) => Math.hypot(x - a, y - b)))).toBeLessThan(reach);
+    }
+  });
+
+  it('grows and fades with the wall cloud', () => {
+    const grown = [0, 0.5, 0.75, 1].map((phaseProgress) => tailDepth({ phase: 'organizing', phaseProgress }));
+    expect(grown[0]).toBeLessThan(100);
+    expect(grown).toEqual(grown.toSorted((a, b) => a - b));
+    expect(grown.at(-1)).toBeGreaterThan(150);
+    expect(tailDepth({ phase: 'decay', phaseProgress: 1, mesoV: 10 })).toBeLessThan(100);
+  });
+});
+
+describe('the variety of the billows', () => {
+  const frame = cloudFrame(strong.field, stateOf(strong, { rfd: 0 }));
+  const { tower } = frame;
+  const { lean, base } = strong.field;
+  /** Way from outside to a density on the side of the tower, m from its axis. NaN: none. */
+  const wayTo = (angle: number, z: number, density: number) => {
+    const [x, y] = [frame.pos[0] + tower.x + lean[0] * (z - base), frame.pos[1] + tower.y + lean[1] * (z - base)];
+    for (let r = tower.radius + 900; r > tower.radius - 1100; r -= 10) {
+      if (cloudAt(frame, [x + r * Math.cos(angle), y + r * Math.sin(angle), z]) >= density) return r;
+    }
+    return NaN;
+  };
+  // The side away from the rain, where the tower is seen, in patches of 1.2 km by 1.2 km.
+  const patches = [...range(-2, 0.4, 0.27)].flatMap((angle) => [...range(base + 1800, base + 6600, 1200)].map((z) => ({ angle, z })));
+
+  it('has calm parts of the tower next to wild ones', () => {
+    const relief = patches.map(({ angle, z }) => {
+      const radii = [...range(0, 1200, 100)].flatMap((up) => [...range(0, 0.25, 0.05)].map((aside) => wayTo(angle + aside, z + up, 0.3))).filter((r) => !Number.isNaN(r));
+      return deviation(radii);
+    }).filter((size) => size > 0).toSorted((a, b) => a - b);
+    expect(relief.length).toBeGreaterThan(20);
+    const at = (share: number) => relief[Math.floor(share * relief.length)] ?? NaN;
+    expect(at(0.9) / at(0.1)).toBeGreaterThan(2);
+  });
+
+  it('has crisp and soft edges on the tower, and softer ones on the anvil', () => {
+    const widths = patches.map(({ angle, z }) => wayTo(angle, z, 0.05) - wayTo(angle, z, 0.6)).filter((width) => width > 0).toSorted((a, b) => a - b);
+    const at = (share: number) => widths[Math.floor(share * widths.length)] ?? NaN;
+    expect(at(0.8) / at(0.2)).toBeGreaterThan(1.5);
+    const out = new Float64Array(5);
+    const { x, y, length } = frame.anvil;
+    const [wx, wy] = strong.field.anvilWind;
+    cloudShapeAt(frame, frame.pos[0] + x + wx * length, frame.pos[1] + y + wy * length, strong.field.top - 500, out);
+    expect(out[cloudShape.edge]).toBeGreaterThan(3 * frame.edge);
   });
 });
 

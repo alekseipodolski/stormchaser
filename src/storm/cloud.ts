@@ -1,7 +1,7 @@
 import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
 import {
-  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, tower, wallCloud,
+  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, plates, tailCloud, tower, wallCloud,
 } from '../config/cloud';
 import { precipitationAmount, precipitationMap } from '../config/precipitation';
 import { tornadoStrength } from '../config/storm';
@@ -41,6 +41,7 @@ export interface CloudField {
   readonly rear: Vec2;              // unit vector against the motion of the storm
   readonly inflow: Vec2;            // unit vector to the side from which the warm air comes, where it does not rain
   readonly line: Vec2;              // unit vector from the tower along the flanking line
+  readonly plates: number;          // how strong the plates are on this day, 0 to 1
   readonly scale: number;           // a low storm has smaller lumps and roundings, 0 to 1
   readonly anvilWind: Vec2;         // unit vector, relative to the storm at the EL
   readonly anvilSpeed: number;      // m/s
@@ -91,12 +92,21 @@ export interface CloudFrame {
   readonly wallTilt: number;        // how much lower the bottom of `wall` is at one side of its rim
   readonly wallSide: Vec2;          // unit vector to that side, which is also the wide one
   readonly collar: Lowering;        // around the top of the tornado. Without one it is hidden in the cloud
+  /** From `wall` toward the heaviest rain. */
+  readonly tail: {
+    readonly along: Vec2;           // unit vector to the tip
+    readonly length: number;
+    readonly radius: number;        // half of its height at the wall cloud
+    readonly height: number;        // of its middle there
+    readonly depth: number;         // on which its sizes depend
+  };
   readonly wallTop: number;         // height up to which both reach into the cloud
   readonly slot: {
     readonly radius: number; readonly halfWidth: number; readonly top: number;
     readonly middle: Vec2;          // unit vector to the middle of the arc
     readonly end: Vec2;             // cosine and sine of half its angle
   };
+  readonly plates: number;          // how much of the lumps of the lower tower and the base is changed into plates, 0 to 1
   readonly towerTurn: Vec2;         // cosine and sine of how far the detail has turned
   readonly wallTurn: Vec2;
   readonly rise: number;            // how far the detail of the tower has climbed
@@ -186,7 +196,7 @@ function rainAt(rain: readonly RainArea[], mesoV: number): RainArea {
 
 /** Prepares the cloud of a run. It takes about 0.3 s, most of them for the maps of the rain. */
 export function createCloudField(sounding: Sounding, indices: DayIndices, precipitation: PrecipitationField, seed: number): CloudField {
-  const { lcl, el, lfc, cape, motion } = indices;
+  const { lcl, el, lfc, cape, motion, srh3 } = indices;
   const develops = lfc !== null && el !== null;
   const top = develops ? el : lcl + cumulus.depth;
   const windAt = (z: number): Vec2 => [interpolate(z, sounding.z, sounding.u), interpolate(z, sounding.z, sounding.v)];
@@ -224,6 +234,7 @@ export function createCloudField(sounding: Sounding, indices: DayIndices, precip
     top,
     overshoot: Math.min(tower.overshootShare * updraft / tower.stability, tower.maxOvershoot),
     lean: [lean * towerU, lean * towerV],
+    plates: plates.least + (1 - plates.least) * clamp((srh3 - plates.helicity[0]) / (plates.helicity[1] - plates.helicity[0]), 0, 1),
     scale: Math.min((top - lcl) / cloudDetail.fullDepth, 1),
     rear,
     inflow: unit(ax, ay, [-rear[0], -rear[1]]),
@@ -323,6 +334,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const lowering = (share: number) => bottom + wallCloud.merge * (1 - share) - drop * share;
   const top = tornado ? tornado.topOffset : ([0, 0] as const);
 
+  const tailDepth = Math.min(drop, tailCloud.depth);
+
   const { from, to } = clearSlot;
   const degree = Math.PI / 180;
   const half = (to - from) * rfd * degree / 2;
@@ -366,6 +379,15 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
       radius: Math.min(Math.max(wallCloud.collarRadius * (tornado?.rm ?? 0), wallCloud.minCollar), wallCloud.radius * mesoR),
       bottom: lowering(ease((tornado?.vm ?? 0) / wallCloud.collarSpeed)),
     },
+    tail: {
+      along: unit(wet.heavyX, wet.heavyY, [-rear[0], -rear[1]]),
+      length: tailCloud.length * mesoR,
+      // While it is hidden in the cloud it has to be smaller than nothing, or it would show where the slot opens.
+      radius: develops ? tailCloud.halfHeight * tailDepth * lowered - tailCloud.hidden * (1 - lowered) : hidden,
+      height: lowering(lowered) + tailCloud.height * tailDepth,
+      depth: tailDepth,
+    },
+    plates: develops ? field.plates * ease((mesoV - plates.mesoSpeeds[0]) / (plates.mesoSpeeds[1] - plates.mesoSpeeds[0])) : 0,
     wallTop: develops ? Math.min(bottom + wallCloud.above, towerTop) : base - tower.radius * mesoR, // far below: none
     slot: {
       radius: clearSlot.distance * mesoR,
@@ -433,6 +455,21 @@ function collarDistance({ collar, wallTop }: CloudFrame, east: number, north: nu
   return loweringDistance(collar, wallTop, Math.hypot(east - collar.east, north - collar.north), z);
 }
 
+/** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
+function tailDistance({ wall, tail }: CloudFrame, east: number, north: number, z: number): number {
+  const { halfWidth, halfHeight, tip, rise, bend } = tailCloud;
+  const flatness = halfHeight / halfWidth;
+  const x = east - wall.east;
+  const y = north - wall.north;
+  const [ax, ay] = tail.along;
+  const way = x * ax + y * ay - wall.radius;
+  const share = clamp(way / tail.length, 0, 1);
+  const across = y * ax - x * ay + bend * tail.length * share * share;
+  const beyond = way - share * tail.length;
+  const up = z - tail.height - rise * tail.depth * share;
+  return Math.hypot(across * flatness, beyond * flatness, up) - tail.radius + halfHeight * tail.depth * (1 - tip) * share;
+}
+
 /** Positions in the output of `cloudShapeAt`. */
 export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 4 } as const;
 
@@ -498,8 +535,13 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const toWall = wallDistance(frame, east, north, z);
   // How far this place belongs to the rim of the wall cloud: not where the base is as near as that.
   const [middle, outer] = wallCloud.lumpsFrom;
-  const torn = ease((body - toWall) / wallCloud.merge) * ease((Math.hypot(x, y) / frame.wall.radius - middle) / (outer - middle));
+  const toTail = tailDistance(frame, east, north, z);
+  const torn = Math.max(
+    ease((body - toWall) / wallCloud.merge) * ease((Math.hypot(x, y) / frame.wall.radius - middle) / (outer - middle)),
+    tailCloud.lumps * ease((Math.min(body, toWall) - toTail) / tailCloud.merge),
+  );
   body = join(body, join(toWall, collarDistance(frame, east, north, z), wallCloud.merge), wallCloud.merge);
+  body = join(body, toTail, tailCloud.merge);
 
   // The heads of the tower go on until it is inside the cloud over the rain, and fade out along the surface of that one.
   const spread = clamp(0.5 + (upright - Math.min(rainy + cloudDetail.mix, flat)) / (2 * cloudDetail.mix), 0, 1);
@@ -531,27 +573,84 @@ function lumpsAt({ noise }: CloudField, channel: 0 | 1, fineShare: number, x: nu
     + fineShare * readCloudNoise(noise, channel, x * fine, y * fine, z * fine);
 }
 
-/** The lumps of the underside, in three sizes and drawn out to bands around the middle. The place is relative to it. */
-function baseLumps({ field, rise }: CloudFrame, [cosine, sine]: Vec2, x: number, y: number, z: number): number {
-  const { baseTile, baseShares: [large, small, smallest], baseRise, spiral, spiralFrom } = cloudDetail;
+/** How wild the cloud is where the last detail was read, 0 to 1: `detailAt` writes it beside its result. */
+let wildness = 0;
+
+/** From the smooth noise that is read with the large lumps. */
+const wildAt = (smooth: number) => ease((smooth - cloudDetail.wild[0]) / (cloudDetail.wild[1] - cloudDetail.wild[0]));
+
+/** 0 in the middle between two plates to 1 on the rim of one, for a height in plates. */
+function plateAt(height: number): number {
+  const { underside } = plates;
+  const share = height - Math.floor(height);
+  return share < underside ? ease(share / underside) : 1 - ease((share - underside) / (1 - underside));
+}
+
+/** The heads of the tower, and lower down its plates. The place is in the coordinates of the pattern, without its climbing. */
+function headsAt(frame: CloudFrame, spread: number, share: number, x: number, y: number, z: number): number {
+  const { field: { noise, base }, bottom, rise } = frame;
+  const { coarseTile, fineTile, fineShares: [calm, most], warp } = cloudDetail;
+  const [coarse, fine] = [noiseSize / coarseTile, noiseSize / fineTile];
+  const large = readCloudNoise(noise, noiseChannels.lumps, x * coarse, y * coarse, (z - rise) * coarse);
+  const smooth = readCloudNoise(noise, noiseChannels.wisps, x * coarse, y * coarse, (z - rise) * coarse);
+  const wild = wildAt(smooth);
+  const small = readCloudNoise(
+    noise, noiseChannels.lumps, (x + warp * smooth) * fine, (y + warp * large) * fine, (z - rise + warp * smooth) * fine,
+  );
+  const fineShare = (calm + (most - calm) * wild) * (1 - spread); // the older the cloud, the larger its heads
+  const heads = large + (small - large) * fineShare;
+  wildness += share * wild;
+  const [full, none] = plates.height;
+  const layered = frame.plates * (1 - ease((z - bottom - full) / (none - full))) * (plates.share + (plates.wild - plates.share) * wild);
+  if (layered <= 0) return heads;
+  const turns = Math.atan2(y, x) / (2 * Math.PI);
+  const plate = plateAt((z - base) / plates.spacing + turns + plates.uneven * smooth);
+  return heads + (plates.size * (2 * plate - 1) - heads) * layered;
+}
+
+/** The lumps of the underside, in three sizes, of which two are drawn out to bands around the middle. The place is relative to it. */
+function baseLumps({ field: { noise }, rise, plates: layered }: CloudFrame, [cosine, sine]: Vec2, share: number, x: number, y: number, z: number): number {
+  const {
+    coarseTile, fineTile, baseTile, baseShares: [large, small, smallest], baseRise, spiral, spiralFrom, around, bandsFrom, inward,
+    bent, scraps,
+  } = cloudDetail;
   const px = x * cosine + y * sine;
   const py = y * cosine - x * sine;
   const square = x * x + y * y;
-  const [c, s] = turned(-spiral * square / (square + spiralFrom ** 2));
-  const scale = noiseSize / baseTile;
-  return (large + small) * lumpsAt(field, noiseChannels.lumps, small / (large + small), px * c + py * s, py * c - px * s, z - rise)
-    + smallest * readCloudNoise(field.noise, noiseChannels.lumps, px * scale, py * scale, (z - rise * baseRise / cloudDetail.rise) * scale);
+  const r = Math.sqrt(square);
+  const twist = spiral * square / (square + spiralFrom ** 2);
+  const [c, s] = turned(twist);
+  const coarse = noiseSize / coarseTile;
+  const place = [(px * c - py * s) * coarse, (py * c + px * s) * coarse, (z - rise) * coarse] as const;
+  const wide = readCloudNoise(noise, noiseChannels.lumps, ...place);
+  const smooth = readCloudNoise(noise, noiseChannels.wisps, ...place);
+  const wild = wildAt(smooth);
+  wildness += share * wild * cloudDensity.baseWild;
+  let lumps = large * wide;
+  const bands = ease((r - bandsFrom[0]) / (bandsFrom[1] - bandsFrom[0]));
+  if (bands > 0) {
+    // The noise is wound around the middle. It also goes up by one tile on the way around, or its tiles would look the same.
+    const turns = (Math.atan2(py, px) + twist) / (2 * Math.PI) + bent[0] * smooth;
+    const time = rise / cloudDetail.rise;
+    const out = r + inward * time + bent[1] * wide;
+    const band = (tile: number, tiles: number, up: number) => readCloudNoise(
+      noise, noiseChannels.lumps, turns * tiles * noiseSize, out * noiseSize / tile, ((z - up) / tile + turns) * noiseSize,
+    );
+    const torn = smallest * (scraps[0] + (scraps[1] - scraps[0]) * wild);
+    lumps += bands * (small * band(fineTile, around[0], rise) + torn * band(baseTile, around[1], baseRise * time));
+  }
+  const waves = 2 * Math.PI * plates.baseSteps;
+  return lumps + plates.baseShare * layered * Math.sin(waves * lumps) / waves;
 }
 
 /** The lumps of the wall cloud, the tower, the flanking line and the upwind side of the anvil. All of them climb. */
 function uprightLumps(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
-  const { field, pos, bottom, tower: main, wall, towerTurn, wallTurn, rise } = frame;
-  const fineShare = cloudDetail.fineShare * (1 - spread); // the older the cloud, the larger its heads
+  const { field, pos, bottom, tower: main, wall, towerTurn, wallTurn } = frame;
   const up = z - field.base;
   const x = east - pos[0] - field.lean[0] * up;
   const y = north - pos[1] - field.lean[1] * up;
-  const turning = ([cosine, sine]: Vec2) =>
-    lumpsAt(field, noiseChannels.lumps, fineShare, x * cosine + y * sine, y * cosine - x * sine, z - rise);
+  const turning = ([cosine, sine]: Vec2, share: number) =>
+    share * headsAt(frame, spread, share, x * cosine + y * sine, y * cosine - x * sine, z);
   // The wall cloud turns counterclockwise, the tower and its base do so more slowly, and the flanking line does not turn. One
   // pattern gives way to the next where the first is hidden in the cloud, and in rings around the wall cloud and the tower.
   const high = ease((z - bottom) / wallCloud.above);
@@ -560,21 +659,23 @@ function uprightLumps(frame: CloudFrame, spread: number, east: number, north: nu
   let lumps = 0;
   if (high < 1) {
     const [from, to] = cloudDetail.wallRing;
-    const beside = ease((r / wall.radius - from) / (to - from));
-    if (beside < 1) lumps += (1 - high) * (1 - beside) * baseLumps(frame, wallTurn, x, y, z);
-    if (beside > 0) lumps += (1 - high) * beside * baseLumps(frame, towerTurn, x, y, z);
+    const beside = (1 - high) * ease((r / wall.radius - from) / (to - from));
+    const within = 1 - high - beside;
+    if (within > 0) lumps += within * baseLumps(frame, wallTurn, within, x, y, z);
+    if (beside > 0) lumps += beside * baseLumps(frame, towerTurn, beside, x, y, z);
   }
-  if (high > 0 && outside < 1) lumps += high * (1 - outside) * turning(towerTurn);
-  if (high > 0 && outside > 0) lumps += high * outside * turning(still);
+  if (high > 0 && outside < 1) lumps += turning(towerTurn, high * (1 - outside));
+  if (high > 0 && outside > 0) lumps += turning(still, high * outside);
   return lumps;
 }
 
 const still: Vec2 = [1, 0];
 
-/** The noise that moves the surface at this place, -1 to 1. */
+/** The noise that moves the surface at this place, -1 to 1, and `wildness`. */
 function detailAt(frame: CloudFrame, spread: number, east: number, north: number, z: number): number {
   const { field, drift } = frame;
   let detail = 0;
+  wildness = 0;
   if (spread < 1) detail += (1 - spread) * uprightLumps(frame, spread, east, north, z);
   if (spread > 0) {
     const [wx, wy] = field.anvilWind;
@@ -595,9 +696,12 @@ export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
   const edge = at(shape, cloudShape.edge);
   const density = at(shape, cloudShape.density);
   if (distance >= lumps) return 0;
-  if (distance <= -lumps - edge) return density;
-  const surface = distance - lumps * detailAt(frame, at(shape, cloudShape.spread), east, north, z);
-  return density * ease(-surface / edge);
+  const [soft, crisp] = cloudDensity.softness;
+  if (distance <= -lumps - soft * edge) return density;
+  const spread = at(shape, cloudShape.spread);
+  const surface = distance - lumps * detailAt(frame, spread, east, north, z);
+  const softness = 1 + (1 - spread) * (soft + (crisp - soft) * wildness - 1);
+  return density * ease(-surface / (edge * softness));
 }
 
 /**
@@ -615,11 +719,12 @@ export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, 
   const toBase = (Math.min(frame.bottom - z, distance) - frame.ragged) / climb;
   const toWall = (wallDistance(frame, east, north, z) - Math.max(frame.ragged, frame.wallLumps) - wallCloud.merge / 2) / steepness;
   const toCollar = (collarDistance(frame, east, north, z) - frame.ragged - wallCloud.merge / 2) / steepness;
-  return Math.max((distance - cloudDetail.towerLumps) / steepness, Math.min(toBase, toWall, toCollar));
+  const toTail = (tailDistance(frame, east, north, z) - Math.max(frame.ragged, frame.wallLumps) - tailCloud.merge / 2) / steepness;
+  return Math.max((distance - cloudDetail.towerLumps) / steepness, Math.min(toBase, toWall, toCollar, toTail));
 }
 
 /** A box relative to the ground, m, outside of which there is no cloud. */
-export function cloudBox({ field, pos, ragged, tower: main, line, flank, anvil: top, wall, wallLumps, wallTilt, collar }: CloudFrame): { from: Vec3; to: Vec3 } {
+export function cloudBox({ field, pos, ragged, tower: main, line, flank, anvil: top, wall, wallLumps, wallTilt, collar, tail }: CloudFrame): { from: Vec3; to: Vec3 } {
   let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity];
   const include = (x: number, y: number, radius: number) => {
     const reach = Math.max(radius, 0) + cloudDetail.towerLumps + anvil.edge / 4;
@@ -633,6 +738,7 @@ export function cloudBox({ field, pos, ragged, tower: main, line, flank, anvil: 
   include(main.x + field.lean[0] * height, main.y + field.lean[1] * height, main.radius);
   for (let i = 0; i < line.length; i += 4) include(at(line, i), at(line, i + 1), at(line, i + 2));
   const wide = flank.radius + flank.widening * Math.max(flank.top - field.base, 0);
+  include(tail.along[0] * (wall.radius + tail.length), tail.along[1] * (wall.radius + tail.length), tailCloud.bend * tail.length);
   include(flank.x, flank.y, wide + Math.max(top.overRain, 0));
   include(flank.x + flank.along[0] * flank.length, flank.y + flank.along[1] * flank.length, wide + Math.max(top.overRain, 0));
   include(top.x, top.y, top.radius);

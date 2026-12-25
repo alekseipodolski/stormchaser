@@ -5,10 +5,12 @@ import { randomAt, streams } from './random';
 // direction. On the GPU it is a 3D texture as it is, RG8 with linear filtering and repeat; the value `i` belongs to the
 // middle of a texel, so the coordinate of the texture is (x + 0.5) / 64.
 //
-// `lumps` are round heads with narrow creases between them, one minus the distance to the nearest of many random points:
-// S. Worley, "A cellular texture basis function", SIGGRAPH 96, https://doi.org/10.1145/237170.237267. That clouds are
-// drawn with such noise, inverted and in several sizes, is known from A. Schneider, "The real-time volumetric cloudscapes
-// of Horizon Zero Dawn", SIGGRAPH 2015 (cited from memory). `wisps` is smooth noise without heads, for ice and rain cloud.
+// `lumps` are round heads with narrow creases between them, from the distance to many random points: S. Worley, "A cellular
+// texture basis function", SIGGRAPH 96, https://doi.org/10.1145/237170.237267. That clouds are drawn with such noise,
+// inverted and in several sizes, is known from A. Schneider, "The real-time volumetric cloudscapes of Horizon Zero Dawn",
+// SIGGRAPH 2015 (cited from memory). Here every point has its own size: a large one swallows its neighbors, so large and
+// small heads lie next to each other. And there are regions, a quarter of the cube wide, where the heads are flat, and
+// others where they stand far out with smaller ones on them. `wisps` is smooth noise without heads, for ice and rain cloud.
 
 /** Points of the cube in each direction. A power of two. */
 export const noiseSize = 64;
@@ -23,8 +25,18 @@ export interface CloudNoise {
 /** Cells across the cube in the two layers of the noise, and the share of each. */
 const layers = [{ cells: 8, share: 0.65 }, { cells: 16, share: 0.35 }] as const;
 
+/** The heads. Lengths in cells of their layer. */
+const heads = {
+  sizes: 0.6, // TUNE, how much the square of the radius of the largest head exceeds that of the smallest
+  small: [0.12, 0.48], // TUNE, share of the second layer in the calmest and in the wildest region
+  bent: 0.3, // TUNE, how far smooth noise pushes the places of the second layer around, so that its heads are not round
+  calm: 0.45, // TUNE, share of the relief that is left in the calmest region
+  regions: 4, // cells across the cube
+  middle: 0.05, // TUNE, about the mean of the heads, toward which the calm regions go
+} as const;
+
 /** Range that is stretched over the 8 bits. Values outside it, less than 1 in 100, are cut off. */
-const ranges = { lumps: [0.12, 0.85], wisps: [0.18, 0.82] } as const;
+const ranges = { lumps: [-0.32, 0.42], wisps: [0.18, 0.82] } as const;
 
 /** Three random numbers with 10 bits each for every cell of a layer. */
 function randomCells(seed: number, cells: number, part: number): Float32Array {
@@ -40,13 +52,16 @@ function randomCells(seed: number, cells: number, part: number): Float32Array {
   return values;
 }
 
-/** Distance to the nearest point, in cells. There is one point in every cell. */
-function nearest(points: Float32Array, cells: number, x: number, y: number, z: number): number {
+/**
+ * Height of the heads: the highest of the parabolas `size - distance²` around the points, one in every cell. A point farther
+ * away than the neighboring cells gives less than the lower end of the range, so leaving it out makes no jump.
+ */
+function highestHead(points: Float32Array, sizes: Float32Array, cells: number, x: number, y: number, z: number): number {
   const i = Math.floor(x);
   const j = Math.floor(y);
   const k = Math.floor(z);
   const mask = cells - 1;
-  let least = Infinity;
+  let most = -Infinity;
   for (let c = k - 1; c <= k + 1; c++) {
     for (let b = j - 1; b <= j + 1; b++) {
       for (let a = i - 1; a <= i + 1; a++) {
@@ -54,11 +69,11 @@ function nearest(points: Float32Array, cells: number, x: number, y: number, z: n
         const dx = a + (points[cell] ?? NaN) - x;
         const dy = b + (points[cell + 1] ?? NaN) - y;
         const dz = c + (points[cell + 2] ?? NaN) - z;
-        least = Math.min(least, dx * dx + dy * dy + dz * dz);
+        most = Math.max(most, heads.sizes * (sizes[cell] ?? NaN) - dx * dx - dy * dy - dz * dz);
       }
     }
   }
-  return Math.sqrt(least);
+  return most;
 }
 
 /** Smooth noise between the first random values of the cells. */
@@ -84,20 +99,28 @@ function toByte(value: number, [lowest, highest]: readonly [number, number]): nu
 /** Computes the noise of a run. */
 export function createCloudNoise(seed: number): CloudNoise {
   const prepared = layers.map(({ cells, share }) => ({
-    cells, share, points: randomCells(seed, cells, 0), values: randomCells(seed, cells, 1),
+    cells, share, points: randomCells(seed, cells, 0), values: randomCells(seed, cells, 1), sizes: randomCells(seed, cells, 2),
   }));
+  const regions = randomCells(seed, heads.regions, 3);
   const data = new Uint8Array(noiseSize ** 3 * 2);
   let index = 0;
   for (let z = 0; z < noiseSize; z++) {
     for (let y = 0; y < noiseSize; y++) {
       for (let x = 0; x < noiseSize; x++) {
+        const region = heads.regions / noiseSize;
+        const wild = ease((smooth(regions, heads.regions, x * region, y * region, z * region) - 0.25) / 0.5);
+        const second = heads.small[0] + (heads.small[1] - heads.small[0]) * wild;
         let lumps = 0;
         let wisps = 0;
-        for (const { cells, share, points, values } of prepared) {
+        for (const { cells, share, points, values, sizes } of prepared) {
           const scale = cells / noiseSize;
-          lumps += share * (1 - nearest(points, cells, x * scale, y * scale, z * scale));
+          const isFirst = cells === layers[0].cells;
+          const [a, b, c] = [x * scale, y * scale, z * scale];
+          const bent = (i: number) => (isFirst ? 0 : heads.bent * (2 * smooth(values, cells, a + 5 * i, b + 3 * i, c + 7 * i) - 1));
+          lumps += (isFirst ? 1 - second : second) * highestHead(points, sizes, cells, a + bent(1), b + bent(2), c + bent(3));
           wisps += share * smooth(values, cells, x * scale, y * scale, z * scale);
         }
+        lumps = heads.middle + (lumps - heads.middle) * (heads.calm + (1 - heads.calm) * wild);
         data[index++] = toByte(lumps, ranges.lumps);
         data[index++] = toByte(wisps, ranges.wisps);
       }
