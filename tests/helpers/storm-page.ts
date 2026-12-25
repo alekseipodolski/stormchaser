@@ -617,15 +617,19 @@ export async function drawFunnel(forceWebGL: boolean) {
       for (const angle of [0, 1, 2]) {
         view.value.set(Math.cos(angle), Math.sin(angle));
         const input = new Float32Array(4 * width * width);
-        const margins = heights.map(({ z, radius }) => {
+        // Half of the width of the edge, m, which is wider at the ground.
+        const edges = heights.map(({ z, radius }) => {
           const [low, high] = funnelConfig.edge;
-          const { by, heights: [ground, clear] } = funnelConfig.blurs; // at the ground the edge is wider
-          const edge = Math.min(Math.max(radius * funnelConfig.edgeShare, low), high) / 2 * (1 + by * (1 - ease((z - ground) / (clear - ground))));
-          return drawnFunnel.margin.fixed + radius * (drawnFunnel.margin.share + funnelConfig.detail) + edge + perMeter * km * 1000;
+          const { by, heights: [ground, clear] } = funnelConfig.blurs;
+          return Math.min(Math.max(radius * funnelConfig.edgeShare, low), high) / 2 * (1 + by * (1 - ease((z - ground) / (clear - ground))));
         });
+        const margins = heights.map(({ radius }, i) =>
+          drawnFunnel.margin.fixed + radius * (drawnFunnel.margin.share + funnelConfig.detail) + (edges[i] ?? NaN) + perMeter * km * 1000);
         for (const [i, { z, radius }] of heights.entries()) {
           const margin = margins[i] ?? NaN;
-          for (const [j, x] of [0, radius - margin, margin - radius, radius + margin, -radius - margin].entries()) {
+          // Outward the edge is in places softer, and so wider, than its mean.
+          const outer = radius + margin + (edges[i] ?? NaN) * (funnelConfig.softness[1] - 1);
+          for (const [j, x] of [0, radius - margin, margin - radius, outer, -outer].entries()) {
             input.set([x, z, (i * 0.618) % 1, 0], 4 * (5 * i + j));
           }
         }
