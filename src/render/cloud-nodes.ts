@@ -137,6 +137,7 @@ export function createCloudNodes() {
   const tower = uniform(new Vector4()).setGroup(renderGroup); // x, y, radius, top
   const lineValues = Array.from({ length: flankingLine.towers }, () => new Vector4());
   const line = uniformArray<'vec4'>(lineValues, 'vec4');
+  const lineAlong = pair();
   const flank = {
     place: pair(), along: pair(), length: number(1), radius: number(), widening: number(), heavy: pair(), reach: number(1),
     rise: number(), top: number(), shoulder: number(1), edge: number(1),
@@ -215,6 +216,7 @@ export function createCloudNodes() {
     const up = z.sub(base).toVar();
     const side = vec2(x, y).sub(tower.xy).sub(lean.mul(up)).length().sub(tower.z).toVar();
     const upright = cut(side, z.sub(tower.w), tower.z.mul(towerConfig.shoulder)).toVar();
+    const main = upright.toVar();
     for (let i = 0; i < flankingLine.towers; i++) {
       const one = line.element(i);
       const dz = z.sub(z.clamp(bottom, one.w.sub(one.z).max(bottom)));
@@ -276,7 +278,9 @@ export function createCloudNodes() {
     const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).toVar();
     const sheetLumps = calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps);
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
-    const lumps = sheetLumps.sub(towerLumps).mul(spread).add(towerLumps).mul(scale);
+    const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25));
+    const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
+    const lumps = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
     const above = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth))).toVar();
     const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
     const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
@@ -450,6 +454,13 @@ export function createCloudNodes() {
     return ease(r.div(wall.z.max(1)).sub(inner).div(outer - inner));
   };
 
+  /** `aloneAt` */
+  const aloneAt = (at: Vector2Node, z: Float): Float => {
+    const [none, all] = flankingLine.alone;
+    const [full, ends] = flankingLine.aloneBelow;
+    return ease(at.sub(tower.xy).dot(lineAlong).sub(tower.z).sub(none).div(all - none)).mul(ease(z.sub(bottom).sub(full).div(ends - full)).oneMinus());
+  };
+
   /** The larger bands of the underside and its tiers alone, for its shadow on itself. */
   function bandsAt(turn: Vector2Node, at: Vector2Node, z: Float): Float {
     const seen = turnedBy(turn, at);
@@ -466,19 +477,20 @@ export function createCloudNodes() {
       .add(bandAt(grooveWay(turns, r, large), 1 - inBase.hollow).mul(2).sub(1).mul(grooveSize(r, torn)));
   }
 
-  /** The heads of the tower and its plates. */
+  /** The heads of the tower and its plates, and of the flanking line. */
   function headsAt(turn: Vector2Node, at: Vector2Node, z: Float, spread: Float, share: Float, wildness?: Float): Float {
+    const alone = aloneAt(at, z).toVar();
     const { fineShares: [calm, most], warp } = cloudDetail;
     const seen = turnedBy(turn, at);
     const large = sample(vec3(seen, z.sub(rises[0])).div(tiles[0]).toVar()).xy.toVar();
     const wild = wildAt(large.y).toVar();
     const small = read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar());
-    const heads = mix(large.x, small, mix(float(calm), most, wild).mul(spread.oneMinus())).toVar();
+    const heads = mix(large.x, small, mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())).toVar();
     wildness?.addAssign(wild.mul(share));
     const [full, none] = platesConfig.height;
     const [inner, outer] = platesConfig.outside;
     const outside = ease(at.length().div(tower.z.max(1)).sub(inner).div(outer - inner));
-    const layered = outside.mul(plates).mul(ease(z.sub(bottom).sub(full).div(none - full)).oneMinus()).mul(mix(float(platesConfig.share), platesConfig.wild, wild)).toVar();
+    const layered = outside.mul(alone.oneMinus()).mul(plates).mul(ease(z.sub(bottom).sub(full).div(none - full)).oneMinus()).mul(mix(float(platesConfig.share), platesConfig.wild, wild)).toVar();
     If(layered.greaterThan(0), () => {
       const { spacing, threads, uneven, underside, size } = platesConfig;
       const plate = bandAt(z.sub(base).sub(plateRise).div(spacing).sub(atan(seen.y, seen.x).mul(threads / (2 * PI))).add(large.y.mul(uneven)), underside);
@@ -596,6 +608,7 @@ export function createCloudNodes() {
     lean.value.set(...field.lean);
     toOpen.value.set(...field.inflow);
     anvilWind.value.set(...field.anvilWind);
+    lineAlong.value.set(...field.line);
   };
 
   return {

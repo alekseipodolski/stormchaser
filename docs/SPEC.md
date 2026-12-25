@@ -807,6 +807,10 @@ cloudBox(frame)                                                          // { fr
 
 The test of the lumps looked at one moment, which is a single sample of the noise: at 3000 s those of 100 to 400 m were 2.9 m high on one side with 0.75, with a limit of 4 m, and with 2.6 they were below it at other moments. Now it takes the median of 24 moments on both sides, with the same limits. Aleksei agreed to the new pattern and to this on 2026-12-26.
 
+**Faults of the shape, task 2.22** [TUNE]. Seen in the pictures for the acceptance. The cause was found by switching parts off.
+
+- **Knob in the flanking line.** The youngest towers have a radius of 0.4 to 1 km, but got the lumps of the main tower: up to 800 m high, with heads 1.6 km wide. So the noise blew one of them up to a single smooth ball, and the grooves of the main tower took the place of its small heads. Now they have 0.55 of these lumps, a share of 0.6 of the small heads instead of 0.27 to 0.32, and no grooves (`lumps`, `fineShare` in `flankingLine`). This holds from 0.8 to 1.4 km beside the main tower along the line, up to 2 to 3.5 km above the base. The size of the towers is the same.
+
 **Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s, the third size of the underside at 3 m/s. The base turns with the tower since task 2.6b; one pattern gives way to the other between 1.9 and 2.4 radii of the wall cloud. In the anvil and the rain cloud it moves with the wind at the EL.
 
 **Checks,** `tests/cloud.test.ts`. The limits were set before the values were tuned. The tests take the 12 generated days and 8 real soundings. All 20 real soundings passed with seeds 1 and 7, but this is too slow for every run. The results are the worst of all 32 days with seed 1.

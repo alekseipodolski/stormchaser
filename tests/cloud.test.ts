@@ -4,7 +4,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import { interpolate } from '../src/atmosphere/numeric';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Vec3 } from '../src/atmosphere/types';
-import { cloudDetail, tailCloud, wallCloud } from '../src/config/cloud';
+import { cloudDetail, flankingLine, tailCloud, wallCloud } from '../src/config/cloud';
 import { hodographs } from '../src/config/day';
 import {
   cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField,
@@ -539,6 +539,21 @@ describe('the variety of the billows', () => {
     expect(relief.length).toBeGreaterThan(20);
     const at = (share: number) => relief[Math.floor(share * relief.length)] ?? NaN;
     expect(at(0.9) / at(0.1)).toBeGreaterThan(2);
+  });
+
+  it('has smaller lumps on a tower of the flanking line that stands alone, which else would be one round head', () => {
+    const { field } = strong;
+    const out = new Float64Array(5);
+    const calm = cloudFrame(field, stateOf(strong, { rfd: 0 }));
+    const lumpsAt = (x: number, y: number) => {
+      cloudShapeAt(calm, calm.pos[0] + x, calm.pos[1] + y, field.base + cloudDetail.baseDepth, out);
+      return out[cloudShape.lumps] ?? NaN;
+    };
+    const { tower: main, line } = calm;
+    const [x = NaN, y = NaN, radius = NaN] = line.slice(-4); // the farthest one
+    expect(Math.hypot(x - main.x, y - main.y)).toBeGreaterThan(main.radius + radius);
+    expect(lumpsAt(x + field.line[0] * radius, y + field.line[1] * radius)).toBeCloseTo(cloudDetail.towerLumps * flankingLine.lumps * field.scale, 6);
+    expect(lumpsAt(main.x - main.radius * field.line[0], main.y - main.radius * field.line[1])).toBeGreaterThan(0.7 * cloudDetail.towerLumps * field.scale);
   });
 
   it('has crisp and soft edges on the tower, and softer ones on the anvil', () => {

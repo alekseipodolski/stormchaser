@@ -180,6 +180,10 @@ export const flankingLine = {
   growth: 0.3, // TUNE, share of the way over which they grow to that radius
   fullMesoSpeed: 15, // TUNE, m/s, `mesoV` from which the line is complete
   merge: 500, // TUNE, m
+  lumps: 0.55, // TUNE, share of the lumps of the main tower that the others have: they are only 0.4 to 1 km wide and would be one round head
+  fineShare: 0.6, // TUNE, share of the small heads in them, without the grooves of the main tower
+  alone: [800, 1400], // TUNE, m along the line from the side of the main tower, whose lumps reach 800 m, between which its detail gives way to theirs
+  aloneBelow: [2000, 3500], // TUNE, m above the base, between which this ends: those that stand beside it are lower
 } as const;
 
 /** The small cumulus of a day without an LFC. */
