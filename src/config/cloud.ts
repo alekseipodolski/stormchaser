@@ -182,7 +182,7 @@ export const cloudDetail = {
   finestShare: 0.3, // TUNE, in lumps of the base, how far they are cut into the surface
   finestReach: [3500, 9000], // TUNE, m from the eye, over which they fade out before they are smaller than the rays
   smallestReach: [14_000, 30_000], // TUNE, m, the same for the lumps of `baseTile`
-  streaks: 3, // TUNE, how much longer the detail of the anvil is along the wind
+  streaks: 4.5, // TUNE, how much longer the detail of the anvil is along the wind
   rise: 8, // TUNE, m/s, at which the lumps climb the tower
   towerTurn: 0.004, // TUNE, rad/s, counterclockwise
   wallTurn: 0.015, // TUNE, rad/s: 25 m/s in 2.5 km give 0.018 at the center
@@ -199,7 +199,7 @@ export const cloudDensity = {
   baseEdge: 0.75, // TUNE, the share of it at the base, whose lumps are small
   flankEdge: 900, // TUNE, m
   thinEdge: 0.1, // TUNE, for `flankEdge` at most this share of the height of the body
-  anvilEdge: 500, // TUNE, m
+  anvilEdge: 700, // TUNE, m
   softness: [1.9, 0.85], // TUNE, times the edge of the tower, where the cloud is calm and where it is wild
   baseWild: 0.6, // TUNE, share of this that the base has, whose steps are steep
 } as const;
