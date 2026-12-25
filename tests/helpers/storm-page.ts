@@ -1,5 +1,6 @@
 import { generateSounding } from '../../src/atmosphere/hodograph';
 import { dayIndices } from '../../src/atmosphere/indices';
+import { ease } from '../../src/atmosphere/numeric';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
 import { cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
@@ -608,7 +609,7 @@ export async function drawFunnel(forceWebGL: boolean) {
     cloud.render(renderer, camera);
     const frame = cloud.funnel.shown;
     if (!frame) throw new Error('There is no funnel.');
-    cloud.funnel.hideDust();
+    cloud.funnel.showOnlyColumn();
     const heights = Array.from({ length: 300 }, (_, i) => i * (frame.base - 120) / 300)
       .map((z) => ({ z, radius: drawnRadius(z, frame) })).filter(({ radius }) => radius >= 5);
     for (const km of [1, 3, 6, 15]) {
@@ -616,9 +617,10 @@ export async function drawFunnel(forceWebGL: boolean) {
       for (const angle of [0, 1, 2]) {
         view.value.set(Math.cos(angle), Math.sin(angle));
         const input = new Float32Array(4 * width * width);
-        const margins = heights.map(({ radius }) => {
+        const margins = heights.map(({ z, radius }) => {
           const [low, high] = funnelConfig.edge;
-          const edge = Math.min(Math.max(radius * funnelConfig.edgeShare, low), high) / 2;
+          const { by, heights: [ground, clear] } = funnelConfig.blurs; // at the ground the edge is wider
+          const edge = Math.min(Math.max(radius * funnelConfig.edgeShare, low), high) / 2 * (1 + by * (1 - ease((z - ground) / (clear - ground))));
           return drawnFunnel.margin.fixed + radius * (drawnFunnel.margin.share + funnelConfig.detail) + edge + perMeter * km * 1000;
         });
         for (const [i, { z, radius }] of heights.entries()) {

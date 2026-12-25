@@ -293,10 +293,12 @@ describe('a rope', () => {
     return { name: `${day}, seed ${seed}`, run, states };
   })).filter(({ states }) => states.length > 0);
 
-  it('hangs down as far as before while it gets thin, in one piece, and dissolves from the ground up', () => {
+  it('stays on the ground while it gets thin if it was there, in one piece, and dissolves from the ground up', () => {
     expect(ropes.length).toBeGreaterThan(20);
+    let grounded = 0;
     for (const { name, run, states } of ropes) {
       let [first, before] = [0, 0];
+      let wasDown = false;
       for (const state of states) {
         const frame = frameOf(run, state);
         const where = `${name}, ${(state.phaseProgress * 100).toFixed(0)}%`;
@@ -306,11 +308,16 @@ describe('a rope', () => {
         }
         const { tip, whole } = hanging(frame);
         const length = frame.base - tip;
-        first ||= length;
+        if (!first) {
+          first = length;
+          wasDown = tip < 5; // the step of `hanging`
+          if (wasDown) grounded++;
+        }
         expect(whole, where).toBe(true);
         expect(tip, where).toBeGreaterThanOrEqual(before - 5);
         before = tip;
-        if (state.phaseProgress < 0.7) expect(length, where).toBeGreaterThan(0.9 * first - 5);
+        // One that never reached the ground gets shorter with its wind.
+        if (state.phaseProgress < 0.7) expect(length, where).toBeGreaterThan((wasDown ? 0.9 : 0.5) * first - 5);
         if (state.phaseProgress > 0.5 && state.phaseProgress < 0.7) {
           const width = 2 * drawnRadius(frame.base - length / 2, frame);
           expect(width, where).toBeLessThan(100);
@@ -318,6 +325,7 @@ describe('a rope', () => {
         }
       }
     }
+    expect(grounded).toBeGreaterThan(20);
   });
 
   it('has its top in the collar, and its foot where the wind at the ground turns', () => {
@@ -368,7 +376,7 @@ describe('detail of the funnel', () => {
     expect(unrelated).toBeGreaterThan(0.25);
     // Every step to a larger size adds something, so there is detail from a few meters to some tens of meters: the lumps are 5 to 32 m high.
     const steps = [2, 5, 12, 30].map((up) => change(frame, [0, 0, up]) / unrelated);
-    expect(steps[0]).toBeGreaterThan(0.1);
+    expect(steps[0]).toBeGreaterThan(0.07); // 0.1 before the column became almost smooth
     for (const [i, step] of steps.slice(1).entries()) expect(step).toBeGreaterThan(1.15 * (steps[i] ?? NaN));
     // The wind blows around the axis and rises less than it turns.
     const slope = 0.35;

@@ -97,6 +97,7 @@ export type FunnelNodes = ReturnType<typeof createFunnelNodes>;
 export function createFunnelNodes(cloud: CloudNodes) {
   const present = number();
   const foot = pair();
+  const wispShare = number(1);
   const top = pair();
   const [bendEast, bendNorth] = [uniform(new Vector3()).setGroup(renderGroup), uniform(new Vector3()).setGroup(renderGroup)];
   const bends = sqrt(bendEast.mul(bendEast).add(bendNorth.mul(bendNorth))); // m, size of each bow
@@ -441,7 +442,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const share = z.div(base).toVar();
               const often = share.smoothstep(...lowDown).oneMinus().max(share.smoothstep(...atCloud)).mul(1 - between).add(between);
               const away = smooth.sub(wave).div(reachOut.max(1)).max(0).toVar();
-              const torn = detail.sub(away.mul(wisps.thinner)).smoothstep(...begins).mul(ease(away.oneMinus().mul(2.5))).mul(often).mul(thickest)
+              const torn = detail.sub(away.mul(wisps.thinner)).smoothstep(...begins).mul(ease(away.oneMinus().mul(2.5))).mul(often).mul(wispShare.mul(thickest))
                 .mul(depth.smoothstep(60, 250)).toVar();
               density.assign(body.max(torn).mul(isThin.select(thin.mul(thin), 1))
                 .mul(shape.lowered.mul(detail.mul(config.tornRim).add(1)).smoothstep(none, all)).mul(shape.share.mul(10).clamp(0, 1)));
@@ -643,8 +644,11 @@ export function createFunnelNodes(cloud: CloudNodes) {
     axis: axisAt,
     /** The frame of the last `update`. */
     get shown() { return shownFrame; },
-    /** For tests of the funnel alone, until the next `update`. */
-    hideDust() { dust.strength.value = 0; },
+    /** For tests of the column alone, without the dust and the torn wisps beside it, until the next `update`. */
+    showOnlyColumn() {
+      dust.strength.value = 0;
+      wispShare.value = 0;
+    },
     /** What the tests compare with the CPU: `funnelDepthAt`, `dustAt`, the lowering without the wall cloud, `drawnRadius`. */
     probe(place: Vector3Node): Node<'vec4'> {
       const q = place.xy.sub(axisAt(place.z)).toVar();
@@ -666,6 +670,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       shownFrame = shown;
       if (!shown) return null;
       foot.value.set(...shown.foot);
+      wispShare.value = 1;
       top.value.set(...shown.top);
       bendEast.value.set(...shown.bend[0]);
       bendNorth.value.set(...shown.bend[1]);

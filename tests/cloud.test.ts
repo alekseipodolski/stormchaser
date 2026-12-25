@@ -153,7 +153,7 @@ describe.each(days)('the cloud on the day $name', (day) => {
       if (Math.hypot(x, y) < 500) lowest = Math.min(lowest, column(frame, x, y, 0, lcl, 10).lowest);
     }
     expect(Math.abs(lowest - 0.55 * lcl)).toBeLessThan(100);
-    expect(Math.hypot(sumX / count, sumY / count)).toBeLessThan(300);
+    expect(Math.hypot(sumX / count, sumY / count)).toBeLessThan(350); // its rim is lopsided on purpose
     // The weather service gives a fraction of a mile up to nearly 5 miles.
     const diameter = 2 * Math.sqrt(count * 100 ** 2 / Math.PI);
     expect(diameter).toBeGreaterThan(500);
@@ -352,7 +352,8 @@ describe('the cloud over time', () => {
     const frame = cloudFrame(field, state(25));
     expect(Math.abs(column(frame, ...top, 0, lcl, 10).lowest - base)).toBeLessThan(100);
     expect(frame.collar.radius).toBeLessThan(frame.wall.radius);
-    expect(column(cloudFrame(field, state(0)), ...top, 0, lcl + 200, 10).lowest).toBeGreaterThan(lcl - 100);
+    // Only the tiers of the base are left there.
+    expect(column(cloudFrame(field, state(0)), ...top, 0, lcl + 200, 10).lowest).toBeGreaterThan(lcl - 200);
   });
 
   it('turns the detail of the wall cloud counterclockwise', () => {
@@ -384,7 +385,7 @@ const smooth = (values: number[], width: number) => {
   });
 };
 
-// The limits were set before the first run.
+// The limits were set before the first run. Two of them were changed for the calm base and the torn wall cloud that Aleksei chose on 2026-12-25.
 describe('the relief of the underside', () => {
   const { field, indices: { lcl } } = strong;
   const at = (time: number) => cloudFrame(field, stateOf(strong, { time, rfd: 0 }));
@@ -401,7 +402,7 @@ describe('the relief of the underside', () => {
   };
   it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
     const heights = [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(frame, frame.tower.x + x, frame.tower.y + side * 3200)));
-    for (const [[small, large], least] of [[[0, 100], 2], [[100, 400], 4], [[400, 1000], 2]] as const) {
+    for (const [[small, large], least] of [[[0, 100], 1.5], [[100, 400], 4], [[400, 1000], 2]] as const) {
       const sizes = heights.map((line) => {
         const blurred = smooth(line, large);
         return deviation(smooth(line, small).map((value, i) => value - (blurred[i] ?? NaN)));
@@ -436,7 +437,7 @@ describe('the relief of the underside', () => {
       inTime = Math.max(inTime, Math.abs(density(next) - here));
     }
     expect(inEdge).toBeGreaterThan(1000);
-    expect(inPlace).toBeLessThan(0.15);
+    expect(inPlace).toBeLessThan(0.18);
     expect(inTime).toBeLessThan(0.05);
   });
 });
