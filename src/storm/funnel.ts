@@ -1,7 +1,7 @@
 import { g } from '../atmosphere/constants';
 import { ease } from '../atmosphere/numeric';
 import type { Vec2, Vec3 } from '../atmosphere/types';
-import { dust as dustConfig, funnel as funnelConfig, grounds, swirl, whirls as whirlConfig } from '../config/funnel';
+import { dust as dustConfig, funnel as funnelConfig, grounds, swirl } from '../config/funnel';
 import type { Ground } from '../config/funnel';
 import { tornadoWind } from '../config/wind';
 import { unevenWall } from './cloud';
@@ -10,10 +10,10 @@ import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
 import type { CloudNoise, NoiseChannel } from './cloud-noise';
 import { ropeSpeeds } from './phases';
 import { randomAt, streams } from './random';
-import type { StormState, TornadoState } from './types';
+import type { StormState } from './types';
 import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
 import { axisAt } from './wind';
-import type { Bend, Subvortex, WindFrame } from './wind';
+import type { Bend, WindFrame } from './wind';
 
 // The funnel and the dust of the tornado at one moment, docs/SPEC.md section 10, task 2.6. Everything follows from the state,
 // without memory. src/render/funnel-nodes.ts has the same formulas for the GPU and puts the detail on the surface: change both together,
@@ -34,19 +34,6 @@ export interface DustFrame {
   readonly top: number;         // m, no dust above
   readonly reach: number;       // m, no dust farther from the axis at any height
   readonly ground: Ground;      // what it comes from
-}
-
-/** One of the small vortices of a wide tornado as it is drawn, `whirls`. */
-export interface Whirl {
-  readonly angle: number;       // radians, of its foot
-  readonly winds: number;       // radians, by which its upper end is ahead of the foot
-  readonly out: number;         // m, how far its foot stands outside the surface of the body
-  readonly radius: number;      // m
-  readonly cloud: number;       // optical thickness
-  readonly dust: number;
-  readonly height: number;      // m, up to which it has grown
-  readonly rise: number;        // tiles, by which its detail has risen
-  readonly turned: number;      // and turned
 }
 
 export interface FunnelFrame {
@@ -71,7 +58,6 @@ export interface FunnelFrame {
   readonly swirl: readonly { readonly time: number; readonly weight: number; readonly start: Vec3 }[];
   /** Angles, radians, of the slow waves of `funnel.waves` that go around the vortex. */
   readonly waves: Vec3;
-  readonly whirls: readonly Whirl[];
 }
 
 /** 0 for a column, 1 for a wedge, `funnel.wedge`. */
@@ -145,20 +131,6 @@ function dustFrame(vm: number, rm: number, base: number, ground: Ground): DustFr
   };
 }
 
-/** The body of the tornado is drawn without them: the lumps that their pressure alone would make on it would be round. */
-function whirlOf({ number, angle, orbit, age, lasts, strength, rm }: Subvortex, tornado: TornadoState, { seed, cycle }: { seed: number; cycle: number }): Whirl {
-  const { out, winds: [least, most], radius: share, cloud, dust, grows, frays } = whirlConfig;
-  const drawn = (what: number) => randomAt(seed, streams.subvortices, cycle, number, what, 1);
-  const radius = rm * share;
-  const seconds = age * lasts;
-  return {
-    angle, winds: least + (most - least) * drawn(0), radius, cloud: cloud * strength, dust: dust.thickness * strength,
-    out: Math.max((orbit - out.from) * out.by, out.least) * tornado.rm,
-    height: tornado.base * ease(age / grows),
-    rise: drawn(1) + frays.climb * tornado.vm * seconds / (frays.tile * radius), turned: drawn(2) + frays.spin * seconds,
-  };
-}
-
 /**
  * null without a tornado, and while it is too weak for a funnel and for dust. `ground`: what the tornado stands on. There is no map with bare
  * fields yet, so it is grass everywhere.
@@ -202,7 +174,6 @@ export function funnelFrame(
     }),
     waves: funnelConfig.waveTimes.map((seconds, i) =>
       2 * Math.PI * ((time / seconds + randomAt(cloud.field.seed, streams.cloud, i, cycle, 0, 13)) % 1)) as unknown as Vec3,
-    whirls: wind.subvortices.map((one) => whirlOf(one, tornado, { seed: cloud.field.seed, cycle })),
   };
 }
 
