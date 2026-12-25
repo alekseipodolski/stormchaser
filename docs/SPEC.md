@@ -1017,7 +1017,7 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 
 **Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ended when 1% of the light would pass, before 0.5%, because the thin veil made the core about 1.4 ms slower. Since 2.20 it is 0.25%, see there. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
 
-**Light strip under the base,** after the tornado research, agreed on 2026-12-25 [TUNE], `openStrip` in `src/config/rain.ts`. Rain scatters mostly forward, so in front of an open sky it glows in the color of that sky. Before, the rain behind the storm had only the dim mean light and was a gray wall. `#behind` in `rain-nodes.ts` reads once for a ray how open the sky is 9 km behind the mesocyclone, 500 m high, from the grid of the light, and the color of the sky there at a slope of 0.05. The glow fades away from the horizon over a sine of 0.1, and rain in front of the storm does not get it. The rain around a place takes 0.65 of it, so dense shafts are darker than the gaps. So there is no strip on the side of the heavy rain. The shafts have more contrast, 2.35 instead of 2, and the drawn curtains hold about a sixth more rain than the map (a tenth before), because then they let through as much light as the smooth rain. The map and the radar are the same as before.
+**Light strip under the base,** after the tornado research, agreed on 2026-12-25 [TUNE], `openStrip` in `src/config/rain.ts`. Rain scatters mostly forward, so in front of an open sky it glows in the color of that sky. Before, the rain behind the storm had only the dim mean light and was a gray wall. `#behind` in `rain-nodes.ts` reads once for a ray how open the sky is 9 km behind the mesocyclone, 500 m high, from the grid of the light, and the color of the sky there at a slope of 0.05. The glow fades away from the horizon over a sine of 0.1, and rain in front of the storm does not get it. The rain around a place takes 0.65 of it, so dense shafts are darker than the gaps. Since 2.20 all of the rain along the ray weakens it too. So there is no strip on the side of the heavy rain. The shafts have more contrast, 2.35 instead of 2, and the drawn curtains hold about a sixth more rain than the map (a tenth before), because then they let through as much light as the smooth rain. The map and the radar are the same as before.
 
 **Low sun** [TUNE]. From -1° to 45° of the sun, complete from 3° to 27°, a share of the sunlight, 0.16 to 0.26, comes in under the storm from the side of the sun, 8° steep, in a warm color, see 2.4d. `side` of the grid says how much of it arrives, so the cloud shades it and there is a terminator. To that end `nodes.toOpen` turns from the inflow to the azimuth of the sun. It lights undersides and the wall cloud, not walls above the base: there a young tower in the shadow of the anvil looked like a bright square. Of the real sunlight only 0.2 is left on the underside then, because near sunset it made the base as orange as the sky.
 
@@ -1480,6 +1480,38 @@ Three faults of the curtains, seen in the pictures of 2.9. Values in `src/config
 **A woven pattern** in the same places came from the length of the steps. One place stood for up to 900 m, or 1/24 of a long way, and the shafts are 200 to 900 m wide, so neighboring rays found different amounts. Half the thickness in a step changed little, half the length removed it. Now a step has at most 450 m or 1/48, and a ray up to 60 steps [TUNE].
 
 **Pale patches with ragged edges** (picture 01, and `seed=17&storm=2900&time=17:00&camera=34965,15429,2,298,16`). A ray ended where less than 1% of the light would pass, and that rest was dropped. The sky behind can be 20 times as bright as rain in the shadow of the storm, so 1% of it was up to 13 of 255 on the screen, and between two neighboring rays it was there or not. With no end at all the patches were gone. More steps changed nothing. Now a ray ends at 0.25% [TUNE].
+
+**The rain of the hook was too bright where it is thick.** It is seen against the sun, so it was not clear whether that was wrong.
+
+- *Extinction* is right. At 87 mm/h ours is 6.1 1/km. Measured relations give 4.4 (0.16 R^0.74, Shipley et al. 1974) and 4.5 to 5.6 (0.12 R^0.81 and 0.11 R^0.88 at two places in Mexico, for more than 10 mm/h), all as quoted in [a study of rain and visibility](https://scielo.org.mx/j/atm/a/PgTvDyPxczk3vbRSX37fkSq/?lang=en), read as a summary. The rain left of the wall cloud has an optical thickness of 6 to 29.
+- *Brightness.* Single photons were followed through a curtain 3 km deep and 1.5 km high, asymmetry 0.88, ground with an albedo of 0.2 and a cloud base with 0.6 [both assumed], with the sun and the light that the game has behind the rain. The program is not in the repository. Rain with a thickness of 6 is 0.6 to 0.7 times as bright as the clear sky there, and the shader had 0.7 to 0.85. Thicker rain gets darker, because its light leaks to the ground and into the cloud, and the shader did not know this: `#behind` was weakened only by the rain at the place itself.
+- *Photographs* in the [spotter guide of the NWS](https://www.weather.gov/spotterguide/supercell2) show both: bright light under the base left of a wall cloud, and a gray curtain. They do not say how much it rained, so they decide nothing.
+
+Now `#behind` adds up the thickness of the map from 12 places over at most 18 km and is multiplied by 1 / (1 + (thickness / 15)^2.5), `openStrip.deep` [TUNE], a fit to the photons for a sun 7° to 45° high. Where the storm closes the sky behind, as in the core, this light stays as it was: there the shader was not brighter than the photons. Brightness, kcd/m², at some pixels:
+
+| Picture, pixel | Thickness | Clear sky | Photons | Before | Now |
+| --- | --- | --- | --- | --- | --- |
+| 06, 400, 690 | 6 | 12 | 8.6 | 8.9 | 8.4 |
+| 06, 1150, 690 | 6 | 20 | 12 | 17 | 15 |
+| 01, 200, 700 | 15 | 15 | 3.9 | 5.3 | 3.0 |
+| 04, 300, 700 | 18 | 11 | 2.1 | 5.6 | 3.6 |
+| 06, 700, 690 | 19 | 21 | 4.2 | 15 | 9.9 |
+| 01, 400, 700 | 20 | 18 | 3.2 | 5.0 | 1.7 |
+| 08, 700, 680 | 26 | 15 | 1.5 | 9.0 | 4.9 |
+| 06, 900, 690 | 29 | 26 | 2.6 | 11 | 6.9 |
+| 08, 950, 680 | 10 | 57 | 9.0 | 41 | 31 |
+
+The column "now" was read with `soft` = 1. So most values are closer but not equal, and picture 01 is now darker than the photons say. Near the azimuth of the sun, in pictures 06 and 08, thick rain is still 2 to 3 times too bright and looks like open sky on the screen, because the rain takes the color and the brightness of the sky right there, with the glow around the sun. This was left, because the light of the evening was agreed.
+
+**Checked** on the M4 Max, WebGPU, headless Chromium. Rays against the map with the function of the browser test, called by hand: mean difference 0.003, 95th percentile 0.025, thickness 7.9%, hidden where it is dry 0.007, shafts 0.010; before 0.004, 0.033, 9.7%, 0.006 and 0.036. The passes of the cloud alone at 1920×1080, versions in turn, median of 11 differences:
+
+| View | Before | Now | Difference | The old version a second time |
+| --- | --- | --- | --- | --- |
+| Seed 1, 1230 s, 3 km, 15:00 | 4.36 ms | 4.54 ms | +0.19 ms | -0.01 ms |
+| The same from 1.5 km | 5.46 ms | 5.58 ms | +0.10 ms | +0.08 ms |
+| Seed 383, 1360 s, 3 km, 20:10 | 5.32 ms | 5.54 ms | +0.08 ms | +0.04 ms |
+
+In motion, at 30 m/s with a turn of 30° per second, two views of 8 frames: the unevenness from frame to frame is 9% less than before.
 
 ### 2.10 Small cumulus
 

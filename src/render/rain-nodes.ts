@@ -177,16 +177,29 @@ export class RainNodes {
   /**
    * Light of the sky at the horizon behind the storm that rain sends on to the eye, kcd/m², without a shadow of its own. Rain
    * scatters mostly forward, so in front of an open sky it glows in its color. The grid of the light tells how open the sky is
-   * some way behind the mesocyclone, once for a ray.
+   * some way behind the mesocyclone, once for a ray. The more rain there is along the ray, the less of it comes through.
    */
-  #behind({ eye, direction }: Ray): Vector3Node {
+  #behind({ eye, direction, last, random }: Ray): Vector3Node {
     const ahead = direction.xy.div(direction.xy.length().max(1e-3)).toVar();
     const there = eye.xy.add(ahead.mul(eye.xy.length().add(strip.beyond)));
-    const open = this.#light.sample(vec3(there, strip.height).toVar()).sky.smoothstep(...strip.open);
+    const open = this.#light.sample(vec3(there, strip.height).toVar()).sky.smoothstep(...strip.open).toVar();
+    const { half, power, reads, reach } = strip.deep;
+    const left = float(1).toVar();
+    If(open.greaterThan(0.01), () => {
+      const from = eye.xy.length().mul(strip.from[0]).toVar();
+      const step = last.sub(from).clamp(0, reach).div(reads).toVar();
+      const sum = float(0).toVar(); // the map is smooth, so a few places are enough
+      Loop({ start: int(0), end: int(reads), type: 'int', condition: '<' }, ({ i }) => {
+        const place = eye.add(direction.mul(float(i).add(random).mul(step).add(from))).toVar();
+        sum.addAssign(extinctionOf(this.#storm.rainAround(place)));
+      });
+      // Where the storm closes the sky behind, this light is weak and stands for that of the storm itself, which stays.
+      left.assign(mix(float(1), sum.mul(step).div(half).pow(power).add(1).reciprocal(), open));
+    });
     // It fades away from the horizon as in the phase function of Henyey and Greenstein.
     const near = direction.z.div(strip.spread).pow2().add(1).pow(-1.5);
     const sky = this.#sky.radiance(vec3(ahead.x, strip.elevation, ahead.y.negate()).normalize());
-    return sky.mul(open).mul(near).mul(strip.strength).toVar();
+    return sky.mul(open).mul(left).mul(near).mul(strip.strength).toVar();
   }
 
   /** Goes through the rain in steps. `visit` gets a point of the step, its extinction, its length, and what passed before it. No step crosses `stop`. */

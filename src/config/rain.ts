@@ -65,6 +65,12 @@ export const openStrip = {
   shadow: 0.65, // TUNE, how much the rain around a place takes of this light: dense shafts are darker than the gaps
   spread: 0.1, // TUNE, sine of the elevation over which it fades away from the horizon
   elevation: 0.05, // TUNE, slope of the way to the point of the sky whose color it has: at the horizon it is pale, higher up blue
+  /**
+   * How much of it all of the rain along the ray leaves: 1 / (1 + (thickness / `half`)^`power`). Fitted to single photons in a curtain
+   * 3 km deep and 1.5 km high, see docs/SPEC.md, 2.20: thick rain loses the light to the ground and to the cloud above. The thickness
+   * is that of the map, without the veil and the shafts, from `reads` places over at most `reach` m, from where the light begins.
+   */
+  deep: { half: 15, power: 2.5, reads: 12, reach: 18_000 }, // TUNE
   /** Shares of the distance of the mesocyclone between which it begins: the storm hides that sky from the rain in front of it. */
   from: [0.65, 1], // TUNE
 } as const;
