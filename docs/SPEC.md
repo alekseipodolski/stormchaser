@@ -942,7 +942,7 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 | 3 km northeast | 0.35 to 0.46 |
 | 6 km southeast | 0.09 to 0.26 |
 | 1.3 km, looking up | -0.06 to 0.76 |
-| Core of the rain | -0.14, one run |
+| Core of the rain | not known: -0.14 in one run when a ray ended at 2% of the light; the only run with 1% was disturbed |
 | 15 km southwest, southeast | 0.18 and -0.02, one run |
 
 The limit was 0.2 ms, and from the northeast it is not kept. Where the time goes there was not found; the optimization is a task of its own. Runs in which the frame took twice the normal time are left out.
