@@ -78,7 +78,7 @@ export class CloudLight {
   readonly #low = uniform(0);
   /** Cosine and sine of the elevation of the way whose open part is `side`. */
   readonly #slant = uniform(new Vector2(1, 0));
-  /** Light of the low sun on a surface that faces it, klx, where `side` is 1. */
+  /** Light of the low sun on a surface that faces it, klx, where `side` is 1. The same for all rays. */
   readonly lowLight: Vector3Node;
   /** Light of the strip of sky at the horizon toward `toOpen` on a surface that faces it, klx. The same for all rays. */
   readonly #strip: Vector3Node;
@@ -96,7 +96,7 @@ export class CloudLight {
     const { x: openX, y: openY } = cloud.toOpen;
     const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
     this.#strip = varying(sky.radiance(middle).mul(2 * angle));
-    this.lowLight = sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low);
+    this.lowLight = varying(sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low));
     const material = new NodeMaterial();
     material.name = 'light of the cloud';
     material.fragmentNode = this.#draw(sky);
@@ -204,6 +204,12 @@ export class CloudLight {
       ground: mix(here.z, 1, away).toVar(),
       side: mix(here.w, 1, away).toVar(),
     };
+  }
+
+  /** The same for a place inside the box, where all of the cloud and the rain is. It costs half as much. */
+  sampleInside(place: Vector3Node): CloudLightSample {
+    const here = this.#read(this.#turn(place).toVar()).toVar();
+    return { sunThickness: thicknessOf(here.x).toVar(), sky: here.y, ground: here.z, side: here.w };
   }
 
   /** The stored values at a place in the axes of the box. */

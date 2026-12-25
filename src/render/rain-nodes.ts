@@ -158,7 +158,7 @@ export class RainNodes {
    */
   lightParts(place: Vector3Node, extinction: Float, behind: Vector3Node = vec3(0)): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
-    const { sunThickness, sky, ground, side } = this.#light.sample(place);
+    const { sunThickness, sky, ground, side } = this.#light.sampleInside(place);
     const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow).toVar(); // the rain around takes light too, all of it
     const thickness = sunThickness.add(own).toVar();
     const { above, below } = this.#sky.ambient(place.z);

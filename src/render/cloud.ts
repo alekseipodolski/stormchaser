@@ -392,7 +392,7 @@ export class Cloud {
               // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out.
               const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
               const beyond = sunSpans.at(-1)?.to ?? 0;
-              const thickness = light.sample(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
+              const thickness = light.sampleInside(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
               const slope = float(0).toVar();
               // Deep in the shadow the lumps on the way to the sun change next to nothing: there the surface is taken as a plane.
               const isShaded = thickness.greaterThan(config.deepShadow).toVar();
@@ -410,7 +410,7 @@ export class Cloud {
                   If(i.equal(config.slopeStep), () => { slope.assign(surfaceThere.sub(surface).div(span.x.mul(1.3)).clamp(0, 1)); });
                 });
               });
-              const around = light.sample(place.add(outward).toVar());
+              const around = light.sampleInside(place.add(outward).toVar());
 
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1

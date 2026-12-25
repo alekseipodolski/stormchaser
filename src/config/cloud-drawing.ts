@@ -30,7 +30,7 @@ export const cloudLight = {
   to: [110_000, 46_000], // TUNE, m
   fine: 12_000, // TUNE, m, up to about this distance the cells stay small
   headroom: 1500, // TUNE, m above the highest dome
-  parts: 10, // TUNE, frames until every cell is computed again; `cells[2]` is a multiple of it
+  parts: 20, // TUNE, frames until every cell is computed again; `cells[2]` is a multiple of it
   sunSteps: 20, // TUNE
   skySteps: 7, // TUNE
   groundSteps: 4, // TUNE
