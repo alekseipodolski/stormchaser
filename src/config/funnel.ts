@@ -136,13 +136,13 @@ export const wisps = {
 } as const;
 
 /**
- * What the dust comes from. Over plants there should be little of it, gray-brown and see-through; Aleksei chose a denser, reddish skirt for the picture. Bare or ploughed soil gives much more, which may
+ * What the dust comes from. Over plants there should be little of it, gray-brown and see-through; Aleksei chose a denser, slightly warmer skirt for the picture. Bare or ploughed soil gives much more, which may
  * hide the lower funnel. There is no map with bare fields yet, so only grass is used.
  * `extinction`: 1/m, where it is densest. `higher`: its height as a share of that in `dust`. `climbs`: density of what climbs around the vortex when it is complete,
  * which it is only in the strongest wind. `gray`: how much paler its color is than that of the soil. `lightness`: airborne dust is dry and fine, so it is this much lighter than the soil.
  */
 export const grounds = {
-  grass: { extinction: 0.0068, higher: 0.7, climbs: 0.28, gray: 0.4, lightness: 2.9 }, // TUNE
+  grass: { extinction: 0.0068, higher: 0.7, climbs: 0.28, gray: 0.65, lightness: 2.9 }, // TUNE
   soil: { extinction: 0.014, higher: 1.5, climbs: 0.9, gray: 0.15, lightness: 2.6 }, // TUNE
 } as const;
 export type Ground = keyof typeof grounds;
