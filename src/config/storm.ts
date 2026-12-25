@@ -35,8 +35,8 @@ export const tornadoStrength = {
   radius: [30, 500], // TUNE, m
   medianRadius: 120, // TUNE, m
   radiusSpread: 0.6, // TUNE
-  correlation: 0.3, // TUNE, between the logarithms of `vm` and `rm`
-  baseShare: 0.7, // TUNE, base under the mesocyclone as a share of the LCL: the inflow is rain-cooled
+  correlation: 0, // TUNE, between the logarithms of `vm` and `rm`: radars found almost none
+  baseShare: 0.55, // TUNE, base under the mesocyclone as a share of the LCL: the inflow is rain-cooled. Two measured storms had 0.40 to 0.51
 } as const;
 
 /** How a tornado changes. Speeds and radii are shares of the highest value, tilts are shares of the base height. */
