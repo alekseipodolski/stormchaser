@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu';
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
-  Break, cameraProjectionMatrix, exp, float, Fn, If, int, interleavedGradientNoise, Loop, mix, outputStruct, positionGeometry,
+  Break, cameraProjectionMatrix, exp, float, Fn, fract, If, int, interleavedGradientNoise, Loop, mix, outputStruct, positionGeometry,
   property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
@@ -292,6 +292,8 @@ export class Cloud {
       const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
+      const [shortest, longest] = config.surfaceShare;
+      const share = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       this.rain?.limit(end, ray);
 
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
@@ -305,8 +307,8 @@ export class Cloud {
           rising.assign(0);
           const surface = nodes.surfaceAt(place, shape, { reach: t, rising });
           // Steps of the same length would show their ends as lines on the relief of the base.
-          step.assign(surface.mul(config.surfaceShare).max(least));
-          If(surface.mul(config.surfaceShare).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
+          step.assign(surface.mul(share).max(least));
+          If(surface.mul(share).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const density = nodes.densityFrom(surface, shape).toVar();
           const { vapor } = config;
           const over = place.z.sub(nodes.bottom).toVar();

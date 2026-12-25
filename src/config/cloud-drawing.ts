@@ -100,7 +100,9 @@ export const cloudDrawing = {
   haste: 12, // TUNE
   leastStep: 18, // TUNE, m
   stepAngle: 0.0025, // TUNE, m of the shortest step for every m of the distance
-  surfaceShare: 0.55, // TUNE, a step in front of the surface as a share of the distance to it, which the lumps make inexact
+  // A step in front of the surface as a share of the distance to it, which the lumps make inexact. It changes with every frame, or the
+  // ends of the steps would be seen as thin lines on the relief. Another one for every ray would do that too, but takes 1 to 3 ms.
+  surfaceShare: [0.42, 0.7], // TUNE
   depthPerStep: 0.6, // TUNE, optical thickness
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
   deepShadow: 50, // TUNE, optical thickness of the cloud toward the sun from which these are not read
