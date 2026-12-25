@@ -7,6 +7,7 @@ import { cameraPosition, float, output, positionLocal, positionWorld, uniform, v
 import { sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
 import { exposure as exposureConfig, place, tables } from '../config/sky';
+import { MoodNodes } from './mood';
 import { toScene } from './coordinates';
 import { ambientLight, buildSkyTables, luminance, sunlight } from './sky-model';
 import type { Rgb } from './sky-model';
@@ -42,6 +43,8 @@ export class Sky {
   readonly #skyLight = new HemisphereLight();
   #sun: SunPosition = { azimuth: 0, elevation: 0, apparentElevation: 0 };
   #exposure = 1;
+  /** The colors that the picture gets for this height of the sun. */
+  readonly mood = new MoodNodes();
   #daylight = { level: 0, sunPart: 0 };
   #isCurrent = false;
 
@@ -73,6 +76,7 @@ export class Sky {
   /** Puts the sun where it is in Kansas at this time. */
   setTime(time: LocalTime): void {
     this.#sun = sunPosition(toJulianDay(time), place);
+    this.mood.set(this.#sun.apparentElevation);
     const { azimuth, apparentElevation } = this.#sun;
     const flat = cos(apparentElevation);
     const muSun = sin(apparentElevation);

@@ -359,7 +359,7 @@ export class Cloud {
               const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
               const scattered = scatteredSun(phases, thickness, cosine);
               const { above, below } = sky.ambient(place.z);
-              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky).toVar();
+              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
               const low = under.mul(around.side).toVar();
               If(low.greaterThan(0.01), () => {

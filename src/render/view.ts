@@ -64,9 +64,9 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const canvas = renderer.domElement;
   container.append(canvas);
 
-  setToneMapping(renderer);
   const scene = new Scene();
   const sky = new Sky(options.time ?? startTime);
+  setToneMapping(renderer, sky.mood);
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();
   const storm = createStormNodes();

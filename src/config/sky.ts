@@ -129,8 +129,8 @@ export const toneMapping = {
   gain: 1, // TUNE, of the light before AgX
   contrast: 1.45, // TUNE, how much larger differences get around the pivot
   pivot: 0.52, // TUNE, the brightness that stays
-  /** For pale colors and for strong ones. `from`: chroma, a share of the brightness, between which one becomes the other. */
-  saturation: { pale: 1.4, strong: 0.85, from: [0.1, 0.8] }, // TUNE
-  /** Shadows get a cool tint and lights a warm one. `between`: brightness where one becomes the other. */
-  split: { shadows: [0.88, 1.01, 1.14], lights: [1.04, 1, 0.92], between: [0.2, 0.75] }, // TUNE
+  /** Saturation of strong colors. That of pale ones is in mood.ts. `from`: chroma, a share of the brightness, between which one becomes the other. */
+  saturation: { strong: 0.85, from: [0.1, 0.8] }, // TUNE
+  /** Brightness where the tint of the shadows becomes that of the lights, both in mood.ts. */
+  between: [0.2, 0.75], // TUNE
 } as const;

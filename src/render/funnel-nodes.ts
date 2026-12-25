@@ -477,7 +477,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const seenStrip = wall.w.sub(z).div(config.shadow).clamp(0, 1).mul(isWall.oneMinus());
               const lit = relief.smoothstep(...config.key.edge).toVar();
               const turned = mix(float(config.darkSide), 1, lit);
-              const shaded = mix(mix(vec3(...config.shaded), vec3(1), lit), vec3(1), isWall);
+              const shaded = mix(mix(sky.mood.funnel.mul(vec3(...config.shaded)), vec3(1), lit), vec3(1), isWall);
               // Along the ray, the funnel behind this point.
               const straight = q.dot(way).toVar();
               const rest = sqrt(straight.mul(straight).sub(square.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(straight).div(square).max(0);

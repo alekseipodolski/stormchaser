@@ -96,7 +96,7 @@ export class CloudLight {
     const { x: openX, y: openY } = cloud.toOpen;
     const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
     this.#strip = varying(sky.radiance(middle).mul(2 * angle));
-    this.lowLight = sky.sunlight(float(0)).mul(vec3(...lowSun.tint)).mul(this.#low.mul(lowSun.strength));
+    this.lowLight = sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low);
     const material = new NodeMaterial();
     material.name = 'light of the cloud';
     material.fragmentNode = this.#draw(sky);
@@ -146,8 +146,8 @@ export class CloudLight {
 
   /** The light from the sky and the ground where the cloud leaves this share of the sky, in the color of the shadow. */
   shade(light: Vector3Node, sky: Float): Vector3Node {
-    const { color, own } = lowSun.shade;
-    return mix(vec3(...color).mul(light.dot(vec3(0.2126, 0.7152, 0.0722))), light, sky.max(own));
+    const { shade, own } = this.#sky.mood;
+    return mix(shade.mul(light.dot(vec3(0.2126, 0.7152, 0.0722))), light, sky.div(lowSun.openSky).max(own).min(1));
   }
 
   /** Computes a part of the cells, or all of them, for example after a jump. The picture changes when all of them are done. */

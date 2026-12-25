@@ -40,12 +40,11 @@ export const cloudLight = {
 
 /**
  * An artistic light, agreed with Aleksei on 2026-12-25: when the sun is low, more of its light comes in under the storm from its
- * side than the cloud would let through. It has the direction of the sun, and the cloud still throws shadows in it.
+ * side than the cloud would let through. Its strength and color are in mood.ts. It has the direction of the sun, and the cloud still throws shadows in it.
  */
 export const lowSun = {
   /** Degrees above the horizon: it begins with the first, is complete from the second to the third and ends with the last. */
   elevations: [-1, 3, 27, 45], // TUNE
-  strength: 0.16, // TUNE, share of the sunlight
   /**
    * Share of the real sunlight that is left on the underside of the storm when the sun is low. Near sunset all of it would come in
    * flat under the base and make it as orange as the sky, so nothing would be in the shadow.
@@ -65,14 +64,10 @@ export const lowSun = {
   fieldShadow: [0.45, 0.95], // TUNE
   edgeOnField: [0.1, 0.6], // TUNE, open share of the way to it between which the field gets from shadow to light
   inRain: 0.6, // TUNE
-  tint: [1.15, 0.94, 0.66], // TUNE, warmer than the light of a sun that is still high
   /** Degrees, how steeply it comes in. It decides how far it reaches under the base: 1 km / tan(8°) = 7 km. */
   slant: 8, // TUNE
-  /**
-   * Color of the light of the sky and the ground in the shadow of the storm, slate blue against the warm side: it nearly keeps its
-   * brightness, and its own color by the share `own`.
-   */
-  shade: { color: [0.95, 1.18, 1.46], own: 0.35 }, // TUNE
+  shadeTop: [2500, 8000], // TUNE, m, heights between which the cloud loses it: from afar the anvil stays white and blue
+  openSky: 0.65, // TUNE, share of the light of the sky from which nothing has the color of the shadow, see mood.ts
   /** The light of the sky on the field under the storm is at least this share of that outside, or its shadows would be black. */
   leastOnField: 0.05, // TUNE
   /**
