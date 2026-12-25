@@ -513,6 +513,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.8 | Everything in one scene: time scrubbing in 3D, two quality levels | The quality does not change the storm. The simple level also works on WebGL 2 |
 | 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their speed and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
+| 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. Aleksei accepts the look. The cloud pass takes at most 7 ms |
 
 **Order:**
 
@@ -1336,3 +1337,65 @@ The goal of 1 ms is kept from afar and in the core and missed by up to 0.3 ms at
 No difference can be seen, but the limit of 0.1 ms is smaller than the noise, so this does not prove that it is kept. The frame in which a flash begins was not measured on its own: it draws the two tables and computes the lines, about 0.3 ms on the CPU against 0.1 ms before.
 
 **Compared with photographs** after 2.7a: [NOAA, wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg) and two others on Wikimedia Commons, of a strike and of a flash from cloud to cloud. In the photographs, which are exposed for long, the main channel is wider and brighter and has fewer branches. Some of our branches run nearly parallel, some bend upward, and a flash seen from its end is a knot of lines. In front of a sky that is already white, as at 20:30 near the sun, a channel cannot be seen.
+
+### 2.10 Small cumulus
+
+Files: `src/config/cumulus.ts`, `src/storm/cumulus.ts`, `src/render/cumulus-nodes.ts`, a few lines in `src/render/cloud.ts`. `cumulus=0` leaves them out, to compare the pictures.
+
+```ts
+const field = createCumulusField(sounding, indices, seed)   // in the thread of the storm, `moment.run.cumulus`; without three.js
+// { base, thickest, cover, wind, lean, shapes, places, clouds }
+// shapes: 1024×1024 cells of 40 m, 4 values: square of the height of the surface, thickness of the cloud, optical thickness, age
+// places: 512×512 cells of 80 m, 4 values of 8 bits: way to the next cloud, the same for high ones, how torn, which go first near the storm
+cumulusHeldBack(cloudField, state)                          // 0..1, how much the storm holds them down
+cloud.cumulus.along(ray, limit)                             // { light, through, distance } in a shader
+cloud.cumulus.sunOnGround(place, toSun)                     // 0..1, the shadow on the field
+```
+
+**What was measured.** Read: the papers, except where it says otherwise. ARM is the site in Oklahoma, near Kansas.
+
+| Source | What it says | Here |
+| --- | --- | --- |
+| [Oktem, Romps 2021](https://escholarship.org/content/qt8vv2407d/qt8vv2407d.pdf), ARM, 129 days | Mean cover 12% at 14 h; by eye from a figure about 9% at 16 h and 1% at 18 h | About 11% on the usual day |
+| The same | The width weighted by the area is about the height of the LCL | 1.0 to 1.2 heights of the LCL, for the parts of a bank |
+| The same | 5% of the cover is from clouds below 480 m, and 5% from those above 3.8 km | None below 0.36 heights of the LCL, by choice |
+| The same | From one cloud to the next 2.7 to 3.1 heights of the LCL | Much closer, in banks, by choice |
+| [Romps et al. 2021](https://www.arm.gov/publications/other/P012360.pdf), ARM, 158 clouds | Thickness 500 ± 100 m. At the end the base lifts | 400 to 600 m for a width of 1 km |
+| [Berg et al. 2006](https://arm.gov/publications/proceedings/conf16/extended_abs/berg_lk.pdf), ARM, summer | Cover 0.1 to 0.23 at 17 to 18 CST | 0.13 on the moist day |
+| [Neggers et al. 2003](https://cdn.knmi.nl/system/data_center_publications/files/000/066/549/original/neggers_03_jas.pdf), simulations | The number goes with the width to the power of −1.7, and falls faster above a break | The same, with the break at 0.8 heights of the LCL [TUNE] |
+| [Lareau et al. 2018](https://www.osti.gov/biblio/1454653), ARM, abstract | 37% of the clouds have sinking air at the base | 37% dissolve, 30 to 38% in single runs |
+| [Vogelmann et al. 2012](https://ntrs.nasa.gov/api/citations/20140011365/downloads/20140011365.pdf), aircraft there | Water grows with the height over the base | Extinction 0.035 1/m 100 m over the base, growing with the height to the power of 2/3 |
+
+**Base.** 1.3 heights of the LCL (`cumulusField.base`), 1297 m on the usual day. This is a choice of Aleksei for the look: at 997 m the clouds seemed to hang too low. By the measurements the bases follow the LCL closely. For comparison, the mean base at ARM in the afternoon is 1.55 to 1.65 km, over all seasons and not for days with supercells, and a drier day of the game (12 g/kg near the ground) has its LCL at 1299 m. The factor moves only the base and with it the shadows. Cover, widths and distances count from the LCL itself. The base of the storm stays at the LCL.
+
+**Amount and places.** The cover falls from 0.155 with an LCL of 600 m to 0.035 with 1600 m [TUNE]. Mean of seeds 1 to 5:
+
+| Vapor near the ground | LCL | Cover | Clouds per 100 km² | Separate ones |
+| --- | --- | --- | --- | --- |
+| 12 g/kg | 1299 m | 0.06 | 20 | 2 |
+| 14 g/kg | 997 m | 0.11 | 61 | 4 |
+| 16 g/kg | 731 m | 0.13 | 147 | 9 |
+
+All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they run into each other. Aleksei chose this from three versions with photos of Kansas beside them, because 0.22 of cover in evenly spread clouds looked like too many. The banks lie roughly along the wind. The clouds of one bank are of one age and go together near the storm. The map repeats after 41 km and drifts with the wind 300 m over the LCL.
+
+**Shape.** A cloud is a heap of half ellipsoids on a flat base. So one height for each place from above holds its shape, and the way to its surface is a formula. The domes are bent by smooth hills and joined softly, or a bank would be a heap of balls. Thickness and age blend between neighbors: where they jumped from one cell to the next, the rim had teeth like a comb. Noise adds lumps, not on the base and not at its rim, and along the outline the surface is smoothed, or it had little teeth. A cloud narrower than 900 m is a row of bumps on one low foot; without the foot it looked like two balls stuck together. The tops lean with the shear.
+
+**Light.** Two streams through the optical thickness of the column, which is spread sideways ([Marshak et al. 1998](https://ntrs.nasa.gov/api/citations/19980237538/downloads/19980237538.pdf)). So the base is dark under the thickest part and light at the rim. Toward the sun the density is read once near by, and the column twice farther on.
+
+**Near the storm** there are none up to 6 km from the mesocyclone and all of them from 15 km on, and none under the anvil and in its shadow. The sources are in `cumulusNearStorm`. Without a storm nothing holds them down.
+
+**Far away** thin ones fade from 8 km on, and all between 10 and 28 km [TUNE], so the horizon is a soft band. Rays end there.
+
+**Cost.** The cloud pass at 1920×1080 on the M4 Max, WebGPU, without cirrus, pages opened in a changing order, median in ms of 5 openings, for the second view of 6. Before is e7deabd, the version with twice the cover.
+
+| View | Before | Now | `cumulus=0` |
+| --- | --- | --- | --- |
+| Clear side | 5.61 | 5.23 | 4.89 |
+| By day, toward the storm | 6.13 | 5.64 | 4.86 |
+| From above | 6.78 | 6.75 | 6.75 |
+
+Other programs used the GPU. Single readings went from 4.1 to 34 ms, and the first run of the second view gave 6.79, 10.83 and 4.31, so it was repeated. The differences are not larger than the noise. Counted on the CPU over the cumulus alone, a ray from the ground takes 9.6 steps on average instead of 24.6. The maps take 0.3 to 0.45 s at the start of a run, in the thread of the storm, on a busy machine.
+
+**Not checked:** a real sounding, WebGL 2, a Retina window with this version, other computers, and the browser tests with their pictures, which are taken again together with the other clouds. Nobody has looked at this version moving on a screen yet.
+
+**Accepted** by Aleksei on 2026-12-25, with the corrections of the small clouds and of the rim described above, which he has not seen himself yet.

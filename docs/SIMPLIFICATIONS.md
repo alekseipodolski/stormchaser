@@ -183,7 +183,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The detail repeats every 12.8 km, along the wind of the anvil every 38 km. From above the repetition can be seen in the anvil.
 - The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
-- A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.
+- A day without an LFC has one larger cumulus in place of the storm, besides the small ones, see below.
 - The tiers around the tornado and the grooves of the tower are tuned spirals. They do not come from layers of the air or from the flow.
 - The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
 - Calm and wild places of the cloud, the plates around the lower tower and the bands under the base come from noise and tuned rules, not from the updraft or from layers of moist and dry air. The plates have one spacing on all days. Only their strength follows `mesoV` and the storm-relative helicity.
@@ -206,6 +206,23 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels, on Retina screens at a sixteenth, and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+
+## Small cumulus
+
+`src/storm/cumulus.ts`, `src/render/cumulus-nodes.ts`, `src/config/cumulus.ts`
+
+- Their base is at 1.3 heights of the LCL, a choice of Aleksei for the look. The air of the day gives the LCL, and measured bases follow it closely. The storm keeps its base at the LCL, so on the usual day it is 300 m lower than theirs.
+- They stand in banks, much closer to each other than measured (2.7 to 3.1 heights of the LCL from one to the next), with more empty sky between. This too was chosen for the look. The measured widths hold for the parts of a bank and not for a whole bank.
+- The smallest clouds, below 0.36 heights of the LCL, are left out. Measured, those below about a third have 5% of the cover.
+- The cover follows only the height of the LCL, with a tuned line. The time of day, the inversion and the moisture above the ground do not change it.
+- They do not live: each keeps its age, size and shape for the whole run and only drifts. All of them move with one wind, and the lumps climb at a constant rate. The field repeats after 41 km.
+- Every cloud has one flat base at the same height and one surface over each place from above, so nothing hangs over. Dissolving ones are thin and torn by tuned numbers.
+- The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. They get thinner there. The air that sinks is not computed.
+- They do not act on the storm, the wind or the rain, and no thermals belong to them.
+- Lightning does not light them.
+- They throw shadows on the field, but not on each other, on the storm, in the haze or on the rain. A cloud shades itself by the column over a place, not by its true shape toward the sun. The shadow of the storm on them is read once for each ray.
+- The droplets grow with the height by one formula for all clouds. The light that comes through is a tuned share of what two streams give.
+- They fade from 10 km on and are gone at 28 km, for a soft horizon and for speed. Real ones can be seen farther in clear air.
 
 ## Contrast, color and light
 
