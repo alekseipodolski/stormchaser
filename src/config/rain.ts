@@ -65,12 +65,12 @@ export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
   shares: [0.55, 0.45], // TUNE
   stretch: 9, // TUNE, how much longer they are along their fall
-  contrast: 2.7, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
+  contrast: 2.35, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
   /**
    * Added to the noise. 0.037 makes its mean 0. The rest is there because gaps let through more light than shafts take away:
    * with it the curtains let through as much as the smooth rain of the map, and have about a quarter more rain than it.
    */
-  balance: 0.12, // TUNE
+  balance: 0.105, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean

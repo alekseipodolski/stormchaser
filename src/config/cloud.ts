@@ -100,7 +100,7 @@ export const plates = {
   spacing: 1700, // TUNE, m from one up to the next
   threads: 6, // TUNE, whole number, how many of them wind around the tower side by side: this many times `spacing` is what one climbs on the way around
   underside: 0.4, // TUNE, share of it that the steeper underside takes; above it the band slopes back
-  size: 0.5, // TUNE, in lumps of the tower, how far they reach out and in
+  size: 0.28, // TUNE, in lumps of the tower, how far they reach out and in
   uneven: 0.3, // TUNE, in bands, how far the large lumps bend them up and down
   height: [2200, 6000], // TUNE, m above the base, between which they give way to the heads
   outside: [0.4, 0.8], // TUNE, in radii of the tower from the mesocyclone, between which they begin: closer in, on the wall behind the clear slot, they would be steep
@@ -110,9 +110,9 @@ export const plates = {
   // wind in side by side, the share of one that its steeper side takes, and how far they reach down and up in lumps of the base.
   // They end between the distances `from`, m from the middle. Closer in they would be straight rays from one point for somebody
   // near the wall cloud, who looks along them.
-  inBase: { tiers: 4, threads: 3, hollow: 0.45, size: 0.45, from: [3000, 4000] }, // TUNE
+  inBase: { tiers: 4, threads: 3, hollow: 0.45, size: 0.18, from: [3000, 4000] }, // TUNE
   baseSteps: 2, // TUNE, steps in the base for every lump of it
-  baseShare: 0.6, // TUNE, how flat these are, 1 would be level
+  baseShare: 0.4, // TUNE, how flat these are, 1 would be level
 } as const;
 
 /**
@@ -126,14 +126,14 @@ export const tiers = {
   threads: 1, // TUNE, whole number, how many tiers farther out the lip is after a way around
   slant: 0.8, // TUNE, m outward that count for every m up, so that the wall has them too
   hollow: 0.4, // TUNE, share of a tier that its steep side takes
-  size: 0.3, // TUNE, in lumps of the base, how far they reach down and up. With `scraps` and the first of `baseShares` not more than 1 in all
+  size: 0.15, // TUNE, in lumps of the base, how far they reach down and up. With `scraps` and the first of `baseShares` not more than 1 in all
   lumps: 0.55, // TUNE, how much of the greater lumps of the wall cloud they have, 0 would be those of the base
   even: 0.6, // TUNE, share of it that is left where the cloud is calm, so that a tier ends somewhere on its way around
   crooked: 0.25, // TUNE, in tiers, how far the bands bend the lips
   scraps: [0.22, 0.3], // TUNE, shares of the two sizes of bands where the base is torn, in place of those in `baseShares`
   hollows: 0.3, // TUNE, share of them that is left in the hollows: most scraps hang at the lips
   below: [30, 160], // TUNE, m under the base, between which everything is as torn as here, also the tail cloud
-  calm: 0.35, // TUNE, share of the bands that is left farther out
+  calm: 0.7, // TUNE, share of the bands that is left farther out
 } as const;
 
 /** The gap that the RFD clears behind the wall cloud. */

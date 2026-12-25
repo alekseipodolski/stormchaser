@@ -137,7 +137,7 @@ export const wisps = {
  * which it is only in the strongest wind. `gray`: how much paler its color is than that of the soil. `lightness`: airborne dust is dry and fine, so it is this much lighter than the soil.
  */
 export const grounds = {
-  grass: { extinction: 0.0048, higher: 0.85, climbs: 0.4, gray: 0.8, lightness: 2.2 }, // TUNE
+  grass: { extinction: 0.0068, higher: 0.7, climbs: 0.28, gray: 0.4, lightness: 2.9 }, // TUNE
   soil: { extinction: 0.014, higher: 1.5, climbs: 0.9, gray: 0.15, lightness: 2.6 }, // TUNE
 } as const;
 export type Ground = keyof typeof grounds;
@@ -164,18 +164,18 @@ export const dust = {
   // Dust around the tip of a funnel that nearly touches the ground: width in `rm`, density, m above the tip where it ends, and the
   // height of the tip, m, from which there is none.
   pillar: { width: 0.5, density: 0.7, above: 130, reach: 260 }, // TUNE
-  strands: { around: 7, up: 1.5, turns: 1, out: 0.8, inward: 1 }, // TUNE, as in `swirl`
-  billows: 0.6, // TUNE, how much of the density below the detail adds or takes away
+  strands: { around: 4, up: 2.4, turns: 1, out: 1.2, inward: 1 }, // TUNE, as in `swirl`
+  billows: 0.36, // TUNE, how much of the density below the detail adds or takes away
   // Tongues of dust climb higher than the rest and wind around the vortex: how many of two sizes, m of height in which one winds by a radian, how much
   // they stretch the dust upward, and how much denser it is in them.
   tongues: { around: [4, 7], up: [70, 40], higher: 0.42, denser: 0.4 }, // TUNE
   uneven: [0.18, 0.4], // TUNE, by how much slow waves around the vortex change its radius and its height
-  edge: [0.03, 0.65], // TUNE, density without the detail at which the dust begins and at which it is complete
+  edge: [0.05, 0.75], // TUNE, density without the detail at which the dust begins and at which it is complete
   smallShare: 0, // TUNE, as in `swirl`
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
   dark: 1, // TUNE, share of the light from all sides on the side turned away from the sun
-  darkKey: 0.18, // TUNE, share of `funnel.key` there: the dust scatters it on, or it would be black under the storm
+  darkKey: 0.12, // TUNE, share of `funnel.key` there: the dust scatters it on, or it would be black under the storm
   onFunnel: 0.55, // TUNE, share of its light that the funnel gets at least inside the dust
   veil: [0.75, 0.62, 0.5], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
 } as const;
