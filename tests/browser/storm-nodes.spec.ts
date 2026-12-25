@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(problems).toEqual([]));
 
 for (const backend of ['webgl', 'webgpu']) {
-  test(`gives the same wind, pressure and precipitation on the CPU and on ${backend}`, async ({ page }, info) => {
+  test(`gives the same wind, pressure and precipitation on the CPU and on ${backend}`, { tag: backend === 'webgpu' ? '@critical' : [] }, async ({ page }, info) => {
     test.setTimeout(120_000);
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compare(forceWebGL), backend === 'webgl');
     await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
@@ -84,7 +84,7 @@ for (const backend of ['webgl', 'webgpu']) {
     }
   });
 
-  test(`gives the same funnel and dust on the CPU and on ${backend}`, async ({ page }, info) => {
+  test(`gives the same funnel and dust on the CPU and on ${backend}`, { tag: backend === 'webgpu' ? '@critical' : [] }, async ({ page }, info) => {
     test.setTimeout(120_000);
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compareFunnel(forceWebGL), backend === 'webgl');
     await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
@@ -186,7 +186,7 @@ for (const backend of ['webgl', 'webgpu']) {
   });
 }
 
-test('plays exactly the storm of createStorm in the worker', async ({ page }) => {
+test('plays exactly the storm of createStorm in the worker', { tag: '@critical' }, async ({ page }) => {
   const found = await page.evaluate(() => (window as unknown as Exposed).stormPage.checkWorker(1));
   expect(found.problems).toEqual([]);
   expect(found.moments).toBeGreaterThan(100);

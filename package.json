@@ -12,6 +12,7 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "test:browser": "vite build && playwright test",
+    "critical": "bun run typecheck && bun run lint && vitest run --mode critical && vite build && playwright test --grep @critical",
     "check": "bun run typecheck && bun run lint && bun run test && bun run test:browser"
   },
   "dependencies": {

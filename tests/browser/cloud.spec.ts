@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // takes the software renderer about a second, so there is no grass, and the picture is small.
 
 for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] as const) {
-  test(`draws the cloud on ${backend}`, async ({ page }) => {
+  test(`draws the cloud on ${backend}`, { tag: backend === 'webgpu' ? '@critical' : [] }, async ({ page }) => {
     await page.setViewportSize({ width: 640, height: 360 });
     // 15 km southeast of the storm, while it has a tornado, a wall cloud and a clear slot.
     await page.goto(`./?panel=off&grass=0&storm=1230&pause&camera=22626,-3773,2,315,16${search}`);
@@ -16,7 +16,7 @@ for (const [backend, search] of [['webgpu', ''], ['webgl', '&renderer=webgl']] a
   });
 
   // Its shape is checked in storm-nodes.spec.ts.
-  test(`draws the funnel and the dust on ${backend}`, async ({ page }) => {
+  test(`draws the funnel and the dust on ${backend}`, { tag: backend === 'webgpu' ? '@critical' : [] }, async ({ page }) => {
     await page.setViewportSize({ width: 640, height: 360 });
     // 2 km southeast of the tornado when it is strongest.
     await page.goto(`./?panel=off&grass=0&storm=1230&pause&camera=13433,5420,2,315,12${search}`);

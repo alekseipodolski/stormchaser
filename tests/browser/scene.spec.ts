@@ -15,7 +15,7 @@ test('draws the scene on forced WebGL 2', async ({ page }) => {
   await expect(page).toHaveScreenshot('scene.png');
 });
 
-test('draws the same scene on WebGPU', async ({ page }) => {
+test('draws the same scene on WebGPU', { tag: '@critical' }, async ({ page }) => {
   expect(await openScene(page)).toBe('webgpu');
   await expect(page).toHaveScreenshot('scene.png');
 });
@@ -42,7 +42,7 @@ test('draws grass in a strong wind against the sunset', async ({ page }) => {
   await expect(page).toHaveScreenshot('sunset-wind.png');
 });
 
-test('falls back to WebGL 2 without a WebGPU adapter', async ({ page }) => {
+test('falls back to WebGL 2 without a WebGPU adapter', { tag: '@critical' }, async ({ page }) => {
   await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
   expect(await openScene(page)).toBe('webgl');
   await expect(page).toHaveScreenshot('scene.png');

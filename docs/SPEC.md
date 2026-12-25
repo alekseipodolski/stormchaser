@@ -417,9 +417,19 @@ A real vehicle is more vulnerable because of lift and gusts.
 | 0.4 | Debug panel and pass timings | Frame time, seed, and the selected mode are visible |
 | 0.5 | Benchmark page: a 30-second flyover, JSON report | Aleksei runs it on his machine and sends the file |
 
-Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. All tests run locally with `bun run check` before a merge into `main` (Aleksei's decision of 2026-12-24).
+Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (Aleksei's decisions of 2026-12-24 and 2026-12-25).
 
 The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
+
+**Which tests to run,** agreed with Aleksei on 2026-12-25:
+
+| Set | When | What |
+| --- | --- | --- |
+| Critical, `bun run critical`, about half a minute | Every task, and before every push | Types, lint, the unit tests without the slow files (`slow` in `vite.config.ts`), with `golden.json` and the rules of the storm among them, and the browser tests with the tag `@critical`: the scene on WebGPU and on WebGL 2, the cloud and the tornado in a picture, the same wind and funnel on the CPU and the GPU, the storm in the worker |
+| By topic | When the task touches it, on top of the critical ones | Sky and clouds: `cloud`, `cumulus`, `cirrus`, `exposure` and the browser files `cloud`, `sky`, `storm-nodes`. Storm and tornado: `phases`, `playback`, `precipitation`, `lightning`, `rope`, `benchmark-storm` and the browser file `storm-nodes`. Field: `waves` and the browser files `grass`, `scene`. Viewer, panel and benchmark: the browser files with these names |
+| All, `bun run check`, about 10 minutes | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
+
+One file: `bunx vitest run tests/rope.test.ts`, `bunx vite build && bunx playwright test cloud`. A change of documents alone needs no tests. The price: an error in WebGL 2 or in rare weather is found later and among more changes.
 
 Address parameters, which can be combined:
 
