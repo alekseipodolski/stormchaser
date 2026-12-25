@@ -40,7 +40,7 @@ export interface WindFrame {
   readonly field: WindField;
   readonly pos: Vec2;           // center of the mesocyclone, m
   readonly motion: Vec2;        // m/s
-  readonly mesoV: number;       // m/s
+  readonly mesoV: number;       // m/s, less than that of the state around a wide tornado, see `mesoSpeedAround`
   readonly mesoR: number;       // m
   readonly inflowSpeed: number; // highest speed of the inflow, m/s
   readonly rfdPos: Vec2;        // point from which the RFD spreads, m
@@ -114,13 +114,22 @@ export function bendReach([east, north]: Bend): number {
   return Math.hypot(east[0], north[0]) + Math.hypot(east[1], north[1]) + Math.hypot(east[2], north[2]);
 }
 
+/**
+ * Speed of the mesocyclone without the circulation that a wide tornado has taken over, m/s. Far away each of the two turns with a wind of `scale * v * r`
+ * over the distance, so together they have there what the mesocyclone alone has without a tornado. Thin tornadoes have little of it and leave it as it is.
+ */
+export function mesoSpeedAround({ vm, rm }: Pick<TornadoState, 'vm' | 'rm'>, mesoV: number, mesoR: number): number {
+  const [begins, complete] = tornadoWind.sharesMeso;
+  return Math.max(mesoV - ease((rm - begins) / (complete - begins)) * vm * rm / mesoR, 0);
+}
+
 /** Everything about the wind that depends on the time but not on the place. Needed once per step of the storm. */
 export function windFrame(field: WindField, state: StormState): WindFrame {
   const { time, pos, motion, mesoV, mesoR, rfd, tornado } = state;
   const [slowest, fastest] = rearFlank.speed;
   const back = rearFlank.distance / Math.max(Math.hypot(motion[0], motion[1]), rearFlank.minMotion);
   return {
-    field, pos, motion, mesoV, mesoR, tornado,
+    field, pos, motion, mesoV: tornado ? mesoSpeedAround(tornado, mesoV, mesoR) : mesoV, mesoR, tornado,
     inflowSpeed: inflow.speed * Math.min(mesoV / inflow.fullMesoSpeed, 1),
     rfdPos: [pos[0] - motion[0] * back, pos[1] - motion[1] * back],
     rfdSpeed: rfd * (slowest + (fastest - slowest) * draw(field, state, draws.rfdSpeed)),

@@ -39,6 +39,9 @@ export const tornadoWind = {
   // is straight.
   bend: [0.14, 0.11, 0.05], // TUNE
   bendTurn: 0.02, // TUNE, rad/s, at which the direction of each of them turns, counterclockwise
+  // Air that circles in a wide tornado circled in the mesocyclone before. With these `rm`, m, the mesocyclone begins to lose what the tornado has, and
+  // loses all of that. Without it both winds would add up far around a wide one.
+  sharesMeso: [350, 600], // TUNE
   fadeAbove: 1000, // TUNE, m, above the base: over this height the tornado merges into the mesocyclone
 } as const;
 

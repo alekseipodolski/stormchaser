@@ -6,8 +6,8 @@ import type { Sounding, Vec2, Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
 import { createPhases } from '../src/storm/phases';
 import type { StormState, TornadoState } from '../src/storm/types';
-import { funnelRadius, pressureDeficit } from '../src/storm/vortex';
-import { createWindField, pressureDeficitAt, windAt, windFrame } from '../src/storm/wind';
+import { funnelRadius, pressureDeficit, tangentialShare } from '../src/storm/vortex';
+import { createWindField, mesoSpeedAround, pressureDeficitAt, windAt, windFrame } from '../src/storm/wind';
 import type { Bend, WindField, WindFrame } from '../src/storm/wind';
 import { readRaobFiles } from './helpers/raob-files.mjs';
 import { expectShare } from './helpers/soundings';
@@ -331,6 +331,23 @@ describe('subvortices', () => {
       expectShare(pressureDeficitAt(frame, [east, north, 0]) / pressureDeficit(400, 70, 400), 1.35, 0.01);
       expectShare(pressureDeficitAt(frame, [...center, 0]), pressureDeficit(0, 70, 400), 0.011);
     }
+  });
+});
+
+describe('mesocyclone around a wide tornado', () => {
+  it('keeps its speed around others', () => {
+    for (const rm of [30, 120, 250, 350]) expect(mesoSpeedAround({ vm: 100, rm }, 25, 2500)).toBe(25);
+  });
+
+  it('loses the circulation of the tornado, so that far away both together turn as it did alone', () => {
+    for (const [vm, rm, mesoV, mesoR] of [[60, 600, 25, 2500], [45, 750, 30, 2000], [40, 700, 20, 2900]] as const) {
+      const left = mesoSpeedAround({ vm, rm }, mesoV, mesoR);
+      const r = 20_000;
+      const together = vm * tangentialShare(r / rm) + left * tangentialShare(r / mesoR);
+      expectShare(together, mesoV * tangentialShare(r / mesoR), 1e-6);
+    }
+    // It never turns the other way round.
+    expect(mesoSpeedAround({ vm: 100, rm: 750 }, 20, 2000)).toBe(0);
   });
 });
 
