@@ -143,7 +143,8 @@ export const cumulus = {
 export const cloudDetail = {
   towerLumps: 800, // TUNE, m
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
-  anvilLumps: 250, // TUNE, m
+  anvilLumps: 140, // TUNE, m
+  flankCalm: [0.45, 0.85], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
   fullDepth: 8000, // TUNE, m, height of a storm from which the lumps have their full size
   baseLumps: 75, // TUNE, m, on the flat base and the middle of the wall cloud
   endLumps: 800, // TUNE, m, on the underside while the cloud dissolves from below
@@ -159,10 +160,11 @@ export const cloudDetail = {
   fineShares: [0.27, 0.32], // TUNE, of the round heads of the tower where it is calm and wild; toward the streaks of the anvil it goes to 0
   warp: 160, // TUNE, m, how far the large lumps push the small ones aside, which crowds them here and spreads them there
   fineWisps: 0.3, // TUNE, the same in the anvil and the cloud over the rain
-  rimHeads: 0.7, // TUNE, share of round heads like those of the tower on the upwind side of the anvil; the rest are streaks
-  rimFrom: 0.5, // TUNE, in radii of the anvil downwind from its upwind end, where these heads begin
-  rimTo: -0.6, // TUNE, the same, from where on there is nothing else
-  rimDepth: 6000, // TUNE, m from the rim inward over which they end; the middle of the anvil is smooth
+  // Round heads like those of the tower on the sides of the anvil and of the cloud over the rain next to it; the rest is smooth.
+  billows: 0.8, // TUNE, share of them beside the tower
+  billowLumps: 480, // TUNE, m
+  billowReach: [2000, 15_000], // TUNE, m from the side of the tower, between which they end
+  billowDepth: [300, 2200], // TUNE, m under the top, between which they begin: the upper face is smooth
   /**
    * The underside has a third size of lumps, and shares of its own for the large, the small and these. All curve inward
    * counterclockwise, like the air that flows in: the middle is turned by `spiral` radians against the surroundings, half of them

@@ -244,13 +244,17 @@ export function createCloudNodes() {
     body.assign(join(body, join(toWall, toCollar, wallCloud.merge).toVar(), wallCloud.merge));
     body.assign(join(body, toTail, tailCloud.merge));
 
-    const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
+    const { towerLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
     const spread = upright.sub(rainy.add(blend).min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const icy = rainy.sub(flat).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
-    const heads = ease(downwind.div(anvil.radius.max(1)).sub(rimFrom).div(rimTo - rimFrom)).mul(ease(rim.div(rimDepth).add(1))).mul(rimHeads).toVar();
+    const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
+      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).toVar();
     const streaky = spread.mul(heads.oneMinus()).toVar();
-    const sheetLumps = icy.mul(anvilLumps - flankLumps).add(flankLumps);
+    const [rough, calmed] = cloudDetail.flankCalm;
+    const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
+    const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).toVar();
+    const sheetLumps = calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps);
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
     const lumps = sheetLumps.sub(towerLumps).mul(spread).add(towerLumps).mul(scale);
     const above = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth))).toVar();
@@ -265,7 +269,7 @@ export function createCloudNodes() {
       distance,
       lumps: least.add(lumps.max(least).sub(least).mul(above).mul(calm.oneMinus())).toVar(),
       edge: uprightEdge.add(sheetEdge.sub(uprightEdge).mul(streaky)).toVar(),
-      density: sheet.sub(1).mul(spread).add(1).mul(present).toVar(),
+      density: sheet.sub(1).mul(streaky).add(1).mul(present).toVar(),
       spread: streaky,
       clear: distance.sub(towerLumps).div(steepness).max(toBase.min(toLowerings)).toVar(),
     };

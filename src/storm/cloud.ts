@@ -547,11 +547,15 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const spread = clamp(0.5 + (upright - Math.min(rainy + cloudDetail.mix, flat)) / (2 * cloudDetail.mix), 0, 1);
   const icy = clamp(0.5 + (rainy - flat) / (2 * cloudDetail.mix), 0, 1);
   const sheet = cloudDensity.flank + (top.density - cloudDensity.flank) * icy;
-  const { towerLumps, flankLumps, anvilLumps, rimHeads, rimFrom, rimTo, rimDepth, baseDepth } = cloudDetail;
-  // The upwind side of the anvil is pushed against the wind and has round heads, while the rest is drawn out to streaks.
-  const heads = rimHeads * ease((downwind / Math.max(top.radius, 1) - rimFrom) / (rimTo - rimFrom)) * ease(1 + rim / rimDepth);
+  const { towerLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth } = cloudDetail;
+  // Next to the tower the anvil still billows. Farther out it is smooth and drawn out to streaks.
+  const heads = billows * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
+    * ease((field.top - z - billowDepth[0]) / (billowDepth[1] - billowDepth[0]));
   const streaky = spread * (1 - heads);
-  const sheetLumps = flankLumps + (anvilLumps - flankLumps) * icy;
+  const [rough, calmed] = cloudDetail.flankCalm;
+  const smooth = Math.max(icy, ease((up / Math.max(flank.top - field.base, 1) - rough) / (calmed - rough)));
+  const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth;
+  const sheetLumps = calmLumps + (Math.max(billowLumps, calmLumps) - calmLumps) * heads;
   const sheetEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
   const lumps = (towerLumps + (sheetLumps - towerLumps) * spread) * field.scale;
   out[cloudShape.distance] = join(body, flat, anvil.flare * field.scale);
@@ -563,7 +567,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const calm = clearSlot.calm * opened * ease(1 - gap / clearSlot.calmWithin) * ease(1 - (z - bottom) / clearSlot.calmDepth);
   out[cloudShape.lumps] = least + (Math.max(lumps, least) - least) * above * (1 - calm);
   out[cloudShape.edge] = uprightEdge + (sheetEdge - uprightEdge) * streaky;
-  out[cloudShape.density] = 1 + (sheet - 1) * spread;
+  out[cloudShape.density] = 1 + (sheet - 1) * streaky;
   out[cloudShape.spread] = streaky;
 }
 
