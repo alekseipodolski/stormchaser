@@ -409,8 +409,9 @@ export class Cloud {
         Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
           const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
           const middle = mix(from, to, mix(p.mul(p), q.mul(q), random)).toVar();
-          const { sunThickness, sky: open } = light.sample(eye.add(direction.mul(middle)).toVar());
-          const share = mix(open, passing(sunThickness), sunShare);
+          const place = eye.add(direction.mul(middle)).toVar();
+          const { sunThickness, sky: open } = light.sample(place);
+          const share = mix(open, passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), sunShare);
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           result.subAssign(until.sub(before).mul(share.oneMinus()).mul(seen));
           before.assign(until);

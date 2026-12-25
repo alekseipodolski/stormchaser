@@ -1,7 +1,8 @@
 import { g } from '../atmosphere/constants';
 import { ease } from '../atmosphere/numeric';
 import type { Vec2, Vec3 } from '../atmosphere/types';
-import { dust as dustConfig, funnel as funnelConfig, swirl } from '../config/funnel';
+import { dust as dustConfig, funnel as funnelConfig, grounds, swirl } from '../config/funnel';
+import type { Ground } from '../config/funnel';
 import { tornadoWind } from '../config/wind';
 import type { CloudFrame, Lowering } from './cloud';
 import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
@@ -31,6 +32,7 @@ export interface DustFrame {
   readonly climbs: number;      // 0 to 1, density of what climbs around the vortex
   readonly top: number;         // m, no dust above
   readonly reach: number;       // m, no dust farther from the axis at any height
+  readonly ground: Ground;      // what it comes from
 }
 
 export interface FunnelFrame {
@@ -47,6 +49,9 @@ export interface FunnelFrame {
   /** 1/m, how much the deep part of this is drawn deeper, see `stretchFor`, and how deep the tip then hangs, m: more than `base` at the ground. */
   readonly stretch: number;
   readonly length: number;
+  /** The width that is drawn, as a share of the one from the pressure: of all of it, and by how much more at the base. See `widthAt`. */
+  readonly slim: number;
+  readonly flare: number;
   readonly extra: number;       // m, by which its subvortices can lower it further
   readonly reach: number;       // m, no funnel farther from the axis
   readonly ceiling: number;     // m, the funnel is drawn up to here
@@ -72,10 +77,20 @@ export function stretchFor(base: number, vm: number, strongest = vm): number {
 /** The depth at which a lowering is drawn, m. Far below the ground it stays finite. */
 export const drawnDepth = (lowering: number, stretch: number): number => lowering / Math.max(1 - stretch * lowering, 0.05);
 
+/** Without `slim` and `flare` the width is that from the pressure. */
+type Width = Pick<FunnelFrame, 'base'> & Partial<Pick<FunnelFrame, 'slim' | 'flare'>>;
+
+/** How wide the funnel is drawn at a height, as a share of the width from the pressure: a thin one slimmer, and a wide one opens toward the cloud. */
+export function widthAt(z: number, { base, slim = 1, flare = 0 }: Width): number {
+  const { from } = funnelConfig.flares;
+  return slim * (1 + flare * ease((z / base - from) / (1 - from)));
+}
+
 /** `funnelRadius` as it is drawn. */
-export function drawnRadius(z: number, { base, vm, rm, stretch }: Pick<FunnelFrame, 'base' | 'vm' | 'rm' | 'stretch'>): number {
+export function drawnRadius(z: number, frame: Width & Pick<FunnelFrame, 'vm' | 'rm' | 'stretch'>): number {
+  const { base, vm, rm, stretch } = frame;
   const below = base - z;
-  return funnelRadius(base - (below > 0 ? below / (1 + stretch * below) : below), base, vm, rm);
+  return funnelRadius(base - (below > 0 ? below / (1 + stretch * below) : below), base, vm, rm) * widthAt(z, frame);
 }
 
 /** Wind of the tornado at the ground at the radius `rm`, m/s, with the air that flows in. */
@@ -90,26 +105,32 @@ function soilFlux(speed: number): number {
   return share < 1 ? speed ** 3 * (1 + share) * (1 - share * share) : 0;
 }
 
-function dustFrame(vm: number, rm: number, base: number): DustFrame {
-  const { threshold, fullSpeed, fluxPower, heightPerSpeed, mostHeight, widest, spread, sheath } = dustConfig;
+function dustFrame(vm: number, rm: number, base: number, ground: Ground): DustFrame {
+  const { threshold, fullSpeed, fluxPower, heightPerSpeed, leastHeight, mostHeight, widest, spread, sheath } = dustConfig;
   const speed = vm * groundShare;
   // Far from the core the speed falls as `scale / x`.
   // The dust has to be around the funnel.
   const core = Math.max(rm, funnelRadius(0, base, vm, rm));
   const radius = core * Math.min(Math.max(vortexProfile.scale * speed / threshold, 1.1), widest);
-  const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight), 1);
+  const { higher, climbs } = grounds[ground];
+  const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight) * higher, leastHeight);
   const top = Math.min(height * sheath.height, base * sheath.ofBase);
   const strength = Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
-    strength, climbs: sheath.share * strength, core, radius, height, top, reach: radius * (1 + spread),
+    strength, climbs: climbs * strength, core, radius, height, top, reach: radius * (1 + spread), ground,
   };
 }
 
-/** null without a tornado, and while it is too weak for a funnel and for dust. */
-export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, phase, phaseProgress, tornado }: StormState): FunnelFrame | null {
+/**
+ * null without a tornado, and while it is too weak for a funnel and for dust. `ground`: what the tornado stands on. There is no map with bare
+ * fields yet, so it is grass everywhere.
+ */
+export function funnelFrame(
+  cloud: CloudFrame, wind: WindFrame, { time, cycle, phase, phaseProgress, tornado }: StormState, ground: Ground = 'grass',
+): FunnelFrame | null {
   if (!tornado) return null;
   const { vm, rm, base, pos, topOffset } = tornado;
-  const dust = dustFrame(vm, rm, base);
+  const dust = dustFrame(vm, rm, base, ground);
   const depth = vm * vm / g * vortexProfile.centralShare;
   // They are so far apart that at each of them the others add little.
   const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
@@ -125,11 +146,17 @@ export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, p
   const wide = vortexProfile.scale * Math.sqrt(total / (2 * g * least));
   const offset = Math.hypot(topOffset[0], topOffset[1]);
   const outer = wall.radius + offset;
+  const { slim: { share: slimmest, radii: [thin, full] }, flares } = funnelConfig;
+  const [narrow, wideOpen] = flares.radii;
+  const [fewest, most] = flares.share;
+  const opens = fewest + (most - fewest) * randomAt(cloud.field.seed, streams.cloud, 0, cycle, 0, 14);
+  const flare = opens * ease((rm - narrow) / (wideOpen - narrow));
   return {
     foot: [pos[0] - cloud.pos[0], pos[1] - cloud.pos[1]], top: topOffset, bend: wind.bend, base, vm, rm,
     vortices: wind.vortices.map((vortex) => [vortex.east - pos[0], vortex.north - pos[1], vortex.vm, vortex.rm]),
     wall, collar, depth, stretch, length: drawnDepth(depth, stretch), extra, dust,
-    reach: Math.min(Math.max(wide, 1.5 * rm), outer),
+    slim: slimmest + (1 - slimmest) * ease((rm - thin) / (full - thin)), flare,
+    reach: Math.min(Math.max(wide, 1.5 * rm) * (1 + flare), outer),
     ceiling: Math.max(wall.bottom, collar.bottom) + funnelConfig.overlap,
     swirl: [0, 1].map((i) => {
       const life = time / swirl.period + i / 2;
@@ -160,8 +187,9 @@ export function funnelDepthAt(frame: FunnelFrame, place: Vec3): number {
   const [x, y] = fromAxis(frame, place);
   const inWall = inside(wall, place[0], place[1]);
   const share = Math.max(inWall, inside(collar, place[0], place[1]));
+  const width = widthAt(place[2], frame);
   let depth = 0;
-  for (const [vx, vy, vm, rm] of vortices) depth += vm * vm / g * deficitShare(Math.hypot(x - vx, y - vy) / rm);
+  for (const [vx, vy, vm, rm] of vortices) depth += vm * vm / g * deficitShare(Math.hypot(x / width - vx, y / width - vy) / rm);
   // A rope that dies outside the wall cloud goes up into the cloud with its collar. At the edge the surface goes up too.
   const bottom = collar.bottom + (wall.bottom - collar.bottom) * ease(inWall / 0.2) + 45 * (1 - ease(share / 0.15));
   return drawnDepth(depth * ease(share / funnelConfig.taper), frame.stretch) - (bottom - place[2]);
