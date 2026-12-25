@@ -53,6 +53,8 @@ export interface ViewOptions {
   cloud?: boolean;
   /** false leaves out the small clouds around the storm. */
   cumulus?: boolean;
+  /** false leaves out the thin ice cloud high above. */
+  cirrus?: boolean;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
@@ -75,6 +77,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const lightning = new LightningLight();
   const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning });
   if (cloud && options.cumulus === false) cloud.cumulus.amount.value = 0;
+  if (cloud && options.cirrus === false) cloud.cirrus.amount.value = 0;
   const weather = cloud && new Weather(sky, cloud, lightning);
   const field = createField(sky, cloud, storm, options.field);
   scene.add(field.grass, field.ground, sky.lights);

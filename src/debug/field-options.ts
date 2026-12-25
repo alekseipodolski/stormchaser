@@ -25,3 +25,8 @@ export function isCloudDrawn(search: string): boolean {
 export function isCumulusDrawn(search: string): boolean {
   return new URLSearchParams(search).get('cumulus') !== '0';
 }
+
+/** `?cirrus=0` leaves out the thin ice cloud high above, to compare the pictures. */
+export function isCirrusDrawn(search: string): boolean {
+  return new URLSearchParams(search).get('cirrus') !== '0';
+}

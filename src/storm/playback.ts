@@ -1,6 +1,7 @@
 import { generateSounding } from '../atmosphere/hodograph';
 import type { DayIndices, GeneratedDay, Sounding } from '../atmosphere/types';
 import { precipitationMap } from '../config/precipitation';
+import { createCirrusField } from './cirrus';
 import { createCloudField } from './cloud';
 import { createCumulusField } from './cumulus';
 import type { MapPair, StormRun } from './moment';
@@ -45,7 +46,7 @@ export type SendAnswer = (answer: StormAnswer, transfer: ArrayBufferLike[]) => v
 export function createStormRun(sounding: Sounding, indices: DayIndices, seed: number): StormRun {
   const wind = createWindField(sounding, seed);
   const cloud = createCloudField(sounding, indices, createPrecipitationField(sounding, indices, wind, seed), seed);
-  return { seed, indices, wind, cloud, cumulus: createCumulusField(sounding, indices, seed) };
+  return { seed, indices, wind, cloud, cumulus: createCumulusField(sounding, indices, seed), cirrus: createCirrusField(sounding, seed) };
 }
 
 /** Plays the storm as the page asks for it. */
@@ -108,8 +109,10 @@ export class Playback {
     const sounding = 'hodograph' in day ? generateSounding(day) : day;
     const replay = new Replay(createStorm, sounding, seed);
     const run = createStormRun(sounding, replay.storm.indices, seed);
-    const { wind, cloud, cumulus } = run;
-    const buffers = [wind.backgroundU, wind.backgroundV, wind.gusts.east, wind.gusts.north, cloud.noise.data, cumulus.shapes, cumulus.places].map(({ buffer }) => buffer);
+    const { wind, cloud, cumulus, cirrus } = run;
+    const buffers = [
+      wind.backgroundU, wind.backgroundV, wind.gusts.east, wind.gusts.north, cloud.noise.data, cumulus.shapes, cumulus.places, cirrus.map,
+    ].map(({ buffer }) => buffer);
     this.#send({ jump: this.#jump, run }, buffers);
     return replay;
   }

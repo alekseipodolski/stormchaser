@@ -9,9 +9,11 @@ import {
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
+import { cirrusDrawing } from '../config/cirrus';
 import type { CloudFrame } from '../storm/cloud';
 import type { FunnelFrame } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
+import { CirrusNodes } from './cirrus-nodes';
 import { CloudLight, passing, scatteredSun } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
 import { CumulusNodes } from './cumulus-nodes';
@@ -80,6 +82,8 @@ export class Cloud {
   readonly rain: RainNodes | null;
   /** The small clouds around the storm. */
   readonly cumulus: CumulusNodes;
+  /** The thin ice cloud high above. */
+  readonly cirrus: CirrusNodes;
   readonly #lightning: LightningNodes | null;
   /** The funnel and the dust of the tornado, which the rays of the cloud meet too. */
   readonly funnel = createFunnelNodes(this.nodes);
@@ -115,6 +119,7 @@ export class Cloud {
     this.#sky = sky;
     this.light = new CloudLight(this.nodes, sky);
     this.cumulus = new CumulusNodes(sky, this.nodes, this.light);
+    this.cirrus = new CirrusNodes(sky);
     this.#lightning = weather?.lightning ?? null;
     this.rain = weather ? new RainNodes(sky, this.nodes, this.light, weather.storm, weather.lightning) : null;
     const [color, depth] = this.#rays.textures;
@@ -139,6 +144,7 @@ export class Cloud {
     this.light.update(this.#shape);
     this.rain?.update(moment);
     this.cumulus.update(moment);
+    this.cirrus.update(moment);
     this.#vortex = this.funnel.update(moment, this.#shape);
     this.object.visible = true;
   }
@@ -271,7 +277,7 @@ export class Cloud {
     return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
   }
 
-  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, and the share of the light that rain takes. */
+  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, and how much the distance counts. */
   #trace() {
     const { nodes, light } = this;
     const sky = this.#sky;
@@ -518,7 +524,26 @@ export class Cloud {
       If(through.greaterThan(0).and(distance.lessThan(reach.mul(0.99))), () => {
         dimmed(distance, reach, config.hazeSteps, through);
       });
-      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, 0, 1));
+      // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
+      const ice = this.cirrus.along(ray);
+      const iceHidden = ice.through.oneMinus().toVar();
+      // How much the distance of this ray counts among its neighbors. The veil is thin and far away: beside a nearer cloud it would pull
+      // the distance of the edge away, and the edge would leave a trail when the camera moves.
+      const counts = float(1).toVar();
+      If(iceHidden.greaterThan(1e-4), () => {
+        const airBefore = sky.hazeAlong(inScene, ice.distance);
+        const added = ice.light.mul(airBefore.transmittance).add(airBefore.light.mul(iceHidden)).toVar();
+        const others = through.oneMinus().toVar();
+        const isBefore = ice.distance.lessThan(distance);
+        const [othersShare, iceShare] = [isBefore.select(ice.through, 1).toVar(), isBefore.select(float(1), through).toVar()];
+        result.assign(result.mul(othersShare).add(added.mul(iceShare)));
+        const [ofOthers, ofIce] = [others.mul(othersShare).toVar(), iceHidden.mul(iceShare).toVar()];
+        const [all, weight] = [ofOthers.add(ofIce).max(1e-5), ofOthers.add(ofIce.mul(cirrusDrawing.distanceShare)).max(1e-5).toVar()];
+        distance.assign(distance.mul(ofOthers).add(ice.distance.mul(ofIce).mul(cirrusDrawing.distanceShare)).div(weight));
+        counts.assign(weight.div(all));
+        through.mulAssign(ice.through);
+      });
+      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, counts, 1));
       return vec4(result, through);
     })();
     return outputStruct(color, depth);
@@ -586,8 +611,8 @@ export class Cloud {
             weights.addAssign(weight);
             mean.addAssign(value.div(9));
             squares.addAssign(value.mul(value).div(9));
-            const share = value.w.oneMinus().add(1e-4).mul(weight).toVar();
             const far = vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).toVar();
+            const share = value.w.oneMinus().mul(far.z).add(1e-4).mul(weight).toVar();
             kilometers.addAssign(far.x.mul(share));
             wet.addAssign(far.y.div(9));
             coverage.addAssign(share);
