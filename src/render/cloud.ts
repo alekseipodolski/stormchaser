@@ -35,9 +35,12 @@ const { PI } = Math;
 export function squareOrder(scale: number): Vec2[] {
   if (scale === 1) return [[0, 0]];
   const half = squareOrder(scale / 2);
-  return half.flatMap(([x, y]) => ([[0, 0], [1, 1], [1, 0], [0, 1]] as const).map(([i, j]): Vec2 => [x + i * scale / 2, y + j * scale / 2]))
-    .map((_, i, all) => all[(i % half.length) * 4 + Math.floor(i / half.length)] ?? [0, 0]);
+  // Each time another quarter of the square.
+  return half.flatMap(([x, y]) => ([[0, 0], [1, 1], [1, 0], [0, 1]] as const).map(([i, j]): Vec2 => [x + i * scale / 2, y + j * scale / 2]));
 }
+
+/** Side of the square of pixels that gets one ray in a frame, for a screen with this many pixels for each of the page. */
+export const raySquare = (pixelRatio: number): number => pixelRatio < config.denseFrom ? config.scale.usual : config.scale.dense;
 
 /** Phase function of L. Henyey and J. Greenstein (1941), 1/sr. `cosine` is 1 where the light goes straight on. */
 export function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
@@ -94,7 +97,9 @@ export class Cloud {
   readonly #funnelRays: FunnelRays;
   readonly #tracing: QuadMesh;
   readonly #joining: QuadMesh;
-  readonly #order = squareOrder(config.scale);
+  /** Pixels along the side of the square that has one ray in a frame. */
+  readonly #scale = uniform(config.scale.usual);
+  #order = squareOrder(config.scale.usual);
   readonly #size = new Vector2();
   #origin: Vec2 = [0, 0];
   #moment: StormMoment | null = null;
@@ -213,9 +218,12 @@ export class Cloud {
 
   #resize(renderer: WebGPURenderer): void {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.#size);
-    if (this.#full.value.x === width && this.#full.value.y === height) return;
+    const scale = raySquare(renderer.getPixelRatio());
+    if (this.#full.value.x === width && this.#full.value.y === height && this.#scale.value === scale) return;
     this.#full.value.set(width, height);
-    this.#small.value.set(Math.ceil(width / config.scale), Math.ceil(height / config.scale));
+    this.#scale.value = scale;
+    this.#order = squareOrder(scale);
+    this.#small.value.set(Math.ceil(width / scale), Math.ceil(height / scale));
     this.#rays.setSize(this.#small.value.x, this.#small.value.y);
     for (const picture of this.#pictures) picture.setSize(width, height);
     this.#last = null;
@@ -245,12 +253,12 @@ export class Cloud {
   #rayAt(pixel: Node<'vec2'>): VortexRay & Ray {
     const { asymmetry, second } = cloudOptics;
     const { toSun: sun } = this.#sky;
-    const direction = this.#direction(pixel.mul(config.scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
+    const direction = this.#direction(pixel.mul(this.#scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
     const toSun = vec3(sun.x, sun.z.negate(), sun.y).toVar();
     const random = interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))).toVar();
     const facing = direction.dot(toSun).toVar();
     const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
-    const spacing = this.#eye.down.length().mul(2 * config.scale).div(this.#full.y);
+    const spacing = this.#eye.down.length().mul(this.#scale.mul(2)).div(this.#full.y);
     // The end of the way: the ground, or far away in the sky.
     const last = direction.z.lessThan(-1e-5).select(this.#eye.place.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5).toVar();
     return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
@@ -489,7 +497,7 @@ export class Cloud {
     const ray = (cell: Node<'vec2'>) => vec4(texture(colors, cell.add(0.5).div(this.#small)).level(int(0)));
     return Fn(() => {
       const pixel = uv().mul(this.#full).floor().toVar();
-      const inRays = pixel.sub(this.#offset).div(config.scale).toVar();
+      const inRays = pixel.sub(this.#offset).div(this.#scale).toVar();
       // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So around the
       // tornado the pixels on one side of this line take little from the rays on the other.
       const { place: eye, right, down } = this.#eye;
@@ -513,7 +521,7 @@ export class Cloud {
       const groundAt = (slope: Float) => eye.z.div(slope.max(1e-6)).min(config.hazeReach);
       const nearest = inRays.add(0.5).floor().clamp(vec2(0), this.#small.sub(1)).toVar();
 
-      const off = inRays.sub(nearest).mul(config.scale).toVar(); // pixels to the next ray
+      const off = inRays.sub(nearest).mul(this.#scale).toVar(); // pixels to the next ray
       const sum = vec4(0).toVar();
       const weights = float(0).toVar();
       const mean = vec4(0).toVar();
@@ -526,7 +534,7 @@ export class Cloud {
           for (const x of [-1, 0, 1]) {
             const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
             const value = ray(cell).toVar();
-            const toRay = off.sub(vec2(x, y).mul(config.scale));
+            const toRay = off.sub(vec2(x, y).mul(this.#scale));
             const away = cell.sub(inRays).toVar();
             const weight = exp(away.dot(away).mul(-2.5)).toVar();
             const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
