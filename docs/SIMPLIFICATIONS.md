@@ -224,6 +224,20 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The droplets grow with the height by one formula for all clouds. The light that comes through is a tuned share of what two streams give.
 - They fade from 10 km on and are gone at 28 km, for a soft horizon and for speed. Real ones can be seen farther in clear air.
 
+## Cirrus
+
+`src/storm/cirrus.ts`, `src/render/cirrus-nodes.ts`, `src/config/cirrus.ts`
+
+- There is always some cirrus, over 40 to 65% of the sky. Over Oklahoma it was measured only about a quarter of the time.
+- Its amount comes from the seed and not from the moisture aloft, which is the same on every generated day.
+- It is a flat layer without thickness, at one height and with one distance for each pixel. A real one is 1 to 2 km thick, and its streaks hang down.
+- The streaks are drawn along the wind. They do not fall and are not computed from the change of the wind with height, which generated days do not have there. Their length, width and bends are tuned.
+- It keeps its shape while it drifts, and repeats after 205 km along the wind and 82 km across it.
+- The storm does not change it: no ice is added near the anvil and none is taken away.
+- It throws no shadow on the field or on other clouds, and the storm throws none on it.
+- Its light toward the sun and at dusk is a tuned share of the real one. Light that is scattered more than once is left out.
+- It has no halo. About a quarter of the cirrus measured over Munich had one.
+
 ## Contrast, color and light
 
 Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`

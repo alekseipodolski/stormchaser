@@ -116,7 +116,7 @@ declare function createStorm(sounding: Sounding, seed: number): StormSim;
 The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
 
 ```ts
-const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7, width: 11 };   // append only, never renumber
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7, birth: 8, cumulus: 9, cirrus: 10, width: 11, subvortices: 12 };   // append only, never renumber
 declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
 declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
 ```
@@ -514,6 +514,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their speed and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
 | 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. Aleksei accepts the look. The cloud pass takes at most 7 ms |
+| 2.12 | Cirrus: a thin veil of ice cloud around the storm | Height and direction come from the sounding, the rest from the seed. Aleksei accepts the look. Goal: at most 0.2 ms |
 
 **Order:**
 
@@ -1399,3 +1400,61 @@ Other programs used the GPU. Single readings went from 4.1 to 34 ms, and the fir
 **Not checked:** a real sounding, WebGL 2, a Retina window with this version, other computers, and the browser tests with their pictures, which are taken again together with the other clouds. Nobody has looked at this version moving on a screen yet.
 
 **Accepted** by Aleksei on 2026-12-25, with the corrections of the small clouds and of the rim described above, which he has not seen himself yet.
+
+### 2.12 Cirrus
+
+Files: `src/config/cirrus.ts`, `src/storm/cirrus.ts`, `src/render/cirrus-nodes.ts`, a few lines in `src/render/cloud.ts`. `cirrus=0` leaves it out, to compare the pictures.
+
+```ts
+const field = createCirrusField(sounding, seed)     // in the thread of the storm, `moment.run.cirrus`; without three.js
+// { height, cover, wind, along, map }: 4 values of 8 bits for each of 512×512 cells, along the wind and to the left of it
+tropopauseHeight(sounding)                          // m
+cloud.cirrus.along(ray)                             // { light, through, distance } in a shader
+```
+
+**What was measured.** Read: the text of the papers, except where it says otherwise.
+
+| Source | What it says |
+| --- | --- |
+| [Mace, Benson, Vernon 2006](https://kcg.chpc.utah.edu/group_page/jcli20060701.pdf), Table 2, radar in northern Oklahoma, six years | In spring cirrus is there 27% of the time, from 8.3 to 10.0 km; from May to September 23%, from 9.6 to 11.2 km. A layer is about 1.7 km thick. Its height follows the tropopause |
+| [Deng, Mace 2008](https://kcg.chpc.utah.edu/group_page/2008jamc1949.pdf), Table 1, the same place | The median and the most frequent optical depth are 0.2 to 0.4. The mean is over 2 |
+| [Atlas, Wang, Duda 2006](https://www.satcorps.smce.nasa.gov/site/doc-library/146-atlas_JAMC2006.pdf), lidar in Maryland, cirrus that grew from contrails | Streaks of falling ice are about 2 km wide and 2 km high. Optical depth 0.35 on average, 0.8 to 2 in the middle of a streak |
+| [Worthington 2002](https://angeo.copernicus.org/articles/20/711/2002/angeo-20-711-2002.pdf), beginning of the paper | Streaks up to 60 km long, behind a mountain wave |
+| [Thompson, Edwards 2000](https://spc.noaa.gov/publications/thompson/3may99/waf.htm), 3 May 1999 | Thick cirrus over western Oklahoma before the outbreak. The first supercell grew in a gap of it. One case: no statistics for days with supercells were found |
+| [Järvinen et al. 2018](https://doi.org/10.5194/acp-18-15767-2018), known from a summary | Asymmetry 0.750 for rough ice crystals |
+| [Forster et al. 2017](https://doi.org/10.5194/amt-10-2499-2017), known from a summary | About a quarter of the cirrus over Munich had a halo of 22 degrees |
+
+**Shape.** A flat layer, 2 km below the tropopause of the sounding and between 8 and 12 km [TUNE]: 10 km on a generated day. It drifts with the wind at that height, and its streaks lie along it. The tropopause is the lowest place above 5 km from which on it gets colder by no more than 2 K/km, also on average over the next 2 km (WMO 1957, known from memory). The map holds streaks in groups, a smooth veil, clearings, and noise that bends the streaks. It repeats after 205 km along the wind and 82 km across it [TUNE]. The seed gives the share of the sky with ice, 0.4 to 0.65 [TUNE], from the stream `cirrus` (10). The moisture aloft is not used: it is the same at this height on every generated day.
+
+**Drawing.** A ray meets the layer at one place, on a round earth. The map is read there twice, the second time 1.83 times larger [TUNE] for the clearings and the bends, so the two do not repeat together. The cirrus is before or behind the storm and the cumulus by its distance.
+
+**Light.** Sunlight at its height, scattered once: a Henyey-Greenstein term and a tenth that goes to all sides, together with the asymmetry 0.75. Only 1 − 0.75 of the optical depth takes light from the sky behind, because most of the light goes on nearly in its direction. Toward the sun only 35% of the forward light is drawn, and with the sun below the horizon 88% of the sunlight [TUNE]: with all of it the rim of the anvil would not stand out. There is no halo, because rough crystals make none.
+
+**In motion.** The picture is put together from several frames, and each pixel is moved by the distance of what it shows. A veil 30 km away behind the edge of a cumulus at 3 km pulled this distance away, and the edges left a faint trail when the camera flew sideways. So the distance of the cirrus counts only 1% beside other clouds (`distanceShare`).
+
+Checked with frames of 1/60 s, one after another, WebGPU, at 1920×1080 and on a Retina window of 3456×1944. The camera turned by 20° a second, flew sideways with 80 m/s, or both, and the last frame was compared with the same view 90 frames after it stood still. Share of the pixels that differ by more than 8 of 255 levels:
+
+| View and motion | `cirrus=0` | Before the change | Now |
+| --- | --- | --- | --- |
+| Clear side, seed 2, flight, 1080p | 0.066% | 0.086% | 0.068% |
+| The same, Retina | 0.034% | 0.101% | 0.051% |
+| 21 km south, anvil and cumulus before cirrus, flight, 1080p | 0.22% | 0.21% | 0.21% |
+| The same, Retina | 0.42% | 0.41% | 0.41% |
+
+The turns, the turn and flight together, and the flight at 3.5 km differ from `cirrus=0` by at most 0.03%, and the change hardly touched them. In 240 frames of a running storm no frame differs from the one before by more than usual, and the differences are not larger than with `cirrus=0`. The map of seed 1 begins again at 1994.9 s; pictures 0.3 s apart before, across and after this moment differ equally. Nobody has looked at it moving on a screen yet.
+
+**Cost.** The cloud pass at 1920×1080 on the M4 Max, WebGPU, opened 5 times in a changing order, median in ms, before the change of `distanceShare`:
+
+| View | Without this task | `cirrus=0` | With cirrus |
+| --- | --- | --- | --- |
+| Clear side, seed 2 | 5.94 | 5.84 | 5.85 |
+| 21 km south | 6.79 | 7.34 | 6.84 |
+| Toward the sun | 6.51 | 6.62 | 6.85 |
+
+The noise is about ±0.5 ms, more than the cost. A version that did the work of the cirrus 21 times for each ray took 0.4 to 0.7 ms more, so once is about 0.02 to 0.03 ms. The map takes about 0.1 s at the start of a run, in the thread of the storm.
+
+**Accepted** by Aleksei on 2026-12-25, first the draft and then, on the same day, this version with the glow toward the sun and the pink of dusk a little weaker.
+
+Measured again after that change, also on a Retina window, while other programs used the GPU: the readings went from 4.3 to 17 ms, and no difference between the three can be told from them.
+
+**Not checked:** a real sounding, a reliable time on a Retina screen, other computers, and the browser tests with their pictures, which are taken again together with the other clouds. On WebGL 2 only paused pictures were looked at.
