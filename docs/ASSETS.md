@@ -37,7 +37,7 @@ Link: `https://sketchfab.com/3d-models/<uid>`.
 | A. Trees | Cottonwood Tree Pack, Jagobo | `c1de6e55a7f541639f750b6467ac24f3` | 81 for five trees | Autumn leaves, recolor for May. Needs simplified levels |
 | B. Roof instruments | Vehicle mesonets, Kewl_Floppa | `2fb71c228e114496bfb32ee408451b99` | 30 | Two sensor racks, no vehicle. They mount on the pickup |
 | B. Other vehicles | Generic passenger car pack, Comrade1280 | `20f9af9b8a404d5cb022ac6fe87f21f5` | 6–8 per car | No brands. 41 materials, must be merged |
-| B. Water tower | Generic Water Tower, Lex713 | `2a3963db4c1a41b2be7efccccdb0e597` | 9 per tower | 4 skins. Remove the lettering if it is a brand |
+| A. Water tower | Generic Water Tower, Lex713 | `2a3963db4c1a41b2be7efccccdb0e597` | 9 per tower | 4 skins. Remove the lettering if it is a brand. Needed in stage 4: the first area has a tower, in Wilson |
 | B. Pumpjack | Oil Pumpjack - Animated, Felnev | `7c5fdd845bf54d3e80d954bd4b08c5b5` | 27 | Animated |
 | B. Flying cow | Cow, Josué Boisvert, textures updated by Thunder | `99d333e3b4e4470a8d7d38436489c001` | 2.5 | No skeleton, one material. See section 8. Credit both people |
 | B. Flying cow, fallback | Farm Cow Animated Dairy cattle, Rukh3D | `0e780cb5ab6d457198ded7d4e191a03e` | 9.5 | 5 animations. The author says "animated by me", so check who made the mesh before use |

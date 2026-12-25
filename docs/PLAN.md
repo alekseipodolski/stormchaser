@@ -11,7 +11,8 @@ The main principle: everything visible in the sky, on radar, and in the behavior
 **Decisions made**
 
 - **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
-- **Location:** a 40×40 km area in central Kansas with real terrain and roads.
+- **Location:** a 40×40 km area in central Kansas with real terrain and roads: Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain. Chosen by Aleksei on 2026-12-25 from five areas. About a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn.
+- **Wheat:** there must be wheat fields, and the wind runs over them in waves (his wish of 2026-12-25).
 - **Run:** 20–30 minutes. The chase happens in real time; waiting can be sped up.
 - **Data:** open US datasets. Nothing from Google Maps goes into the game.
 - **Technology:** TypeScript, three.js on WebGPU, Rapier physics.
@@ -212,7 +213,8 @@ We take the main models ready-made from free libraries and build the simple repe
 | Radar tablet, interior parts | [NVIDIA dataset](https://huggingface.co/datasets/nvidia/simready-assets) | 4 |
 | Debris: panels, pallets, drums, tires | NVIDIA dataset, [Poly Haven](https://polyhaven.com/models) | 5 |
 | Roof instruments | [Two sensor racks](https://sketchfab.com/3d-models/2fb71c228e114496bfb32ee408451b99) | 5 |
-| Other vehicles, water tower, pumpjack | [Cars](https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), [towers](https://sketchfab.com/3d-models/2a3963db4c1a41b2be7efccccdb0e597), [pumpjack](https://sketchfab.com/3d-models/7c5fdd845bf54d3e80d954bd4b08c5b5) | 5 |
+| Water towers | [Generic Water Tower](https://sketchfab.com/3d-models/2a3963db4c1a41b2be7efccccdb0e597) | 4 |
+| Other vehicles, pumpjack | [Cars](https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), [pumpjack](https://sketchfab.com/3d-models/7c5fdd845bf54d3e80d954bd4b08c5b5) | 5 |
 | Grain bins, fences, wires, crops, grass | Built in code | 4 |
 
 - **Licenses:** CC0 and CC BY 4.0 only. The Sketchfab models in the table and the NVIDIA dataset are CC BY, so the game needs a Credits screen. Everything on Poly Haven is CC0.
@@ -402,7 +404,8 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 ### Stage 4. Complete run
 
-- [ ] Building a real 10×10 km area
+- [ ] Building a real 10×10 km area, around the town of Wilson (center 38.79° N, 98.45° W)
+- [ ] Water towers at their real places, as landmarks: one in Wilson, seven in the whole area by OpenStreetMap (Aleksei's wish of 2026-12-25)
 - [ ] The storm from stage 2 and the chase from stage 3 in one scene
 - [ ] Cab, windows, rain, hail, damage
 - [ ] Forecast before departure and debrief afterward
