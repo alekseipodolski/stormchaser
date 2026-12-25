@@ -77,13 +77,18 @@ export function stretchFor(base: number, vm: number, strongest = vm): number {
 /** The depth at which a lowering is drawn, m. Far below the ground it stays finite. */
 export const drawnDepth = (lowering: number, stretch: number): number => lowering / Math.max(1 - stretch * lowering, 0.05);
 
-/** Without `slim` and `flare` the width is that from the pressure. */
-type Width = Pick<FunnelFrame, 'base'> & Partial<Pick<FunnelFrame, 'slim' | 'flare'>>;
+/** Without the last three the width is that from the pressure. */
+type Width = Pick<FunnelFrame, 'base'> & Partial<Pick<FunnelFrame, 'slim' | 'flare' | 'length'>>;
 
-/** How wide the funnel is drawn at a height, as a share of the width from the pressure: a thin one slimmer, and a wide one opens toward the cloud. */
-export function widthAt(z: number, { base, slim = 1, flare = 0 }: Width): number {
-  const { from } = funnelConfig.flares;
-  return slim * (1 + flare * ease((z / base - from) / (1 - from)));
+/**
+ * How wide the funnel is drawn at a height, as a share of the width from the pressure: a thin one slimmer, a wide one opens toward the cloud, and a tip
+ * in the air is pointed.
+ */
+export function widthAt(z: number, { base, slim = 1, flare = 0, length = base }: Width): number {
+  const { flares: { from }, point: { height, blunt, near } } = funnelConfig;
+  const tip = base - length;
+  const pointed = Math.min(Math.max(tip / near, 0), 1) * (1 - blunt) * (1 - ease((z - tip) / height));
+  return slim * (1 + flare * ease((z / base - from) / (1 - from))) * (1 - pointed);
 }
 
 /** `funnelRadius` as it is drawn. */
@@ -106,16 +111,16 @@ function soilFlux(speed: number): number {
 }
 
 function dustFrame(vm: number, rm: number, base: number, ground: Ground): DustFrame {
-  const { threshold, fullSpeed, fluxPower, heightPerSpeed, leastHeight, mostHeight, widest, spread, sheath } = dustConfig;
+  const { threshold, fullSpeed, fluxPower, leastStrength: { share, over }, heightPerSpeed, leastHeight, mostHeight, widest, spread, sheath } = dustConfig;
   const speed = vm * groundShare;
   // Far from the core the speed falls as `scale / x`.
   // The dust has to be around the funnel.
   const core = Math.max(rm, funnelRadius(0, base, vm, rm));
   const radius = core * Math.min(Math.max(vortexProfile.scale * speed / threshold, 1.1), widest);
   const { higher, climbs } = grounds[ground];
-  const height = Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight) * higher, leastHeight);
+  const height = leastHeight + Math.max(Math.min(heightPerSpeed * (speed - threshold), mostHeight) * higher, 0);
   const top = Math.min(height * sheath.height, base * sheath.ofBase);
-  const strength = Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
+  const strength = share * ease((speed - threshold) / over) + (1 - share) * Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
     strength, climbs: climbs * strength, core, radius, height, top, reach: radius * (1 + spread), ground,
   };

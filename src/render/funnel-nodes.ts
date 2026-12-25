@@ -146,7 +146,12 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   /** `widthAt` */
   const flareFrom = config.flares.from;
-  const widthAt = (z: Float): Float => slim.mul(ease(z.div(base).sub(flareFrom).div(1 - flareFrom)).mul(flare).add(1));
+  const widthAt = (z: Float): Float => {
+    const { height, blunt, near } = config.point;
+    const tip = base.sub(length);
+    const pointed = tip.div(near).clamp(0, 1).mul(1 - blunt).mul(ease(z.sub(tip).div(height)).oneMinus());
+    return slim.mul(ease(z.div(base).sub(flareFrom).div(1 - flareFrom)).mul(flare).add(1)).mul(pointed.oneMinus());
+  };
 
   /** Radius at which the tornado alone lowers the base by a share of `depth`, m. 0 if it does not. */
   function radiusFor(share: Float): Float {
@@ -182,8 +187,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     const width = widthAt(place.z).toVar();
     const lowered = lowering(q.div(width).toVar());
     // How much wider it gets for every m up, as a share of its width.
-    const opened = place.z.div(base).sub(flareFrom).div(1 - flareFrom).clamp(0, 1).toVar();
-    const opening = opened.mul(opened.oneMinus()).mul(6).mul(flare).mul(slim).div(base.mul(1 - flareFrom)).div(width).toVar();
+    const opening = widthAt(place.z.add(5)).sub(width).div(width.mul(5)).toVar();
     const taper = ease(share.div(config.taper)).toVar();
     const bottom = mix(collar.w, wall.w, ease(inWall.div(0.2))).add(ease(share.div(0.15)).oneMinus().mul(45));
     const own = lowered.depth.mul(taper).toVar();
@@ -441,7 +445,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
                 const beside = q.add(along.xy.mul(ahead)).toVar();
                 const there = detailAt(beside, beside.length().toVar(), z.add(along.z.mul(ahead)).toVar(), largeStrands, apart).z;
                 const rise = normal.dot(along).sub(there.sub(lumps).mul(most).mul(mix(...config.rough, flare)).mul(flatness).div(ahead)).toVar();
-                relief.assign(rise.div(sqrt(rise.mul(rise).add(1))).mul(1.4).clamp(-1, 1));
+                relief.assign(rise.div(sqrt(rise.mul(rise).add(1))).mul(1.2).clamp(-1, 1));
               }).ElseIf(torn.greaterThan(0), () => {
                 // Torn cloud has no surface of its own that could be turned to the light.
                 relief.assign(normal.dot(along).mul(wisps.lit));
@@ -456,7 +460,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const reaches = ease(base.sub(length).div(config.tip.below).oneMinus()).toVar();
               const { winds, winding, dusty, young } = config.foot;
               const turn = z.div(winding).sub(waves.x).toVar();
-              const besides = q.sub(vec2(cos(turn), sin(turn)).mul(thick.mul(winds))).length();
+              const besides = q.sub(vec2(cos(turn), sin(turn)).mul(thick.mul(winds)).mul(ease(under.div(winding)))).length();
               column.assign(exp(squared(besides.div(thick)).negate()).mul(frays.mul(frays)).mul(reaches.oneMinus()).mul(depth.smoothstep(...young)).mul(dust.strength.smoothstep(0, 0.3)).mul(thick.reciprocal().mul(16).clamp(1, 3)).mul(dusty)); // a thin one would not be seen
               density.assign(density.max(exp(squared(r.div(thick)).negate()).mul(ease(under.max(0).div(15))).mul(reaches).mul(frays).mul(config.foot.density)));
               normal.assign(vec3(q.div(r.max(1)), 0));
@@ -544,7 +548,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const everywhere = mix(hue.mul(brightness(plain)), inShade, isWall);
               const strip = horizonLight(normal).toVar();
               const fromStrip = mix(strip, hue.mul(brightness(strip)), lit.oneMinus().mul(config.sameHue));
-              const fromSide = light.fromHorizon(normal.xy.dot(cloud.toOpen), rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall);
+              const fromSide = light.fromHorizon(normal.xy.dot(cloud.toOpen).mul(isWall.oneMinus()).mul(config.wallSlope), rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall);
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded).mul(shaded).mul(shaded).mul(light.direct(isWall))
                 .add(everywhere.mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(fromStrip.mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))
                 .add(keyLight.mul(lit).mul(own).mul(flatness).mul(mix(leastKey, 1, drawn.smoothstep(thinRope, wideFunnel))).mul(isWall.oneMinus()).mul(inDust).mul(open))
