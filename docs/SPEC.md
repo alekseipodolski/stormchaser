@@ -728,7 +728,7 @@ cloudBox(frame)                                                          // { fr
 **The detail after photos.** Aleksei asked for a cloud that billows a little more. It was compared by eye with photos on Wikimedia Commons, which are only looked at and not part of the game: [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Overshooting Top](https://commons.wikimedia.org/wiki/File:Overshooting_Top.jpg), [Front Range LP Supercell](https://commons.wikimedia.org/wiki/File:Front_Range_LP_Supercell.jpg) and [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg). [Skeletal classic supercell](https://commons.wikimedia.org/wiki/File:Skeletal_classic_supercell.JPG) is known from a description only.
 
 - The upwind side of the anvil has large round heads with smaller ones on them, like the tower, instead of streaks that ended in spikes. Its upper face and everything downwind stay streaked. `heads` in `cloudShapeAt` says where.
-- The small heads of the tower have a share of 0.34 instead of 0.3, and its edge is 150 m instead of 200 m wide. In the picture of the tower against the sun this can hardly be seen. More was tried: a share of 0.42 gave grains of one size everywhere.
+- The small heads of the tower have a share of 0.34 instead of 0.3, and its edge is 150 m instead of 200 m wide. In the picture of the tower against the sun this can hardly be seen. More was tried: a share of 0.42 gave grains of one size everywhere. Since task 2.3a the share is 0.27 to 0.32 and the width of the edge varies, see there.
 - The amplitudes in m are the same as before, and so is the bound.
 - The shaded cloud over the rain was left smooth away from that side, as in the photos.
 - Still different: the heads in the photos are more uneven in size, and a few small pieces of cloud float in front of the rim. The bands and ragged layers around the base of the Kansas storm are missing.
@@ -751,6 +751,7 @@ cloudBox(frame)                                                          // { fr
 - **Edges:** the density of the tower grows over 1.6 times `edge` where the cloud is calm and 0.85 times where it is wild. The base has 0.6 of that wildness. The edge of the anvil is 700 m wide, and its streaks are 4.5 times as long as wide.
 - **Beside the clear slot:** low down, where the tower behind the slot is thin, its lumps are weaker by up to 0.85, within 900 m of the slot and 1.5 km above the base. Without this the sky showed through a hole in the cloud beside the wall cloud.
 - **In shaders:** `surfaceAt` changes `edge` of the shape, so `densityFrom` has to come after it.
+- **Cost on the GPU,** one rough run on the M4 Max with other work on it, WebGPU, 1080p, the same version twice differs by up to 1 ms: 1.1 to 2.3 ms more a frame within 6 km of the storm, 0.8 ms at 15 km, none in the core of the rain. The share of each part is not known; it is to be found in the work on speed.
 - **Still different from the photos:** the tail is even and has few scraps, it can hardly be seen from the southeast at 6 km, there is no loose scud, and the plates are less sharp than in the Kansas storm.
 
 **Motion of the detail.** It turns counterclockwise around the mesocyclone, by 0.015 rad/s in the wall cloud and 0.004 rad/s in the tower, and climbs at 8 m/s, the third size of the underside at 3 m/s. The base turns with the tower since task 2.6b; one pattern gives way to the other between 1.4 and 1.9 radii of the wall cloud. In the anvil and the rain cloud it moves with the wind at the EL.
@@ -788,7 +789,7 @@ Since task 2.3a the checks "nothing lower but the wall cloud" and "middle of the
 
 The limit for low cloud over heavy rain applied to `rfd` = 1 too at first. It was narrowed after the first results, because the slot removes low cloud on purpose, also where the hook falls.
 
-**Cost on the CPU,** M4 Max, one thread, Node 24: `cloudAt` 0.19 µs on average and 0.24 µs where noise is needed, `cloudShapeAt` 0.17 µs, `cloudDistanceAt` 0.20 µs, `cloudFrame` 0.5 µs. The noise takes 55 ms, `createCloudField` 0.3 s with it. The cost on a GPU has not been measured.
+**Cost on the CPU,** M4 Max, one thread, Node 24: `cloudAt` 0.19 µs on average and 0.24 µs where noise is needed, `cloudShapeAt` 0.17 µs, `cloudDistanceAt` 0.20 µs, `cloudFrame` 0.5 µs. The noise takes 55 ms, `createCloudField` 0.3 s with it. Since task 2.3a the noise takes about 140 ms (Bun); the other times were not measured again. The cost on a GPU has not been measured.
 
 Whether the shape resembles a real storm has not been judged by a person yet.
 
