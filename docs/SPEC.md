@@ -1590,3 +1590,22 @@ The noise is about ±0.5 ms, more than the cost. A version that did the work of 
 Measured again after that change, also on a Retina window, while other programs used the GPU: the readings went from 4.3 to 17 ms, and no difference between the three can be told from them.
 
 **Not checked:** a real sounding, a reliable time on a Retina screen, and other computers. On WebGL 2 only paused pictures were looked at.
+
+### 2.9 Pictures for the acceptance
+
+Ten views for step 3 of "Who judges the sky", with ten seeds. They were chosen from 46 pictures, by computing where the parts of the storm are. Each needs `panel=off&pause` too, a window of 1920×1080 and about 170 frames, because the cloud is built up over frames.
+
+| Picture | View | Address |
+| --- | --- | --- |
+| 01 | No tornado, 5 km | `seed=23&storm=1140&time=18:00&camera=15970,5040,2,295,12` |
+| 02 | Wide tornado, 9 km | `seed=383&storm=1360&time=16:00&camera=21747,4478,2,300,9` |
+| 03 | The storm with its anvil, 20 km | `seed=18&storm=1330&time=16:00&camera=25852,-7931,2,326,14` |
+| 04 | Rope, 4 km | `seed=17&storm=3360&time=16:30&camera=41044,16668,2,306,12` |
+| 05 | New wall cloud before the RFD, 6 km | `seed=2&storm=1150&time=15:00&camera=15834,2533,2,320,11` |
+| 06 | Tornado, 6 km | `seed=100&storm=2600&time=18:30&camera=36206,14446,2,280,11` |
+| 07 | From the south, no tornado, 12 km | `seed=9&storm=1000&time=17:00&camera=13876,-5720,2,5,11` |
+| 08 | Tornado near sunset, 7 km | `seed=20&storm=3000&time=20:05&camera=39215,15453,2,288,10` |
+| 09 | Tornado, 2.2 km | `seed=1&storm=1400&time=15:30&camera=15806,7209,2,293,16` |
+| 10 | Weak tornado, 12 km | `seed=109&storm=1200&time=17:30&camera=22602,1596,2,301,8` |
+
+The pictures and the list of what they show are not in the repository, so that a judge does not find the answers here. The answers are not checked yet: only somebody who knows storms can do that.
