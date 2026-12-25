@@ -373,6 +373,10 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [ ] Tilt: check in the draft that it can be seen, the bottom of the funnel moved away from its top. The direction stays near the motion of the storm, and it grows toward the rope
   - [ ] Teal by day a little duller, gray-blue for weak storms: only a proposal, the current colors are accepted, so show both to Aleksei
 - [ ] Speed: no stutter on the M4 Max, frame inside the budget with the accepted look
+  - Possible improvements from [`@takram/three-clouds`](https://github.com/takram-design-engineering/three-geospatial/tree/main/packages/clouds) (MIT, only the techniques, no new dependency; name the authors if code is carried over). Each one changes the picture: first measure the gain, then show Aleksei both versions side by side and in motion, and keep it only after his "yes"
+    - [ ] Fewer rays for the cloud: one for 16 pixels in a frame instead of one for 4, the rest from earlier frames. First only on Retina screens, where the number of rays then stays near that of a 1080p screen. Watch for trails and blur at the funnel and the torn edges; the authors name both as known faults
+    - [ ] Smoother noise for the rays: blue noise made for several frames instead of the simple one, for less grain with few rays. Make our own texture or check the license of theirs first
+    - [ ] What to turn off at the lower quality level, for the item "Two quality levels": fine detail of the cloud, rays of the sun, fewer steps toward the sun, a ray that ends earlier
 - [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
 - [ ] Later, after the work on speed, from the same research
   - [ ] Small vortices inside a wide tornado: uneven, each lives 10–20 seconds, two or three visible at once
