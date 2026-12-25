@@ -12,7 +12,7 @@ The main principle: everything visible in the sky, on radar, and in the behavior
 
 - **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
 - **Location:** a 40×40 km area in the spirit of central Kansas. The atmosphere matters more than a true copy (Aleksei, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The base is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn. How it looks and sounds there: `docs/KANSAS_REFERENCE.md`, supplied by Aleksei on 2026-12-25. It describes the real place, and the atmosphere still comes first.
-- **Wheat:** there must be wheat fields, and the wind runs over them in waves (his wish of 2026-12-25).
+- **Wheat and pasture come first** (Aleksei, 2026-12-25): the land is mostly wheat fields, over which the wind runs in waves, and pastures on hills. Towns are few, small and simple, so that their details do not draw the player away from the sky and the land: from afar an elevator, a water tower and some roofs among trees, nearby only plain buildings without interiors or detailed streets. When time or the frame budget is short, the fields get it, not the towns.
 - **Run:** 20–30 minutes. The chase happens in real time; waiting can be sped up.
 - **Data:** open US datasets. Nothing from Google Maps goes into the game.
 - **Technology:** TypeScript, three.js on WebGPU, Rapier physics.
@@ -406,15 +406,17 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 - [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
 - [ ] Water towers as landmarks, placed where they are seen well: a ball on a thin stem and an old "tin can" for a village (chosen by Aleksei on 2026-12-25). Put off: a wide flat tank on legs and on a column
-- [ ] What follows from `docs/KANSAS_REFERENCE.md`, proposed on 2026-12-25 and not agreed yet:
+- [ ] From `docs/KANSAS_REFERENCE.md`, accepted by Aleksei on 2026-12-25:
   - Wheat fields differ from one another: green, green-gold and a few nearly golden, each field of one color.
-  - Dust over bare soil takes the color of the soil below: gray-brown for the common Harney silt loam (about `#6E5D4B` dry), reddish where the soil is reddish, as in photos K02 and K10.
+  - Dust over bare soil takes the color of the soil below: gray-brown for the common Harney silt loam (about `#6E5D4B` dry), reddish where the soil is reddish, as in photos K02 and K10. The accepted dust of the tornado stays.
+  - Barns white or weathered gray, not red.
+  - Before the storm it is warm, and the wind grows toward it instead of falling calm.
+  - Dickcissel and meadowlark from the fences, crickets in the evening, no cicadas. Sirens only in towns, louder and fainter with the wind.
+- [ ] From the same reference, to choose from when the map is built:
   - Low terraces across the slopes and green waterways down them, seen as soft lines in the crop.
   - Straight pale gravel road, shallow grassy ditch, taller grass there than in the pasture, wire fence, poles with one crossarm on one side.
-  - Barns white or weathered gray, not red. Trees only along creeks and at farms.
-  - A town is seen first by its white elevator beside the railway, then by the water tower.
-  - Before the storm it is warm, and the wind grows toward it instead of falling calm. Sirens only in towns, louder and fainter with the wind.
-  - Dickcissel and meadowlark from the fences, crickets in the evening. No cicadas, no tall corn, no walls of sunflowers.
+  - Trees only along creeks and at farms. A town is seen first by its white elevator, then by the water tower.
+  - No tall corn, no walls of sunflowers.
 - [ ] The storm from stage 2 and the chase from stage 3 in one scene
 - [ ] Cab, windows, rain, hail, damage
 - [ ] Forecast before departure and debrief afterward
