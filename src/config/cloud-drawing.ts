@@ -50,8 +50,10 @@ export const lowSun = {
    * flat under the base and make it as orange as the sky, so nothing would be in the shadow.
    */
   real: 0.2, // TUNE
-  /** The same for the rain up there, between these shares of the height of the base. Below it glows. */
+  /** The same for the rain up there, between these shares of the height of the base. Below it glows more. */
   rainFrom: [0.2, 1.2], // TUNE
+  /** Share of that loss which the rain near the ground has too, or it would be as bright as the sky and no shafts would be seen. */
+  rainBelow: 0.75, // TUNE
   relief: 0.3, // TUNE, how much the lumps of the base turn their surface to it and away, 1 would be their real slope
   around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
   /** Walls get it from this far below the base, m, and undersides from this slope, 0..1. Walls above get this share of the strip of sky. */
@@ -63,7 +65,7 @@ export const lowSun = {
   /** Shares of the light of the sky between which a field without sunlight goes from the shadow of the storm to open land. */
   fieldShadow: [0.45, 0.95], // TUNE
   edgeOnField: [0.1, 0.6], // TUNE, open share of the way to it between which the field gets from shadow to light
-  inRain: 0.6, // TUNE
+  inRain: 0.1, // TUNE, share of it that rain gets, on top of the real sunlight
   /** Degrees, how steeply it comes in. It decides how far it reaches under the base: 1 km / tan(8°) = 7 km. */
   slant: 8, // TUNE
   shadeTop: [2500, 8000], // TUNE, m, heights between which the cloud loses it: from afar the anvil stays white and blue
