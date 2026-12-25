@@ -37,6 +37,7 @@ const { PI } = Math;
 /** Order in which the pixels of a square get their rays: neighbors in time are far apart in the square. */
 export function squareOrder(scale: number): Vec2[] {
   if (scale === 1) return [[0, 0]];
+  if (scale === 3) return [[0, 0], [2, 1], [1, 2], [2, 0], [0, 1], [1, 0], [2, 2], [0, 2], [1, 1]];
   const half = squareOrder(scale / 2);
   // Each time another quarter of the square.
   return half.flatMap(([x, y]) => ([[0, 0], [1, 1], [1, 0], [0, 1]] as const).map(([i, j]): Vec2 => [x + i * scale / 2, y + j * scale / 2]));

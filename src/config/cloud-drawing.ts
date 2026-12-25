@@ -94,9 +94,10 @@ export const cloudDrawing = {
   farRims: { distance: [3500, 7000], spread: [0.3, 0.6], toSun: [0.6, 0.85], eye: [8000, 14_000], share: 0.15 }, // TUNE
   /**
    * A ray for a square of this many pixels along each side, another pixel of it in every frame: on a usual screen and on one with
-   * `denseFrom` pixels or more for each of the page along a side (Retina), where the pixels are half as large. Powers of 2.
+   * `denseFrom` pixels or more for each of the page along a side (Retina), where the pixels are half as large. 3 or powers of 2.
+   * On a usual screen 2 looks nearly the same as 3 and takes 2.1 to 2.5 ms longer near a tornado.
    */
-  scale: { usual: 2, dense: 4 }, // TUNE
+  scale: { usual: 3, dense: 4 }, // TUNE
   denseFrom: 1.5, // TUNE
   steps: 128, // TUNE, the most steps of a ray
   // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So

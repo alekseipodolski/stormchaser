@@ -880,7 +880,7 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 
 **Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or before the ground where that is nearer, at 0.8 of its distance. The distance of the ground is that of the pixel itself: the ray belongs to a neighbor, and near the horizon the ground there can be several times as far. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
 
-**The picture from several frames.** A ray stands for 2×2 pixels, another one of them in each frame. On a screen with 1.5 pixels or more for each of the page along a side (Retina) it stands for 4×4 [TUNE], `raySquare`, so a window there has about as many rays as on a usual screen. Every pixel then gets its own ray once in 16 frames, a quarter of a second, and each frame goes to another quarter of the square. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
+**The picture from several frames.** A ray stands for 3×3 pixels, another one of them in each frame. On a screen with 1.5 pixels or more for each of the page along a side (Retina) it stands for 4×4 [TUNE], `raySquare`. Until 2026-12-25 it was 2×2 on a usual screen. Every pixel then gets its own ray once in 16 frames, a quarter of a second, and each frame goes to another quarter of the square. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
 
 Measured for the 4×4 squares at 3456×1944 on the M4 Max, headless Chromium, WebGPU, seed 1 at 1230 s, both versions in turn, median of 5 runs of 20 frames, the whole frame:
 
@@ -894,6 +894,18 @@ Measured for the 4×4 squares at 3456×1944 on the M4 Max, headless Chromium, We
 | From above, 14 km up | 8.2 ms | 5.7 ms |
 
 Another run gave 27.6 and 19.0 ms for the first two views with 2×2, so the clock of the GPU matters. On the real page at this size, 15 s from 1.5 km, 166 of 734 frames came late with 2×2 and none of 900 with 4×4. A picture taken while the storm plays, the camera turns by 30° per second or drives at 30 m/s differs from the settled one of the same moment by 0.5 to 0.9 of 255 on average (0.4 to 0.6 with 2×2) and by 3 at the 99th percentile (2 to 3). Two frames of a still picture differ by 0.23 to 0.28 (0.30 to 0.37). The brightness of the picture during the flashes of 15 s follows that with 2×2 within 0.13 of 255 on average.
+
+**One ray for 2×2, 3×3 or 4×4 pixels on a usual screen,** the passes of the cloud alone at 1920×1080, M4 Max, headless Chromium, WebGPU, versions in turn, median of 7 rounds:
+
+| View | 2×2 | 3×3 | 4×4 |
+| --- | --- | --- | --- |
+| Seed 1, 1230 s, 3 km, 15:00 | 6.5 ms | 4.4 ms | 3.2 ms |
+| The same from 1.5 km | 7.9 ms | 5.5 ms | 4.0 ms |
+| Seed 383, 1360 s, 3 km, 20:10 | 7.1 ms | 5.1 ms | 4.1 ms |
+
+Two views were compared at rest and in motion, at 30 m/s with a turn of 30° per second. 3×3 is nearly the same as 2×2; enlarged three times, the rain has a faint mesh in motion, a little coarser than before. With 4×4 the edges of the funnel are softer. On 2026-12-25 Aleksei chose 3×3 for the full level and 4×4 for the simple one.
+
+**Tried on 2026-12-25 and not taken:** a coarser noise where its cells are smaller than a pixel saves 0 to 0.2 ms, because the small detail fades out with the distance already. Half precision (`shader-f16`): storing the values so gains nothing, computing with them saves 0.6 to 0.9 ms near a tornado, but the values chosen in three views spoiled the picture in three others, and TSL has no such type in 0.188, so the shaders would have to be rewritten after they are built.
 
 **The whole frame after the work on speed,** measured in the same way, median of 4 to 7 runs. The page has to contain only one scene: the first measurements of this work drew a second one next to it and were 4 to 5 ms too long.
 

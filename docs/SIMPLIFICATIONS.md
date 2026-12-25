@@ -210,7 +210,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - A ray has at most 128 steps, and late ones are long. After a long way close to the cloud it can miss small pieces of cloud and thin gaps, and the ragged edge of the underside gets rough there.
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
-- The picture is computed at a quarter of the pixels, on Retina screens at a sixteenth, and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+- The picture is computed at a ninth of the pixels, on Retina screens at a sixteenth, and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
 
 ## Small cumulus
 
