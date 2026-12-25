@@ -140,6 +140,7 @@ export const cloudDrawing = {
    * vapor, or beginning after `gap` m without any.
    */
   vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
+  beforeVortex: [60, 250], // TUNE, m, how much nearer than the funnel the cloud has to be to hide it
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass

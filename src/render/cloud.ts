@@ -306,7 +306,8 @@ export class Cloud {
       // A thin part, like the edge of the tail cloud, with another one far behind it.
       const edge = { gathered: vec3(0).toVar(), through: float(1).toVar(), seenAt: float(0).toVar() };
       const lastCloud = float(0).toVar(); // m, where the ray was in cloud
-      If(vortexFirst.and(vortex.through.lessThan(config.opaque)), () => { end.assign(-1); });
+      // Behind it nothing is seen, but the near rim of the wall cloud may be before it.
+      If(vortexFirst.and(vortex.through.lessThan(config.opaque)), () => { end.assign(end.min(meanAt(vortex))); });
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const source = vec3(0).toVar();
@@ -498,8 +499,10 @@ export class Cloud {
         });
       });
       const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases);
-      const cloudShare = isFirst.select(first.through, 1).mul(rain?.beforeCloud ?? 1).toVar();
-      const firstShare = isFirst.select(float(1), through).mul(rain?.beforeVortex ?? 1).toVar();
+      // The near rim of the wall cloud hides the top of the funnel, also from a ray that goes up.
+      const covered = meanAt(vortex).sub(meanAt({ through, seenAt })).smoothstep(...config.beforeVortex).toVar();
+      const cloudShare = isFirst.select(mix(first.through, 1, covered), 1).mul(rain?.beforeCloud ?? 1).toVar();
+      const firstShare = isFirst.select(covered.mul(through.oneMinus()).oneMinus(), through).mul(rain?.beforeVortex ?? 1).toVar();
       gathered.assign(gathered.mul(cloudShare).add(first.gathered.mul(firstShare)).add(rain?.light ?? 0));
       seenAt.assign(seenAt.mul(cloudShare).add(first.seenAt.mul(firstShare)).add(rain?.seen ?? 0));
       through.mulAssign(first.through.mul(rain?.passed ?? 1));
