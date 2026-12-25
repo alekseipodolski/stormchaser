@@ -509,7 +509,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.6 | Funnel, dust, rope stage | The funnel has the shape calculated in task 1.4, goal 2 ms |
 | 2.7 | Rain curtains, hail, lightning | Rain is seen where the radar shows it. The same seed gives the same lightning. Goal 1 ms |
 | 2.8 | Everything in one scene: time scrubbing in 3D, two quality levels | The quality does not change the storm. The simple level also works on WebGL 2 |
-| 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their wind and width. No seam at the wall cloud |
+| 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their speed and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
 
 **Order:**
@@ -1181,6 +1181,8 @@ The median is still lower than the measured one. This was not part of the task.
 - Dust that climbs around the vortex gets thinner with `rm` above about 250 m, or it hid the whole funnel.
 - The rim of a wide funnel gets the light that the wall cloud gets. The low sun no longer shines through its soft edge, and its shadow in the haze may be up to 800 m wide, before 400 m.
 - The mesocyclone gives the tornado its rotation, see section 5. Without this the winds of both added up.
+
+**Measured** on an Apple M4 Max in headless Chromium, WebGPU, 1920×1080, median of 6 rounds, GPU time shown for the cloud with the funnel. Seed 383 at 1360 s, narrower in the version before: 9.7 ms before and 10.2 ms now from 2.2 km, 7.9 and 9.8 ms from 3 km. Seed 1, not wide: 9.7 and 9.8 ms. The times of the passes overlap, see section 2.5.
 
 **What the next step needs.** The small vortices inside a wide tornado are still the 2 to 5 equal, permanent ones of section 5. [Bluestein et al. (2018)](https://doi.org/10.1175/MWR-D-18-0073.1) measured at El Reno: they lie inside the radius of the strongest wind and live 16 s on average.
 
