@@ -379,7 +379,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
     - [ ] What to turn off at the lower quality level, for the item "Two quality levels": fine detail of the cloud, rays of the sun, fewer steps toward the sun, a ray that ends earlier
 - [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
 - [ ] Later, after the work on speed, from the same research
-  - [ ] Small vortices inside a wide tornado: uneven, each lives 10–20 seconds, two or three visible at once
+  - [x] Small vortices inside a wide tornado: uneven, each lives 10–20 seconds, two or three at once most of the time. Done in the wind and the pressure. The look is a draft and is not accepted yet
   - [x] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km between the strongest winds; now 12.5%, before there were none)
 - [ ] Two quality levels
 

@@ -316,7 +316,7 @@ The table covers `x` from 0 to 5 in equal steps and is read with linear interpol
 
 Example: base 600, vm 70, rm 100. The radius at heights 0, 200, 400, and 500 m: 64, 99, 155, and 221 m. Closer to the base the radius grows quickly; there the funnel merges into the wall cloud. At the base and above it the condition holds everywhere, and `funnelRadius` returns `Infinity`: whoever draws the funnel limits it with the radius of the wall cloud.
 
-When `rm > 250`, add 2–5 subvortices at a radius of about `rm` [TUNE].
+When `rm > 250`, add subvortices inside a radius of about `rm`, two or three at once most of the time [TUNE]. Each lives 10–20 s.
 
 ### Wind relative to the ground
 
@@ -340,9 +340,11 @@ The code is in `src/storm/wind.ts` and `src/storm/gusts.ts`, the values in `src/
 - **Inflow:** `12 * 2x / (1 + x²)`, `x = r / 5000`, times `min(1, mesoV / 20)`: no mesocyclone, no inflow. With height it falls as `1 - x² (3 - 2x)`.
 - **RFD:** "behind" is opposite to `motion`. The air spreads from a point 2.5 km behind the center with the speed `rfd * peak * x * exp((1 - x²) / 2)`, `x = r / 2000`, and ends at a height of 1 km. `peak` is drawn for each cycle, evenly from 15 to 35 m/s. Below 1 m/s of `motion` the point moves to the center.
 - **Gusts:** two horizontal components, each a smooth noise with independent values 100 m apart, times the local horizontal speed. Their root mean square is 20% of that speed, from 16 to 23% depending on the height within a cell of the noise; single gusts reach about 50%. The pattern moves with the wind of the sounding at 50 m and sinks at 3 m/s. The random values are computed once for a run and repeat after 6.4 km (1.6 km vertically), so the GPU can read them from a texture.
-- **Subvortices:** equal and evenly spaced on a circle of the radius `rm`, so at the axis their winds cancel out. Each is a small tornado with `0.4 * vm` and `0.15 * rm`, and has the radial and vertical wind as well. They grow from nothing at `rm = 250` to full speed at 350 m and circle at 0.1 rad/s. Their number and first angle depend on the seed and the cycle. They come on top of `vm`. The highest horizontal speed relative to the moving tornado is 1.6 `vm` at the ground with two of them and 1.74 `vm` with five, higher up 1.42 and 1.55 `vm`. A tornado without them has 1.12 `vm` at the ground because of the radial wind. The translation adds to all of these on the right side.
-- **Pressure:** the sum of the deficits of the tornado and its subvortices. The mesocyclone is not included, so the funnel of `funnelRadius` agrees with it as long as there are no subvortices.
-- **Randomness:** the stream `gusts` for the noise and `wind` for the RFD and the subvortices, both through `randomAt`. `StormState.cycle` tells the cycles apart.
+- **Subvortices:** only while `rm` is above 250 m, with their full speed from 350 m on. In every interval of 5 s since the start of the storm one is born, up to 2 s after its beginning. It lives 10 to 20 s, grows in the first quarter of its life and gets weak in the last 35%. Each draws its own numbers: the highest speed, 0.4 to 0.7 `vm`, the radius, 0.08 to 0.16 `rm`, the distance from the axis at its birth, 0.7 to 1 `rm`, and how much closer to the axis it dies, from -0.05 to 0.25 `rm`. The next one is born a quarter to half a turn farther on. It goes counterclockwise with 0.7 of the speed that the vortex formula gives for the air there. Each is a small tornado, with the radial and vertical wind as well. Nothing is remembered: the state follows from the time, the seed and the cycle, so a jump in time gives the same as playing. For the measurements see section 10, task 2.13.
+  - **Rotation:** the tornado loses `sum(vm_s * rm_s) / rm` of its speed, so far away all together turn as fast as the tornado alone, and on its ring the mean speed changes by less than 12%.
+  - **At the axis** their winds do not cancel out. What they make there is left out with the weight `exp(-(r / (0.4 rm))²)`, so that the axis still moves with `motion` exactly.
+- **Pressure:** the sum of the deficits of the tornado, with its whole `vm`, and its subvortices. The mesocyclone is not included, so the funnel of `funnelRadius` agrees with it as long as there are no subvortices.
+- **Randomness:** the stream `gusts` for the noise, `wind` for the RFD and `subvortices` for these, all through `randomAt`. `StormState.cycle` tells the cycles apart.
 
 ### Precipitation
 
@@ -575,7 +577,7 @@ On the page `windAt(windFrame(moment.run.wind, moment.state), p, out)` gives the
 
 **A jump over an hour** while the page draws: the longest time without a free moment on the main thread was 6 ms forward and 6 ms back, on an M4 Max with other work running. The new moment came after 0.06 to 0.2 s. The test fails from 50 ms on, where browsers begin to call a task [long](https://www.w3.org/TR/longtasks-1/).
 
-**Comparison of the CPU and the GPU,** `tests/browser/storm-nodes.spec.ts`. The tolerance was set and committed before the first comparison; the reasons are in `tests/helpers/gpu-tolerance.ts`. There are 92,584 points in 36 states: the four generated days, all six phases, tornadoes with `rm` of 30 and 500 m and 2 to 5 subvortices, and a storm more than 100 km from its start. The points lie on the axis and from 0.01 to 20 `rm` around it, at the ground and up to 16 km, and up to 100 km away.
+**Comparison of the CPU and the GPU,** `tests/browser/storm-nodes.spec.ts`. The tolerance was set and committed before the first comparison; the reasons are in `tests/helpers/gpu-tolerance.ts`. There are 92,584 points in 36 states: the four generated days, all six phases, tornadoes with `rm` of 30 and 500 m and 2 to 4 subvortices, and a storm more than 100 km from its start. The points lie on the axis and from 0.01 to 20 `rm` around it, at the ground and up to 16 km, and up to 100 km away.
 
 | Quantity | Tolerance | Largest difference, SwiftShader | Largest difference, M4 Max |
 | --- | --- | --- | --- |
@@ -1058,7 +1060,7 @@ cloud.funnel.probe(place)                        // the same in a shader
 cloud.funnel.shown                               // the frame on the screen
 ```
 
-**Shape of the funnel.** The vortex lowers the base of the cloud by `sum(vm² F(r / rm)) / g`, with `F` from section 6 and the sum over the tornado and its subvortices. So by its pressure a tornado alone has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 m there is no funnel, and between 20 and 70 m the drawn funnel gives way in scraps to the base of the cloud with its own relief.
+**Shape of the funnel.** The vortex lowers the base of the cloud by `vm² F(r / rm) / g`, with `F` from section 6. Its subvortices are not in this, they are drawn on their own, see task 2.13. So by its pressure a tornado has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 m there is no funnel, and between 20 and 70 m the drawn funnel gives way in scraps to the base of the cloud with its own relief.
 
 **Width in the picture,** after the tornado research, agreed on 2026-12-25 [TUNE]. `widthAt` changes only what is drawn. A funnel with an `rm` below 150 m is slimmer, down to 0.75 at 20 m. A wide one, from 80 to 180 m of `rm` on, opens toward the cloud in the upper half of the base height, at the base by a share of 0.1 to 0.5 that is drawn for every cycle. A tip in the air is pointed over 130 m. Below the flare the width of a wide funnel is that from the pressure. Beyond an `rm` of 300 m it becomes a wedge without a flare, see 2.11.
 
@@ -1180,7 +1182,7 @@ The median is still lower than the measured one. This was not part of the task.
 - Between 300 and 500 m of `rm` the funnel becomes a wedge (`funnel.wedge`), a calm and mostly dark body in the tone of the wall cloud. The example is the photo of [Binger, Oklahoma, 1981](https://www.spc.noaa.gov/faq/tornado/binger.htm) (NSSL): dark from side to side, and at the ground about three quarters as wide as at the cloud.
   - **Shape.** By its pressure it had a radius of 0.24 to 0.67 `rm` at the ground and 1.6 `rm` below the cloud, which was a bowl. The stretch of 2.6 now gives it 1.1 `rm` at the ground. There is no flare: at the base it is 0.2 narrower than the pressure tells. Seed 383: 1.44 km at the ground, 2.1 km at 400 m. The slow waves of the outline are half as high.
   - **Light.** `funnel.key`, the painted light from the side, keeps 0.4 of its strength where the storm hides the sun. On a body this wide that made white and orange patches under a dark cloud. For a wedge this share is 0, and 0.05 for its dust, so it is light only where the sun reaches it, as with a low sun.
-  - **Surface.** The permanent small vortices of the wind are not drawn on it, they were round lumps. The way to its surface is the known radius and no longer only that from the slope. With the slope alone the body was hollow behind the waves, which was seen as hard upright edges and a bright box.
+  - **Surface.** The small vortices of the wind do not change it, they were round lumps. Task 2.13 draws them before it. The way to its surface is the known radius and no longer only that from the slope. With the slope alone the body was hollow behind the waves, which was seen as hard upright edges and a bright box.
 - Dust that climbs around the vortex gets thinner with `rm` above about 250 m, and around a wedge only 0.3 of that is left, or it hid the whole funnel. The steps of the ray in the dust are at most 120 m. A tenth of the radius, 200 m here, showed the pattern of the random numbers as dots.
 - The rim of a wide funnel gets the light that the wall cloud gets. The low sun no longer shines through its soft edge, and its shadow in the haze may be up to 800 m wide, before 400 m.
 - The mesocyclone gives the tornado its rotation, see section 5. Without this the winds of both added up.
@@ -1189,7 +1191,47 @@ The median is still lower than the measured one. This was not part of the task.
 
 **Accepted** by Aleksei on 2026-12-25 from pictures, with the dark dust around a wide tornado by day. Nobody has watched it in motion yet.
 
-**What the next step needs.** The small vortices inside a wide tornado are still the 2 to 5 equal, permanent ones of section 5, and the picture of a wedge leaves them out. They need a relief and dust of their own. [Bluestein et al. (2018)](https://doi.org/10.1175/MWR-D-18-0073.1) measured at El Reno: they lie inside the radius of the strongest wind and live 16 s on average.
+**What the next step needs.** Task 2.13 below made the small vortices inside a wide tornado uneven and short-lived, and draws them.
+
+### 2.13 Small vortices of a wide tornado
+
+`src/storm/wind.ts`, `src/storm/funnel.ts`, `src/render/wind-nodes.ts`, `src/render/funnel-nodes.ts`; values in `subvortices` of `src/config/wind.ts` and `whirls` of `src/config/funnel.ts`
+
+Before, a tornado with `rm` over 250 m had 2 to 5 equal, permanent vortices, evenly spaced on its ring. The rules of the wind are now in section 5.
+
+**What was measured:**
+
+| | Measured | Here [TUNE] |
+| --- | --- | --- |
+| Life | El Reno 2013, 24 vortices: median 18 s, mean 16 s, a few over 1 min [1] | 10 to 20 s |
+| At once | usually 2 to 5 [4], four at Quinter [2] | 2: 21%, 3: 58%, 4: 21% of the time, and mostly two of them strong |
+| Distance from the axis | born at 641 m, died at 564 m (medians), with the strongest wind at about 800 m: 0.8 and 0.7 `rm`. Beyond it none lasted [1] | born at 0.7 to 1 `rm`, on average they die 0.1 `rm` closer |
+| Way around the axis | median 55 m/s, 0.7 to 0.8 of the strongest mean wind of the tornado [1] | 0.7 of the air there |
+| Distance between the strongest winds | 60 to 160 m in a circulation of 1.2 to 2 km, elsewhere 30 to 400 m [2]; 90 to 230 m [3] | 0.16 to 0.32 `rm`: 100 to 210 m for `rm` = 650 m |
+| Own speed | half of the difference across it 0.5 to 0.9 of that of the tornado [2] | 0.4 to 0.7 `vm` |
+
+[1] [Bluestein et al. (2018)](https://doi.org/10.1175/MWR-D-18-0073.1), [2] [Wurman and Kosiba (2013)](https://doi.org/10.1175/WAF-D-12-00127.1), [3] the extended abstract "Preliminary Results from the ROTATE-2013 Season" by J. Wurman, K. Kosiba, P. Robinson and T. Marshall, [4] [NOAA on the tornado of Altus](https://www.spc.noaa.gov/faq/tornado/altus.htm). These four were read. The article of Wurman et al. (2014) on El Reno was not read. Wurman (2002) on Mulhall is known only from a summary: they last at least 30 s there.
+
+**Danger.** Day with STP 2.35, seeds 0 to 599, 133 tornadoes with `rm` over 250 m, 10,451 moments, at 10 m, without gusts:
+
+| 10% / 50% / 90% / 99% / highest | Before | Now |
+| --- | --- | --- |
+| Strongest wind, m/s | 67 / 98 / 133 / 167 / 181 | 62 / 91 / 127 / 162 / 199 |
+| Farthest place with 33 m/s, m | 1426 / 3327 / 4298 / 4694 / 5000 | 918 / 2770 / 3897 / 4304 / 4500 |
+| Farthest place with 50 m/s, m | 417 / 1035 / 1859 / 2697 / 3118 | 373 / 778 / 1406 / 2060 / 2319 |
+
+So the strong wind reaches less far, in the median 0.86 of the distance for 33 m/s and 0.79 for 50 m/s. This is only the end of the known simplification that the vortices added to the rotation: with the tornado alone the distances are the same as now. The strongest wind is 7% lower in the median, and the rare highest values are higher, because single vortices are stronger. Tornadoes with `rm` up to 250 m have the same wind as before.
+
+**The picture.** They are narrow, dark columns of dust and cloud that begin in the dust at the ground, wind around the body in the direction of the wind and end in the cloud. The body itself stays the calm wedge of task 2.11: the ray never looks for lumps of theirs on its surface. A ray does not go through a column in steps. From its shortest distance to the middle of the column follows at once how much of it the ray meets, `meetWhirls`, and each step then passes its part. Noise frays the outline.
+
+**Checked:**
+
+- `tests/wind.test.ts`: number, life, unevenness, no jumps, the same after a jump in time, the rotation far away, the axis. A small vortex passes a place within a second, so for `rm` over 240 m the test of whole runs now compares moments 0.01 s apart with the same tolerance. `tests/browser/storm-nodes.spec.ts` compares the CPU and the GPU as before.
+- Seeds 1 (360 m) and 8 (150 m) from 3 km: no more difference to the version before than between two pictures of the same version.
+- Motion, in films with 15 frames/s of headless Chromium: seed 383 from 1360 s for 24 s, and seed 13 from 1300 s for 100 s, while `rm` grows from 245 to 380 m. The columns appear, move and vanish without jumps. The largest changes between two frames are flashes of lightning, as before.
+- GPU time shown for the cloud with the funnel, 1920×1080, Apple M4 Max, median of 7 alternating rounds, before and now: seed 383 from 3 km 9.9 and 9.9 ms, from 1.5 km 7.5 and 7.7 ms, seed 260 from 3 km 10.3 and 10.2 ms, seed 13 from 3 km 8.2 and 8.3 ms. Single rounds differ by 1 ms and more, so no difference is measured. It is still over the limit of 7 ms near a tornado.
+
+**The look is a draft** and is not accepted yet. From 1.5 km a column can look like a shapeless dark cloud. The dust hides the foot of many, and for up to about 10 s none may be on the side of the viewer.
 
 ### 2.7 Rain, hail and lightning
 
