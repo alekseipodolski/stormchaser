@@ -199,10 +199,23 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a quarter of the pixels and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
 
+## Contrast, color and light
+
+Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
+
+- Below the base a third of the rain is drawn, except in the core. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
+- When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
+- The shadow of the storm is slate blue, and plants in it have the color of straw, whatever grows there.
+- Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
+- Contrast and saturation of the whole picture are changed after the tone mapping, and shadows are tinted blue and lights yellow. The brightness on the screen does not follow from the light alone.
+
 ## Funnel, dust and debris
 
 `src/storm/funnel.ts`, `src/render/funnel-nodes.ts`, `src/render/funnel-rays.ts`, `src/render/debris.ts`, `src/config/funnel.ts`
 
+- In the picture the funnel is longer than its pressure allows: from `vm` = 44 m/s on it always stands on the ground. Moist air from the ground explains only a part of this. The wind, the pressure and the danger keep the calculated values, so the funnel does not show exactly where the pressure is low.
+- A sunlit side of the funnel and the dust is painted with a tuned light, also where the cloud hides the sun and on days when the sun is behind the storm. The dark side is tuned too.
+- The strands, scraps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust has the color of bare soil everywhere, also over a dense crop, and one threshold of the wind for all fields. Rain does not hold it down.

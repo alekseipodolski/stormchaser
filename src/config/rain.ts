@@ -35,7 +35,7 @@ export const rainDrawing = {
   share: 1 / 24, // TUNE
   least: 60, // TUNE, m, the shortest step
   depthPerStep: 0.45, // TUNE, optical thickness
-  opaque: 0.02, // TUNE, a ray ends when less than this share of the light would pass
+  opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
@@ -114,20 +114,20 @@ export const lightningDrawing = {
    * The highest light in the cloud, right at the flash, in units of the light that the exposure shows as white. The surface that
    * is seen from below is 3 km and more away from it and gets up to a third of that. See `flashLight.ripple`.
    */
-  glowLimit: 1.2, // TUNE
+  glowLimit: 0.8, // TUNE
   /** The bright line itself. Pixels are those of a picture with 1080 rows. */
   channel: {
     /**
      * In units of the light that the exposure shows as white. A real channel is far brighter than any exposure can show, by day
      * and at night, so it is always white, and the glare around it has always the same size.
      */
-    brightness: 9, // TUNE
+    brightness: 6, // TUNE
     excess: 80, // TUNE, how many times brighter it really is: rain has to hide all of this before the line gets paler
     width: 2.6, // TUNE, m, with its glare
     pixels: 1.5, // TUNE, half the least width on the screen, where the light has fallen to nothing
     paling: 0.4, // TUNE, power with which the part of that width that is really covered dims it
     /** Pixels, but at least so many times half its width, and shares of the brightness: near the line and farther away. */
-    glare: { radius: 26, widths: 6, near: 0.3, shares: [0.05, 0.022] }, // TUNE, `near` is a share of the radius
+    glare: { radius: 26, widths: 6, near: 0.3, shares: [0.03, 0.013] }, // TUNE, `near` is a share of the radius
     glaring: 0.35, // TUNE, a line with less than this strength has no glare
   },
   /** How the cloud covers it. */

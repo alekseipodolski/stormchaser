@@ -89,6 +89,9 @@ function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, x: number, pos
   };
 }
 
+/** Speed of the rope at the share `x` of its phase, as a share of that at its beginning. */
+export const ropeSpeedShare = (x: number): number => 1 - ease((x - tornadoLife.ropeFall) / (1 - tornadoLife.ropeFall));
+
 /**
  * The same in the phase `rope`: first the vortex gets thin, while it leans more and more, and then its wind dies. Mobile radars
  * found that the wind stays strong while the funnel shrinks, docs/SPEC.md section 5. `reach`: greatest offset of the top, m.
