@@ -60,3 +60,17 @@ const night: Mood = {
 export const moods: readonly (readonly [elevation: number, mood: Mood])[] = [
   [-1.5, night], [3, gold], [5.5, gold], [10.5, evening], [15.5, day], [28, day], [45, noon], // TUNE
 ];
+
+/** A color of the shadow by day whose brightness is 1, and what goes with it in `Mood.picture`. */
+export interface DayLook {
+  readonly color: Color;
+  readonly pale: number;
+  readonly shadows: Color;
+}
+/** A proposal, only with `teal=dull` in the address: teal by day a little duller, and gray-blue for the storms of a weak day. */
+export const dullTeal = {
+  strong: { color: [0.68, 1.08, 1.17], pale: 1.35, shadows: [0.86, 1.03, 1.11] } satisfies DayLook, // TUNE
+  weak: { color: [0.79, 1.03, 1.29], pale: 1.2, shadows: [0.9, 1.01, 1.11] } satisfies DayLook, // TUNE
+  cape: [1000, 1800], // TUNE, J/kg, between which a weak day becomes a strong one
+  from: [10.5, 16], // TUNE, degrees of the sun between which it begins. Below them the colors of the evening stay
+} as const;
