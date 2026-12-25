@@ -986,7 +986,7 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 
 **Field.** `Cloud.shares` also gives `shadow`, 0 to 1, how much a place is in the shadow of the storm, and `low`, the light from the side there. Plants get 0.35 to 0.9 of the light of the strip, because they stand upright, and at least 0.05 of the light of the open sky. In the shadow 0.7 of their color is that of straw: green grass in blue light was emerald. Rain at the camera weakens the light from the side.
 
-**Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there.
+**Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there. It is only where 700 m to the left and to the right of the place the farther cloud is less than 350 to 600 m away [TUNE]: at the free edge of the tower it was a pale strip, seen from the north to the east. This takes 0 to 0.6 ms at 1080p on the M4 Max.
 
 **Grading** after AgX: contrast around 0.52, more saturation for pale colors and 0.85 for strong ones, so that the sky and the sunset do not get garish, cool shadows and warm lights. The values follow the sun, see 2.4d.
 

@@ -323,7 +323,16 @@ export class Cloud {
           If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
             const around = light.sample(place);
             const close = surface.div(vapor.reach).oneMinus().toVar();
-            const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus());
+            const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus()).toVar();
+            // Not at an outer edge, where there is no cloud on one side: there it would be a pale strip along the tower.
+            If(share.greaterThan(0.01), () => {
+              const farther = float(-1e5).toVar();
+              Loop({ start: int(0), end: int(2), type: 'int', condition: '<' }, ({ i }) => {
+                const beside = vec3(direction.y, direction.x.negate(), 0).normalize().mul(i.equal(0).select(float(vapor.beside), -vapor.beside));
+                farther.assign(farther.max(nodes.shapeAt(place.add(beside).toVar()).distance));
+              });
+              share.mulAssign(farther.smoothstep(...vapor.open).oneMinus());
+            });
             const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
             const { above, below } = sky.ambient(place.z);
             const weight = veil.mul(passed.oneMinus()).toVar();
