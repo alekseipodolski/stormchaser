@@ -68,7 +68,7 @@ export const rainShafts = {
   contrast: 2.35, // TUNE, how much the rain changes with the noise, whose values are mostly between -0.4 and 0.4
   /**
    * Added to the noise. 0.037 makes its mean 0. The rest is there because gaps let through more light than shafts take away:
-   * with it the curtains let through as much as the smooth rain of the map, and have about a quarter more rain than it.
+   * with it the curtains let through as much as the smooth rain of the map, and have about a sixth more rain than it.
    */
   balance: 0.105, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts

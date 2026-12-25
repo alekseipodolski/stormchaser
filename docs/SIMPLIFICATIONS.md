@@ -224,7 +224,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - The bands, wisps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
-- Dust is that of a grass field everywhere, thin and gray-brown: there is no map with bare fields yet. The thick red-brown dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
+- Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and redder than the research says for plants, because Aleksei chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.
 - The funnel and the dust throw no shadow on the ground, on the cloud or on each other. The funnel shades only itself, as a cylinder.
 - The light of the sky at the horizon is added with one tuned height of the strip, also where rain or the cloud hides it. Light that goes through the dust is a tuned share of it.
