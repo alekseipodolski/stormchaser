@@ -23,8 +23,8 @@ const noon: Mood = {
   shade: { color: [0.72, 1.46, 1.58], own: 0.25 }, // TUNE
   sun: { strength: 0.18, tint: [1.15, 0.94, 0.66] }, // TUNE
   funnel: 0.3, // TUNE
-  field: 1.7, // TUNE
-  picture: { contrast: 1.6, pale: 1.45, shadows: [0.82, 1.03, 1.12], lights: [1.04, 1, 0.92] }, // TUNE
+  field: 2.8, // TUNE
+  picture: { contrast: 1.5, pale: 1.4, shadows: [0.84, 1.03, 1.12], lights: [1.04, 1, 0.92] }, // TUNE
 };
 const day: Mood = {
   shade: { color: [0.68, 1.27, 1.38], own: 0.3 }, // TUNE
