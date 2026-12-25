@@ -204,7 +204,7 @@ export const vortexRay = {
   angle: 0.0008, // TUNE, m of the shortest step for every m of the distance
   radiusShare: 0.4, // TUNE, the shortest step as a share of the radius
   dustSteps: 10, // TUNE, along the radius of the dust
-  mostDustStep: 80, // TUNE, m, but no longer: with longer ones the dust of a wide tornado shows the pattern of the random numbers
+  mostDustStep: 120, // TUNE, m, but no longer: with longer ones the dust of a wide tornado shows the pattern of the random numbers
   depthPerStep: 0.6, // TUNE, optical thickness
   thinnest: 0.6, // TUNE, radius in distances between two rays. A thinner funnel is drawn this wide and more transparent
 } as const;
