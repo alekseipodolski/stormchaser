@@ -117,7 +117,6 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   // Solid like the ground, so it comes before the cloud. A pass of its own there costs 0.3 ms at 1080p also while it is hidden.
   if (cloud && debris) debris.object.renderOrder = cloud.object.renderOrder - 0.5;
   const exposure = new Exposure(sky, cloud);
-  const isDull = new URLSearchParams(location.search).get('teal') === 'dull'; // a proposal, see `dullTeal`
   let stormTime = 0;
   let previous: number | null = null;
   const frame = (time: number) => {
@@ -146,7 +145,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   return {
     renderer, backend, scene, camera, canvas, sky, storm, cloud, timer,
     show(moment, origin) {
-      if (isDull) sky.mood.makeDull(moment.run.indices.cape);
+      sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);
       cloud?.show(moment, origin);
       debris?.update(moment.state, origin);

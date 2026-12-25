@@ -67,8 +67,11 @@ export interface DayLook {
   readonly pale: number;
   readonly shadows: Color;
 }
-/** A proposal, only with `teal=dull` in the address: teal by day a little duller, and gray-blue for the storms of a weak day. */
-export const dullTeal = {
+/**
+ * By day these replace the colors of the shadow in `moods`, whose brightness stays: teal for a strong day, gray-blue for a weak one.
+ * Aleksei chose them on 2026-12-25 over the brighter teal of `moods`, which is left only on the way to the evening.
+ */
+export const dayColors = {
   strong: { color: [0.68, 1.08, 1.17], pale: 1.35, shadows: [0.86, 1.03, 1.11] } satisfies DayLook, // TUNE
   weak: { color: [0.79, 1.03, 1.29], pale: 1.2, shadows: [0.9, 1.01, 1.11] } satisfies DayLook, // TUNE
   cape: [1000, 1800], // TUNE, J/kg, between which a weak day becomes a strong one

@@ -1,12 +1,12 @@
 import { Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
-import { dullTeal, moods } from '../config/mood';
+import { dayColors, moods } from '../config/mood';
 import type { Color, Mood } from '../config/mood';
 import { luminance } from './sky-model';
 
-/** The mood for a height of the sun, degrees. It has no jumps and no corners. */
-export function moodAt(elevation: number): Mood {
+/** The mood of the list for a height of the sun, degrees. */
+function listedMood(elevation: number): Mood {
   const next = moods.findIndex(([from]) => from > elevation);
   const after = moods[next] ?? moods.at(-1);
   const before = next < 0 ? after : moods[next - 1] ?? after;
@@ -27,9 +27,10 @@ export function moodAt(elevation: number): Mood {
   };
 }
 
-/** `mood` with the colors of the proposal `dullTeal`, for a height of the sun in degrees and the CAPE of the day in J/kg. */
-export function dullMood(mood: Mood, elevation: number, cape: number): Mood {
-  const { strong, weak, cape: [least, most], from: [low, high] } = dullTeal;
+/** The mood for a height of the sun, degrees, and the CAPE of the day, J/kg. It has no jumps and no corners. */
+export function moodAt(elevation: number, cape: number): Mood {
+  const mood = listedMood(elevation);
+  const { strong, weak, cape: [least, most], from: [low, high] } = dayColors;
   const strength = ease((cape - least) / (most - least));
   const share = ease((elevation - low) / (high - low));
   const bright = luminance(mood.shade.color);
@@ -58,21 +59,20 @@ export class MoodNodes {
   readonly lights = uniform(new Vector3(1, 1, 1));
 
   #elevation = 0;
-  #dullCape: number | null = null;
+  /** A strong day until a storm is shown. */
+  #cape: number = dayColors.cape[1];
 
-  /** Takes the colors of the proposal `dullTeal` for a day with this CAPE, J/kg. */
-  makeDull(cape: number): void {
-    if (cape === this.#dullCape) return;
-    this.#dullCape = cape;
+  /** `cape` of the day, J/kg. */
+  setDay(cape: number): void {
+    if (cape === this.#cape) return;
+    this.#cape = cape;
     this.set(this.#elevation);
   }
 
   /** `elevation` of the sun, radians. */
   set(elevation: number): void {
     this.#elevation = elevation;
-    const degrees = elevation * 180 / Math.PI;
-    const mood = moodAt(degrees);
-    const { shade, sun, funnel, field, picture } = this.#dullCape === null ? mood : dullMood(mood, degrees, this.#dullCape);
+    const { shade, sun, funnel, field, picture } = moodAt(elevation * 180 / Math.PI, this.#cape);
     this.shade.value.fromArray(shade.color);
     this.own.value = shade.own;
     this.sun.value.fromArray(sun.tint).multiplyScalar(sun.strength);
