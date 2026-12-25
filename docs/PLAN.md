@@ -213,7 +213,7 @@ We take the main models ready-made from free libraries and build the simple repe
 | Radar tablet, interior parts | [NVIDIA dataset](https://huggingface.co/datasets/nvidia/simready-assets) | 4 |
 | Debris: panels, pallets, drums, tires | NVIDIA dataset, [Poly Haven](https://polyhaven.com/models) | 5 |
 | Roof instruments | [Two sensor racks](https://sketchfab.com/3d-models/2fb71c228e114496bfb32ee408451b99) | 5 |
-| Water towers | [Generic Water Tower](https://sketchfab.com/3d-models/2a3963db4c1a41b2be7efccccdb0e597) | 4 |
+| Water towers | Two with a wide flat tank, on legs and on a column, built in code; an old "tin can" from [Generic Water Tower](https://sketchfab.com/3d-models/2a3963db4c1a41b2be7efccccdb0e597) | 4 |
 | Other vehicles, pumpjack | [Cars](https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5), [pumpjack](https://sketchfab.com/3d-models/7c5fdd845bf54d3e80d954bd4b08c5b5) | 5 |
 | Grain bins, fences, wires, crops, grass | Built in code | 4 |
 
@@ -405,7 +405,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 ### Stage 4. Complete run
 
 - [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
-- [ ] Water towers with a wide flat tank as landmarks, placed where they are seen well (Aleksei's wish of 2026-12-25)
+- [ ] Water towers as landmarks, placed where they are seen well: a wide flat tank on legs, the same on a column, and an old "tin can" for a village (chosen by Aleksei on 2026-12-25)
 - [ ] The storm from stage 2 and the chase from stage 3 in one scene
 - [ ] Cab, windows, rain, hail, damage
 - [ ] Forecast before departure and debrief afterward

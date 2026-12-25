@@ -37,7 +37,7 @@ Link: `https://sketchfab.com/3d-models/<uid>`.
 | A. Trees | Cottonwood Tree Pack, Jagobo | `c1de6e55a7f541639f750b6467ac24f3` | 81 for five trees | Autumn leaves, recolor for May. Needs simplified levels |
 | B. Roof instruments | Vehicle mesonets, Kewl_Floppa | `2fb71c228e114496bfb32ee408451b99` | 30 | Two sensor racks, no vehicle. They mount on the pickup |
 | B. Other vehicles | Generic passenger car pack, Comrade1280 | `20f9af9b8a404d5cb022ac6fe87f21f5` | 6–8 per car | No brands. 41 materials, must be merged |
-| A. Water tower | Generic Water Tower, Lex713 | `2a3963db4c1a41b2be7efccccdb0e597` | 9 per tower | 4 skins. Remove the lettering if it is a brand. Needed in stage 4 |
+| A. Water tower | Generic Water Tower, Lex713 | `2a3963db4c1a41b2be7efccccdb0e597` | 9 per tower | The old "tin can" for a village. Use only the mesh, with our own paint: of its 4 skins two carry marks of real companies. Needed in stage 4 |
 | B. Pumpjack | Oil Pumpjack - Animated, Felnev | `7c5fdd845bf54d3e80d954bd4b08c5b5` | 27 | Animated |
 | B. Flying cow | Cow, Josué Boisvert, textures updated by Thunder | `99d333e3b4e4470a8d7d38436489c001` | 2.5 | No skeleton, one material. See section 8. Credit both people |
 | B. Flying cow, fallback | Farm Cow Animated Dairy cattle, Rukh3D | `0e780cb5ab6d457198ded7d4e191a03e` | 9.5 | 5 animations. The author says "animated by me", so check who made the mesh before use |
@@ -86,6 +86,12 @@ The interior parts were made for different cars and will not fit the pickup as t
 - center-pivot irrigation: repeated spans;
 - wheat, corn, grass, and hay bales;
 - small debris: splinters, roofing sheets, straw.
+
+**Water towers with a wide flat tank** (chosen by Aleksei on 2026-12-25), one description with two supports:
+
+- On legs, for the main town. By the table of a maker, 500,000 gallons: tank 17.1 m wide, water 9.1 m deep, 6 legs ([Caldwell](https://caldwelltanks.com/tank_types/multi-column-elevated-storage-tank-leg)). Far away, where a leg is thinner than a pixel, the legs become one pale strip, or the tank seems to float.
+- On a folded column, for a town on the horizon. 500,000 gallons: tank 17.4 m wide, water 9.8 m deep, column 9.1 m ([CB&I](https://www.cbi.com/wp-content/uploads/2025/02/Hydropillar_water_2021_v1.pdf)).
+- The tank is a body of revolution with 48 sides, with a walkway, a ladder and the name of an invented town. Estimate: 2,000 to 2,500 faces near and 60 far away.
 
 ### Considered and rejected
 
