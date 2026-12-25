@@ -144,7 +144,7 @@ export class RainNodes {
 
   /** Extinction of rain and hail at a place as it is drawn, 1/m. Has to be called inside `Fn`. */
   extinctionAt(place: Vector3Node): Float {
-    const smooth = extinctionOf(this.#storm.rainAround(place)).toVar();
+    const smooth = extinctionOf(this.#storm.smoothRainAround(place)).toVar();
     smooth.mulAssign(this.#veilAt(place.z, smooth));
     If(smooth.greaterThan(1e-6), () => { smooth.mulAssign(this.#shaft(place)); });
     return smooth;

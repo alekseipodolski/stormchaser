@@ -66,7 +66,7 @@ export const cloudHoles = 0.001;
 
 /**
  * The same for the share of the light that the rain lets through along a ray, set before the first comparison. The CPU adds up
- * the map of the radar every 25 m, the GPU takes up to 40 steps. One step may hold a thickness of about 0.5, so single rays that
+ * the map of the radar every 25 m, the GPU takes up to 60 steps. One step may hold a thickness of about 0.5, so single rays that
  * touch the edge of a shaft are off by some hundredths.
  */
 export const rainAlongRays = {

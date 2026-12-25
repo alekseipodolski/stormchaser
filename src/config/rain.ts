@@ -30,9 +30,14 @@ export const rainDrawing = {
   veilTop: [0.55, 1.1], // TUNE
   /** 1/m, the same for the extinction: the core of about 40 mm/h and more stays a wall. */
   veilCore: [2e-3, 3.5e-3], // TUNE
-  steps: 40, // TUNE, the most steps of a ray
-  coarse: 900, // TUNE, m, the longest step; for long ways it grows to a `share` of them
-  share: 1 / 24, // TUNE
+  soft: 0.7, // TUNE, how the rain is smoothed between the cells of the map, 0..1, see `smoothRainAround`
+  steps: 60, // TUNE, the most steps of a ray
+  /**
+   * m, the longest step; for long ways it grows to a `share` of them. One place stands for the whole step, and the shafts are 200 to 900 m
+   * wide: with 900 m and 1/24 neighboring rays differed so much that the rain looked woven.
+   */
+  coarse: 450, // TUNE
+  share: 1 / 48, // TUNE
   least: 60, // TUNE, m, the shortest step
   depthPerStep: 0.45, // TUNE, optical thickness
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass

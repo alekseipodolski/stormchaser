@@ -279,6 +279,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 - The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. There is no rainbow and no green light in hail.
 - The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
+- The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.
 - Rain high up at the side of the cloud is drawn as rain, though it would be ice.
 - The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.

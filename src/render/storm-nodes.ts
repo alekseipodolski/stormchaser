@@ -3,6 +3,7 @@ import type { Node } from 'three/webgpu';
 import { Fn, int, mix, renderGroup, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { precipitationMap } from '../config/precipitation';
+import { rainDrawing } from '../config/rain';
 import type { MapPair, StormMoment } from '../storm/moment';
 import { packedLevels } from '../storm/precipitation';
 import { createWindNodes } from './wind-nodes';
@@ -22,6 +23,11 @@ export interface StormNodes {
   /** The same at a place around the mesocyclone: east, north, up, m. */
   rainAround(place: Node<'vec3'>): Node<'vec2'>;
   /**
+   * The same without the edges of the cells of the map, for a picture of the rain. Its mean over a few cells is the same, but peaks are
+   * a little lower. Four times as many reads.
+   */
+  smoothRainAround(place: Node<'vec3'>): Node<'vec2'>;
+  /**
    * Shows this moment from the next picture on. Call it once per frame. `origin` is the point of the storm's coordinates,
    * east and north, that lies at the zero point of the scene.
    */
@@ -37,6 +43,7 @@ export function createStormNodes(): StormNodes {
   const mapShare = uniform(0).setGroup(renderGroup);
 
   const { cells, spacing, levelSpacing, west, south } = precipitationMap;
+  const { soft } = rainDrawing;
   const maps = new Data3DTexture(new Uint16Array(cells * cells * packedLevels * 4), cells, cells, packedLevels);
   maps.format = RGBAFormat;
   maps.type = HalfFloatType;
@@ -54,6 +61,30 @@ export function createStormNodes(): StormNodes {
     return mix(values.xy, values.zw, mapShare);
   });
 
+  // Between the cells the map is linear, so its slope jumps at their edges. A ray that runs along such an edge adds up the same jump all the
+  // way. Here it is a cubic curve across the map, from four linear reads at places between the cells: C. Sigg and M. Hadwiger, GPU Gems 2
+  // (2005), chapter 20. The curves are those of D. Mitchell and A. Netravali (1988) with C = 0 (both known from memory): `soft` 1 is a
+  // B-spline, which spreads the rain at its edges too much, and 0 goes through the values of the map in steps. Upward it stays linear.
+  const smoothRainAround = Fn(([from]: [Node<'vec3'>]) => {
+    const cell = from.xy.sub(vec2(west, south)).div(spacing).toVar();
+    const lower = cell.floor().toVar();
+    const f = cell.sub(lower).toVar();
+    const g = f.oneMinus().toVar();
+    // Weights of the cells -1, 0, 1 and 2 from `lower`. The first two and the last two are read together.
+    const [first, last] = [g.mul(g).mul(g).mul(soft / 6).toVar(), f.mul(f).mul(f).mul(soft / 6).toVar()];
+    const second = f.mul(12 - 9 * soft).add(12 * soft - 18).mul(f).mul(f).add(6 - 2 * soft).div(6);
+    const before = first.add(second).toVar();
+    const after = before.oneMinus().toVar();
+    const a = lower.add(0.5).sub(first.div(before)).div(cells).toVar();
+    const b = lower.add(1.5).add(last.div(after)).div(cells).toVar();
+    const level = from.z.max(0).div(levelSpacing).add(0.5).div(packedLevels).toVar();
+    const read = (x: Node<'float'>, y: Node<'float'>) => vec4(mapsNode.sample(vec3(x, y, level)).level(int(0)));
+    const lowerRow = read(a.x, a.y).mul(before.x).add(read(b.x, a.y).mul(after.x));
+    const upperRow = read(a.x, b.y).mul(before.x).add(read(b.x, b.y).mul(after.x));
+    const values = lowerRow.mul(before.y).add(upperRow.mul(after.y)).toVar();
+    return mix(values.xy, values.zw, mapShare);
+  });
+
   return {
     windAt: Fn(([position]: [Node<'vec3'>]) => {
       const { x: east, y: north, z: up } = wind.wind(place(position), position.y).toVar();
@@ -62,6 +93,7 @@ export function createStormNodes(): StormNodes {
     pressureDeficitAt: (position) => wind.pressureDeficit(place(position), position.y),
     precipAt: (position) => rainAround(vec3(place(position).sub(wind.pos), position.y)),
     rainAround,
+    smoothRainAround,
     update({ run, state, maps: pair, mapShare: share }, origin = [0, 0]) {
       wind.update(run.wind, state, origin);
       mapShare.value = share;
