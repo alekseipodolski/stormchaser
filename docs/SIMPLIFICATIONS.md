@@ -176,11 +176,12 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - When a new cycle begins, the whole cloud moves 3 to 5 km with the mesocyclone. In a real storm a new updraft grows beside the old one.
 - The base of the wall cloud is 0.55 LCL on every day. With an LCL of 5 km it is lowered by 2.2 km, much more than real ones.
 - The detail turns like a solid body at a constant rate, whatever `mesoV` is. In a real mesocyclone the parts at different distances turn at different rates.
-- Where the upwind side of the anvil has round heads is a tuned blend by place. It does not follow from the strength of the updraft or of the wind. Small pieces of cloud float free in front of this side.
+- Where the anvil has round heads, beside the tower, is a tuned blend by place. It does not follow from the strength of the updraft or of the wind. Small pieces of cloud float free in front of this side.
 - The detail repeats every 12.8 km, along the wind of the anvil every 38 km. From above the repetition can be seen in the anvil.
 - The anvil has the direction of the wind at the EL alone. The storm does not disturb this wind, and the anvil does not spread farther upwind against it when the updraft is strong. It reaches at most 70 km.
 - After the end the thin anvil stays and does not dissolve. It moves with `pos` instead of with the wind at the EL.
 - A day without an LFC has a single cumulus in the whole sky. On days with a storm there are no other clouds.
+- The tiers around the tornado and the grooves of the tower are tuned spirals. They do not come from layers of the air or from the flow.
 - The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
 - Calm and wild places of the cloud, the plates around the lower tower and the bands under the base come from noise and tuned rules, not from the updraft or from layers of moist and dry air. The plates have one spacing on all days. Only their strength follows `mesoV` and the storm-relative helicity.
 - The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its lumps turn with the base instead of running along it into the wall cloud.
