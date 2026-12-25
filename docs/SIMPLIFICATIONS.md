@@ -83,7 +83,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The tilt is an offset of the top. It does not follow from the wind. A rope also bends, by tuned curves with drawn directions.
 - The highest speed and radius of a tornado and the times when it reaches them are drawn, not computed. Its spin (`vm * rm`) is not conserved: in the rope stage the vortex gets narrow and its wind weaker, so it loses 81 to 97% of its spin before the wind dies. At Union City it was about 73%.
 - The weak stage at the beginning of some tornadoes is a drawn row of rises and falls of the wind. It lasts 2 to 5 min, for the game; the two well-timed cases took 10 and 14 min.
-- The width and the strength of a tornado are drawn independently.
+- The width and the strength of a tornado are drawn independently. 15% belong to a second group of wide ones, 1 to 1.5 km between the strongest winds. Radars have seen a few that were still wider, and the median of the measured widths is 449 m, that of the game 255 m.
+- For the end of its life a tornado counts as no wider than 1 km. So a wide one shrinks more in its last minutes than others.
 - A rope gets thin because the radius of the strongest wind shrinks. Radars have seen this in some tornadoes. In others that radius stayed or grew, and probably drier air narrowed the funnel (docs/SPEC.md section 5). In the game a thin rope always has a narrow core.
 - Speeds beyond the limits of 30 and 100 m/s are set to the limit, so some tornadoes have exactly these values. With 14 g/kg, 23% on the weak and 7% on the moderate day have 30 m/s, and 3% on the extreme day have 100 m/s; with STP 3.8 it is 20%.
 
@@ -92,6 +93,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/storm/wind.ts`, `src/storm/gusts.ts`
 
 - The wind is a sum of separate flows and does not conserve mass: air flows in and out without the vertical wind that this would need. Only the tornado has vertical wind. The updraft of the storm and the downdraft of the RFD are missing.
+- A wide tornado takes its rotation from the mesocyclone, whose wind gets weaker by the same circulation at once. Narrower ones, below 700 m between the strongest winds, leave it as it is, so there both winds add up.
 - The flows do not act on each other. The RFD does not wrap around the mesocyclone, and does not weaken the inflow where the two meet. Where the mesocyclone, the RFD and the background blow in the same direction their speeds simply add up. With the highest values this gives gusts of about 65 m/s at 10 m above the ground without a tornado.
 - The mesocyclone is as strong at 50 m as at 7 km. In real storms the rotation is often weaker near the ground.
 - Friction has one form everywhere: a logarithmic profile over open land with a roughness of 5 cm. It only slows the wind and does not turn it. It does not act on the tornado, whose wind is strongest at the ground, where a real one is zero.
@@ -220,9 +222,10 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 - In the picture the funnel is longer than its pressure allows: from `vm` = 44 m/s on it always stands on the ground. Moist air from the ground explains only a part of this. The wind, the pressure and the danger keep the calculated values, so the funnel does not show exactly where the pressure is low.
 - A sunlit side of the funnel and the dust is painted with a tuned light, also where the cloud hides the sun and on days when the sun is behind the storm. The dark side is tuned too, and takes its hue from the light at the cloud beside it.
-- The width of the drawn funnel is not only that from the pressure: thin ones are drawn up to a quarter slimmer, wide ones open toward the cloud by a drawn share of 10 to 50%, and a tip in the air is pointed. The wind and the danger do not know this.
+- The width of the drawn funnel is not only that from the pressure: thin ones are drawn up to a quarter slimmer, wide ones open toward the cloud by a drawn share of 10 to 50%, but not those over about 1.2 km between the strongest winds, and a tip in the air is pointed. The wind and the danger do not know this.
 - The bands, wisps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
+- Around a wide tornado the wall cloud is made wider and level, so that the funnel fits under it. The mesocyclone keeps its size.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and redder than the research says for plants, because Aleksei chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.

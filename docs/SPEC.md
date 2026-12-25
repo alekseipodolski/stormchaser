@@ -116,7 +116,7 @@ declare function createStorm(sounding: Sounding, seed: number): StormSim;
 The randomness of the storm comes only from `src/storm/random.ts`, the Threefry-4x32-20 generator of [Salmon et al. (2011)](https://doi.org/10.1145/2063384.2063405). The same seed and stream always give the same numbers, all in [0, 1):
 
 ```ts
-const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7 };   // append only, never renumber
+const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7, width: 11 };   // append only, never renumber
 declare function createRandom(seed: number, stream: Stream): () => number;   // a sequence
 declare function randomAt(seed: number, stream: Stream, x: number, y: number, z: number, t: number): number;   // integer coordinates
 ```
@@ -236,7 +236,7 @@ The reference for the real soundings is `reference/soundings.json`, made by `ref
 
 Tornado probability at the end of `rfd` [TUNE]: `min(0.8, 0.08 + 0.22 * STP)`. When `mesoV < 15` the probability is zero. This is a game formula: STP was not designed as a probability. Benchmark: [at least 75% of supercells](https://repository.library.noaa.gov/view/noaa/48433/noaa_48433_DS1.pdf) do not produce a tornado.
 
-Tornado strength [TUNE]: `vm` from 30 to 100 m/s, lognormal, median `35 + 12 * STP`. `rm` from 30 to 500 m, independent of `vm`. Base under the mesocyclone: `0.55 * LCL`, because the inflow is rain-cooled.
+Tornado strength [TUNE]: `vm` from 30 to 100 m/s, lognormal, median `35 + 12 * STP`. `rm` from 30 to 500 m, in 15% of the tornadoes from 500 to 750 m, independent of `vm`. Base under the mesocyclone: `0.55 * LCL`, because the inflow is rain-cooled.
 
 The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What the table leaves open [TUNE]:
 
@@ -244,10 +244,10 @@ The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What 
 - **Without a tornado** `rfd` is followed by `decay`.
 - **New cycle:** after every `decay` with a chance of 0.5, without a limit on their number. During that `decay` the mesocyclone moves 3–5 km farther east in addition to its usual motion, and `motion` contains this. After the last `decay` the phase stays `decay` with the progress 1, without a mesocyclone, and `pos` moves on.
 - **Without an LFC** `tower` is followed by `decay`, and `mesoV` stays 0. Otherwise `mesoV` does not depend on the day and is at least 20 m/s, so the rule for `mesoV < 15` has no effect with the present values.
-- **Strength:** the limits and the median are those of the highest value during the life of the tornado. Values outside the limits are set to the limit, which leaves the median unchanged. The standard deviation of `ln vm` is 0.25. `rm` is lognormal with the median 120 m, a standard deviation of `ln rm` of 0.6, and no correlation with `vm`.
+- **Strength:** the limits and the median are those of the highest value during the life of the tornado. Values outside the limits are set to the limit, which leaves the median unchanged. The standard deviation of `ln vm` is 0.25. `rm` is lognormal with the median 120 m, a standard deviation of `ln rm` of 0.6, and no correlation with `vm`. A wide tornado, 15% of them, has an even value from 500 to 750 m instead, see task 2.11.
 - **Life of a tornado:** `vm` begins at 0, is highest after 30–70% of the phase `tornado`, and falls to 90% by its end. `rm` goes from 40% to 100% and 70% in the same way, with its own time of the highest value.
 - **Weak stage:** 40% of the tornadoes begin with one of 2 to 5 min, which comes on top of the phase `tornado`. `vm` rises to 29–33 m/s and falls to 21–24 m/s about once a minute, at most 0.8 of the highest `vm` of this tornado. So dust already turns at the ground, while the funnel comes down about a third of the way and goes back up. Then the tornado grows as above. `rm` stays at 40%.
-- **Rope:** in the first half of `rope`, `rm` falls to `15 m * sqrt(highest rm / 120 m)`, 7.5 to 31 m. In the same time `vm` falls from its 90% to `32 m/s * sqrt(highest vm / 60 m/s)`, 23 to 41 m/s, stays there until 70% of the phase and then falls to 0. In the picture the funnel hangs down nearly as far as before while it gets thin, and then dissolves from the ground up.
+- **Rope:** in the first half of `rope`, `rm` falls to `15 m * sqrt(highest rm / 120 m)`, 7.5 to 31 m. A tornado wider than 500 m counts here as one of 500 m and shrinks to 350 m before the rope, so it does not get thin faster than others. In the same time `vm` falls from its 90% to `32 m/s * sqrt(highest vm / 60 m/s)`, 23 to 41 m/s, stays there until 70% of the phase and then falls to 0. In the picture the funnel hangs down nearly as far as before while it gets thin, and then dissolves from the ground up.
 - **Position:** the tornado stands under the center of the mesocyclone and moves with it. The top is ahead of the bottom, within 40° of the direction of the storm, by 0.15 of the base height. In the first 80% of `rope` this grows to 1.2 base heights, but at most to 0.75 of the radius of the wall cloud (`0.45 * mesoR`), so that the cloud still carries the rope.
 - **Randomness:** the stream `phases` decides the course of events, `tornado` the strength and the tilt, `birth` the weak stage. Every cycle draws the same number of values.
 
@@ -258,6 +258,7 @@ The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What 
 | Wind of a thin rope | `vm` kept its 90% | `32 * sqrt(highest vm / 60)`. The strongest wind at 10 m with gusts at 65% of `rope`, median of 60 seeds: 38 m/s on the moderate, 53 on the strong, 59 on the extreme day. On the weak day 32, from only 6 tornadoes | Debris at 40 to 60 m/s, 25 to 50 m from the axis: [Union City, 1973](https://repository.library.noaa.gov/view/noaa/17631/noaa_17631_DS1.pdf) |
 | Weak stage | None | 40% of the tornadoes, 2 to 5 min | 10 and 14 min in two well-timed cases; shorter here for the game |
 | `vm` and `rm` | Correlation 0.3 | None | Radars found almost none |
+| Width | `2 rm` at most 1000 m | 15% have a highest `2 rm` of 1000 to 1500 m, see task 2.11 | 10 to 15% are wider than 1 km when their wind is strongest: [Wurman et al. (2021)](https://doi.org/10.1073/pnas.2021535118) |
 | Base under the mesocyclone | 0.7 LCL | 0.55 LCL | 0.40 to 0.51 of the main base in [two storms](https://studio.m-anage.com/ams/36Radar/webprogram/Manuscript/Paper228339/36th-radar-conf-ext-abs-4ap2-atkins.pdf) |
 
 A lower base lets a funnel reach the ground at a lower `vm`. The tables below for task 1.4a were made before these changes: the wind of the rope in them is too strong now.
@@ -335,7 +336,7 @@ The code is in `src/storm/wind.ts` and `src/storm/gusts.ts`, the values in `src/
 - **Near the ground** the multiplier applies to the wind of the sounding at 50 m, and also to the inflow, the mesocyclone, and the RFD. It does not apply to the tornado and its translation, which are at full strength at `z = 0`.
 - **At the axis** everything but the tornado is replaced by the translation velocity, not only the background: also the inflow, the mesocyclone, the RFD, and the gusts. So the horizontal wind there equals `motion` exactly, gusts included, from the ground to the base. The weight is multiplied by `min(1, vm / 15)`, because `vm` starts and ends at 0 and `rm` does not. While `vm` is below 15 m/s, the axis has a mixture of `motion` and the wind of the storm.
 - **Height of the tornado:** the axis goes from `pos` at the ground to `pos + topOffset` at the base, and is vertical above it. Until the rope stage it is straight. A rope bends, see task 2.6. From the base to 1 km above it `vm` falls to 0 as `1 - x² (3 - 2x)`, in the wind and in the pressure.
-- **Mesocyclone:** its axis is vertical, at `pos`. From 7 to 10 km its speed falls linearly.
+- **Mesocyclone:** its axis is vertical, at `pos`. From 7 to 10 km its speed falls linearly. Around a wide tornado its speed is lower by `vm * rm / mesoR`, at least 0: this part of the rotation is now in the tornado. The loss grows from nothing at `rm` = 350 m to all of it at 600 m [TUNE]. Far away both together then turn as fast as the mesocyclone did alone. The rain keeps the full `mesoV`.
 - **Inflow:** `12 * 2x / (1 + x²)`, `x = r / 5000`, times `min(1, mesoV / 20)`: no mesocyclone, no inflow. With height it falls as `1 - x² (3 - 2x)`.
 - **RFD:** "behind" is opposite to `motion`. The air spreads from a point 2.5 km behind the center with the speed `rfd * peak * x * exp((1 - x²) / 2)`, `x = r / 2000`, and ends at a height of 1 km. `peak` is drawn for each cycle, evenly from 15 to 35 m/s. Below 1 m/s of `motion` the point moves to the center.
 - **Gusts:** two horizontal components, each a smooth noise with independent values 100 m apart, times the local horizontal speed. Their root mean square is 20% of that speed, from 16 to 23% depending on the height within a cell of the noise; single gusts reach about 50%. The pattern moves with the wind of the sounding at 50 m and sinks at 3 m/s. The random values are computed once for a run and repeat after 6.4 km (1.6 km vertically), so the GPU can read them from a texture.
@@ -508,6 +509,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.6 | Funnel, dust, rope stage | The funnel has the shape calculated in task 1.4, goal 2 ms |
 | 2.7 | Rain curtains, hail, lightning | Rain is seen where the radar shows it. The same seed gives the same lightning. Goal 1 ms |
 | 2.8 | Everything in one scene: time scrubbing in 3D, two quality levels | The quality does not change the storm. The simple level also works on WebGL 2 |
+| 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their wind and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
 
 **Order:**
@@ -723,7 +725,7 @@ cloudBox(frame)                                                          // { fr
 | Tower | Radius 1.8 `mesoR`, its middle 0.4 `mesoR` ahead of the mesocyclone. Grows in `tower` by the rule `p (2 - p)` of the progress. Leans by half the mean wind relative to the storm, divided by √(2 CAPE), at most 0.5 | The mesocyclone has a diameter of 3 to 10 km [1] and lies at the edge between updraft and RFD [2]. A strong updraft is almost upright, a weak one leans [3] |
 | Dome | 0.3 √(2 CAPE) / 0.02 s⁻¹ above the EL, at most 2 km | Up to 2 km [4] |
 | Base | Flat, at the LCL. No rain cloud under the tower | Dark, flat and without rain under the updraft [1] |
-| Wall cloud | Under the mesocyclone, down to 0.55 LCL. Radius 0.45 `mesoR` at the bottom, wider upward by 0.7 m for every m, at most 320 m. Lowers with the progress of `organizing`, rises with that of `decay` | A fraction of a mile to almost 5 miles across [5] |
+| Wall cloud | Under the mesocyclone, down to 0.55 LCL. Radius 0.45 `mesoR` at the bottom, but at least 2.1 `rm` of the tornado, wider upward by 0.7 m for every m, at most 320 m. Around a tornado with an `rm` from 210 to 400 m it loses its tilt and its large lumps. Lowers with the progress of `organizing`, rises with that of `decay` | A fraction of a mile to almost 5 miles across [5] |
 | Tail cloud | From the rim of the wall cloud toward the heaviest rain, 1.9 `mesoR` long, bent by 0.3 of its length to the right, thinner outward. Sizes are shares of the depth of the wall cloud under the base, at most 330 m of it: half as wide as 1.2, half as high as 0.6, its middle 0.2 above the bottom of the wall cloud. Comes and goes with the wall cloud | Seen in the photos named below. No source for the sizes |
 | Clear slot | An arc 0.95 `mesoR` from the center, 0.8 `mesoR` wide. It begins 35° to the right of the rear and reaches 95° to the other side with `rfd` = 1, 3 km deep. Its angle, depth and width grow with `rfd` | A horseshoe-shaped gap in the base [6], a narrow deep slot that wraps around the place of the tornado [7], on the west or southwest side of the wall cloud [8] |
 | Cloud over the rain | A cone that opens upward, drawn out along the rain. Place, direction and size are fitted to five rain maps of the day, for `mesoV` of 2.5 to 30 m/s. Its underside is lowest over the heaviest rain and rises away from it | Echo at middle heights hangs over 6 to 25 km [3]. No clear base in the rain [1] |
@@ -1153,6 +1155,34 @@ At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust f
 - [Elie, 2007](https://commons.wikimedia.org/wiki/File:F5_tornado_Elie_Manitoba_2007.jpg): also a funnel brighter than the cloud behind it over a low, wide patch of dust. The real one is much slimmer, ragged at the top, and its dust is thinner and lets the bright sky through.
 - [Dimmitt, 1995](https://commons.wikimedia.org/wiki/File:Dimmitt_Tornado1_-_NOAA.jpg): against the light the funnel and the dust are one black shape, and dust climbs along the whole funnel. Ours keeps a bright funnel over dark dust, and its dust stays low.
 - [LaGrange](https://commons.wikimedia.org/wiki/File:Rope_tornado_in_LaGrange,_Wyoming.jpg) and [Yuma](https://commons.wikimedia.org/wiki/File:Rope_Tornado_near_Yuma,_Colorado.jpg): ropes are long, thin and curved. Ours were short cones before task 1.4a. The new ones were seen in 8 pictures from 1.5 and 3 km and are long and thin and bend in a bow or an S. They were not compared with the photos again: that belongs to the pictures after the merge with the new look of the funnel.
+
+### 2.11 Wide tornadoes
+
+`src/storm/phases.ts`, `src/storm/wind.ts`, `src/storm/cloud.ts`, `src/storm/funnel.ts`, `src/render/funnel-nodes.ts`
+
+**Which width.** Three widths differ much. The model has `rm`, so `2 rm` is the distance between the strongest winds on both sides. The ring of dangerous wind is wider and depends on `vm` as well. The drawn funnel depends on the pressure and the height of the base. Only the first is what mobile radars measure.
+
+[Wurman et al. (2021)](https://doi.org/10.1073/pnas.2021535118), 120 tornadoes of supercells on the Plains, below 500 m: this distance, when the wind is strongest, has a median of 449 m. 5% have more than 1268 m, and 10 to 15% more than 1 km (14 of 120, read off fig. 4, 12 of them at most 1.5 km). It hardly depends on the speed, R² = 0.016. Tornadoes of one day differ much, so the day does not play a role here. Damage surveys give far lower widths, a median below 100 m.
+
+| `2 rm` at the strongest wind, day with STP 2.35 | Median | 75% | 90% | 95% | Highest | Over 1 km |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before, 3390 tornadoes | 225 m | 340 m | 496 m | 612 m | 1000 m | 0% |
+| Now, 8902 tornadoes | 255 m | 459 m | 1072 m | 1219 m | 1494 m | 12.5% |
+| Measured | 449 m | | | 1268 m | 1958 m | 10 to 15% |
+
+The median is still lower than the measured one. This was not part of the task.
+
+**Seeds.** The stream `width` decides whether a tornado is wide and how wide. A tornado that is not wide has the same state as before at every step. Compared over 41.5 million steps: 858 tornadoes, 113 of them wide now, and in these only `rm` differs.
+
+**What had to follow** [TUNE]:
+
+- The wall cloud reaches at least 2.1 `rm` from the center, or its rim would cut the funnel off. Around a wide tornado it is level, because its tilt and lumps left a gap to the funnel.
+- The flare of the funnel ends between 350 and 600 m of `rm`. A wedge with it was a bowl.
+- Dust that climbs around the vortex gets thinner with `rm` above about 250 m, or it hid the whole funnel.
+- The rim of a wide funnel gets the light that the wall cloud gets. The low sun no longer shines through its soft edge, and its shadow in the haze may be up to 800 m wide, before 400 m.
+- The mesocyclone gives the tornado its rotation, see section 5. Without this the winds of both added up.
+
+**What the next step needs.** The small vortices inside a wide tornado are still the 2 to 5 equal, permanent ones of section 5. [Bluestein et al. (2018)](https://doi.org/10.1175/MWR-D-18-0073.1) measured at El Reno: they lie inside the radius of the strongest wind and live 16 s on average.
 
 ### 2.7 Rain, hail and lightning
 
