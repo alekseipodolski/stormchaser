@@ -13,14 +13,22 @@ export const funnel = {
    * radius, in `rm`. Part of the reason is real: air from the wet ground and the rain becomes cloud lower than the base.
    */
   touchdown: { speeds: [30, 44], radius: 0.25 }, // TUNE
+  /**
+   * A vortex with an `rm` between `radii`, m, becomes a wedge: a dark, calm body in the tone of the wall cloud, nearly as wide at the ground as above, as in
+   * the photo of Binger, Oklahoma, 1981 (NSSL, https://www.spc.noaa.gov/faq/tornado/binger.htm). `foot`: its radius at the ground instead of
+   * `touchdown.radius`, in `rm`. `narrower`: share by which it is narrower at the base than the pressure tells, the opposite of `flares`. `key`: `key.least` for it and for the dust around it, so that its
+   * side is light only where the sun reaches it. `waves`: share of `waves` that is left, which else would undercut it by 100 m.
+   * `climbs`: share of the dust that climbs around it, whose clumps would be patches before the calm surface. The relief of the subvortices ends, but not their wind.
+   */
+  wedge: { radii: [300, 500], foot: 1.1, narrower: 0.2, key: [0, 0.05], waves: 0.5, climbs: 0.3 }, // TUNE
   /** Only in the picture: a vortex with an `rm` below the second of these, m, has a slimmer funnel, down to this share of the width at the first. */
   slim: { share: 0.75, radii: [20, 150] }, // TUNE
   /**
    * Only in the picture: the funnel of a wide vortex, between these `rm`, m, opens toward the cloud from this share of the height of the base on. At the
-   * base it is then wider by one of these shares, drawn for every tornado. Below, the width is that from the pressure. Between the radii `without` this ends
-   * again: a wedge is about as wide as the base is high, or wider, and with a flare it would be a bowl.
+   * base it is then wider by one of these shares, drawn for every tornado. Below, the width is that from the pressure. It ends again for a `wedge`,
+   * which is about as wide as the base is high, or wider, and with a flare would be a bowl.
    */
-  flares: { radii: [80, 180], without: [350, 600], share: [0.1, 0.5], from: 0.5 }, // TUNE
+  flares: { radii: [80, 180], share: [0.1, 0.5], from: 0.5 }, // TUNE
   /** Only in the picture: a tip in the air is pointed over this height, m, down to this share of its width, complete when it hangs this high, m. */
   point: { height: 130, blunt: 0.35, near: 80 }, // TUNE
   taper: 0.35, // TUNE, share of the radius of the wall cloud or the collar over which the lowering ends toward its edge
@@ -62,6 +70,8 @@ export const funnel = {
   key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.85, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.35, behind: [-0.98, -0.75], turns: 0.3, rope: [0.15, 0.5], ropeHeights: [0.1, 0.6], ropes: [25, 70] }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
+  // TUNE, m, at most, on a column and on a wedge. The cells of the noise get wider with the vortex, and over less than one of them it is a facet with hard edges.
+  mostRelief: [25, 160],
   level: 0.35, // TUNE, share of `rough` and of `key` that is left where the surface is level: from the side its strands would shine there like rays
   rough: [0.3, 0.2], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
   sameHue: 0.9, // TUNE, share of the light from the horizon that has the color of the cloud beside it on the shaded side
@@ -194,6 +204,7 @@ export const vortexRay = {
   angle: 0.0008, // TUNE, m of the shortest step for every m of the distance
   radiusShare: 0.4, // TUNE, the shortest step as a share of the radius
   dustSteps: 10, // TUNE, along the radius of the dust
+  mostDustStep: 80, // TUNE, m, but no longer: with longer ones the dust of a wide tornado shows the pattern of the random numbers
   depthPerStep: 0.6, // TUNE, optical thickness
   thinnest: 0.6, // TUNE, radius in distances between two rays. A thinner funnel is drawn this wide and more transparent
 } as const;

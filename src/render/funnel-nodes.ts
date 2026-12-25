@@ -298,6 +298,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const speed = sqrt(square.add(direction.z.mul(direction.z))).add(bends.dot(bowAngles).div(base).mul(direction.z.abs())).toVar();
         // All of it is within a few hundred meters, where the light of the sky and the haze hardly change.
         const height = float(300);
+        const wedge = rm.smoothstep(...config.wedge.radii).toVar(); // `wedgeShare`
         const sunlight = sky.sunlight(height).toVar();
         const { above, below } = sky.ambient(height);
         const [fromSky, fromGround] = [above.toVar(), below.toVar()];
@@ -340,7 +341,9 @@ export function createFunnelNodes(cloud: CloudNodes) {
         along.assign(sideways.div(sideways.length().max(1e-3)).mul(frontal.mul(frontal).oneMinus().max(0).sqrt()).add(toEye.mul(frontal)));
         // A thin rope lets light through from every side.
         const ropeLike = rm.smoothstep(...config.key.ropes).oneMinus().toVar();
-        const keyLight = sunlight.mul(mix(float(config.key.least), 1, dustSun)).mul(vec3(...config.key.color).mul(1 / PI)).mul(depth.smoothstep(...config.key.young)).toVar();
+        const keyFor = (least: number): Vector3Node => sunlight.mul(mix(mix(float(config.key.least), least, wedge), 1, dustSun))
+          .mul(vec3(...config.key.color).mul(1 / PI)).mul(depth.smoothstep(...config.key.young)).toVar();
+        const [keyLight, dustKey] = [keyFor(config.wedge.key[0]), keyFor(config.wedge.key[1])];
 
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
 
@@ -378,7 +381,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
             const shape = shapeAt(place, q);
             const toWall = shape.lowered.smoothstep(...config.toWall).oneMinus().toVar();
             const move = drawn.mul(config.detail).min(config.mostDetail).toVar();
-            const swell = float(config.waves[0] + config.waves[1] + config.waves[2]).mul(drawn).toVar();
+            const calmer = mix(1, float(config.wedge.waves), wedge);
+            const swell = calmer.mul(config.waves[0] + config.waves[1] + config.waves[2]).mul(drawn).toVar();
             const reachOut = drawn.mul(wisps.reach).min(wisps.most).toVar();
             const aside = r.sub(radiusFor(bound, width).max(seen)).sub(move.add(swell).add(reachOut)).toVar();
             const hangs = depth.mul(config.flareShare).min(config.flareDetail).min(drawn.mul(0.5)).toVar();
@@ -396,6 +400,10 @@ export function createFunnelNodes(cloud: CloudNodes) {
             reachOut.mulAssign(mix(upright, 1, flareOf(z)));
             const isThin = radius.lessThan(seen).and(needed.greaterThan(0)).toVar();
             const smooth = isThin.select(r.sub(seen), shape.depth.negate().div(steep)).toVar();
+            // The slope alone tells a way that is too long outside and too short inside, where the stretched surface is very steep. In a wide funnel the waves
+            // are higher than that, and it would be hollow behind them. Where the wall cloud does not change the radius, the way is known.
+            const exact = ease(shape.share.div(config.taper)).mul(wedge);
+            smooth.assign(mix(smooth, smooth.min(r.sub(radius)), exact));
             const edge = drawn.mul(config.edgeShare).clamp(...config.edge).toVar();
             // The top of a thin rope is lit like the cloud into which it goes up.
             const thinness = rm.smoothstep(...config.ropes).oneMinus().toVar();
@@ -409,7 +417,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const detail = float(0).toVar();
               const broad = float(0).toVar();
               const lumps = float(0).toVar();
-              const ahead = drawn.mul(config.relief).clamp(2, 25).max(apart.mul(0.7)).toVar();
+              const ahead = drawn.mul(config.relief).clamp(2, mix(...config.mostRelief, wedge)).max(apart.mul(0.7)).toVar();
               // Outside the surface the same noise is wound otherwise and tears the wisps. One call, because two would cost twice as much.
               const isOutside = smooth.sub(swell.mul(0.5)).sub(most.mul(0.6)).greaterThan(edge.mul(0.5)).toVar();
               const either = (name: keyof typeof swirl.strands): Float => isOutside.select(float(wisps.strands[name]), swirl.strands[name]).toVar();
@@ -424,7 +432,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
                 lumps.assign(own.z);
               });
               If(toWall.greaterThan(0), () => { detail.addAssign(cloud.detailAt(place, float(0), { reach: t, rising }).mul(toWall)); });
-              const wave = wavesAt(q, z).x.mul(drawn).toVar();
+              const wave = wavesAt(q, z).x.mul(drawn).mul(calmer).toVar();
               const furthest = drawn.mul(config.most[1]).add(drawn.mul(0.1).min(config.most[0])).mul(upright).toVar();
               const moved = wave.add(most.mul(detail)).toVar();
               moved.assign(mix(furthest.mul(tanh(moved.div(furthest))), moved, flare));
@@ -485,7 +493,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const billows = float(0).toVar();
           If(z.lessThan(dust.top).and(dust.strength.greaterThan(0)), () => {
             If(r.lessThan(dust.reach), () => {
-              step.assign(step.min(dust.radius.div(vortexRay.dustSteps).mul(random.mul(0.5).add(0.75)).max(least)));
+              step.assign(step.min(dust.radius.div(vortexRay.dustSteps).min(vortexRay.mostDustStep).mul(random.mul(0.5).add(0.75)).max(least)));
               const wave = wavesAt(q, z.mul(0.5)).toVar();
               const [wider, higher] = dustConfig.uneven;
               // The waves lift and lower the whole cloud of dust but for its end at the top.
@@ -580,7 +588,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const fromHorizon = horizonLight(out).add(horizonLight(out.mul(vec3(-1, -1, 1))).mul(dustConfig.lucid));
               const sunny = out.dot(along).add(billows.mul(0.3)).smoothstep(...config.key.edge);
               source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(fromHorizon).mul(mix(float(dustConfig.dark), 1, sunny))
-                .add(keyLight.mul(PI).mul(mix(float(dustConfig.darkKey), 1, sunny))).add(flash.mul(PI)))
+                .add(dustKey.mul(PI).mul(mix(float(dustConfig.darkKey), 1, sunny))).add(flash.mul(PI)))
                 .mul(shade).mul(dustLoss).div(PI));
             });
             const passed = exp(loss.mul(step).negate()).toVar();

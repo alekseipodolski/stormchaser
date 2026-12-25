@@ -83,7 +83,7 @@ describe('funnel', () => {
 
   it('is drawn a little slimmer when it is thin, and wider only near the cloud when it is wide', () => {
     const { slim, flares } = funnelConfig;
-    for (const rm of [30, 60, 100, 200, 400]) {
+    for (const rm of [30, 60, 100, 200, 300]) {
       const frame = withTornado({ vm: 75, rm });
       const { base } = frame;
       const low = widthAt(0.3 * base, frame);
@@ -133,18 +133,31 @@ describe('funnel', () => {
     const { wall } = frame;
     // The height of the surface along a line from the axis to the edge of the wall cloud.
     const heights: number[] = [];
-    for (let r = 0; r < wall.radius; r += 5) heights.push(-funnelDepthAt(frame, [frame.foot[0] + r, frame.foot[1], 0]));
+    // The side of a wedge is upright at the ground, so there only the upper half is looked at.
+    const lowest = rm > 300 ? frame.base / 2 : -Infinity;
+    for (let r = 0; r < wall.radius; r += 5) {
+      const height = -funnelDepthAt(frame, [frame.foot[0] + r, frame.foot[1], 0]);
+      if (height > lowest) heights.push(height);
+    }
+    expect(heights.length).toBeGreaterThan(20);
     const steps = heights.slice(1).map((height, i) => height - (heights[i] ?? NaN));
     expect(Math.min(...steps)).toBeGreaterThan(-0.5);
     expect(Math.max(...steps)).toBeLessThan(5 * 4); // nowhere steeper than 4 to 1, in steps of 5 m
     expect(heights.at(-1)).toBeGreaterThan(wall.bottom - 1);
   });
 
-  it('is a wedge without a flare when it is wide, inside a wall cloud that reaches farther out', () => {
+  it('is a wedge, nearly as wide at the ground as at the cloud, when it is wide, inside a wall cloud that reaches farther out', () => {
     const narrow = withTornado({ rm: 200 });
     for (const rm of [600, 750]) {
       const frame = withTornado({ vm: 75, rm });
-      for (const share of [0, 0.5, 1]) expect(widthAt(share * frame.base, frame)).toBe(1);
+      // Photos of wedges show no flare and about two thirds to four fifths of the width at the ground.
+      for (const share of [0, 0.5, 1]) expect(widthAt(share * frame.base, frame)).toBeLessThanOrEqual(1);
+      const ground = drawnRadius(0, frame);
+      expect(ground).toBeGreaterThan(0.99 * rm);
+      expect(ground).toBeLessThan(1.25 * rm);
+      expect(ground / drawnRadius(0.5 * frame.base, frame)).toBeGreaterThan(2 / 3);
+      // It widens upward everywhere.
+      for (let z = 20; z < frame.base; z += 20) expect(drawnRadius(z, frame)).toBeGreaterThan(drawnRadius(z - 20, frame));
       expect(frame.wall.radius).toBeGreaterThan(2 * rm);
       expect(frame.wall.radius).toBeGreaterThanOrEqual(narrow.wall.radius);
       expect(frame.reach).toBeGreaterThan(1.5 * rm);
@@ -157,11 +170,11 @@ describe('funnel', () => {
 
   it('is not hidden by the dust that climbs around it when it is wide', () => {
     expect(inTheWay(200)).toBeLessThan(inTheWay(250));
-    expect(inTheWay(750)).toBeCloseTo(inTheWay(250), 9);
+    expect(inTheWay(750)).toBeLessThan(inTheWay(250));
   });
 
   it('follows the subvortices', () => {
-    const state = { ...grown, tornado: { ...tornado, vm: 90, rm: 500 } };
+    const state = { ...grown, tornado: { ...tornado, vm: 90, rm: 300 } };
     while (windFrame(moderate.wind, state).vortices.length < 4) state.cycle++;
     const frame = frameOf(moderate, state);
     if (!frame) throw new Error('There is no funnel.');
@@ -170,6 +183,10 @@ describe('funnel', () => {
       const [cx, cy, z] = beside(frame, 0, 300);
       expect(funnelDepthAt(frame, [cx + x, cy + y, z])).toBeGreaterThan(funnelDepthAt(frame, [cx - x, cy - y, z]) - 1);
     }
+    // The wind of a wedge has them too, but its surface does not show them.
+    const wedge = { ...state, tornado: { ...tornado, vm: 90, rm: 600 } };
+    expect(windFrame(moderate.wind, wedge).vortices.length).toBeGreaterThan(3);
+    expect(frameOf(moderate, wedge)).toMatchObject({ extra: 0, vortices: [[0, 0, 90, 600]] });
   });
 });
 

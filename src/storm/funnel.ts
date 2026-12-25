@@ -63,14 +63,21 @@ export interface FunnelFrame {
   readonly waves: Vec3;
 }
 
+/** 0 for a column, 1 for a wedge, `funnel.wedge`. */
+export function wedgeShare(rm: number): number {
+  const [begins, complete] = funnelConfig.wedge.radii;
+  return ease((rm - begins) / (complete - begins));
+}
+
 /**
  * The surface is drawn where the pressure lowers the base by `d`, but at the depth `d / (1 - stretch d)`: near the cloud this is the same, and
- * the farther down, the more it is stretched. The result is the `stretch` with which the column has the radius `touchdown.radius` at the
+ * the farther down, the more it is stretched. The result is the `stretch` with which the column has the radius `touchdown.radius`, or that of a wedge, at the
  * ground, and less for a slow vortex. 0 for one whose pressure does this alone. The wind, the pressure and the danger do not know it.
  * `strongest`: the speed that decides whether it reaches the ground. A rope that did before stays there while its wind gets weaker.
  */
-export function stretchFor(base: number, vm: number, strongest = vm): number {
-  const { speeds: [begins, complete], radius } = funnelConfig.touchdown;
+export function stretchFor(base: number, vm: number, strongest = vm, rm = 0): number {
+  const { speeds: [begins, complete], radius: column } = funnelConfig.touchdown;
+  const radius = column + (funnelConfig.wedge.foot - column) * wedgeShare(rm);
   const share = ease((strongest - begins) / (complete - begins));
   return share === 0 ? 0 : share * Math.max(g / (vm * vm * deficitShare(radius)) - 1 / base, 0);
 }
@@ -123,7 +130,7 @@ function dustFrame(vm: number, rm: number, base: number, ground: Ground): DustFr
   const top = Math.min(height * sheath.height, base * sheath.ofBase);
   const strength = share * ease((speed - threshold) / over) + (1 - share) * Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
-    strength, climbs: climbs * strength * Math.min(sheath.full / core, 1), core, radius, height, top, reach: radius * (1 + spread), ground,
+    strength, climbs: climbs * strength * Math.min(sheath.full / core, 1) * (1 - (1 - funnelConfig.wedge.climbs) * wedgeShare(rm)), core, radius, height, top, reach: radius * (1 + spread), ground,
   };
 }
 
@@ -139,16 +146,19 @@ export function funnelFrame(
   const dust = dustFrame(vm, rm, base, ground);
   const depth = vm * vm / g * vortexProfile.centralShare;
   // They are so far apart that at each of them the others add little.
-  const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
+  // The equal, permanent ones would be round lumps in the calm surface of a wedge.
+  const relief = 1 - wedgeShare(rm);
+  const vortices = wind.vortices.slice(0, relief > 0 ? undefined : 1).map((vortex, i) => (i === 0 ? vortex : { ...vortex, vm: vortex.vm * relief }));
+  const extra = vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
   // The rope keeps the stretch while its wind dies, so that it draws back from the ground evenly.
   const { held, before } = phase === 'rope' ? ropeSpeeds(vm, phaseProgress) : { held: vm, before: vm };
-  const stretch = stretchFor(base, held, before);
+  const stretch = stretchFor(base, held, before, rm);
   const [least] = funnelConfig.leastDepth;
   if (depth <= least && dust.strength === 0) return null;
   const disc = ({ east, north, radius, bottom }: Lowering): Disc => ({ x: east - cloud.pos[0], y: north - cloud.pos[1], radius, bottom });
   const [wall, collar] = [disc(cloud.wall), disc(cloud.collar)];
   // Far from the core the lowering is that of all vortices together, vm² scale² / (2 g x²).
-  const total = wind.vortices.reduce((sum, vortex) => sum + (vortex.vm * vortex.rm) ** 2, 0);
+  const total = vortices.reduce((sum, vortex) => sum + (vortex.vm * vortex.rm) ** 2, 0);
   const wide = vortexProfile.scale * Math.sqrt(total / (2 * g * least));
   const offset = Math.hypot(topOffset[0], topOffset[1]);
   const outer = wall.radius + offset;
@@ -156,14 +166,13 @@ export function funnelFrame(
   const [narrow, wideOpen] = flares.radii;
   const [fewest, most] = flares.share;
   const opens = fewest + (most - fewest) * randomAt(cloud.field.seed, streams.cloud, 0, cycle, 0, 14);
-  const [opened, closed] = flares.without;
-  const flare = opens * ease((rm - narrow) / (wideOpen - narrow)) * (1 - ease((rm - opened) / (closed - opened)));
+  const flare = opens * ease((rm - narrow) / (wideOpen - narrow)) * relief - funnelConfig.wedge.narrower * (1 - relief);
   return {
     foot: [pos[0] - cloud.pos[0], pos[1] - cloud.pos[1]], top: topOffset, bend: wind.bend, base, vm, rm,
-    vortices: wind.vortices.map((vortex) => [vortex.east - pos[0], vortex.north - pos[1], vortex.vm, vortex.rm]),
+    vortices: vortices.map((vortex) => [vortex.east - pos[0], vortex.north - pos[1], vortex.vm, vortex.rm]),
     wall, collar, depth, stretch, length: drawnDepth(depth, stretch), extra, dust,
     slim: slimmest + (1 - slimmest) * ease((rm - thin) / (full - thin)), flare,
-    reach: Math.min(Math.max(wide, 1.5 * rm) * (1 + flare), outer),
+    reach: Math.min(Math.max(wide, 1.5 * rm) * (1 + Math.max(flare, 0)), outer),
     ceiling: Math.max(wall.bottom, collar.bottom) + funnelConfig.overlap * unevenWall(rm),
     swirl: [0, 1].map((i) => {
       const life = time / swirl.period + i / 2;
