@@ -35,7 +35,7 @@ export const rainDrawing = {
   share: 1 / 24, // TUNE
   least: 60, // TUNE, m, the shortest step
   depthPerStep: 0.45, // TUNE, optical thickness
-  opaque: 0.02, // TUNE, a ray ends when less than this share of the light would pass
+  opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
