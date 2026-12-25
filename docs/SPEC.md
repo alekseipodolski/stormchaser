@@ -427,7 +427,7 @@ The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces
 | --- | --- | --- |
 | Critical, `bun run critical`, about half a minute | Every task, and before every push | Types, lint, the unit tests without the slow files (`slow` in `vite.config.ts`), with `golden.json` and the rules of the storm among them, and the browser tests with the tag `@critical`: the scene on WebGPU and on WebGL 2, the cloud and the tornado in a picture, the same wind and funnel on the CPU and the GPU, the storm in the worker |
 | By topic | When the task touches it, on top of the critical ones | Sky and clouds: `cloud`, `cumulus`, `cirrus`, `exposure` and the browser files `cloud`, `sky`, `storm-nodes`. Storm and tornado: `phases`, `playback`, `precipitation`, `lightning`, `rope`, `benchmark-storm` and the browser file `storm-nodes`. Field: `waves` and the browser files `grass`, `scene`. Viewer, panel and benchmark: the browser files with these names |
-| All, `bun run check`, about 10 minutes | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
+| All, `bun run check`, about 10 minutes one after the other, 3 to 4 minutes with the unit tests and the browser tests at the same time | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
 
 One file: `bunx vitest run tests/rope.test.ts`, `bunx vite build && bunx playwright test cloud`. A change of documents alone needs no tests. The price: an error in WebGL 2 or in rare weather is found later and among more changes.
 
@@ -1675,3 +1675,14 @@ Ten views for step 3 of "Who judges the sky", with ten seeds. They were chosen f
 | 10 | Weak tornado, 12 km | `seed=109&storm=1200&time=17:30&camera=22602,1596,2,301,8` |
 
 The pictures and the list of what they show are not in the repository, so that a judge does not find the answers here. The answers are not checked yet: only somebody who knows storms can do that.
+
+**Corrections after the first set of these pictures,** tasks 2.20 to 2.22, accepted by Aleksei on 2026-12-26: the rain, the tail cloud, the top of the funnel behind the wall cloud, the pattern of the base, the flanking line, wide tornadoes and the lower rim of the anvil. Left on purpose: rain near the azimuth of the sun, in 06 and 08, is brighter than the photons say, because the light of the evening was agreed.
+
+All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, M4 Max, headless Chromium, WebGPU, versions in turn, median of 8 rounds:
+
+| View | Before | Now | Difference | The old version a second time |
+| --- | --- | --- | --- | --- |
+| Seed 1, 1230 s, 3 km, 15:00 | 4.44 ms | 4.76 ms | +0.34 ms | -0.04 ms |
+| The same from 1.5 km | 5.42 ms | 5.77 ms | +0.38 ms | +0.11 ms |
+| Seed 383, 1360 s, 3 km, 20:10 | 5.08 ms | 5.39 ms | +0.36 ms | +0.02 ms |
+| Seed 1, 1215 s, 25 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
