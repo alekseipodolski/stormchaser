@@ -85,6 +85,7 @@ export function createGround({ anchor, surface, wind, light, grid: withGrid }: G
     const cover = ground.cover.mul(mix(float(1), inRows.mul(close.oneMinus()), rows)).mul(tracks.oneMinus()).saturate();
     const plants = plantLight(light, {
       albedo: ground.plant.mul(texture.mul(0.6).add(streaks).add(1)),
+      ears: ground.ears.mul(grass.ears.share),
       ...stand,
       offset,
     }).mul(between.oneMinus());

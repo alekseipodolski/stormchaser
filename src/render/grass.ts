@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu';
 import type { Node, PerspectiveCamera } from 'three/webgpu';
 import {
-  attribute, cameraProjectionMatrix, cross, float, Fn, If, int, ivec2, mix, positionGeometry, screenSize, sin, uint,
+  attribute, cameraProjectionMatrix, cross, float, Fn, If, int, ivec2, mix, positionGeometry, screenSize, sin, step, uint,
   varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { bend, canopy, crops, grass as config, surface as land } from '../config/field';
@@ -34,10 +34,13 @@ export interface GrassOptions {
   readonly blades: number;
 }
 
+/** Pieces along a blade. */
+type Segments = keyof typeof config.earCorners;
+
 export interface GrassLayer {
   readonly spacing: number;
   readonly radius: number;
-  readonly segments: number;
+  readonly segments: Segments;
   readonly width: number;
 }
 
@@ -69,8 +72,11 @@ export function placeBlade(anchor: Anchor, layer: number, spacing: number, tile:
   return { offset, random: [random, more] };
 }
 
-/** A tile of blades. `position`: side of the blade -1..1, share of its length 0..1, 0. */
-function createTile(segments: number): InstancedBufferGeometry {
+/** Shares of the length of a stalk between which its ear begins. */
+const earEdge = [0.8, 0.9] as const;
+
+/** A tile of blades. `position`: side of the blade -1..1, share of its length 0..1, the same for a stalk with an ear. */
+function createTile(segments: Segments): InstancedBufferGeometry {
   const positions: number[] = [];
   const blades: number[] = [];
   const indices: number[] = [];
@@ -79,13 +85,14 @@ function createTile(segments: number): InstancedBufferGeometry {
       const first = positions.length / 3;
       for (let segment = 0; segment < segments; segment++) {
         const t = segment / segments;
-        positions.push(-1, t, 0, 1, t, 0);
+        const onStalk = config.earCorners[segments][segment] ?? NaN;
+        positions.push(-1, t, onStalk, 1, t, onStalk);
         blades.push(i, k, i, k);
         const at = first + segment * 2;
         if (segment < segments - 1) indices.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
         else indices.push(at, at + 1, at + 2);
       }
-      positions.push(0, 1, 0);
+      positions.push(0, 1, 1);
       blades.push(i, k);
     }
   }
@@ -112,6 +119,8 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
     const [random, more] = root.random;
     const clip = vec4(0, 0, 0, 1).toVar(); // a blade that is not drawn: all its corners are in one point
 
+    const pixel = float(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y)).toVar(); // its size 1 m away, m
+
     // Every blade ends at its own distance, and gets shorter before that.
     const eye = anchor.position.y;
     const distance = vec3(root.offset.x, eye, root.offset.y).length().toVar();
@@ -125,19 +134,24 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
         const onRow = root.offset.div(rowSpacing).add(row).round().sub(row).mul(rowSpacing).add(random.xy.sub(0.5).mul(0.06));
         const place = root.offset.add(
           onRow.sub(root.offset).mul(vec2(ground.northSouth, ground.northSouth.oneMinus())).mul(ground.rows)).toVar();
-        const length = height.mul(distance.smoothstep(end.mul(config.shrink), end).oneMinus());
-        drawBlade(vec3(place.x, eye.negate(), place.y).toVar(), distance, length, ground, root.random, wind.at(place));
+        // Wheat has stalks with an ear, and leaves below them. It covers the whole soil, so the number that decides about bare soil is free.
+        const eared = ground.ears.mul(step(more.x, config.ears.share)).toVar();
+        const leaf = mix(float(1), float(config.ears.leaves), ground.ears.sub(eared));
+        const length = height.mul(leaf).mul(distance.smoothstep(end.mul(config.shrink), end).oneMinus()).toVar();
+        const [together, alike] = config.blend;
+        const far = distance.smoothstep(together, alike).toVar();
+        drawBlade(vec3(place.x, eye.negate(), place.y).toVar(), distance, far, length, ground, eared, root.random, wind.at(place));
       });
     });
     return clip;
 
     /** `foot`: offset of the foot from the camera, m. */
     function drawBlade(
-      foot: Node<'vec3'>, away: Node<'float'>, length: Node<'float'>, ground: GroundSample,
+      foot: Node<'vec3'>, away: Node<'float'>, far: Node<'float'>, length: Node<'float'>, ground: GroundSample, eared: Node<'float'>,
       [some, others]: BladeRoot['random'], blowing: Node<'vec2'>,
     ): void {
       const side = positionGeometry.x;
-      const t = positionGeometry.y;
+      const t = mix(positionGeometry.y, positionGeometry.z, eared).toVar();
       const turn = others.z.mul(2 * Math.PI).toVar();
       const ownWay = vec2(turn.cos(), turn.sin()).toVar();
       const droop = ownWay.mul(mix(float(bend.droop[0]), float(bend.droop[1]), some.x));
@@ -159,27 +173,26 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
       const own = mix(vec3(ownWay.y.negate(), 0, ownWay.x), across, bent.share).toVar();
       const towards = own.dot(facing).lessThan(0).select(own.negate(), own);
       const widthWay = mix(towards, facing, away.div(radius).mul(0.5).add(0.5).saturate()).normalize().toVar();
-      // Blades are widest near the foot, wheat at the ear.
+      // Blades are widest near the foot, stalks at the ear.
       const blade = t.pow(1.5).mul(0.6).oneMinus();
-      const ear = t.smoothstep(0.55, 0.75).mul(0.9).add(0.35);
-      const pixel = away.mul(2).div(cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y));
-      const width = mix(blade, ear, ground.ears).mul(layer.width).max(pixel.mul(config.minPixels));
+      const isEar = t.smoothstep(...earEdge).toVar();
+      const ear = mix(float(config.ears.stalk), float(config.ears.width), isEar);
+      const width = mix(blade, ear, eared).mul(layer.width).max(away.mul(pixel).mul(config.minPixels));
       point.addAssign(widthWay.mul(side.mul(width).mul(0.5)));
 
       // Only the lean decides the light. That the blade is turned toward the camera must not make it brighter.
       const upper = lean.mul(angle.cos().negate()).add(vec3(0, angle.sin(), 0)).toVar();
-      const [together, alike] = config.blend;
-      const far = away.smoothstep(together, alike).toVar();
       const near = far.oneMinus().toVar();
       const stand = standNode(blowing, ground.bendSpeed);
       const spread = some.z.sub(0.5).mul(2 * config.colorSpread)
         .add(upper.dot(light.sky.toSun).abs().sub(0.5).mul(config.normalSpread)).mul(near).add(1);
-      const ripe = vec3(...config.earTint).sub(1).mul(ground.ears.mul(t.smoothstep(0.5, 0.8))).mul(near).add(1);
+      const ripe = vec3(...config.ears.tint).sub(1).mul(eared.mul(isEar)).mul(near).add(1);
       const lit = plantLight(light, {
         albedo: ground.plant.mul(spread).mul(ripe),
         normal: mix(upper, stand.normal, far).normalize(),
         lean: mix(angle.sin(), stand.lean, far),
         offset: point,
+        ears: mix(eared.mul(isEar), ground.ears.mul(config.ears.share), far),
       });
       const depth = mix(mix(float(canopy.rootShade), 1.15, t.pow(0.8)), float(1), far);
       shade.assign(throughAir(light, lit.mul(depth), point));

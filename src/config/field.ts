@@ -63,6 +63,8 @@ export const canopy = {
   glow: 0.35, // TUNE, light that shines through the blades toward a viewer who looks at the sun
   sheen: 1, // TUNE, sky and sun reflected by the sides of leaning blades: this makes the gusts visible
   sheenSharpness: 6, // TUNE, exponent
+  /** Ears stand upright, so a low sun shines on them from the side with all its strength. Shares of its light: everywhere, and more against it. */
+  ears: { lit: 0.06, glow: 0.7 }, // TUNE, the second is for the light that shines through the awns
   rootShade: 0.32, // TUNE, brightness at the foot of a blade relative to its tip
 } as const;
 
@@ -95,7 +97,10 @@ export const grass = {
   heightSpread: 0.35, // TUNE, blades are up to this share taller or shorter
   colorSpread: 0.16, // TUNE, blades are up to this share brighter or darker
   normalSpread: 0.5, // TUNE, how much the brightness of a blade depends on how it is turned to the sun
-  earTint: [1.35, 1.25, 0.95], // TUNE, color of the ears of wheat relative to the blades, red, green, blue
+  /** Wheat: this share of the blades are stalks with an ear, the others are leaves, which end below the ears at this share of the height. */
+  ears: { share: 0.6, leaves: 0.8, tint: [1.5, 1.3, 0.85], width: 1.05, stalk: 0.35 }, // TUNE; `tint` relative to the leaves; widths in that of a blade
+  /** Where the corners of a stalk are along its length, for the layers with that many segments: the ear with its awns is at its end. */
+  earCorners: { 4: [0, 0.48, 0.82, 0.91], 3: [0, 0.8, 0.9], 2: [0, 0.86] }, // TUNE
 } as const;
 
 /** The wind is computed on a square grid around the camera once per frame and read from there by the blades and the ground. */

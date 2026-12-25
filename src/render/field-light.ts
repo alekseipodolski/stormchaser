@@ -32,17 +32,20 @@ export interface PlantSurface {
   /** Sine of the angle by which they lean from the vertical. */
   readonly lean: Node<'float'>;
   readonly offset: Node<'vec3'>;
+  /** How much of it is ears of wheat, 0..1. */
+  readonly ears: Node<'float'>;
 }
 
 /**
  * Light from a stand of plants, kcd/m². On average it is that of a level surface, because a stand catches as much sunlight
  * as the ground under it. The blades and the ground that stands in for them in the distance both use it, so they look alike.
  */
-export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, offset }: PlantSurface): Node<'vec3'> {
+export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, offset, ears }: PlantSurface): Node<'vec3'> {
   const share = shares(offset);
   const toCamera = offset.normalize().negate().toVar();
   const facing = toCamera.dot(sky.toSun).toVar(); // 1 with the sun behind the viewer, -1 against it
-  const phase = facing.mul(config.opposition).add(1).add(facing.negate().max(0).pow(4).mul(config.glow));
+  const against = facing.negate().max(0).toVar();
+  const phase = facing.mul(config.opposition).add(1).add(against.pow(4).mul(config.glow));
   const { straw } = lowSun;
   const dry = vec3(...straw.color).mul(albedo.dot(vec3(0.2126, 0.7152, 0.0722)));
   const diffuse = mix(albedo, dry, share.shadow.mul(straw.share)).mul(sky.irradiance(up, ground, share.sun.mul(phase), share.sky).add(share.low.mul(phase)));
@@ -51,7 +54,8 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
   const mirror = sky.toSun.negate().reflect(normal).dot(toCamera).max(0).pow(config.sheenSharpness / 4);
   const mirrored = sky.ambient(ground).above.mul(share.sky).mul(0.25).add(sky.sunlight(ground).mul(share.sun).mul(mirror).mul(0.2));
   const sheen = mirrored.mul(lean).mul(config.sheen).mul(albedo.g.mul(2).add(0.05));
-  return diffuse.add(sheen).div(Math.PI);
+  const throughEars = sky.sunlight(ground).mul(share.sun).mul(albedo).mul(ears).mul(against.pow(4).mul(config.ears.glow).add(config.ears.lit));
+  return diffuse.add(sheen).add(throughEars).div(Math.PI);
 }
 
 /** Light from bare soil or a road, kcd/m². */
