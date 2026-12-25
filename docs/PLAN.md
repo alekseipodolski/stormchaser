@@ -362,6 +362,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [x] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
 - [x] Field, grass in the wind, free camera
 - [ ] Speed: no stutter on the M4 Max, frame inside the budget with the accepted look
+- [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud. Agreed with Aleksei on 2026-12-25
 - [ ] Two quality levels
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
