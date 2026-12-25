@@ -1,5 +1,5 @@
 import {
-  Data3DTexture, LinearFilter, RepeatWrapping, RGFormat, UnsignedByteType, Vector2, Vector3, Vector4,
+  Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
@@ -81,21 +81,25 @@ const steepest = 0.5;
 
 const slopeByte = (change: number) => Math.round(Math.min(Math.max(change / 255 / steepest, -1), 1) * 127.5 + 127.5); // over two texels
 
-/** The slope of the lumps along x and y at each texel of the noise, so that light can fall on them. */
-function slopesOf(data: Uint8Array, size: number): Uint8Array {
-  const slopes = new Uint8Array(size ** 3 * 2);
+/**
+ * Both noises and the slope of the lumps along x and y at each texel, so that light can fall on them. One texture, because whoever reads the
+ * slope has read the lumps at the same place.
+ */
+function withSlopes(data: Uint8Array, size: number): Uint8Array {
+  const all = new Uint8Array(size ** 3 * 4);
   const lumps = (x: number, y: number, z: number) => data[((z * size + (y + size) % size) * size + (x + size) % size) * 2] ?? 0;
   for (let i = 0; i < size ** 3; i++) {
     const [x, y, z] = [i % size, Math.floor(i / size) % size, Math.floor(i / size ** 2)];
-    slopes[2 * i] = slopeByte(lumps(x + 1, y, z) - lumps(x - 1, y, z));
-    slopes[2 * i + 1] = slopeByte(lumps(x, y + 1, z) - lumps(x, y - 1, z));
+    all.set([
+      data[2 * i] ?? 0, data[2 * i + 1] ?? 0, slopeByte(lumps(x + 1, y, z) - lumps(x - 1, y, z)), slopeByte(lumps(x, y + 1, z) - lumps(x, y - 1, z)),
+    ], 4 * i);
   }
-  return slopes;
+  return all;
 }
 
 function noiseTexture(data: Uint8Array, size: number): Data3DTexture {
   const pattern = new Data3DTexture(data as Uint8Array<ArrayBuffer>, size, size, size);
-  pattern.format = RGFormat;
+  pattern.format = RGBAFormat;
   pattern.type = UnsignedByteType;
   pattern.minFilter = LinearFilter;
   pattern.magFilter = LinearFilter;
@@ -161,8 +165,7 @@ export function createCloudNodes() {
   /** The box of `cloudBox`, from the mesocyclone. */
   const from = triple();
   const to = triple();
-  const noise = texture3D(noiseTexture(new Uint8Array(2 * 4 ** 3), 4));
-  const slopes = texture3D(noiseTexture(new Uint8Array(2 * 4 ** 3), 4));
+  const noise = texture3D(noiseTexture(new Uint8Array(4 * 4 ** 3), 4));
 
   function loweringDistance(lowering: Node<'vec4'>, away: Float, z: Float): Float {
     const { slope, widest } = wallCloud;
@@ -292,9 +295,10 @@ export function createCloudNodes() {
     return capsule(fromAnvil.dot(anvilWind).toVar(), across, anvil.radius, anvil.length, anvilConfig.widening).min(core.sub(anvil.overRain));
   }
 
-  const sample = (from3D: typeof noise, place: Vector3Node): Node<'vec4'> => vec4(from3D.sample(place.add(0.5 / noiseSize)).level(int(0))).mul(2).sub(1);
+  /** Both noises and the slope of the lumps, -1 to 1, at a place given in tiles. */
+  const sample = (place: Vector3Node): Node<'vec4'> => vec4(noise.sample(place.add(0.5 / noiseSize)).level(int(0))).mul(2).sub(1);
   /** One value of the noise, -1 to 1, at a place given in tiles. */
-  const read = (channel: 'x' | 'y', place: Vector3Node): Float => sample(noise, place)[channel];
+  const read = (channel: 'x' | 'y', place: Vector3Node): Float => sample(place)[channel];
 
   /** From the smooth noise that is read with the large lumps. */
   const wildAt = (smooth: Float): Float => ease(smooth.sub(cloudDetail.wild[0]).div(cloudDetail.wild[1] - cloudDetail.wild[0]));
@@ -363,11 +367,12 @@ export function createCloudNodes() {
     const slope = float(0).toVar();
     /** One size of the lumps. `side`: how the place, in tiles, changes toward the open side, for every m. */
     const add = (place: Vector3Node, weight: number | Float, side: Vector2Node | null, relief = 1) => {
-      lumps.addAssign(read('x', place).mul(weight));
-      if (side) slope.addAssign(sample(slopes, place).xy.dot(side).mul(steepest * noiseSize * relief).mul(weight));
+      const found = sample(place).toVar();
+      lumps.addAssign(found.x.mul(weight));
+      if (side) slope.addAssign(found.zw.dot(side).mul(steepest * noiseSize * relief).mul(weight));
     };
     const inTiles = vec3(twisted(seen), z.sub(rises[0])).div(tiles[0]).toVar();
-    const both = sample(noise, inTiles).xy.toVar();
+    const both = sample(inTiles).xy.toVar();
     const wild = wildAt(both.y).toVar();
     lumps.addAssign(both.x.mul(large)); // too wide to be seen in the slopes
     wildness?.addAssign(wild.mul(share).mul(cloudDensity.baseWild));
@@ -382,8 +387,8 @@ export function createCloudNodes() {
     const bands = bandShare(r).toVar();
     const { near, torn } = tearing(r, z);
     const calm = torn.oneMinus().mul(tiers.calm).toVar();
-    const first = bandPlace(0, turns, r, z, both);
-    const middle = read('x', first).toVar();
+    const first = sample(bandPlace(0, turns, r, z, both)).toVar();
+    const middle = first.x;
     const way = tierWay(turns, r, z, both, middle);
     const tier = bandAt(way, 1 - tiers.hollow).toVar();
     const left = scrapsAt(torn, near, tier).toVar();
@@ -394,7 +399,7 @@ export function createCloudNodes() {
     lumps.addAssign(middle.mul(middleShare).add(tier.mul(2).sub(1).mul(reaches)).add(bandAt(sweep, 1 - inBase.hollow).mul(2).sub(1).mul(sweeps)));
     const middleSide = sideOf(0);
     if (sideways && outward && middleSide) {
-      const middleSlope = sample(slopes, first).xy.dot(middleSide).mul(steepest * noiseSize).toVar();
+      const middleSlope = first.zw.dot(middleSide).mul(steepest * noiseSize).toVar();
       const waySlope = outward.div(tiers.spacing).add(sideways.mul(tiers.threads)).add(middleSlope.mul(tiers.crooked));
       const sweepSlope = outward.div(tiers.spacing * inBase.tiers).add(sideways.mul(inBase.threads));
       slope.addAssign(middleSlope.mul(middleShare).add(bandSlope(way, 1 - tiers.hollow).mul(waySlope).mul(reaches).mul(2))
@@ -439,7 +444,7 @@ export function createCloudNodes() {
     const twist = twistAt(r.mul(r));
     const turns = atan(seen.y, seen.x).add(twist).div(2 * PI).toVar();
     const [c, s] = [cos(twist).toVar(), sin(twist).toVar()];
-    const large = sample(noise, vec3(seen.x.mul(c).sub(seen.y.mul(s)), seen.y.mul(c).add(seen.x.mul(s)), z.sub(rises[0])).div(tiles[0])).xy.toVar();
+    const large = sample(vec3(seen.x.mul(c).sub(seen.y.mul(s)), seen.y.mul(c).add(seen.x.mul(s)), z.sub(rises[0])).div(tiles[0])).xy.toVar();
     const { near, torn } = tearing(r, z);
     const middle = read('x', bandPlace(0, turns, r, z, large)).toVar();
     const tier = bandAt(tierWay(turns, r, z, large, middle), 1 - tiers.hollow).toVar();
@@ -452,7 +457,7 @@ export function createCloudNodes() {
   function headsAt(turn: Vector2Node, at: Vector2Node, z: Float, spread: Float, share: Float, wildness?: Float): Float {
     const { fineShares: [calm, most], warp } = cloudDetail;
     const seen = turnedBy(turn, at);
-    const large = sample(noise, vec3(seen, z.sub(rises[0])).div(tiles[0]).toVar()).xy.toVar();
+    const large = sample(vec3(seen, z.sub(rises[0])).div(tiles[0]).toVar()).xy.toVar();
     const wild = wildAt(large.y).toVar();
     const small = read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar());
     const heads = mix(large.x, small, mix(float(calm), most, wild).mul(spread.oneMinus())).toVar();
@@ -549,9 +554,7 @@ export function createCloudNodes() {
   const setField = (field: CloudField) => {
     shown = field;
     noise.value.dispose();
-    noise.value = noiseTexture(field.noise.data, noiseSize);
-    slopes.value.dispose();
-    slopes.value = noiseTexture(slopesOf(field.noise.data, noiseSize), noiseSize);
+    noise.value = noiseTexture(withSlopes(field.noise.data, noiseSize), noiseSize);
     base.value = field.base;
     topHeight.value = field.top;
     scale.value = field.scale;
@@ -572,7 +575,7 @@ export function createCloudNodes() {
     from: from as Vector3Node,
     to: to as Vector3Node,
     present: present as Float,
-    /** `createCloudNoise`: a tile is 1 wide. */
+    /** `createCloudNoise` in `x` and `y`: a tile is 1 wide. */
     noise,
     placeOf,
     shapeAt,
