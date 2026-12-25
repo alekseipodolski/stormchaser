@@ -5,7 +5,7 @@ import type { Node } from 'three/webgpu';
 import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
-  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, plates as platesConfig, tailCloud,
+  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, plates as platesConfig, tailCloud, tiers,
   tower as towerConfig, wallCloud,
 } from '../config/cloud';
 import { cloudDrawing } from '../config/cloud-drawing';
@@ -140,6 +140,7 @@ export function createCloudNodes() {
   const collar = uniform(new Vector4()).setGroup(renderGroup);
   const wallTop = number();
   const wallLumps = number();
+  const tierLumps = number();
   const wallTilt = number();
   const wallSide = pair();
   const tail = { along: pair(), length: number(1), radius: number(), height: number(), depth: number(1) };
@@ -154,7 +155,7 @@ export function createCloudNodes() {
   const drifts = [pair(), pair()] as const; // along the wind of the anvil and across it
   const baseTiles = [cloudDetail.baseTile, cloudDetail.finestTile] as const;
   const baseRises = [number(), number()] as const;
-  const comesIn = [number(), number()] as const; // the bands of the base, for the tiles of the small and the smallest lumps
+  const comesIn = [number(), number(), number()] as const; // the bands of the base, for the tiles of the small and the smallest lumps, and the tiers
   const plateRise = number(); // of the bands of the tower, reduced to one of them
   const present = number();
   /** The box of `cloudBox`, from the mesocyclone. */
@@ -164,8 +165,8 @@ export function createCloudNodes() {
   const slopes = texture3D(noiseTexture(new Uint8Array(2 * 4 ** 3), 4));
 
   function loweringDistance(lowering: Node<'vec4'>, away: Float, z: Float): Float {
-    const { slope } = wallCloud;
-    const side = away.sub(lowering.z).sub(z.sub(lowering.w).max(0).mul(slope)).div(Math.sqrt(1 + slope * slope)).toVar();
+    const { slope, widest } = wallCloud;
+    const side = away.sub(lowering.z).sub(z.sub(lowering.w).max(0).mul(slope).min(widest)).div(Math.sqrt(1 + slope * slope)).toVar();
     return cut(side, lowering.w.sub(z), 100).max(z.sub(wallTop));
   }
 
@@ -191,6 +192,9 @@ export function createCloudNodes() {
     return vec3(vec2(across, way.sub(share.mul(tail.length))).mul(flatness), up).length().sub(tail.radius)
       .add(tail.depth.mul(halfHeight * (1 - tip)).mul(share)).toVar();
   }
+
+  /** How much of the tiers there is at a distance from the middle. */
+  const nearAt = (r: Float): Float => ease(r.div(wall.z.max(1)).sub(tiers.reach[0]).div(tiers.reach[1] - tiers.reach[0])).oneMinus();
 
   /** `cloudShapeAt` and `cloudDistanceAt`, whose `climb` it takes. Has to be called inside `Fn`. */
   function shapeAt(place: Vector3Node, climb: Float = float(1)): CloudShapeNodes {
@@ -241,7 +245,7 @@ export function createCloudNodes() {
     const toTail = tailDistance(x, y, z);
     const torn = ease(body.sub(toWall).div(wallCloud.merge)).mul(ease(vec2(x, y).length().div(wall.z.max(1)).sub(middle).div(outer - middle)))
       .max(ease(body.min(toWall).sub(toTail).div(tailCloud.merge)).mul(tailCloud.lumps));
-    const least = ragged.add(wallLumps.max(ragged).sub(ragged).mul(torn)).toVar();
+    const least = ragged.add(wallLumps.max(ragged).sub(ragged).mul(torn).max(tierLumps.sub(ragged).mul(nearAt(vec2(x, y).length())))).toVar();
     body.assign(join(body, join(toWall, toCollar, wallCloud.merge).toVar(), wallCloud.merge));
     body.assign(join(body, toTail, tailCloud.merge));
 
@@ -263,7 +267,9 @@ export function createCloudNodes() {
     const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
     const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge)).toVar();
     const distance = join(body, flat, scale.mul(anvilConfig.flare)).toVar();
-    const toBase = bottom.sub(z).min(distance).sub(ragged).div(climb);
+    const below = bottom.sub(z).min(distance).toVar();
+    const toTiers = below.sub(tierLumps).div(climb).max(vec2(x, y).length().sub(wall.z.mul(tiers.reach[1])));
+    const toBase = below.sub(ragged).div(climb).min(toTiers);
     const toLowerings = toWall.sub(ragged.max(wallLumps)).min(toCollar.sub(ragged)).sub(wallCloud.merge / 2)
       .min(toTail.sub(ragged.max(wallLumps)).sub(tailCloud.merge / 2)).div(steepness);
     return {
@@ -301,6 +307,25 @@ export function createCloudNodes() {
     const share = way.fract().toVar();
     return share.lessThan(rising).select(ease(share.div(rising)), ease(share.sub(rising).div(1 - rising)).oneMinus());
   };
+  /** The slope of it, for every band of the way. */
+  const bandSlope = (way: Float, rising: number): Float => {
+    const share = way.fract().toVar();
+    const isRising = share.lessThan(rising).toVar();
+    const part = isRising.select(share.div(rising), share.sub(rising).div(1 - rising)).toVar();
+    return part.mul(part.oneMinus()).mul(isRising.select(float(6 / rising), -6 / (1 - rising)));
+  };
+  /** The same, and how torn the underside is. */
+  const tearing = (r: Float, z: Float): { near: Float; torn: Float } => {
+    const near = nearAt(r).toVar();
+    return { near, torn: near.max(ease(bottom.sub(z).sub(tiers.below[0]).div(tiers.below[1] - tiers.below[0]))).toVar() };
+  };
+  /** The way in tiers from the middle. `middle`: the noise of the larger bands. */
+  const tierWay = (turns: Float, r: Float, z: Float, large: Vector2Node, middle: Float): Float =>
+    r.add(comesIn[2]).add(large.x.mul(cloudDetail.bent[1])).add(z.sub(bottom).mul(tiers.slant)).div(tiers.spacing)
+      .add(turns.add(large.y.mul(cloudDetail.bent[0])).mul(tiers.threads)).add(middle.mul(tiers.crooked)).toVar();
+  /** How strong the scraps are: most of them hang at the lips. */
+  const scrapsAt = (torn: Float, near: Float, tier: Float): Float => torn.mul(mix(float(tiers.hollows), 1, tier.max(near.oneMinus())));
+  const tierSize = (near: Float, wild: Float): Float => near.mul(mix(float(tiers.even), 1, wild)).mul(tiers.size);
   const bandShare = (r: Float): Float => ease(r.sub(cloudDetail.bandsFrom[0]).div(cloudDetail.bandsFrom[1] - cloudDetail.bandsFrom[0]));
 
   /**
@@ -337,8 +362,23 @@ export function createCloudNodes() {
     const sideOf = (i: 0 | 1) => (sideways && outward
       ? vec2(sideways.mul(cloudDetail.around[i]), outward.div(i === 0 ? tiles[1] : baseTiles[0])) : null);
     const bands = bandShare(r).toVar();
-    add(bandPlace(0, turns, r, z, both), bands.mul(small).toVar(), sideOf(0));
-    const scraps = mix(float(cloudDetail.scraps[0]), cloudDetail.scraps[1], wild).mul(bands).mul(smallest);
+    const { near, torn } = tearing(r, z);
+    const calm = torn.oneMinus().mul(tiers.calm).toVar();
+    const first = bandPlace(0, turns, r, z, both);
+    const middle = read('x', first).toVar();
+    const way = tierWay(turns, r, z, both, middle);
+    const tier = bandAt(way, 1 - tiers.hollow).toVar();
+    const left = scrapsAt(torn, near, tier).toVar();
+    const reaches = tierSize(near, wild).mul(bands).toVar();
+    const middleShare = calm.mul(small).sub(left.mul(tiers.scraps[0])).mul(bands).toVar();
+    lumps.addAssign(middle.mul(middleShare).add(tier.mul(2).sub(1).mul(reaches)));
+    const middleSide = sideOf(0);
+    if (sideways && outward && middleSide) {
+      const middleSlope = sample(slopes, first).xy.dot(middleSide).mul(steepest * noiseSize).toVar();
+      const waySlope = outward.div(tiers.spacing).add(sideways.mul(tiers.threads)).add(middleSlope.mul(tiers.crooked));
+      slope.addAssign(middleSlope.mul(middleShare).add(bandSlope(way, 1 - tiers.hollow).mul(waySlope).mul(reaches).mul(2)));
+    }
+    const scraps = mix(float(cloudDetail.scraps[0]), cloudDetail.scraps[1], wild).mul(calm).mul(smallest).sub(left.mul(tiers.scraps[1])).mul(bands);
     const addSmallest = (weight: Float) => add(bandPlace(1, turns, r, z, both), weight, sideOf(1), cloudDrawing.fineRelief);
     if (reach) {
       If(reach.lessThan(smallestReach[1]), () => addSmallest(reach.smoothstep(...smallestReach).oneMinus().mul(scraps).toVar()));
@@ -352,7 +392,7 @@ export function createCloudNodes() {
     if (reach) {
       If(reach.lessThan(finestReach[1]), () => {
         // Only inward, so that nothing gets out of the bound.
-        const weight = reach.smoothstep(...finestReach).oneMinus().mul(finestShare / 2).toVar();
+        const weight = reach.smoothstep(...finestReach).oneMinus().mul(finestShare / 2).mul(mix(float(cloudDetail.finestCalm), 1, torn)).toVar();
         const finest = vec3(seen, z.sub(baseRises[1])).div(baseTiles[1]).toVar();
         add(finest, weight, open && open.div(baseTiles[1]), cloudDrawing.fineRelief);
         lumps.subAssign(weight);
@@ -370,7 +410,7 @@ export function createCloudNodes() {
     return ease(r.div(wall.z.max(1)).sub(inner).div(outer - inner));
   };
 
-  /** The larger bands of the underside alone, for its shadow on itself. */
+  /** The larger bands of the underside and its tiers alone, for its shadow on itself. */
   function bandsAt(turn: Vector2Node, at: Vector2Node, z: Float): Float {
     const seen = turnedBy(turn, at);
     const r = at.length().toVar();
@@ -378,7 +418,11 @@ export function createCloudNodes() {
     const turns = atan(seen.y, seen.x).add(twist).div(2 * PI).toVar();
     const [c, s] = [cos(twist).toVar(), sin(twist).toVar()];
     const large = sample(noise, vec3(seen.x.mul(c).sub(seen.y.mul(s)), seen.y.mul(c).add(seen.x.mul(s)), z.sub(rises[0])).div(tiles[0])).xy.toVar();
-    return read('x', bandPlace(0, turns, r, z, large)).mul(bandShare(r)).mul(cloudDetail.baseShares[1]);
+    const { near, torn } = tearing(r, z);
+    const middle = read('x', bandPlace(0, turns, r, z, large)).toVar();
+    const tier = bandAt(tierWay(turns, r, z, large, middle), 1 - tiers.hollow).toVar();
+    return torn.oneMinus().mul(tiers.calm * cloudDetail.baseShares[1]).sub(scrapsAt(torn, near, tier).mul(tiers.scraps[0])).mul(middle)
+      .add(tier.mul(2).sub(1).mul(tierSize(near, wildAt(large.y)))).mul(bandShare(r));
   }
 
   /** The heads of the tower and its plates. */
@@ -546,6 +590,7 @@ export function createCloudNodes() {
       plates.value = frame.plates;
       wallTop.value = frame.wallTop;
       wallLumps.value = frame.wallLumps;
+      tierLumps.value = frame.tierLumps;
       wallTilt.value = frame.wallTilt;
       wallSide.value.set(...frame.wallSide);
       slot.radius.value = frame.slot.radius;
@@ -565,7 +610,7 @@ export function createCloudNodes() {
       }
       for (const [i, tile] of baseTiles.entries()) baseRises[i as 0 | 1].value = wrap(frame.rise * cloudDetail.baseRise / cloudDetail.rise, tile);
       const inward = frame.rise * cloudDetail.inward / cloudDetail.rise;
-      for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile].entries()) comesIn[i as 0 | 1].value = wrap(inward, tile);
+      for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile, tiers.spacing].entries()) comesIn[i as 0 | 1 | 2].value = wrap(inward, tile);
       plateRise.value = wrap(frame.rise, platesConfig.spacing);
       const { from: lowest, to: highest } = cloudBox(frame);
       from.value.set(lowest[0] - east, lowest[1] - north, lowest[2]);
