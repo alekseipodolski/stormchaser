@@ -1060,7 +1060,7 @@ cloud.funnel.probe(place)                        // the same in a shader
 cloud.funnel.shown                               // the frame on the screen
 ```
 
-**Shape of the funnel.** The vortex lowers the base of the cloud by `vm² F(r / rm) / g`, with `F` from section 6. Its subvortices are not in this, they are drawn on their own, see task 2.13. So by its pressure a tornado has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 m there is no funnel, and between 20 and 70 m the drawn funnel gives way in scraps to the base of the cloud with its own relief.
+**Shape of the funnel.** The vortex lowers the base of the cloud by `vm² F(r / rm) / g`, with `F` from section 6. Its subvortices are not in this and are not drawn, see task 2.13. So by its pressure a tornado has the radius `funnelRadius`. Over the outer 35% of the wall cloud, or of the collar, the lowering ends with a smooth step, so the funnel goes over into the wall cloud without an edge. Where it is less than 8 m there is no funnel, and between 20 and 70 m the drawn funnel gives way in scraps to the base of the cloud with its own relief.
 
 **Width in the picture,** after the tornado research, agreed on 2026-12-25 [TUNE]. `widthAt` changes only what is drawn. A funnel with an `rm` below 150 m is slimmer, down to 0.75 at 20 m. A wide one, from 80 to 180 m of `rm` on, opens toward the cloud in the upper half of the base height, at the base by a share of 0.1 to 0.5 that is drawn for every cycle. A tip in the air is pointed over 130 m. Below the flare the width of a wide funnel is that from the pressure. Beyond an `rm` of 300 m it becomes a wedge without a flare, see 2.11.
 
@@ -1182,7 +1182,7 @@ The median is still lower than the measured one. This was not part of the task.
 - Between 300 and 500 m of `rm` the funnel becomes a wedge (`funnel.wedge`), a calm and mostly dark body in the tone of the wall cloud. The example is the photo of [Binger, Oklahoma, 1981](https://www.spc.noaa.gov/faq/tornado/binger.htm) (NSSL): dark from side to side, and at the ground about three quarters as wide as at the cloud.
   - **Shape.** By its pressure it had a radius of 0.24 to 0.67 `rm` at the ground and 1.6 `rm` below the cloud, which was a bowl. The stretch of 2.6 now gives it 1.1 `rm` at the ground. There is no flare: at the base it is 0.2 narrower than the pressure tells. Seed 383: 1.44 km at the ground, 2.1 km at 400 m. The slow waves of the outline are half as high.
   - **Light.** `funnel.key`, the painted light from the side, keeps 0.4 of its strength where the storm hides the sun. On a body this wide that made white and orange patches under a dark cloud. For a wedge this share is 0, and 0.05 for its dust, so it is light only where the sun reaches it, as with a low sun.
-  - **Surface.** The small vortices of the wind do not change it, they were round lumps. Task 2.13 draws them before it. The way to its surface is the known radius and no longer only that from the slope. With the slope alone the body was hollow behind the waves, which was seen as hard upright edges and a bright box.
+  - **Surface.** The small vortices of the wind do not change it, they were round lumps. The way to its surface is the known radius and no longer only that from the slope. With the slope alone the body was hollow behind the waves, which was seen as hard upright edges and a bright box.
 - Dust that climbs around the vortex gets thinner with `rm` above about 250 m, and around a wedge only 0.3 of that is left, or it hid the whole funnel. The steps of the ray in the dust are at most 120 m. A tenth of the radius, 200 m here, showed the pattern of the random numbers as dots.
 - The rim of a wide funnel gets the light that the wall cloud gets. The low sun no longer shines through its soft edge, and its shadow in the haze may be up to 800 m wide, before 400 m.
 - The mesocyclone gives the tornado its rotation, see section 5. Without this the winds of both added up.
@@ -1191,11 +1191,11 @@ The median is still lower than the measured one. This was not part of the task.
 
 **Accepted** by Aleksei on 2026-12-25 from pictures, with the dark dust around a wide tornado by day. Nobody has watched it in motion yet.
 
-**What the next step needs.** Task 2.13 below made the small vortices inside a wide tornado uneven and short-lived, and draws them.
+**What the next step needs.** Task 2.13 below made the small vortices inside a wide tornado uneven and short-lived in the wind. Their look is put off.
 
 ### 2.13 Small vortices of a wide tornado
 
-`src/storm/wind.ts`, `src/storm/funnel.ts`, `src/render/wind-nodes.ts`, `src/render/funnel-nodes.ts`; values in `subvortices` of `src/config/wind.ts` and `whirls` of `src/config/funnel.ts`
+`src/storm/wind.ts`, `src/render/wind-nodes.ts`; values in `subvortices` of `src/config/wind.ts`. Only the wind and the pressure have them.
 
 Before, a tornado with `rm` over 250 m had 2 to 5 equal, permanent vortices, evenly spaced on its ring. The rules of the wind are now in section 5.
 
@@ -1222,16 +1222,18 @@ Before, a tornado with `rm` over 250 m had 2 to 5 equal, permanent vortices, eve
 
 So the strong wind reaches less far, in the median 0.86 of the distance for 33 m/s and 0.79 for 50 m/s. This is only the end of the known simplification that the vortices added to the rotation: with the tornado alone the distances are the same as now. The strongest wind is 7% lower in the median, and the rare highest values are higher, because single vortices are stronger. Tornadoes with `rm` up to 250 m have the same wind as before.
 
-**The picture.** They are narrow, dark columns of dust and cloud that begin in the dust at the ground, wind around the body in the direction of the wind and end in the cloud. The body itself stays the calm wedge of task 2.11: the ray never looks for lumps of theirs on its surface. A ray does not go through a column in steps. From its shortest distance to the middle of the column follows at once how much of it the ray meets, `meetWhirls`, and each step then passes its part. Noise frays the outline.
+**The picture does not show them.** Dark columns of dust and cloud that wind around the body were tried. Aleksei put this look off on 2026-12-25: from close by they looked like foreign blots. The draft is on the branch `draft/small-vortices-look`. What was learned:
+
+- From 2 to 3 km narrow, leaning columns were readable. From 1.5 km they filled much of the picture and became black patches without a form, so a column needs less contrast and streaks along its length there. High dust hides the foot of many.
+- A column does not need steps of the ray: how much of it the ray meets follows from its shortest distance to the middle. No difference in GPU time to the version without columns was measured.
+
+The surface of the funnel follows the tornado alone. Before, for `rm` between 250 and 500 m, the permanent vortices were dents in it with dark spots; these are gone. The ray no longer goes through a list of vortices.
 
 **Checked:**
 
-- `tests/wind.test.ts`: number, life, unevenness, no jumps, the same after a jump in time, the rotation far away, the axis. A small vortex passes a place within a second, so for `rm` over 240 m the test of whole runs now compares moments 0.01 s apart with the same tolerance. `tests/browser/storm-nodes.spec.ts` compares the CPU and the GPU as before.
-- Seeds 1 (360 m) and 8 (150 m) from 3 km: no more difference to the version before than between two pictures of the same version.
-- Motion, in films with 15 frames/s of headless Chromium: seed 383 from 1360 s for 24 s, and seed 13 from 1300 s for 100 s, while `rm` grows from 245 to 380 m. The columns appear, move and vanish without jumps. The largest changes between two frames are flashes of lightning, as before.
-- GPU time shown for the cloud with the funnel, 1920×1080, Apple M4 Max, median of 7 alternating rounds, before and now: seed 383 from 3 km 9.9 and 9.9 ms, from 1.5 km 7.5 and 7.7 ms, seed 260 from 3 km 10.3 and 10.2 ms, seed 13 from 3 km 8.2 and 8.3 ms. Single rounds differ by 1 ms and more, so no difference is measured. It is still over the limit of 7 ms near a tornado.
-
-**The look is a draft** and is not accepted yet. From 1.5 km a column can look like a shapeless dark cloud. The dust hides the foot of many, and for up to about 10 s none may be on the side of the viewer.
+- `tests/wind.test.ts`: number, life, unevenness, no jumps, the same after a jump in time, the rotation far away, the axis. A small vortex passes a place within a second, so for `rm` over 240 m the test of whole runs now compares moments 0.01 s apart with the same tolerance. `tests/browser/storm-nodes.spec.ts` compares the CPU and the GPU as before. `tests/funnel.test.ts`: the surface does not follow them.
+- Pictures from 3 km against the version before. Seeds 383, 260 and 13 (`rm` 470 m): the cloud, the funnel and the dust are the same but for single pixels. The grass bends otherwise, because it follows the wind. Seeds 115 and 320 (`rm` 350 m): the dents are gone, the light side is smooth. Seeds 1 and 8: no more difference than between two pictures of the same version.
+- GPU time shown for the cloud with the funnel, 1920×1080, Apple M4 Max, median of 5 alternating rounds, before and now, from 3 km: seed 383 9.8 and 9.8 ms, seed 1 9.5 and 9.5 ms. Single rounds differ by up to 1 ms. It is still over the limit of 7 ms near a tornado.
 
 ### 2.7 Rain, hail and lightning
 

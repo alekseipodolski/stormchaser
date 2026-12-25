@@ -104,7 +104,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Gusts are a pattern that is carried along without changing its shape, everywhere with the same wind, also inside the storm. They have one size, 100 m, no vertical component, and the same share of the speed at every height. In the core of the tornado there are almost none.
 - The subvortices follow a timetable, one in every 5 s, with drawn values. They do not come from the instability of the flow that makes real ones, do not act on each other and do not merge. Real ones also live longer than 20 s now and then, and at El Reno the long-lived ones were born mostly in the left rear quarter of the tornado. Here this does not matter.
 - What the subvortices turn is taken from the whole tornado at once. Inside their ring the air is a little slower for it. The wind that they would make at the axis is left out.
-- A subvortex is upright along the axis of the tornado and has the same size at every height. In the picture it winds around the body and gets wider upward.
+- A subvortex is upright along the axis of the tornado and has the same size at every height.
 - Pressure deficits are added, although the pressure depends on the square of the total speed. The funnel adds them in the same way.
 - The pressure deficit of the mesocyclone is left out.
 
@@ -226,7 +226,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - The width of the drawn funnel is not only that from the pressure: thin ones are drawn up to a quarter slimmer, wide ones open toward the cloud by a drawn share of 10 to 50%, those over about 1 km between the strongest winds are made wider at the ground and narrower at the cloud instead, and a tip in the air is pointed. The wind and the danger do not know this.
 - The bands, wisps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
-- The small vortices of a wide tornado are drawn on the surface of its body, at the angle that they have in the wind. In the wind they are up to half an `rm` deeper, where nobody would see them. So a column that is seen beside the body does not show exactly where the strongest wind is. Their cloud and dust are drawn with tuned values and do not follow from the pressure. One that stands before dust also darkens this dust, or it would be lost in it. No more than two are drawn on one ray.
+- The small vortices inside a wide tornado are in its wind and its pressure, but the picture does not show them. So the player cannot see where the strongest wind is, only that the tornado is wide.
 - Around a wide tornado the wall cloud is made wider and level, so that the funnel fits under it. The mesocyclone keeps its size.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and a little warmer than the gray-brown that the research says for plants, because Aleksei chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
