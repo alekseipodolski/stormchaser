@@ -64,6 +64,9 @@ export interface CloudWeather {
   readonly lightning: LightningNodes;
 }
 
+/** Mean distance of what a ray has met, m. */
+const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float => seenAt.div(through.oneMinus().max(0.001));
+
 export class Cloud {
   /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
   readonly object: Mesh;
@@ -278,10 +281,15 @@ export class Cloud {
       const gathered = vec3(0).toVar();
       const through = float(1).toVar();
       const seenAt = float(0).toVar();
+      // A thin part, like the edge of the tail cloud, with another one far behind it.
+      const edge = { gathered: vec3(0).toVar(), through: float(1).toVar(), seenAt: float(0).toVar() };
+      const lastCloud = float(0).toVar(); // m, where the ray was in cloud
       If(vortexFirst.and(vortex.through.lessThan(config.opaque)), () => { end.assign(-1); });
       const t = start.add(random.mul(config.leastStep)).toVar();
       const normal = vec3(0).toVar();
       const source = vec3(0).toVar();
+      // The vapor in the gaps: what it lets through, its light and its distance.
+      const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
       this.rain?.limit(end, ray);
@@ -308,17 +316,26 @@ export class Cloud {
             const share = over.smoothstep(...vapor.from).mul(over.smoothstep(...vapor.to).oneMinus()).mul(around.sky.smoothstep(...vapor.sky).oneMinus());
             const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
             const { above, below } = sky.ambient(place.z);
-            const weight = through.mul(passed.oneMinus()).toVar();
-            // In the color of the shadow like the cloud next to it, or it would be seen as gray patches in the grooves.
+            const weight = veil.mul(passed.oneMinus()).toVar();
+            // Lit like the cloud next to it.
             const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
-            // Behind the thin edge of a near part it gets the light of that part. Its own would be a bright line there, as the rain that
-            // hides it beside the edge is drawn at the mean distance of both.
-            const isBehind = normal.dot(normal).greaterThan(0);
-            gathered.addAssign(isBehind.select(source, everywhere.mul(vapor.light).div(PI)).mul(weight));
-            seenAt.addAssign(t.mul(weight));
-            through.mulAssign(passed);
+            const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus();
+            const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases, around.sunThickness, float(1))).mul(light.direct(under));
+            veilLight.addAssign(sunlit.add(everywhere.div(PI)).mul(weight));
+            veilAt.addAssign(t.mul(weight));
+            veil.mulAssign(passed);
           });
           If(density.greaterThan(1e-3), () => {
+            If(through.lessThan(0.999).and(edge.through.equal(1)).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
+              edge.gathered.assign(gathered);
+              edge.through.assign(through);
+              edge.seenAt.assign(seenAt);
+              gathered.assign(vec3(0));
+              through.assign(1);
+              seenAt.assign(0);
+              normal.assign(vec3(0));
+            });
+            lastCloud.assign(t);
             const loss = density.mul(extinction).toVar();
             step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
             // Behind most of the cloud that a ray sees its light may be that of the last place.
@@ -383,24 +400,46 @@ export class Cloud {
             gathered.addAssign(source.mul(weight));
             seenAt.addAssign(t.add(step.mul(0.5)).mul(weight));
             through.mulAssign(passed);
-            If(through.lessThan(config.opaque), () => { Break(); });
+            If(through.mul(edge.through).lessThan(config.opaque), () => { Break(); });
           });
         });
         t.addAssign(step);
       });
-      If(through.lessThan(config.opaque), () => {
+      If(through.mul(edge.through).lessThan(config.opaque), () => {
         gathered.divAssign(through.oneMinus());
         seenAt.divAssign(through.oneMinus());
         through.assign(0);
       });
 
       // The nearer one of the tornado and the cloud covers the other, and the rain is before, between and behind them.
-      const rain = this.rain?.between({ gathered, through, seenAt }, vortex, vortexFirst, ray, phases);
-      const cloudShare = vortexFirst.select(vortex.through, 1).mul(rain?.beforeCloud ?? 1).toVar();
-      const vortexShare = vortexFirst.select(float(1), through).mul(rain?.beforeVortex ?? 1).toVar();
-      gathered.assign(gathered.mul(cloudShare).add(vortex.gathered.mul(vortexShare)).add(rain?.light ?? 0));
-      seenAt.assign(seenAt.mul(cloudShare).add(vortex.seenAt.mul(vortexShare)).add(rain?.seen ?? 0));
-      through.mulAssign(vortex.through.mul(rain?.passed ?? 1));
+      // It has two places for them, so the edge shares that of the nearer one: the tornado or the far part. Without a tornado it has its own,
+      // or the rain behind the edge would not hide the far part.
+      const first = { gathered: vec3(vortex.gathered).toVar(), through: float(vortex.through).toVar(), seenAt: float(vortex.seenAt).toVar() };
+      const isFirst = vortexFirst.toVar();
+      If(edge.through.lessThan(1), () => {
+        const edgeAt = meanAt(edge).toVar();
+        const isCloser = vortexFirst.and(edgeAt.sub(meanAt(vortex)).abs().lessThan(meanAt({ through, seenAt }).sub(edgeAt)));
+        If(isCloser.or(vortex.through.greaterThanEqual(0.999)), () => {
+          first.gathered.addAssign(edge.gathered.mul(vortex.through));
+          first.seenAt.addAssign(edge.seenAt.mul(vortex.through));
+          first.through.mulAssign(edge.through);
+          isFirst.assign(true);
+        }).Else(() => {
+          gathered.assign(gathered.mul(edge.through).add(edge.gathered));
+          seenAt.assign(seenAt.mul(edge.through).add(edge.seenAt));
+          through.mulAssign(edge.through);
+        });
+      });
+      const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases);
+      const cloudShare = isFirst.select(first.through, 1).mul(rain?.beforeCloud ?? 1).toVar();
+      const firstShare = isFirst.select(float(1), through).mul(rain?.beforeVortex ?? 1).toVar();
+      gathered.assign(gathered.mul(cloudShare).add(first.gathered.mul(firstShare)).add(rain?.light ?? 0));
+      seenAt.assign(seenAt.mul(cloudShare).add(first.seenAt.mul(firstShare)).add(rain?.seen ?? 0));
+      through.mulAssign(first.through.mul(rain?.passed ?? 1));
+      // The vapor only covers the sky that is still seen. Before another cloud it would be a flat piece with a sharp border.
+      gathered.addAssign(veilLight.mul(through));
+      seenAt.addAssign(veilAt.mul(through));
+      through.mulAssign(veil);
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
       const air = sky.hazeAlong(inScene, distance);
