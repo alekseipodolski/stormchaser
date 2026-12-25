@@ -47,8 +47,8 @@ export const weakStage = {
   chance: 0.4, // TUNE
   minutes: [2, 5], // TUNE
   pulseSeconds: 60, // TUNE, about how long the funnel needs to come down and go back once
-  high: [27, 33], // TUNE, m/s, `vm` when it hangs lowest, about a third of the way down
-  low: [18, 21], // TUNE, m/s, in between: enough for dust
+  high: [29, 33], // TUNE, m/s, `vm` when it hangs lowest, about a third of the way down
+  low: [21, 24], // TUNE, m/s, in between: enough for dust
   mostOfPeak: 0.8, // TUNE, share of the highest `vm` of the tornado that this stage stays below
 } as const;
 
