@@ -721,7 +721,7 @@ cloudBox(frame)                                                          // { fr
 - `precipitation` is the `PrecipitationField` of the run, which the storm in the worker has and the page does not. `createCloudField` would block the page, so it belongs in the worker too. A `CloudField` has only numbers, arrays and one `Uint8Array`, so it can be sent. `createStormRun` makes it with the run.
 - **Two steps:** the large shape is a distance in m, negative inside. Noise moves the surface by at most `lumps`, and from there the density grows over `edge`. Beyond `lumps` no noise is read. In a box of 80×80×13 km around the storm that is 85% of the places.
 - **Bound:** `cloudDistanceAt` is a distance, not only a yes or no. It leaves a layer of up to 800 m around the cloud, 75 m under the base and up to about 230 m around the wall cloud and the tail cloud. It is divided by `field.steepness`, 1.36 to 1.6, because leaning and sloping surfaces make the distance too large. Below the base there are only the lowerings, so there a ray that rises by `climb` m for every m can go to the base or to the lowerings, whichever is nearer. Without `climb` the distance holds in all directions.
-- **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), at the underside a third (1.1 km), and more where the looks of parts blend. The large read gives both channels: the smooth one says how wild the cloud is there. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
+- **Noise as a texture:** `field.noise.data` is a cube of 64³ texels with 2 channels of 8 bits, 512 KB: RG8, linear filter, repeat. Texel `i` belongs to the coordinate (i + 0.5) / 64. Red has round heads for the tower, green is smooth for ice and rain cloud. A place needs two reads, large (12.8 km per tile) and small (2.9 km), at the underside a third (1.1 km), and more where the looks of parts blend. The large read gives both channels: the smooth one says how wild the cloud is there. On the GPU the texture is RGBA8, 1 MB: blue and alpha have the slope of the round heads along `x` and `y`. The angles, `rise` and `drift` are for the CPU to reduce to one tile before they become 32-bit numbers.
 
 **Parts.** Sizes marked TUNE were chosen by looking at pictures.
 
@@ -847,7 +847,7 @@ No code was taken from them.
 | `src/render/cloud.ts` | `Cloud`: the rays, the picture from several frames, the mesh in the scene, and the shadow for others |
 | `src/storm/playback.ts` | `createStormRun` makes the `CloudField` in the worker, once for a run, and sends it with the run as `moment.run.cloud` |
 
-**Steps of a ray.** A ray has at most 128 steps. In clear air it goes as far as `cloudDistanceAt` allows, near the surface 0.42 to 0.7 of the distance to it, another share in every frame, in the cloud as far as an optical thickness of 0.6 allows but not farther than the surface is behind it, and never less than 18 m or 0.25% of its distance. After 70 steps this least step grows with the square of the further steps. With the same share in every frame, 0.55, the ends of the steps were thin dark lines like cracks on the calm base against a low sun. A random share for every ray removes them too, but takes 1 to 3 ms; one for every frame showed no difference in the time of the frame (3 views, 7 rounds, M4 Max). Without the limit by the way to the surface a ray that touched the thin rim of the anvil, 18 km away, went on by about 270 m and past all of it. The rim hid about 2% of the sky where a fine integral gives 2 to 55%, and was a pale strip with a sharp border. The limit takes 0.3 to 1.2 ms at 1080p where the anvil fills the picture (two runs that differ, 4 and 6 rounds, M4 Max) and nothing measurable near a tornado.
+**Steps of a ray.** A ray has at most 128 steps. In clear air it goes as far as `cloudDistanceAt` allows, near the surface 0.42 to 0.7 of the distance to it, another share in every frame, in the cloud as far as an optical thickness of 0.6 allows but not farther than the surface is behind it, and never less than 18 m or 0.25% of its distance. After 70 steps this least step grows with the square of the further steps. Of the steps that are farther than 2 to 4 km from the camera and not in the anvil, those after the 30th count too, see "The speed near a tornado" below. With the same share in every frame, 0.55, the ends of the steps were thin dark lines like cracks on the calm base against a low sun. A random share for every ray removes them too, but takes 1 to 3 ms; one for every frame showed no difference in the time of the frame (3 views, 7 rounds, M4 Max). Without the limit by the way to the surface a ray that touched the thin rim of the anvil, 18 km away, went on by about 270 m and past all of it. The rim hid about 2% of the sky where a fine integral gives 2 to 55%, and was a pale strip with a sharp border. The limit takes 0.3 to 1.2 ms at 1080p where the anvil fills the picture (two runs that differ, 4 and 6 rounds, M4 Max) and nothing measurable near a tornado.
 
 Before that a ray had 110 steps of which none grew. Rays along the base, the anvil or the side of the tower needed up to 250. They ended in front of the cloud behind and showed the sky: bright slits between the tower and the rain cloud, cracks near the clear slot, thin gaps along the base, and a missing far side of the anvil from above. The density itself has no gaps there: a sum of `cloudAt` along the same rays lets nothing pass, and with 1500 steps the slits were gone. Most of the steps were lost under the flat base, which a ray now reaches in one step if no lowering is near. What is left of the fault: where a ray passes close below the ragged underside of the rain cloud, its late steps are long, and single pixels at that edge are rough.
 
@@ -855,13 +855,13 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 
 **Light scattered many times.** With its published values the sum of Wrenninge et al. gave a thick cloud in the sun 2 to 3 times too little light. So our formula was fitted to a simulation of single photons in flat clouds with optical thicknesses of 1, 5, 20 and 100. The light toward the eye for one unit of sunlight, with the thickness τ toward the sun, is `HG(g) e^(-τ) + HG(0.85 g) e^(-0.3 τ) + c · 2.2 / (4π (1 + 0.035 τ))`. `c` is the cosine between the sun and the surface with its lumps, 0.4 deep inside. The typical error against the simulation is a factor of 1.4, without the light that thin clouds send back, which was left out of the fit; there clouds with τ around 5 come out too bright. With the published values the factor was 7.5. The simulation is not in the repository.
 
-**Light from the sky and the ground.** The grid keeps three shares, 0 to 1: of the sunlight, of the light of the sky, and of the light that comes up from the ground, which knows the shadow on the ground. It moves with the storm and reaches from 34 km upwind to 110 km downwind; its cells are 0.4 km wide near the storm, 1.3 km at 35 km and 4 km at the far end, and 0.4 km high. A tenth of it is computed in each frame, all of it after a jump. Creases of the surface get less of this light.
+**Light from the sky and the ground.** The grid keeps three shares, 0 to 1: of the sunlight, of the light of the sky, and of the light that comes up from the ground, which knows the shadow on the ground. It moves with the storm and reaches from 34 km upwind to 110 km downwind; its cells are 0.4 km wide near the storm, 1.3 km at 35 km and 4 km at the far end, and 0.4 km high. A twentieth of it is computed in each frame, all of it after a jump. Creases of the surface get less of this light.
 
-**Light from the horizon, task 2.6b.** Under the base the light of the grid is nearly even, and relief could not be seen. The strip of sky at the horizon that is open under the base on the side of the inflow, where it does not rain, now shines on it as 5° of sky from the direction `nodes.toOpen` [TUNE]. The fourth channel of the grid keeps how much of it arrives: one way 3° up, so it falls toward the middle of the base. The slope of the lumps toward it comes from a second 3D texture, which has the slope of the noise at every texel, 512 KB. A surface that faces away gets 0.15 of it. It ends 1200 m above the base.
+**Light from the horizon, task 2.6b.** Under the base the light of the grid is nearly even, and relief could not be seen. The strip of sky at the horizon that is open under the base on the side of the inflow, where it does not rain, now shines on it as 5° of sky from the direction `nodes.toOpen` [TUNE]. The fourth channel of the grid keeps how much of it arrives: one way 3° up, so it falls toward the middle of the base. The slope of the lumps toward it is in the texture of the noise, which has the slope at every texel. A surface that faces away gets 0.15 of it. It ends 1200 m above the base.
 
 **What pays for the relief, task 2.6b:**
 
-- Where the cloud toward the sun has an optical thickness above 50, the three places toward the sun are not read. The surface is taken as a plane there.
+- Where the cloud toward the sun has an optical thickness above 50, on the underside above 20, the three places toward the sun are not read. The surface is taken as a plane there.
 - Light is computed while more than 15% would pass. Deeper in, that of the last place is used.
 - Shader code that is written out several times makes every ray slower, also those that never get to it, probably because the GPU runs out of registers. Written out twice, the pattern of the underside cost about 1.4 ms from every side, also from above. So patterns and places toward the sun are in loops.
 - Within 8 km the shortest steps have random lengths. Steps of 18 m drew lines like the grain of wood on the small lumps.
@@ -944,7 +944,7 @@ passing(sunThickness)                           // share of the sunlight that ar
 
 - **Funnel and dust:** done in task 2.6, with rays of their own.
 - **Rain curtains:** done in task 2.7, after the loop of the cloud.
-- **Lightning** is added to `source` in `#trace`, task 2.7. The grid cannot take it, because it needs 10 frames.
+- **Lightning** is added to `source` in `#trace`, task 2.7. The grid cannot take it, because it needs 20 frames.
 
 **Passes.** `cloud` is a pass of its own in the debug panel and in the benchmark. It contains the grid, the rays, the picture and the mesh. `cloud=0` in the address leaves out all of it with its shadows, also in the benchmark, whose report then has `cloud: false`, a warning and another file name.
 
@@ -1008,7 +1008,7 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 
 **Field.** `Cloud.shares` also gives `shadow`, 0 to 1, how much a place is in the shadow of the storm, and `low`, the light from the side there. Plants get 0.35 to 0.9 of the light of the strip, because they stand upright, and at least 0.05 of the light of the open sky. In the shadow 0.7 of their color is that of straw: green grass in blue light was emerald. Rain at the camera weakens the light from the side.
 
-**Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there. It is only where 700 m to the left and to the right of the place the farther cloud is less than 350 to 600 m away [TUNE]: at the free edge of the tower it was a pale strip, seen from the north to the east. This takes 0 to 0.6 ms at 1080p on the M4 Max.
+**Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there. It is only where 700 m to the left and to the right of the place the farther cloud is less than 350 to 600 m away [TUNE]: at the free edge of the tower it was a pale strip, seen from the north to the east. The steps of a ray only add up how much vapor there is, in up to four parts of its way. The two places beside it and its light are read after the steps, once for each part, and only for rays that see the sky. One place for all of the vapor of a ray, and parts of half the size, 60 instead of 120 m of the densest vapor, showed the blue gap again. It took 0.7 to 0.85 ms from 3 km before this and 0.4 to 0.6 ms less now.
 
 **Grading** after AgX: contrast around 0.52, more saturation for pale colors and 0.85 for strong ones, so that the sky and the sunset do not get garish, cool shadows and warm lights. The values follow the sun, see 2.4d.
 
@@ -1123,7 +1123,7 @@ The check of the rays through the funnel was added after the fault was seen in a
 
 **In motion,** before the new look. In six pictures 0.5 s apart from 1.5 km the detail on the near side moves by 18 to 23 pixels to the right each time, about 58 to 74 m/s, with `vm` = 61 m/s. In 3 of 15 places the comparison found the opposite direction, with a weak match. Nobody has watched it on a screen yet.
 
-**Cost of the new look: not settled.** Other work used the GPU all the time, so the numbers scatter by more than 1 ms. In turns with the same version without a tornado, 1920×1080, WebGPU, seed 1 at 1230 s, medians of the differences in several runs: 3.1 to 4.0 ms at 500 m, 1.8 to 4.4 ms at 1.5 km, 1.0 ms at 3 km. So the goal of 2 ms is probably missed at 500 m and 1.5 km. In one run the ray with a single step cost as much as the whole ray (4.1 and 4.4 ms at 1.5 km), so most of it may lie outside of its steps. This and WebGL 2 belong to the task of the optimization.
+**Cost of the new look: not settled.** Other work used the GPU all the time, so the numbers scatter by more than 1 ms. In turns with the same version without a tornado, 1920×1080, WebGPU, seed 1 at 1230 s, medians of the differences in several runs: 3.1 to 4.0 ms at 500 m, 1.8 to 4.4 ms at 1.5 km, 1.0 ms at 3 km. So the goal of 2 ms is probably missed at 500 m and 1.5 km. In one run the ray with a single step cost as much as the whole ray (4.1 and 4.4 ms at 1.5 km), so most of it may lie outside of its steps. The optimization is in task 2.15 below; WebGL 2 was not measured again.
 
 **Measured before the new look,** on an Apple M4 Max in headless Chromium, 1920×1080, seed 1 at 1230 s, against the version with rain and without the tornado, in turn, 21 pairs of 30 frames drawn in a row. "Added" is the median of the differences, "whole frame" the median with everything in it: sky, field, cloud, rain, tornado.
 
@@ -1286,7 +1286,64 @@ The surface of the funnel follows the tornado alone. Before, for `rm` between 25
 
 - `tests/wind.test.ts`: number, life, unevenness, no jumps, the same after a jump in time, the rotation far away, the axis. A small vortex passes a place within a second, so for `rm` over 240 m the test of whole runs now compares moments 0.01 s apart with the same tolerance. `tests/browser/storm-nodes.spec.ts` compares the CPU and the GPU as before. `tests/funnel.test.ts`: the surface does not follow them.
 - Pictures from 3 km against the version before. Seeds 383, 260 and 13 (`rm` 470 m): the cloud, the funnel and the dust are the same but for single pixels. The grass bends otherwise, because it follows the wind. Seeds 115 and 320 (`rm` 350 m): the dents are gone, the light side is smooth. Seeds 1 and 8: no more difference than between two pictures of the same version.
-- GPU time shown for the cloud with the funnel, 1920×1080, Apple M4 Max, median of 5 alternating rounds, before and now, from 3 km: seed 383 9.8 and 9.8 ms, seed 1 9.5 and 9.5 ms. Single rounds differ by up to 1 ms. It is still over the limit of 7 ms near a tornado.
+- GPU time shown for the cloud with the funnel, 1920×1080, Apple M4 Max, median of 5 alternating rounds, before and now, from 3 km: seed 383 9.8 and 9.8 ms, seed 1 9.5 and 9.5 ms. Single rounds differ by up to 1 ms. Task 2.15 made it shorter.
+
+### 2.15 The speed near a tornado
+
+The look was accepted before, so nothing here may be seen. The values are in `src/config/cloud-drawing.ts` and `src/config/funnel.ts`.
+
+**Measured** on an Apple M4 Max in headless Chromium, WebGPU, 1920×1080, by day unless noted. Two ways:
+
+- **Alone:** the passes of the cloud drawn 8 times in a row on a page that does nothing else, the versions in turn, median of 11 rounds. Half of the rounds are within 0.2 ms of it where nothing else used the GPU.
+- **Panel:** the GPU time of the debug panel, median of 7 rounds in two runs, 4 for the whole storm. It contains waiting for other passes and is up to 2.4 ms longer. Single rounds differ by 1 to 2 ms, a few by 3 to 5 ms, because other work used the GPU. In 4 of the 7 rounds the version now lacked its last change, whose effect is below the scatter.
+
+| View | Alone, before | Alone, now | Panel, before | Panel, now |
+| --- | --- | --- | --- | --- |
+| Seed 1, 1230 s, 3 km | 9.2 ms | 6.3 ms | 9.8 ms | 7.4 ms |
+| Seed 1, 1.5 km, two runs | 9.9 and 10.9 ms | 8.0 and 8.2 ms | 10.3 ms | 8.5 ms |
+| Seed 383, 1360 s, 3 km | 8.8 ms | 6.2 ms | 9.4 ms | 7.5 ms |
+| The same at 20:10 | 10.5 ms | 7.1 ms | 11.0 ms | 7.6 ms |
+| Seed 260, 1514 s, 3 km | 9.9 ms | 6.7 ms | 10.4 ms | 7.4 ms |
+| Whole storm from 14 km east, 21 km south | 5.0 ms | 4.3 ms | 7.4 ms | 5.8 ms |
+
+So by day from 3 km the passes alone keep the limit of 7 ms, at dusk they are at it, and by the panel it is missed by about 0.5 ms. From 1.5 km it is not kept in either way. The goal of 5 ms is not reached near a tornado.
+
+**Where the time went,** ms alone, before, from 3 km, seed 1 and seed 383. The rays of the storm cloud took most of it, not the funnel, but the funnel took more than the older tables say.
+
+| Part | Seed 1 | Seed 383 |
+| --- | --- | --- |
+| Grid of the light | 0.7 | 0.7 |
+| Pass of the funnel, nearly all in its steps | 1.8 | 2.5 |
+| of it the detail / that of the wall cloud / the light / the dust | 0.9 / 0.6 / 0.6 / 0.2 | 1.0 / 0.7 / 0.5 / 0.4 |
+| Rays of the cloud | 6.8 | 5.5 |
+| of it the detail of the surface | about 3 | 1.7 |
+| of it all of the light in the cloud | about 3 | 1.9 |
+| of that the normal / the light from the horizon / the way to the sun | 0.8 / 0.7 / 0.1 | 0.6 / 0.5 / 0 |
+| of it the vapor / the rain between / the haze in the shadow | 0.8 / 0.6 / 0.3 | 0.8 / 0.5 / 0.2 |
+| Joining the frames | 0.15 | 0.15 |
+
+The parts are what the time falls by without them, so they overlap and do not add up. At dusk the way to the sun takes 1.6 ms, because the low sun shines under the base. A ray has 28 steps on average, 18 of them with detail. The 15% of the rays that graze the far base take about 100 steps each and have 40% of all steps.
+
+**What was changed,** with what each saved alone, seed 1 and seed 383 at dusk from 3 km, seed 1 from 1.5 km. One run of 9 rounds. At dusk other work was running, and the steps between its numbers are uncertain by 0.5 ms and more.
+
+| Change | 3 km | Dusk | 1.5 km |
+| --- | --- | --- | --- |
+| The noise and its slopes are in one texture | 0.35 | see above | 0.55 |
+| A twentieth of the grid in a frame instead of a tenth; one read of it, not two, for a place inside the box, where all cloud and rain is | 0.3 | | 0.5 |
+| On the underside the way to the sun is read up to an optical thickness of 20 | 0 | 0.7, another run | 0 |
+| Beyond 2 to 4 km the shortest steps grow after 30 steps instead of 70, not in the anvil | 1.4 | | 0.6 |
+| The vapor after the steps | 0.3 | | 0.2 |
+| The rays of the funnel skip the wall cloud where only the cloud itself is drawn, `rimReach`, and take steps twice as long where the dust has ended | 0.2 | | 0.1 |
+| One read of the grid in the funnel, and in the haze where the place is inside the box | 0 | 0 | 0.15 |
+
+**The pictures** are the same by eye. The largest difference in a channel is 5 to 23 of 255, the mean 0.004 to 0.13, and the mean over a block of 16×16 pixels differs by at most 4.2, at the outline of the wide funnel at dusk. In motion 12 frames in a row were compared at the same moments of the storm, with a camera that drives at 30 m/s in 6 views and also turns by 30° per second in 2: the change from frame to frame and its unevenness are the same within 2%.
+
+**Tried without gain or not good enough:**
+
+- No gain above the scatter: slopes of the noise only where they are needed, the small sizes of the lumps only where they can matter, the last light of a ray used again for 60 to 200 m, a block of `shapeAt` skipped far below the anvil, longer steps behind most of the cloud, an end of the ray at 2 or 4% of the light, a fortieth of the grid in a frame.
+- Seen in the picture: the steps growing after 30 or 40 steps at every distance dissolve dark scraps close by into dots, and in the anvil its rim gets grainy. An optical thickness of 5 instead of 20 on the underside draws a faint edge at dusk.
+
+**Would save more, but can be seen,** and is not done: steps of the funnel of up to 18 m instead of 12 and twice as long in the wall cloud save 0.4 ms from 3 km and 1.0 ms from 1.5 km, and draw thin streaks on the underside of the wall cloud. Without the two smallest sizes of lumps it is 0.9 and 1.0 ms, and the cloud is smoother. Both together save 1.2 and 2.1 ms.
 
 ### 2.7 Rain, hail and lightning
 
