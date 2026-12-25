@@ -14,15 +14,15 @@ export const land = {
 /**
  * What grows or lies on a field in May. `share`: relative number of fields. `colors`: a field has a color between the two.
  * `cover`: part of the soil hidden by plants. `height`: m. `rows`: 1 if the plants stand in rows with soil in between.
- * `bendSpeed`: wind at which a plant leans by half of the largest angle, m/s.
+ * `bendSpeed`: wind at which a plant leans by half of the largest angle, m/s. `waves`: how strong the waves of the wind are, 1 for wheat.
  */
 export const crops = {
-  wheat: { share: 45, colors: [0x4c6535, 0x7f8249], cover: 1, height: 0.8, rows: 0, bendSpeed: 12 }, // TUNE
-  pasture: { share: 20, colors: [0x59663a, 0x77754a], cover: 0.95, height: 0.35, rows: 0, bendSpeed: 9 }, // TUNE
-  soil: { share: 14, colors: [0x6b5846, 0x6b5846], cover: 0, height: 0, rows: 0, bendSpeed: 20 }, // TUNE
-  corn: { share: 9, colors: [0x486f35, 0x587c3f], cover: 0.35, height: 0.25, rows: 1, bendSpeed: 16 }, // TUNE
-  stubble: { share: 7, colors: [0x9c8d68, 0x857a5a], cover: 0.8, height: 0.15, rows: 0, bendSpeed: 24 }, // TUNE
-  alfalfa: { share: 5, colors: [0x3f6631, 0x4c7238], cover: 1, height: 0.45, rows: 0, bendSpeed: 12 }, // TUNE
+  wheat: { share: 45, colors: [0x4c6535, 0x7f8249], cover: 1, height: 0.8, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE
+  pasture: { share: 20, colors: [0x59663a, 0x77754a], cover: 0.95, height: 0.35, rows: 0, bendSpeed: 9, waves: 0.35 }, // TUNE
+  soil: { share: 14, colors: [0x6b5846, 0x6b5846], cover: 0, height: 0, rows: 0, bendSpeed: 20, waves: 0 }, // TUNE
+  corn: { share: 9, colors: [0x486f35, 0x587c3f], cover: 0.35, height: 0.25, rows: 1, bendSpeed: 16, waves: 0 }, // TUNE
+  stubble: { share: 7, colors: [0x9c8d68, 0x857a5a], cover: 0.8, height: 0.15, rows: 0, bendSpeed: 24, waves: 0 }, // TUNE
+  alfalfa: { share: 5, colors: [0x3f6631, 0x4c7238], cover: 1, height: 0.45, rows: 0, bendSpeed: 12, waves: 0.6 }, // TUNE
 } as const;
 
 /** How a section is divided into fields. The shares are relative. */
@@ -63,6 +63,13 @@ export const canopy = {
   glow: 0.35, // TUNE, light that shines through the blades toward a viewer who looks at the sun
   sheen: 1, // TUNE, sky and sun reflected by the sides of leaning blades: this makes the gusts visible
   sheenSharpness: 6, // TUNE, exponent
+  /** Bent heads and stalks show their sides and hide the dark gaps between them, so the crest of a wave is brighter and its trough darker. */
+  waveLight: 0.32, // TUNE, share of the brightness; more than the lean alone gives, for the look
+  waveOnBlades: 2.2, // TUNE, the same at the tips of the single blades close by, relative to that, because they differ from each other in brightness
+  waveAgainstSun: 0.4, // TUNE, how much stronger that is toward the sun
+  /** Seen from above one looks between the heads. From the first to the second sine of the angle below the horizon the waves fall to this share. */
+  wavesFromAbove: { from: [0.1, 0.45], left: 0.25 }, // TUNE
+  darkestTrough: 0.3, // TUNE, brightness that is always left
   /** Ears stand upright, so a low sun shines on them from the side with all its strength. Shares of its light: everywhere, and more against it. */
   ears: { lit: 0.06, glow: 0.7 }, // TUNE, the second is for the light that shines through the awns
   rootShade: 0.32, // TUNE, brightness at the foot of a blade relative to its tip
@@ -74,6 +81,49 @@ export const bend = {
   droop: [0.15, 0.7], // TUNE, rad, how far the tip hangs over without wind
   flutter: 0.16, // TUNE, rad, the largest swing of a blade around its position in the wind
   flutterRate: [5, 9], // TUNE, rad/s
+  flutterInWaves: 0.5, // TUNE, share of this swing that is left to every blade where all swing together in waves
+} as const;
+
+/**
+ * Waves of wind over wheat, src/render/field-waves.ts. The measurements are from winter wheat: C. Py, E. de Langre, B. Moulia, "A frequency
+ * lock-in mechanism in the interaction between wind and crop canopies", J. Fluid Mech. 568 (2006); J. Finnigan, R. Shaw, E. Patton,
+ * "Turbulence structure above a vegetation canopy", J. Fluid Mech. 637 (2009); C. Baker et al. (2014).
+ */
+export const waves = {
+  /**
+   * Wind at the top of the wheat as a share of that in the wind map. For a logarithmic profile with the usual 0.7 and 0.1 of the height for
+   * displacement and roughness it is 0.23 of the wind at 10 m, and that in the map, over bare ground, is 0.57 of it.
+   */
+  crownShare: 0.4,
+  frequency: 0.95, // Hz, of winter wheat with ears, at any wind; measured 0.92 to 0.95 (Baker)
+  speedShare: 1.5, // TUNE, speed of the waves in winds at the top of the wheat; measured 1 (Py) to 1.8 (Finnigan)
+  lengths: [1.5, 4.5], // TUNE, m; measured 1 to 4 heights of the crop (Py), and 3 to 5 for the distance of the eddies (Raupach 1996)
+  appear: [0.8, 2.3], // TUNE, m/s at the top of the wheat; ears begin to swing at 1.6 (Maitani 1979, known from a summary)
+  /** In a storm the wheat stays down: from the first to the second speed at its top, m/s, the waves fall to this share. */
+  pressed: { speeds: [4.5, 9], left: 0.15 }, // TUNE, no measurement
+  gain: 2.4, // TUNE, strength of the strongest packet, before the limit of 1
+  strength: 0.9, // TUNE, the largest change of the wind on the wheat, as a share of it
+  crown: 0.8, // m, height of the wheat, from which one looks at the waves
+  farFade: 13, // TUNE, how early waves vanish that are too small for a pixel
+  /** Short groups of waves. Finnigan: an eddy reaches 2.5 heights of the crop to each side along the wind and 1.1 across. */
+  packets: {
+    spacing: 7, // TUNE, m, between the places where they are born
+    layers: 2, // TUNE, packets in every such place at once, the second in the middle of the life of the first
+    life: 5, // TUNE, s
+    drift: 1.2, // TUNE, their speed in that of their waves; by the measurements 1.8 to 1.5
+    halfLength: 5.5, // TUNE, m along the wind, where nothing is left. Half as strong at 0.54 of it
+    halfWidth: 6, // TUNE, m across
+    skew: 0.6, // TUNE, m along for every m across, by up to this much the crests are turned
+    bow: 0.25, // TUNE, waves by which the ends of a crest stay behind
+    weakest: 0.15, // TUNE, strength of the weakest relative to the strongest
+    lengths: 0.35, // TUNE, their waves are longer or shorter by up to this share
+  },
+  /**
+   * The waves come in bursts: patches of this size, m, that last about this long, s. They begin between two values of a noise
+   * from -1 to 1. `least`: share of the strength that is left between them.
+   */
+  bursts: { size: 32, life: 9, from: [-0.35, 0.35], least: 0.6 }, // TUNE
+  map: { size: 512, cell: 0.5, fade: [0.6, 0.95] }, // TUNE, cells, m, shares of its reach of 128 m between which the waves end
 } as const;
 
 /** Task 2.8 makes the quality levels from `density` and `distance`. */

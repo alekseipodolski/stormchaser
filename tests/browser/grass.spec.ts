@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { build } from 'vite';
 import { bendBlade, bladePoint } from '../../src/render/grass-bend';
 import type * as FieldGpu from '../helpers/field-gpu';
+import { waveAt } from '../helpers/waves';
 
 /** Builds the helper into a script that puts its exports into the global `fieldGpu`. */
 async function bundle(): Promise<string> {
@@ -16,6 +17,9 @@ async function bundle(): Promise<string> {
   if (chunk?.type !== 'chunk' || output.length !== 1) throw new Error('Expected the bundle to be one script');
   return chunk.code;
 }
+
+/** That of `wavesOnGpu`, east and north, m/s. */
+const wavyWind = (x: number, z: number) => [3.5 + (x - 30_000) / 200, 4.5 - (z + 20_000) / 150] as const;
 
 let script = '';
 test.beforeAll(async () => { script = await bundle(); });
@@ -93,6 +97,26 @@ for (const webgl of [false, true]) {
       const north = 5 * Math.sin(-(camera[1] + z) / 300);
       expect(Math.abs((winds[i]?.[0] ?? NaN) - east)).toBeLessThan(0.03); // m/s
       expect(Math.abs((winds[i]?.[1] ?? NaN) - north)).toBeLessThan(0.03);
+    }
+  });
+
+  test(`draws the waves over the crops on ${name} as the CPU adds them up`, async ({ page }) => {
+    // The places are middles of the cells of the map, so that nothing is blended, and closer to every camera than the end of the map begins.
+    const places = Array.from({ length: 60 }, (_, i) => [30_000.25 + 1.5 * (i % 10), -20_010.25 + 3.5 * Math.floor(i / 10)] as const);
+    // Half an hour and two hours after the start, and seen from another place, over the edge of a cell where packets are born.
+    const moments = [
+      { camera: [30_012.3, -20_007.8], seconds: 1800.4 }, { camera: [30_012.3, -20_007.8], seconds: 7205.1 },
+      { camera: [29_981.6, -19_960.2], seconds: 1800.4 },
+    ] as const;
+    await open(page);
+    const results = await page.evaluate(async ({ forceWebGL, ...options }) => {
+      const { start, wavesOnGpu } = (window as unknown as Gpu).fieldGpu;
+      return wavesOnGpu(await start(forceWebGL), options.moments, options.places);
+    }, { forceWebGL: webgl, moments, places });
+    for (const [i, { seconds }] of moments.entries()) {
+      const expected = places.map((place) => waveAt(place, seconds, wavyWind));
+      expect(Math.max(...expected) - Math.min(...expected)).toBeGreaterThan(0.5); // there are waves
+      for (const [j, value] of expected.entries()) expect(Math.abs((results[i]?.[j] ?? NaN) - value)).toBeLessThan(0.02);
     }
   });
 

@@ -1,10 +1,11 @@
 import { FloatType, NodeMaterial, QuadMesh, RenderTarget, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node, WebGPURenderer } from 'three/webgpu';
-import { Fn, int, screenCoordinate, sin, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, int, screenCoordinate, sin, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import { generateSounding } from '../../src/atmosphere/hodograph';
 import { hodographs } from '../../src/config/day';
 import { windMap } from '../../src/config/field';
 import { Anchor } from '../../src/render/anchor';
+import { WaveMap } from '../../src/render/field-waves';
 import { WindMap } from '../../src/render/field-wind';
 import { placeBlade } from '../../src/render/grass';
 import { bendBladeNode, bladePointNode } from '../../src/render/grass-bend';
@@ -87,6 +88,38 @@ export function windOnGpu(
   wind.render(renderer);
   const places = uniformArray(offsets.map((offset) => new Vector2(...offset)));
   return evaluate(renderer, offsets.length, (index) => vec4(wind.at(places.element(index) as unknown as Node<'vec2'>), 0, 1));
+}
+
+/**
+ * The sum of the waves at places in the world, scene axes x and z, m, for each place of the camera and time, s. The wind is that of the test. It is
+ * linear, so the wind map gives it back without an error.
+ */
+export async function wavesOnGpu(
+  renderer: WebGPURenderer, moments: readonly { camera: readonly [x: number, z: number]; seconds: number }[], places: readonly (readonly [x: number, z: number])[],
+): Promise<number[][]> {
+  const anchor = new Anchor();
+  const seconds = uniform(0);
+  const corner = uniform(new Vector2()); // the shaders get only small numbers
+  const wind = new WindMap(({ x, z }) => vec3(x.sub(30_000).div(200).add(3.5), 0, z.add(20_000).div(150).sub(4.5)));
+  const waves = new WaveMap(anchor, wind, seconds);
+  const [first] = places;
+  if (!first) throw new Error('No places');
+  const offsets = uniformArray(places.map(([x, z]) => new Vector2(x - first[0], z - first[1])));
+  const results: number[][] = [];
+  for (const { camera: [x, z], seconds: time } of moments) {
+    seconds.value = time;
+    corner.value.set(first[0] - x, first[1] - z);
+    anchor.update(new Vector3(x, 1.7, z));
+    wind.update({ x, z });
+    waves.update({ x, z });
+    wind.render(renderer);
+    waves.render(renderer);
+    // oxlint-disable-next-line no-await-in-loop
+    const values = await evaluate(renderer, places.length, (index) => (
+      vec4(waves.at((offsets.element(index) as unknown as Node<'vec2'>).add(corner)), 0, 0, 1)));
+    results.push(values.map(([value]) => value ?? NaN));
+  }
+  return results;
 }
 
 /**

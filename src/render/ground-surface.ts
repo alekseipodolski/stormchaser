@@ -20,6 +20,8 @@ export interface GroundSample {
   readonly height: Node<'float'>;
   /** Wind at which the plants lean by half of the largest angle, m/s. */
   readonly bendSpeed: Node<'float'>;
+  /** How much the plants take part in the waves of the wind, 0..1. */
+  readonly waves: Node<'float'>;
   /** 1 for wheat with its ears. */
   readonly ears: Node<'float'>;
   /** 1 where the plants stand in rows. */
@@ -98,13 +100,13 @@ export class GroundSurface {
     for (let cell = 0; cell < cells; cell++) {
       const index = map.crop[cell] ?? 0;
       const name = cropNames[index] ?? 'pasture';
-      const { cover, height, rows, bendSpeed } = crops[name];
+      const { cover, height, rows, bendSpeed, waves } = crops[name];
       const [first, second] = ends[index] ?? [];
       if (first && second) color.lerpColors(first, second, map.tint[cell] ?? 0).multiplyScalar(map.shade[cell] ?? 1);
       const { r, g, b } = color.clone().convertLinearToSRGB();
       colors.set([r, g, b, cover].map((value) => Math.round(value * 255)), cell * 4);
       plants.set([height, rows, map.northSouth[cell] ?? 0, map.pivot[cell] ?? 0].map((value) => Math.round(value * 255)), cell * 4);
-      fields.set([bendSpeed / bendSpeedScale, Number(name === 'wheat'), Number(name !== 'pasture'), 1]
+      fields.set([bendSpeed / bendSpeedScale, Number(name === 'wheat'), Number(name !== 'pasture'), waves]
         .map((value) => Math.round(value * 255)), cell * 4);
     }
     this.#colors = mapTexture(colors, 'colors of the fields', true);
@@ -170,6 +172,7 @@ export class GroundSurface {
       cover: mix(float(pasture.cover), colors.a, field).mul(track.oneMinus()).toVar(),
       height: mix(float(pasture.height), plants.r, field).mul(track.oneMinus()).toVar(),
       bendSpeed: mix(float(pasture.bendSpeed), fields.r.mul(bendSpeedScale), field).toVar(),
+      waves: mix(float(pasture.waves), fields.a, field).mul(track.oneMinus()).toVar(),
       ears: fields.g.mul(field).toVar(),
       rows: plants.g.mul(field).toVar(),
       northSouth: plants.b.toVar(),

@@ -5,8 +5,10 @@ import {
 } from 'three/tsl';
 import { canopy, grass, grid, land, surface as config } from '../config/field';
 import type { Anchor } from './anchor';
-import { plantLight, soilLight, throughAir } from './field-light';
+import { plantLight, soilLight, throughAir, wavesFromAbove } from './field-light';
 import type { FieldLight } from './field-light';
+import { footprintOnCrop, onCrop } from './field-waves';
+import type { WaveMap } from './field-waves';
 import type { WindMap } from './field-wind';
 import { standNode } from './grass-bend';
 import { crossed, lineCoverage } from './ground-surface';
@@ -16,6 +18,7 @@ export interface GroundOptions {
   readonly anchor: Anchor;
   readonly surface: GroundSurface;
   readonly wind: WindMap;
+  readonly waves: WaveMap;
   readonly light: FieldLight;
   /** Draws lines every 1, 10, 100 and 1000 m, to judge distances. */
   readonly grid: boolean;
@@ -54,7 +57,7 @@ export function createDisc(radius: number): BufferGeometry {
 }
 
 /** The flat ground with its fields, always centered under the camera. */
-export function createGround({ anchor, surface, wind, light, grid: withGrid }: GroundOptions): Mesh {
+export function createGround({ anchor, surface, wind, waves, light, grid: withGrid }: GroundOptions): Mesh {
   const material = new MeshBasicNodeMaterial();
   material.name = 'ground';
   material.fog = false;
@@ -75,7 +78,9 @@ export function createGround({ anchor, surface, wind, light, grid: withGrid }: G
     const texture = surface.detail(place, footprint).toVar();
     const streaks = surface.streaks(place, northSouth).mul(worked).toVar();
 
-    const stand = standNode(wind.at(place), ground.bendSpeed);
+    const eye = offset.y.negate();
+    const waving = waves.over(onCrop(place, eye, float(0)), wind.at(place).toVar(), ground.waves, footprintOnCrop(footprint, eye));
+    const stand = standNode(waving.wind, ground.bendSpeed);
     // Between the blades close by one sees their shaded feet, unless the wind lays the blades over them, and between the rows
     // the soil.
     const [together, alike] = grass.blend;
@@ -85,9 +90,10 @@ export function createGround({ anchor, surface, wind, light, grid: withGrid }: G
     const cover = ground.cover.mul(mix(float(1), inRows.mul(close.oneMinus()), rows)).mul(tracks.oneMinus()).saturate();
     const plants = plantLight(light, {
       albedo: ground.plant.mul(texture.mul(0.6).add(streaks).add(1)),
-      ears: ground.ears.mul(grass.ears.share),
       ...stand,
       offset,
+      ears: ground.ears.mul(grass.ears.share),
+      wave: waving.wave.mul(wavesFromAbove(offset)),
     }).mul(between.oneMinus());
     const soil = soilLight(light, ground.soil.mul(texture.add(streaks).add(1).max(0.2)), offset);
     let result: Node<'vec3'> = mix(soil, plants, cover);

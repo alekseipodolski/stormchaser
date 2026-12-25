@@ -3,6 +3,7 @@ import { uniform } from 'three/tsl';
 import { Anchor } from './anchor';
 import type { Cloud } from './cloud';
 import { createFieldLight } from './field-light';
+import { WaveMap } from './field-waves';
 import { createEvenWind, WindMap } from './field-wind';
 import { Grass } from './grass';
 import { createGround } from './ground';
@@ -26,7 +27,7 @@ export interface Field {
   readonly grass: Object3D;
   /** Call before every frame, when the camera has its place. `time` is that of the storm, s: with it the blades swing. */
   update(camera: PerspectiveCamera, time: number): void;
-  /** Computes the wind around the camera. Call after `update`, before the ground or the grass is drawn. */
+  /** Computes the wind and its waves around the camera. Call after `update`, before the ground or the grass is drawn. */
   renderWind(renderer: WebGPURenderer): void;
 }
 
@@ -36,16 +37,21 @@ export function createField(sky: Sky, cloud: Cloud | null, storm: StormNodes, { 
   const surface = new GroundSurface(anchor);
   const light = createFieldLight(sky, cloud);
   const wind = new WindMap(windSpeed === undefined ? storm.windAt : createEvenWind(seconds, windSpeed));
-  const grass = new Grass({ anchor, surface, wind, light, seconds, blades });
+  const waves = new WaveMap(anchor, wind, seconds);
+  const grass = new Grass({ anchor, surface, wind, waves, light, seconds, blades });
   return {
-    ground: createGround({ anchor, surface, wind, light, grid }),
+    ground: createGround({ anchor, surface, wind, waves, light, grid }),
     grass: grass.object,
     update(camera, time) {
       seconds.value = time;
       anchor.update(camera.position);
       wind.update(camera.position);
+      waves.update(camera.position);
       grass.update(camera);
     },
-    renderWind: (renderer) => wind.render(renderer),
+    renderWind(renderer) {
+      wind.render(renderer);
+      waves.render(renderer);
+    },
   };
 }

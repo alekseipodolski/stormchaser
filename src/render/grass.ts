@@ -10,8 +10,10 @@ import {
 import { bend, canopy, crops, grass as config, surface as land } from '../config/field';
 import { splitCoordinate } from './anchor';
 import type { Anchor } from './anchor';
-import { plantLight, throughAir } from './field-light';
+import { plantLight, throughAir, wavesFromAbove } from './field-light';
 import type { FieldLight } from './field-light';
+import { footprintAt, onCrop } from './field-waves';
+import type { WaveMap, Waving } from './field-waves';
 import type { WindMap } from './field-wind';
 import { bendBladeNode, bladePointNode, standNode } from './grass-bend';
 import { selectTiles, tilesAround, viewAround } from './grass-tiles';
@@ -27,6 +29,7 @@ export interface GrassOptions {
   readonly anchor: Anchor;
   readonly surface: GroundSurface;
   readonly wind: WindMap;
+  readonly waves: WaveMap;
   readonly light: FieldLight;
   /** Time of the scene, s. */
   readonly seconds: Node<'float'>;
@@ -103,7 +106,7 @@ function createTile(segments: Segments): InstancedBufferGeometry {
   return geometry;
 }
 
-function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions, layer: GrassLayer, index: number) {
+function createMaterial({ anchor, surface, wind, waves, light, seconds }: GrassOptions, layer: GrassLayer, index: number) {
   const { radius, spacing } = layer;
   const material = new MeshBasicNodeMaterial();
   material.name = `grass ${index}`;
@@ -140,7 +143,9 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
         const length = height.mul(leaf).mul(distance.smoothstep(end.mul(config.shrink), end).oneMinus()).toVar();
         const [together, alike] = config.blend;
         const far = distance.smoothstep(together, alike).toVar();
-        drawBlade(vec3(place.x, eye.negate(), place.y).toVar(), distance, far, length, ground, eared, root.random, wind.at(place));
+        const seen = mix(place, onCrop(place, eye, length.mul(positionGeometry.y)), far).toVar();
+        const blowing = waves.over(seen, wind.at(place).toVar(), ground.waves, footprintAt(seen, eye, pixel));
+        drawBlade(vec3(place.x, eye.negate(), place.y).toVar(), distance, far, length, ground, eared, root.random, blowing);
       });
     });
     return clip;
@@ -148,7 +153,7 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
     /** `foot`: offset of the foot from the camera, m. */
     function drawBlade(
       foot: Node<'vec3'>, away: Node<'float'>, far: Node<'float'>, length: Node<'float'>, ground: GroundSample, eared: Node<'float'>,
-      [some, others]: BladeRoot['random'], blowing: Node<'vec2'>,
+      [some, others]: BladeRoot['random'], { wind: blowing, wave, together }: Waving,
     ): void {
       const side = positionGeometry.x;
       const t = mix(positionGeometry.y, positionGeometry.z, eared).toVar();
@@ -158,7 +163,8 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
       const bent = bendBladeNode(blowing, droop, ground.bendSpeed.mul(some.y.mul(0.5).add(0.75)));
       // Blades swing most in a medium wind. A storm presses them down.
       const rate = mix(float(bend.flutterRate[0]), float(bend.flutterRate[1]), some.y);
-      const swing = sin(seconds.mul(rate).add(turn.mul(7))).mul(bent.share.mul(bent.share.oneMinus()).mul(4 * bend.flutter));
+      const swing = sin(seconds.mul(rate).add(turn.mul(7))).mul(bent.share.mul(bent.share.oneMinus()).mul(4 * bend.flutter))
+        .mul(mix(float(1), float(bend.flutterInWaves), together));
       const tipAngle = bent.tip.add(swing).clamp(0, bend.maxAngle).toVar();
       const at = bladePointNode(t, bent.foot, tipAngle).mul(length).toVar();
       const lean = vec3(bent.direction.x, 0, bent.direction.y.negate()).toVar();
@@ -193,6 +199,7 @@ function createMaterial({ anchor, surface, wind, light, seconds }: GrassOptions,
         lean: mix(angle.sin(), stand.lean, far),
         offset: point,
         ears: mix(eared.mul(isEar), ground.ears.mul(config.ears.share), far),
+        wave: wave.mul(mix(t.mul(canopy.waveOnBlades), wavesFromAbove(foot), far)),
       });
       const depth = mix(mix(float(canopy.rootShade), 1.15, t.pow(0.8)), float(1), far);
       shade.assign(throughAir(light, lit.mul(depth), point));
