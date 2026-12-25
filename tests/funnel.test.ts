@@ -4,7 +4,7 @@ import { generateSounding } from '../src/atmosphere/hodograph';
 import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
-import { dust as dustConfig, funnel as funnelConfig } from '../src/config/funnel';
+import { dust as dustConfig, funnel as funnelConfig, whirls } from '../src/config/funnel';
 import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
 import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, stretchFor, swirlAt, widthAt } from '../src/storm/funnel';
@@ -51,7 +51,7 @@ const lives = { moderate: [...life(moderate)], strong: [...life(strong)], dry: [
 const grown = lives.moderate.find(({ time }) => time > 1225);
 if (!grown?.tornado) throw new Error('There is no tornado.');
 const { tornado } = grown;
-/** The storm at its strongest with another tornado. Without subvortices, unless it is wide. */
+/** The storm at its strongest with another tornado. */
 const withTornado = (change: Partial<typeof tornado>): FunnelFrame => {
   const frame = frameOf(moderate, { ...grown, tornado: { ...tornado, rm: 100, ...change } });
   if (!frame) throw new Error('There is no funnel.');
@@ -173,20 +173,31 @@ describe('funnel', () => {
     expect(inTheWay(750)).toBeLessThan(inTheWay(250));
   });
 
-  it('follows the subvortices', () => {
-    const state = { ...grown, tornado: { ...tornado, vm: 90, rm: 300 } };
-    while (windFrame(moderate.wind, state).vortices.length < 4) state.cycle++;
-    const frame = frameOf(moderate, state);
-    if (!frame) throw new Error('There is no funnel.');
-    expect(frame.extra).toBeGreaterThan(0);
-    for (const [x, y] of frame.vortices.slice(1)) {
-      const [cx, cy, z] = beside(frame, 0, 300);
-      expect(funnelDepthAt(frame, [cx + x, cy + y, z])).toBeGreaterThan(funnelDepthAt(frame, [cx - x, cy - y, z]) - 1);
+  it('has the small vortices of the wind before its surface, which does not follow them', () => {
+    const [calmDepth, seen] = [new Set<number>(), new Set<number>()];
+    for (let time = grown.time; time < grown.time + 30; time += 0.5) {
+      const state = { ...grown, time, tornado: { ...tornado, vm: 90, rm: 600 } };
+      const { subvortices } = windFrame(moderate.wind, state);
+      const frame = frameOf(moderate, state);
+      if (!frame) throw new Error('There is no funnel.');
+      calmDepth.add(funnelDepthAt(frame, beside(frame, 500, 200)));
+      expect(frame.whirls.map(({ angle }) => angle)).toEqual(subvortices.map(({ angle }) => angle));
+      for (const [i, { cloud, dust, height, out, radius }] of frame.whirls.entries()) {
+        const { strength = NaN, age = NaN, number = NaN } = subvortices[i] ?? {};
+        seen.add(number);
+        expect(cloud).toBeCloseTo(whirls.cloud * strength, 9);
+        expect(dust).toBeGreaterThan(0);
+        expect(height).toBeLessThanOrEqual(frame.base);
+        if (age > 0.5) expect(height).toBe(frame.base);
+        // Narrower than the body, and not far beside it.
+        expect(radius).toBeLessThan(0.1 * 600);
+        expect(Math.abs(out)).toBeLessThan(0.35 * 600);
+      }
     }
-    // The wind of a wedge has them too, but its surface does not show them.
-    const wedge = { ...state, tornado: { ...tornado, vm: 90, rm: 600 } };
-    expect(windFrame(moderate.wind, wedge).vortices.length).toBeGreaterThan(3);
-    expect(frameOf(moderate, wedge)).toMatchObject({ extra: 0, vortices: [[0, 0, 90, 600]] });
+    expect(calmDepth.size).toBe(1);
+    expect(seen.size).toBeGreaterThan(6);
+    // Below the lowest `rm` that has them there are none.
+    expect(withTornado({ rm: 250 }).whirls).toEqual([]);
   });
 });
 

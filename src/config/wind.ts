@@ -45,15 +45,30 @@ export const tornadoWind = {
   fadeAbove: 1000, // TUNE, m, above the base: over this height the tornado merges into the mesocyclone
 } as const;
 
-/** Small vortices that circle in a wide tornado. */
+/**
+ * Small vortices that circle in a wide tornado. Each is born, grows, circles and dies on its own. A pair is the range from which every one of them draws
+ * its value. The measurements behind the values are in docs/SPEC.md, task 2.13: H. Bluestein et al. (2018), https://doi.org/10.1175/MWR-D-18-0073.1,
+ * and J. Wurman and K. Kosiba (2013), https://doi.org/10.1175/WAF-D-12-00127.1.
+ */
 export const subvortices = {
-  count: [2, 5], // TUNE, drawn for each tornado
   minRadius: 250, // TUNE, m, there are none while `rm` is smaller
   fullRadius: 350, // TUNE, m, `rm` from which they have their full speed
-  speedShare: 0.4, // TUNE, of `vm`
-  radiusShare: 0.15, // TUNE, of `rm`
-  orbitRate: 0.1, // TUNE, rad/s, counterclockwise
+  every: 5, // TUNE, s, one is born in every such interval
+  late: 2, // TUNE, s, by up to this much after its beginning
+  life: [10, 20], // TUNE, s; at El Reno 18 s was the median
+  grows: 0.25, // TUNE, share of its life in which it grows
+  fades: 0.35, // TUNE, and in which it gets weak
+  speedShare: [0.4, 0.7], // TUNE, of `vm`; measured from 0.5 to 0.9
+  radiusShare: [0.08, 0.16], // TUNE, of `rm`; measured from 0.03 to 0.27
+  orbit: [0.7, 1], // TUNE, in `rm`, distance from the axis at its birth; at El Reno 0.8 was the median
+  inward: [-0.05, 0.25], // TUNE, in `rm`, by how much closer to the axis it dies
+  orbitShare: 0.7, // TUNE, its way around the axis as a share of that of the air; at El Reno 0.7 to 0.8
+  still: 0.4, // TUNE, in `rm`, around the axis: here the wind that they would make at the axis, where they do not cancel out, ends
+  turn: [0.25, 0.5], // TUNE, turns from the place where one is born to that of the next one
 } as const;
+
+/** There are never more of them at once. */
+export const mostSubvortices = Math.ceil((subvortices.life[1] + subvortices.late) / subvortices.every);
 
 export const gusts = {
   share: 0.2, // TUNE, root mean square of the gusts as a share of the local speed, the middle of 15-25%

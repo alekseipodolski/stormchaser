@@ -4,11 +4,13 @@ import { dayIndices } from '../src/atmosphere/indices';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Sounding, Vec2, Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
+import { mostSubvortices } from '../src/config/wind';
+import { stateBetween } from '../src/storm/moment';
 import { createPhases } from '../src/storm/phases';
 import type { StormState, TornadoState } from '../src/storm/types';
-import { funnelRadius, pressureDeficit, tangentialShare } from '../src/storm/vortex';
-import { createWindField, mesoSpeedAround, pressureDeficitAt, windAt, windFrame } from '../src/storm/wind';
-import type { Bend, WindField, WindFrame } from '../src/storm/wind';
+import { angularShare, funnelRadius, pressureDeficit, tangentialShare } from '../src/storm/vortex';
+import { createWindField, mesoSpeedAround, pressureDeficitAt, subvorticesOf, windAt, windFrame } from '../src/storm/wind';
+import type { Bend, Subvortex, WindField, WindFrame } from '../src/storm/wind';
 import { readRaobFiles } from './helpers/raob-files.mjs';
 import { expectShare } from './helpers/soundings';
 
@@ -294,43 +296,121 @@ describe('components', () => {
   });
 });
 
-/** How many subvortices there are, and the speed of each. */
-function subvorticesOf(state: StormState): { count: number; vm: number } {
-  const [, first, ...others] = windFrame(calm, state).vortices;
-  return first ? { count: others.length + 1, vm: first.vm } : { count: 0, vm: 0 };
-}
+const subvorticesAt = (time: number, change: Partial<TornadoState> = {}, seed = 1, cycle = 0) => {
+  const state: StormState = { ...empty, time, cycle, tornado: { ...wide, ...change } };
+  return subvorticesOf({ seed }, state, { ...wide, ...change });
+};
+
+const fastestAt = (rm: number) => Math.max(...subvorticesAt(2000, { rm }).map(({ vm }) => vm));
 
 describe('subvortices', () => {
-  it('are 2 to 5 in a tornado wider than 250 m, depending on the tornado', () => {
-    expect(subvorticesOf({ ...empty, tornado: { ...tornado, rm: 250 } }).count).toBe(0);
-    const counts = Array.from({ length: 200 }, (_, cycle) => subvorticesOf({ ...empty, cycle, tornado: wide }).count);
-    expect(new Set(counts)).toEqual(new Set([2, 3, 4, 5]));
-    expect(subvorticesOf({ ...empty, time: 2500, tornado: { ...wide, vm: 30, rm: 260 } }).count).toBe(subvorticesOf({ ...empty, tornado: wide }).count);
+  it('are two or three nearly always, in a tornado wider than 250 m only', () => {
+    const [alive, strong] = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+    let moments = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      for (const time of range(1000, 1600, 1)) {
+        expect(subvorticesAt(time, { rm: 250 }, seed)).toEqual([]);
+        const all = subvorticesAt(time, {}, seed);
+        expect(all.length).toBeLessThanOrEqual(mostSubvortices);
+        const half = all.filter(({ strength }) => strength > 0.5).length;
+        alive[all.length] = (alive[all.length] ?? NaN) + 1;
+        strong[half] = (strong[half] ?? NaN) + 1;
+        moments++;
+      }
+    }
+    const share = (counts: number[], ...numbers: number[]) => numbers.reduce((sum, i) => sum + (counts[i] ?? NaN), 0) / moments;
+    expect(share(alive, 2, 3, 4)).toBeGreaterThan(0.99);
+    expect(share(strong, 2, 3)).toBeGreaterThan(0.8);
+    expect(share(strong, 0)).toBeLessThan(0.01);
+  });
+
+  it('live 10 to 20 s, each with its own speed, size and way, and never jump', () => {
+    const lives = new Map<number, Subvortex[]>();
+    const step = 0.02;
+    for (const time of range(1000, 1200, step)) {
+      for (const one of subvorticesAt(time)) lives.set(one.number, [...lives.get(one.number) ?? [], one]);
+    }
+    const whole = [...lives.values()].filter((life) => (life[0]?.age ?? 1) < 0.01 && (life.at(-1)?.age ?? 0) > 0.99);
+    expect(whole.length).toBeGreaterThan(30);
+    const values = { lasts: new Set<number>(), vm: new Set<number>(), rm: new Set<number>(), turned: new Set<number>() };
+    for (const life of whole) {
+      const [first, last] = [life[0], life.at(-1)];
+      if (!first || !last) throw new Error('There is no life.');
+      expect(Math.abs(life.length * step - first.lasts)).toBeLessThan(0.1);
+      expect(first.lasts).toBeGreaterThanOrEqual(10);
+      expect(first.lasts).toBeLessThanOrEqual(20);
+      expect(first.vm).toBeLessThan(0.1);
+      expect(last.vm).toBeLessThan(0.1);
+      const most = Math.max(...life.map(({ vm }) => vm)) / wide.vm;
+      expect(most).toBeGreaterThan(0.39);
+      expect(most).toBeLessThanOrEqual(0.7);
+      const turned = last.angle - first.angle; // counterclockwise, slower than the air
+      expect(turned).toBeGreaterThan(0);
+      expect(turned / first.lasts).toBeLessThan(wide.vm / wide.rm * angularShare(0.5 ** 2));
+      for (const [i, one] of life.entries()) {
+        const before = life[i - 1];
+        if (!before) continue;
+        expect(Math.hypot(one.east - before.east, one.north - before.north) / step).toBeLessThan(70);
+        expect(Math.abs(one.vm - before.vm) / step).toBeLessThan(0.7 * 70 * 1.5 / 0.25 / 10 * 1.01);
+        expect(one.orbit).toBeGreaterThan(0.4);
+        expect(one.orbit).toBeLessThan(1.06);
+      }
+      values.lasts.add(first.lasts); values.vm.add(most); values.rm.add(first.rm); values.turned.add(turned);
+    }
+    for (const set of Object.values(values)) expect(set.size).toBe(whole.length);
+  });
+
+  it('follow from the time and the seed alone', () => {
+    expect(subvorticesAt(1234.5)).toEqual(subvorticesAt(1234.5));
+    expect(subvorticesAt(1234.5, {}, 2)).not.toEqual(subvorticesAt(1234.5));
+    expect(subvorticesAt(1234.5, {}, 1, 1)).not.toEqual(subvorticesAt(1234.5));
   });
 
   it('grow from nothing as the radius passes 250 m', () => {
-    expect(subvorticesOf({ ...empty, tornado: { ...tornado, rm: 250.1 } }).vm).toBeLessThan(0.001);
-    expect(subvorticesOf({ ...empty, tornado: { ...tornado, rm: 300 } }).vm).toBeCloseTo(14, 9);
-    expect(subvorticesOf({ ...empty, tornado: { ...tornado, rm: 350 } }).vm).toBeCloseTo(28, 9);
+    expect(fastestAt(250.1)).toBeLessThan(0.001);
+    expect(fastestAt(300)).toBeCloseTo(fastestAt(350) / 2, 1);
+    expect(fastestAt(350)).toBeCloseTo(fastestAt(450), 1);
+  });
+
+  it('leave a thinner tornado as it is', () => {
+    const { vortices, subvortices } = windFrame(calm, { ...empty, tornado: { ...tornado, rm: 250 } });
+    expect(vortices).toEqual([{ east: center[0], north: center[1], vm: 70, rm: 250 }]);
+    expect(subvortices).toEqual([]);
+  });
+
+  it('take their rotation from the tornado: far away and on average at its ring the wind stays the same', () => {
+    for (const time of range(2000, 2100, 7)) {
+      const state: StormState = { ...empty, time, motion: [0, 0], tornado: { ...wide, topOffset: [0, 0] } };
+      const frame = windFrame(calm, state);
+      expect(frame.vortices[0]?.vm).toBeLessThan(70);
+      const alone = { ...frame, vortices: [{ east: center[0], north: center[1], vm: 70, rm: 400 }] };
+      for (const [x, z, share] of [[25, 600, 0.001], [1, 600, 0.12]] as const) {
+        const angles = Array.from({ length: 180 }, (_, i) => i * Math.PI / 90);
+        const mean = (one: WindFrame) => angles.reduce((sum, angle) => sum + around(one, center, x * 400, angle, z)[1], 0) / angles.length;
+        expectShare(mean(frame), mean(alone), share);
+      }
+    }
   });
 
   it('raise the highest speed and lower the pressure', () => {
-    for (let cycle = 0; cycle < 12; cycle++) {
-      const state: StormState = { ...empty, cycle, motion: [0, 0], tornado: { ...wide, topOffset: [0, 0] } };
-      const frame = windFrame(calm, state);
-      const { east = NaN, north = NaN } = frame.vortices[1] ?? {};
-      // The lowest value is that with two subvortices, the highest with five. At the ground the radial wind adds to it.
-      for (const [z, two, five] of [[0, 1.59, 1.74], [600, 1.42, 1.56]] as const) {
-        let most = 0;
-        for (const x of range(-150, 150, 5)) {
-          for (const y of range(-150, 150, 5)) most = Math.max(most, speed(frame, [east + x, north + y, z]));
+    const speeds: number[] = [];
+    for (let cycle = 0; cycle < 40; cycle++) {
+      const frame = windFrame(calm, { ...empty, cycle, motion: [0, 0], tornado: { ...wide, topOffset: [0, 0] } });
+      let most = 0;
+      for (const { east, north, rm, vm } of frame.subvortices) {
+        for (const x of range(-1.5 * rm, 1.5 * rm, rm / 6)) {
+          for (const y of range(-1.5 * rm, 1.5 * rm, rm / 6)) most = Math.max(most, speed(frame, [east + x, north + y, 0]));
         }
-        expect(most / 70).toBeGreaterThan(two);
-        expect(most / 70).toBeLessThan(five);
+        const lower = pressureDeficitAt(frame, [east, north, 0]) - pressureDeficit(Math.hypot(east - center[0], north - center[1]), 70, 400);
+        expect(lower).toBeGreaterThan(pressureDeficit(0, vm, rm) * 0.99);
       }
-      expectShare(pressureDeficitAt(frame, [east, north, 0]) / pressureDeficit(400, 70, 400), 1.35, 0.01);
-      expectShare(pressureDeficitAt(frame, [...center, 0]), pressureDeficit(0, 70, 400), 0.011);
+      speeds.push(most / 70);
     }
+    // Before, with two to five equal ones that stayed, it was 1.59 to 1.74.
+    speeds.sort((a, b) => a - b);
+    expect(speeds[20]).toBeGreaterThan(1.5);
+    expect(speeds[20]).toBeLessThan(1.8);
+    expect(speeds.at(-1)).toBeLessThan(2.1);
   });
 });
 
@@ -409,6 +489,21 @@ function largestChange(frame: WindFrame, from: Vec3, to: Vec3, steps: number): n
 
 const seeds = [156, 517]; // short runs with tornadoes of 500 m; together they have every change of phase
 
+/** A small vortex passes in a second, so between 0.1 s the wind may bend as much as in a small jump. In a wide tornado there are ten moments in each step. */
+function* closer(states: Iterable<StormState>): Generator<{ state: StormState; first: boolean }, void> {
+  let last: StormState | null = null;
+  let fineBefore = false;
+  for (const state of states) {
+    const fine = (last?.tornado?.rm ?? 0) > 240;
+    // Moments at another distance than those before begin a new row.
+    if (last && fine !== fineBefore) yield { state: last, first: true };
+    if (last && fine) for (let i = 1; i < 10; i++) yield { state: stateBetween(last, state, i / 10), first: false };
+    yield { state, first: last === null };
+    last = state;
+    fineBefore = fine;
+  }
+}
+
 describe('continuity', () => {
   const rope: TornadoState = { ...tornado, topOffset: [1200, 700], vm: 20, rm: 10 };
   const frames = Object.entries({
@@ -452,7 +547,8 @@ describe('continuity', () => {
       let [older, old, now] = [0, 0, 0].map(() => new Float64Array(places.length * 4)) as [Float64Array, Float64Array, Float64Array];
       let last: StormState | null = null;
       let steps = 0;
-      for (const state of play(strongDay, seed)) {
+      for (const { state, first } of closer(play(strongDay, seed))) {
+        if (first) steps = 0;
         const frame = windFrame(field, state);
         [older, old, now] = [old, now, older];
         for (const [i, [x, y, z]] of places.entries()) {

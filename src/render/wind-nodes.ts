@@ -6,7 +6,7 @@ import {
   exp, float, Fn, If, int, ivec2, log, Loop, mix, renderGroup, select, texture, texture3D, uniform, uniformArray, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
-import { friction, gusts, inflow, mesocycloneDepth, rearFlank, subvortices, tornadoWind } from '../config/wind';
+import { friction, gusts, inflow, mesocycloneDepth, mostSubvortices, rearFlank, subvortices, tornadoWind } from '../config/wind';
 import { gustScale, latticeSize } from '../storm/gusts';
 import type { StormState } from '../storm/types';
 import { vortexProfile } from '../storm/vortex';
@@ -44,7 +44,7 @@ export function bowsAt(share: Float): { sine: Node<'vec3'>; cosine: Node<'vec3'>
 }
 
 /** The tornado and its subvortices. */
-const mostVortices = 1 + subvortices.count[1];
+const mostVortices = 1 + mostSubvortices;
 
 /** From 0 to 1 while x goes from 0 to 1, as `ease` on the CPU. */
 const ease = (x: Float): Float => x.smoothstep(0, 1);
@@ -115,6 +115,8 @@ export function createWindNodes() {
   const [bendEast, bendNorth] = [shared(uniform(new Vector3())), shared(uniform(new Vector3()))];
   const base = shared(uniform(1));
   const vortexCount = shared(uniform(0, 'int'));
+  const wholeSpeed = shared(uniform(0));  // `vm` of the tornado; the first vortex has it without what the subvortices took
+  const axisPull = shared(uniform(new Vector2()));
   const vortexValues = Array.from({ length: mostVortices }, () => new Vector4(0, 0, 0, 1)); // east, north, vm, rm
   const vortices = uniformArray<'vec4'>(vortexValues, 'vec4');
 
@@ -182,9 +184,9 @@ export function createWindNodes() {
       const inward = exp(z.div(-tornadoWind.inflowDepth)).mul(tornadoWind.inflowShare).toVar();
       const rise = z.div(tornadoWind.updraftDepth).min(1).mul(tornadoWind.updraftShare).toVar();
       const main = vortices.element(0);
-      const fromAxis = place.sub(main.xy).sub(lean);
+      const fromAxis = place.sub(main.xy).sub(lean).toVar();
       const carriedRadius = main.w.mul(tornadoWind.carriedRadius);
-      const carried = strength.mul(main.z).div(tornadoWind.carriedSpeed).min(1)
+      const carried = strength.mul(wholeSpeed).div(tornadoWind.carriedSpeed).min(1)
         .mul(exp(fromAxis.dot(fromAxis).div(carriedRadius.mul(carriedRadius)).negate())).toVar();
       free.assign(carried.oneMinus());
       horizontal.assign(mix(horizontal, motion, carried));
@@ -197,6 +199,9 @@ export function createWindNodes() {
         horizontal.addAssign(vec2(d.y.negate(), d.x).sub(d.mul(inward)).mul(spin));
         up.addAssign(speed.mul(rise).mul(exp(rSquared.negate())));
       });
+      const stillRadius = main.w.mul(subvortices.still);
+      const still = strength.mul(exp(fromAxis.dot(fromAxis).div(stillRadius.mul(stillRadius)).negate()));
+      horizontal.subAssign(vec2(axisPull.y, axisPull.x.negate()).add(axisPull.mul(inward)).mul(still));
     });
     const gust = gustShares(place, z).mul(horizontal.length().mul(free));
     return vec3(horizontal.add(gust), up);
@@ -210,7 +215,7 @@ export function createWindNodes() {
     const deficit = float(0).toVar();
     Loop(vortexCount, ({ i }) => {
       const vortex = vortices.element(i).toVar();
-      const speed = strength.mul(vortex.z).toVar();
+      const speed = strength.mul(i.equal(0).select(wholeSpeed, vortex.z)).toVar();
       const x = place.sub(vortex.xy).sub(lean).length().div(vortex.w).toVar();
       deficit.addAssign(speed.mul(speed).mul(vortexProfile.rho).mul(deficitShare(x)));
     });
@@ -270,6 +275,8 @@ export function createWindNodes() {
       bendNorth.value.set(...frame.bend[1]);
       base.value = frame.tornado?.base ?? 1;
       vortexCount.value = frame.vortices.length;
+      wholeSpeed.value = frame.tornado?.vm ?? 0;
+      axisPull.value.set(...frame.pull);
       for (const [i, vortex] of frame.vortices.entries()) {
         vortexValues[i]?.set(vortex.east - east, vortex.north - north, vortex.vm, vortex.rm);
       }

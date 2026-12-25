@@ -18,7 +18,7 @@ export const funnel = {
    * the photo of Binger, Oklahoma, 1981 (NSSL, https://www.spc.noaa.gov/faq/tornado/binger.htm). `foot`: its radius at the ground instead of
    * `touchdown.radius`, in `rm`. `narrower`: share by which it is narrower at the base than the pressure tells, the opposite of `flares`. `key`: `key.least` for it and for the dust around it, so that its
    * side is light only where the sun reaches it. `waves`: share of `waves` that is left, which else would undercut it by 100 m.
-   * `climbs`: share of the dust that climbs around it, whose clumps would be patches before the calm surface. The relief of the subvortices ends, but not their wind.
+   * `climbs`: share of the dust that climbs around it, whose clumps would be patches before the calm surface.
    */
   wedge: { radii: [300, 500], foot: 1.1, narrower: 0.2, key: [0, 0.05], waves: 0.5, climbs: 0.3 }, // TUNE
   /** Only in the picture: a vortex with an `rm` below the second of these, m, has a slimmer funnel, down to this share of the width at the first. */
@@ -103,6 +103,29 @@ export const funnel = {
   melt: 35, // TUNE
   melts: [0, 110], // TUNE
   overlap: 60, // TUNE, m, how far the funnel is drawn into the cloud above it
+} as const;
+
+/**
+ * The small vortices of a wide tornado: narrow, dark columns of dust and cloud that wind around the calm body. A ray does not go through them in steps: how much
+ * of each it meets is known at once from its shortest distance to the middle of the column. The wind has them closer to the axis, inside the drawn body
+ * where nobody would see them, so they are drawn on its surface, at the angle of the wind.
+ */
+export const whirls = {
+  out: { from: 0.55, by: 0.65, least: -0.1 }, // TUNE, in `rm`: one whose `orbit` is `from` is at the surface, others are farther out by this share of the difference
+  joins: 0.7, // TUNE, share of the height of the base at which all of them have reached the surface
+  winds: [0.15, 0.65], // TUNE, radians by which one winds around the body up to the base, in the direction of the wind
+  radius: 0.55, // TUNE, of its cloud, in its own `rm`
+  widens: 0.9, // TUNE, by which share it is wider at the base
+  cloud: 4, // TUNE, optical thickness through its middle
+  dust: { thickness: 4, wider: 1.9, height: 0.5 }, // TUNE, the same for the dust around its foot, times wider than its cloud, and height as a share of that of the base
+  grows: 0.4, // TUNE, share of its life after which it reaches the cloud: it begins in the dust at the ground
+  ends: [0.55, 1], // TUNE, shares of the height of the base between which it goes over into the cloud
+  frays: { tile: 9, moves: 0.45, uneven: 0.45, climb: 0.35, spin: 0.12 }, // TUNE, size of a tile of the noise in its radius, how far it moves the outline, in the radius, how much it changes the density, and how fast it rises, as a share of `vm`, and turns, tiles/s
+  light: 0.8, // TUNE, share of the light that the body gets at the same place
+  round: 0.45, // TUNE, how much its own round shape changes this light, as a share of the direction of the surface of the body
+  // It also hides the light behind the dust before it, which is thicker than what is seen of the column itself: by how much this dust gets darker, and the power of what
+  // the dust lets through with which this ends.
+  shades: { by: 0.6, power: 0.3 }, // TUNE
 } as const;
 
 /** How the detail of the funnel and the dust turns with the wind. */

@@ -8,7 +8,6 @@ import { land } from '../../src/config/field';
 import { dust as dustConfig, funnel as funnelConfig, swirl, vortexRay } from '../../src/config/funnel';
 import { startTime } from '../../src/config/sky';
 import { mesocyclone } from '../../src/config/storm';
-import { subvortices } from '../../src/config/wind';
 import { StormClient } from '../../src/game/storm-client';
 import { cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt } from '../../src/storm/cloud';
 import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, swirlAt } from '../../src/storm/funnel';
@@ -106,9 +105,9 @@ function* cases(): Generator<Case, void> {
         yield { name, run, state, origin: [0, 0] };
         if (tornado && phase === 'tornado') {
           yield { name: `${name}, narrow`, run, state: { ...state, tornado: { ...tornado, vm: 100, rm: 30 } }, origin: [0, 0] };
-          // The number of subvortices is drawn for each cycle. Every day gets another one, 2 to 5.
+          // There are two to four subvortices at this moment, others in every cycle. Not every day gets as many.
           const wide: StormState = { ...state, tornado: { ...tornado, vm: 100, rm: 500 } };
-          while (windFrame(run.wind, wide).vortices.length !== 1 + subvortices.count[0] + number) wide.cycle++;
+          while (windFrame(run.wind, wide).subvortices.length !== 2 + number % 3) wide.cycle++;
           yield { name: `${name}, wide`, run, state: wide, origin: [0, 0] };
           if (number === 0) yield { name: `${name}, widest`, run, state: { ...wide, tornado: { ...tornado, vm: 80, rm: 750 } }, origin: [0, 0] };
           // Three hours later the storm is more than 100 km away, and the scene has moved along with it.
@@ -478,15 +477,14 @@ export async function compareRainBetween(forceWebGL: boolean) {
   return { backend, results };
 }
 
-/** Places relative to the ground: around the axis of the tornado and its subvortices, near the surface of the funnel, and in the dust. */
+/** Places relative to the ground: around the axis of the tornado, near the surface of the funnel, and in the dust. */
 function funnelPlaces(frame: FunnelFrame): Vec3[] {
   const random = createRandom(10, streams.cloud);
   const { foot, top, bend, base, ceiling, dust, reach } = frame;
   const near = (r: number, z: number): Vec3 => {
     const angle = 2 * Math.PI * random();
-    const [vx, vy] = frame.vortices[random() < 0.5 ? 0 : Math.floor(random() * frame.vortices.length)] ?? [0, 0];
     return [
-      foot[0] + axisAt(z, base, top[0], bend[0]) + vx + r * Math.cos(angle), foot[1] + axisAt(z, base, top[1], bend[1]) + vy + r * Math.sin(angle), z,
+      foot[0] + axisAt(z, base, top[0], bend[0]) + r * Math.cos(angle), foot[1] + axisAt(z, base, top[1], bend[1]) + r * Math.sin(angle), z,
     ];
   };
   const places: Vec3[] = [];
@@ -614,7 +612,7 @@ export async function drawFunnel(forceWebGL: boolean) {
     cloud.funnel.showOnlyColumn();
     const heights = Array.from({ length: 300 }, (_, i) => i * (frame.base - 120) / 300)
       .map((z) => ({ z, radius: drawnRadius(z, frame) })).filter(({ radius }) => radius >= 5);
-    // `drawnRadius` does not know the subvortices of a wide one, so there only the gaps are looked for. From 1 km the eye would be in its top.
+    // The surface of a wide one has waves and other detail, so there only the gaps are looked for. From 1 km the eye would be in its top.
     const isWide = name === 'wide funnel';
     for (const km of isWide ? [3, 6, 15] : [1, 3, 6, 15]) {
       distance.value = km * 1000;

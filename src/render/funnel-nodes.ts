@@ -1,14 +1,14 @@
 import { Color, DataTexture, FloatType, RedFormat, Vector2, Vector3, Vector4 } from 'three/webgpu';
-import type { Node } from 'three/webgpu';
+import type { Node, VarNode } from 'three/webgpu';
 import {
   atan, Break, cos, exp, float, If, int, ivec2, Loop, mix, renderGroup, select, sin, sqrt, tanh, texture, uniform, uniformArray, vec2, vec3, vec4,
 } from 'three/tsl';
 import { cloudDetail, wallCloud } from '../config/cloud';
 import { cloudDrawing, cloudOptics } from '../config/cloud-drawing';
 import { crops } from '../config/field';
-import { dust as dustConfig, funnel as config, grounds, swirl, vortexRay, wisps } from '../config/funnel';
+import { dust as dustConfig, funnel as config, grounds, swirl, vortexRay, whirls as whirlConfig, wisps } from '../config/funnel';
 import type { Ground } from '../config/funnel';
-import { subvortices } from '../config/wind';
+import { mostSubvortices } from '../config/wind';
 import type { CloudFrame } from '../storm/cloud';
 import { drawnRadius, funnelFrame } from '../storm/funnel';
 import type { FunnelFrame, Strands } from '../storm/funnel';
@@ -59,6 +59,17 @@ export interface VortexRay {
   readonly limit?: (end: Float) => void;
 }
 
+type Variable<T extends 'float' | 'vec3'> = VarNode<T, Node<T>>;
+
+/** Where a ray meets a small vortex: the distance, m, how wide it is along the ray, m, its optical thickness, its light, and the share that is already passed. */
+interface Meeting {
+  readonly at: Variable<'float'>;
+  readonly wide: Variable<'float'>;
+  readonly thickness: Variable<'float'>;
+  readonly color: Variable<'vec3'>;
+  readonly before: Variable<'float'>;
+}
+
 /** `Strands`, where the numbers may also be chosen in the shader. */
 interface StrandNodes {
   readonly strands: { readonly [name in keyof Strands['strands']]: Float | number };
@@ -104,13 +115,13 @@ export function createFunnelNodes(cloud: CloudNodes) {
   const base = number(1);
   const vm = number();
   const rm = number(1);
-  const count = uniform(0, 'int').setGroup(renderGroup);
-  const vortexValues = Array.from({ length: 1 + subvortices.count[1] }, () => new Vector4(0, 0, 0, 1)); // x, y, vm, rm
-  const vortices = uniformArray<'vec4'>(vortexValues, 'vec4');
+  /** `Whirl`, the small vortices, three for each: angle, winds, out, radius; cloud, dust, height, rise; turned. */
+  const whirlValues = Array.from({ length: 3 * mostSubvortices }, () => new Vector4());
+  const whirls = uniformArray<'vec4'>(whirlValues, 'vec4');
+  const whirlCount = uniform(0, 'int').setGroup(renderGroup);
   const wall = four();                  // x, y, radius, bottom
   const collar = four();
   const depth = number(1);
-  const extra = number();
   const stretch = number();
   const length = number(1);
   const slim = number(1);
@@ -167,18 +178,10 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
   /** The lowering, m, and its change with `q`. */
   function lowering(q: Vector2Node): { depth: Float; change: Vector2Node } {
-    const sum = float(0).toVar();
-    const change = vec2(0).toVar();
-    Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }) => {
-      const one = vortices.element(i).toVar();
-      const d = q.sub(one.xy).toVar();
-      const x = d.length().div(one.w).toVar();
-      const strength = one.z.mul(one.z).div(g).toVar();
-      sum.addAssign(strength.mul(deficitShare(x)));
-      const spin = angularShare(x.mul(x)).toVar();
-      change.subAssign(d.mul(strength.mul(spin).mul(spin).div(one.w.mul(one.w))));
-    });
-    return { depth: sum, change };
+    const x = q.length().div(rm).toVar();
+    const strength = vm.mul(vm).div(g).toVar();
+    const spin = angularShare(x.mul(x)).toVar();
+    return { depth: strength.mul(deficitShare(x)), change: q.mul(strength.mul(spin).mul(spin).div(rm.mul(rm))).negate() };
   }
 
   /** `funnelDepthAt`, with parts that the light and the detail need. Has to be called inside `Fn`. */
@@ -266,6 +269,104 @@ export function createFunnelNodes(cloud: CloudNodes) {
     return z.lessThan(highest).and(strength.greaterThan(0)).select(skirt.add(climbing).min(1).mul(ease(up.div(highest.max(1)).sub(0.4).div(0.6)).oneMinus()), 0);
   }
 
+  /**
+   * Where a ray meets the small vortices of a wide tornado, `whirls` of src/config/funnel.ts. What it returns adds, whenever it is called, what the ray meets of
+   * them up to a distance. A column is a cloud whose density falls from its middle as a Gaussian, so its thickness along the ray is known without steps, and
+   * steps of any length find all of it. Has to be called inside `Fn`.
+   */
+  function meetWhirls(
+    { eye, direction, start, middle, square, calmer }: { eye: Vector3Node; direction: Vector3Node; start: Float; middle: Float; square: Float; calmer: Float },
+    { gathered, through, seenAt }: { gathered: Variable<'vec3'>; through: Variable<'float'>; seenAt: Variable<'float'> },
+    lightOf: (side: Vector3Node, dusty: Float) => Vector3Node,
+  ): (to: Float) => void {
+    // No more than the two thickest are drawn on one ray.
+    const [first, second] = [0, 1].map(() => ({ at: float(0).toVar(), wide: float(1).toVar(), thickness: float(0).toVar(), color: vec3(0).toVar(), before: float(0).toVar() })) as unknown as [Meeting, Meeting];
+    // From 0 to 1 while the ray goes through a Gaussian of this width.
+    const passedOf = (to: Float, at: Float, wide: Float): Float => tanh(to.sub(at).div(wide).mul(1.2)).mul(0.5).add(0.5);
+    If(whirlCount.greaterThan(0), () => {
+      const across = sqrt(square).toVar(); // m sideways for every m of the ray
+      const flat = direction.xy.length().max(1e-4).toVar();
+      const [ahead, beside] = [direction.xy.div(flat).toVar(), vec2(direction.y.negate(), direction.x).div(flat).toVar()];
+      const { joins, widens, ends, dust: { wider, height: dustHeight }, frays } = whirlConfig;
+      const heightAt = (at: Float): Float => eye.z.add(direction.z.mul(at)).clamp(0, base);
+      const surfaceAt = (z: Float): Float => radiusFor(neededAt(z), widthAt(z)).min(rm.mul(1.25));
+      const guess = heightAt(start.max(middle.sub(rm.div(across)))).toVar();
+      const surfaceThere = surfaceAt(guess).toVar();
+      const past = eye.xy.sub(axisAt(guess)).toVar();
+      const hidden = past.dot(beside).abs().lessThan(surfaceThere.mul(0.8)).toVar();
+      Loop({ start: int(0), end: whirlCount, type: 'int', condition: '<' }, ({ i }) => {
+        const shape = whirls.element(i.mul(3)).toVar();
+        const body = whirls.element(i.mul(3).add(1)).toVar();
+        const wayAt = (z: Float): Vector2Node => { const angle = shape.x.add(shape.y.mul(z.div(base))).toVar(); return vec2(cos(angle), sin(angle)); };
+        const outAt = (z: Float): Float => shape.z.mul(ease(z.div(base.mul(joins))).oneMinus());
+        // The place of the column depends on the height and this on the distance at which the ray passes it, but only a little: first about where, then exactly.
+        const roughly = past.sub(wayAt(guess).mul(surfaceThere.add(outAt(guess)))).toVar();
+        const near = roughly.dot(beside).abs().lessThan(shape.w.mul(5 * wider).add(rm.mul(0.35)));
+        const at = roughly.dot(ahead).negate().div(flat).toVar();
+        const isBehind = hidden.and(at.greaterThan(middle)); // the body is before it
+        If(near.and(isBehind.not()), () => {
+          const z = heightAt(at).toVar();
+          const way = wayAt(z).toVar();
+          const upright = axisAt(z).toVar();
+          const aside = eye.xy.sub(upright).sub(way.mul(surfaceAt(z).mul(wavesAt(way, z).x.mul(calmer).add(1)).add(outAt(z)))).toVar();
+          at.assign(aside.dot(ahead).negate().div(flat));
+          const side = aside.dot(beside).toVar();
+          const up = z.div(base).toVar();
+          const radius = shape.w.mul(up.mul(up).mul(widens).add(1)).toVar();
+          If(at.greaterThan(0).and(side.abs().lessThan(radius.mul(2.5 * wider))), () => {
+            const place = vec3(side.div(radius.mul(frays.tile)).add(whirls.element(i.mul(3).add(2)).x), z.div(shape.w.mul(frays.tile)).sub(body.w), shape.w.mul(0.37));
+            const noise = noiseAt(place).toVar();
+            const frayed = side.add(noise.x.mul(radius).mul(frays.moves)).toVar();
+            const grown = z.sub(body.z).div(base.mul(0.25)).smoothstep(-1, 0).oneMinus();
+            const cloudy = exp(squared(frayed.div(radius)).negate()).mul(body.x).mul(grown).mul(up.smoothstep(...ends).oneMinus()).toVar();
+            const dusty = exp(squared(frayed.div(radius.mul(wider))).negate()).mul(body.y).mul(exp(up.div(dustHeight).negate())).toVar();
+            const thickness = cloudy.add(dusty).mul(noise.y.mul(frays.uneven).add(1)).div(flat.max(0.3)).toVar();
+            If(thickness.greaterThan(second.thickness.max(0.003)), () => {
+              If(thickness.greaterThan(first.thickness), () => {
+                for (const name of ['at', 'wide', 'thickness', 'before'] as const) second[name].assign(first[name]);
+                second.color.assign(first.color);
+              });
+              const wide = radius.div(across.max(0.3)).toVar();
+              // The body may begin in the middle of the column. It is drawn before the body, or the steps in the edge of this would be seen on it as lines.
+              at.subAssign(wide.mul(1.5));
+              const round = side.div(radius.mul(1.5)).clamp(-0.9, 0.9).toVar();
+              const facing = beside.mul(round).sub(ahead.mul(sqrt(round.mul(round).oneMinus())));
+              const outward = way.add(facing.mul(whirlConfig.round)).normalize();
+              const color = lightOf(vec3(outward, 0).toVar(), dusty.div(cloudy.add(dusty))).toVar();
+              const before = passedOf(start, at, wide).toVar();
+              const put = (into: Meeting) => { into.at.assign(at); into.wide.assign(wide); into.thickness.assign(thickness); into.color.assign(color); into.before.assign(before); };
+              If(thickness.greaterThan(first.thickness), () => { put(first); }).Else(() => { put(second); });
+            });
+          });
+        });
+      });
+    });
+    // What the ray had before this step.
+    const [had, passed] = [vec3(0).toVar(), float(1).toVar()];
+    const pass = (to: Float, { at, wide, thickness, color, before }: Meeting) => {
+      const now = passedOf(to, at, wide).toVar();
+      const lost = exp(now.sub(before).max(0).mul(thickness).negate()).oneMinus().toVar();
+      // The column is somewhere in this step, so half of what else is in the step lies before it.
+      const nearer = sqrt(passed.mul(through)).toVar();
+      const weight = nearer.mul(lost).toVar();
+      const { by, power } = whirlConfig.shades;
+      gathered.subAssign(gathered.sub(had).mul(lost).mul(0.5));
+      gathered.mulAssign(lost.mul(nearer.pow(power)).mul(by).oneMinus());
+      gathered.addAssign(color.mul(weight));
+      seenAt.addAssign(at.mul(weight));
+      through.mulAssign(lost.oneMinus());
+      before.assign(now);
+    };
+    return (to) => {
+      If(first.thickness.greaterThan(0), () => {
+        pass(to, first);
+        If(second.thickness.greaterThan(0), () => { pass(to, second); });
+        had.assign(gathered);
+        passed.assign(through);
+      });
+    };
+  }
+
   /** The strands without their small detail, for the slope of the surface. */
   const largeStrands: Strands = { strands: swirl.strands, smallShare: 0 };
 
@@ -348,7 +449,18 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
 
         // How far below its tip there can be something of the funnel, m: the foot in the dust goes down to the ground.
-        const longest = dust.strength.greaterThan(0).select(base, float(config.tip.below)).add(extra).toVar();
+        const longest = dust.strength.greaterThan(0).select(base, float(config.tip.below)).toVar();
+        const passWhirls = meetWhirls({ eye, direction, start, middle, square, calmer: mix(1, float(config.wedge.waves), wedge) }, { gathered, through, seenAt }, (side, dusty) => {
+          // Lit like the shaded side of the body, and the dust like the rest of it.
+          const plain = light.shade(fromSky.mul(around.sky).add(fromGround.mul(around.ground)).toVar(), around.sky);
+          const strip = horizonLight(side).toVar();
+          const lit = side.dot(along).smoothstep(...config.key.edge).toVar();
+          const sunny = sunlight.mul(scatteredSun(phases, around.sunThickness.add(side.dot(toSun).negate().max(0).mul(20)), side.dot(toSun).max(0))).mul(light.direct(float(0)));
+          const cloudy = plain.mul(mix(float(config.shaded), 1, lit)).add(strip.mul(mix(float(config.darkSide), 1, lit))).div(PI).add(keyLight.mul(lit)).add(sunny);
+          const facing = vec3(side.x.mul(0.75), 0.66, side.y.mul(-0.75));
+          const dirty = dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(strip).mul(mix(0.6, 1, lit))).mul(dustConfig.shade[0] / PI);
+          return mix(cloudy, dirty, dusty).mul(whirlConfig.light).add(flash);
+        });
         const t = start.toVar();
         const first = float(1).toVar();
         Loop({ start: int(0), end: int(vortexRay.steps), type: 'int', condition: '<' }, ({ i }) => {
@@ -360,7 +472,6 @@ export function createFunnelNodes(cloud: CloudNodes) {
 
           // The funnel. A thin one is drawn as wide as the rays can see it, and more transparent.
           const needed = neededAt(z).toVar();
-          const bound = needed.sub(extra.div(depth)).toVar();
           const width = widthAt(z).toVar();
           const radius = radiusFor(needed, width).toVar();
           const seen = spacing.mul(t).mul(vortexRay.thinnest).toVar();
@@ -377,14 +488,14 @@ export function createFunnelNodes(cloud: CloudNodes) {
           rising.assign(0);
           const column = float(0).toVar(); // dust that winds up to a high tip
           const under = base.sub(z).sub(length).toVar(); // m below the tip
-          If(bound.lessThan(1).or(under.lessThan(longest)), () => {
+          If(needed.lessThan(1).or(under.lessThan(longest)), () => {
             const shape = shapeAt(place, q);
             const toWall = shape.lowered.smoothstep(...config.toWall).oneMinus().toVar();
             const move = drawn.mul(config.detail).min(config.mostDetail).toVar();
             const calmer = mix(1, float(config.wedge.waves), wedge);
             const swell = calmer.mul(config.waves[0] + config.waves[1] + config.waves[2]).mul(drawn).toVar();
             const reachOut = drawn.mul(wisps.reach).min(wisps.most).toVar();
-            const aside = r.sub(radiusFor(bound, width).max(seen)).sub(move.add(swell).add(reachOut)).toVar();
+            const aside = r.sub(drawn).sub(move.add(swell).add(reachOut)).toVar();
             const hangs = depth.mul(config.flareShare).min(config.flareDetail).min(drawn.mul(0.5)).toVar();
             const upward = shape.depth.negate().sub(config.flareDetail).toVar();
             step.assign(least);
@@ -596,11 +707,12 @@ export function createFunnelNodes(cloud: CloudNodes) {
             gathered.addAssign(source.div(loss).mul(weight));
             seenAt.addAssign(t.add(step.mul(0.5)).mul(weight));
             through.mulAssign(passed);
-            If(through.lessThan(cloudDrawing.opaque), () => { Break(); });
+            If(through.lessThan(cloudDrawing.opaque), () => { passWhirls(t.add(step).min(end)); Break(); });
           });
           // In the second half the steps are long enough to reach the end, or a ray along the base would show what is behind it.
           const left = int(vortexRay.steps).sub(i).toVar();
           t.addAssign(left.lessThan(vortexRay.steps / 2).select(step.max(end.sub(t).div(float(left))), step));
+          passWhirls(t.min(end));
         });
       });
     });
@@ -664,6 +776,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
     showOnlyColumn() {
       dust.strength.value = 0;
       wispShare.value = 0;
+      whirlCount.value = 0;
     },
     /** What the tests compare with the CPU: `funnelDepthAt`, `dustAt`, the lowering without the wall cloud, `drawnRadius`. */
     probe(place: Vector3Node): Node<'vec4'> {
@@ -690,11 +803,15 @@ export function createFunnelNodes(cloud: CloudNodes) {
       top.value.set(...shown.top);
       bendEast.value.set(...shown.bend[0]);
       bendNorth.value.set(...shown.bend[1]);
-      for (const [name, node] of Object.entries({ base, vm, rm, extra, stretch, length, slim, flare: flareShare, reach, ceiling })) node.value = shown[name as 'base'];
+      for (const [name, node] of Object.entries({ base, vm, rm, stretch, length, slim, flare: flareShare, reach, ceiling })) node.value = shown[name as 'base'];
       depth.value = Math.max(shown.depth, 0.01);
       shadow.value = Math.min(drawnRadius(shown.base / 2, { ...shown, slim: 1, flare: 0 }), config.widestShadow);
-      count.value = shown.vortices.length;
-      for (const [i, vortex] of shown.vortices.entries()) vortexValues[i]?.set(...vortex);
+      whirlCount.value = shown.whirls.length;
+      for (const [i, whirl] of shown.whirls.entries()) {
+        whirlValues[3 * i]?.set(whirl.angle, whirl.winds, whirl.out, whirl.radius);
+        whirlValues[3 * i + 1]?.set(whirl.cloud, whirl.dust, whirl.height, whirl.rise);
+        whirlValues[3 * i + 2]?.setX(whirl.turned);
+      }
       waves.value.set(...shown.waves);
       showHorizon(maps, mapShare, shown.foot);
       wall.value.set(shown.wall.x, shown.wall.y, shown.wall.radius, shown.wall.bottom);
