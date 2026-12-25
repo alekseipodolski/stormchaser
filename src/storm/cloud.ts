@@ -586,16 +586,15 @@ let wildness = 0;
 /** From the smooth noise that is read with the large lumps. */
 const wildAt = (smooth: number) => ease((smooth - cloudDetail.wild[0]) / (cloudDetail.wild[1] - cloudDetail.wild[0]));
 
-/** 0 in the middle between two plates to 1 on the rim of one, for a height in plates. */
-function plateAt(height: number): number {
-  const { underside } = plates;
-  const share = height - Math.floor(height);
-  return share < underside ? ease(share / underside) : 1 - ease((share - underside) / (1 - underside));
+/** 0 in the middle between two bands to 1 on the rim of one, for a way in bands, of which `rising` is the share up to the rim. */
+function bandAt(way: number, rising: number): number {
+  const share = way - Math.floor(way);
+  return share < rising ? ease(share / rising) : 1 - ease((share - rising) / (1 - rising));
 }
 
 /** The heads of the tower, and lower down its plates. The place is in the coordinates of the pattern, without its climbing. */
 function headsAt(frame: CloudFrame, spread: number, share: number, x: number, y: number, z: number): number {
-  const { field: { noise, base }, bottom, rise } = frame;
+  const { field: { noise, base }, bottom, rise, tower: main } = frame;
   const { coarseTile, fineTile, fineShares: [calm, most], warp } = cloudDetail;
   const [coarse, fine] = [noiseSize / coarseTile, noiseSize / fineTile];
   const large = readCloudNoise(noise, noiseChannels.lumps, x * coarse, y * coarse, (z - rise) * coarse);
@@ -608,10 +607,12 @@ function headsAt(frame: CloudFrame, spread: number, share: number, x: number, y:
   const heads = large + (small - large) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;
-  const layered = frame.plates * (1 - ease((z - bottom - full) / (none - full))) * (plates.share + (plates.wild - plates.share) * wild);
+  const [inner, outer] = plates.outside;
+  const outside = ease((Math.hypot(x, y) / main.radius - inner) / (outer - inner));
+  const layered = outside * frame.plates * (1 - ease((z - bottom - full) / (none - full))) * (plates.share + (plates.wild - plates.share) * wild);
   if (layered <= 0) return heads;
   const turns = Math.atan2(y, x) / (2 * Math.PI);
-  const plate = plateAt((z - base) / plates.spacing + turns + plates.uneven * smooth);
+  const plate = bandAt((z - base - rise) / plates.spacing - plates.threads * turns + plates.uneven * smooth, plates.underside);
   return heads + (plates.size * (2 * plate - 1) - heads) * layered;
 }
 

@@ -155,6 +155,7 @@ export function createCloudNodes() {
   const baseTiles = [cloudDetail.baseTile, cloudDetail.finestTile] as const;
   const baseRises = [number(), number()] as const;
   const comesIn = [number(), number()] as const; // the bands of the base, for the tiles of the small and the smallest lumps
+  const plateRise = number(); // of the bands of the tower, reduced to one of them
   const present = number();
   /** The box of `cloudBox`, from the mesocyclone. */
   const from = triple();
@@ -295,6 +296,11 @@ export function createCloudNodes() {
     const bentTurns = turns.add(large.y.mul(bent[0])).toVar();
     return vec3(bentTurns.mul(around[i]), r.add(comesIn[i]).add(large.x.mul(bent[1])).div(tile), z.sub(up).div(tile).add(bentTurns)).toVar();
   };
+  /** `bandAt`. */
+  const bandAt = (way: Float, rising: number): Float => {
+    const share = way.fract().toVar();
+    return share.lessThan(rising).select(ease(share.div(rising)), ease(share.sub(rising).div(1 - rising)).oneMinus());
+  };
   const bandShare = (r: Float): Float => ease(r.sub(cloudDetail.bandsFrom[0]).div(cloudDetail.bandsFrom[1] - cloudDetail.bandsFrom[0]));
 
   /**
@@ -385,11 +391,12 @@ export function createCloudNodes() {
     const heads = mix(large.x, small, mix(float(calm), most, wild).mul(spread.oneMinus())).toVar();
     wildness?.addAssign(wild.mul(share));
     const [full, none] = platesConfig.height;
-    const layered = plates.mul(ease(z.sub(bottom).sub(full).div(none - full)).oneMinus()).mul(mix(float(platesConfig.share), platesConfig.wild, wild)).toVar();
+    const [inner, outer] = platesConfig.outside;
+    const outside = ease(at.length().div(tower.z.max(1)).sub(inner).div(outer - inner));
+    const layered = outside.mul(plates).mul(ease(z.sub(bottom).sub(full).div(none - full)).oneMinus()).mul(mix(float(platesConfig.share), platesConfig.wild, wild)).toVar();
     If(layered.greaterThan(0), () => {
-      const { spacing, uneven, underside, size } = platesConfig;
-      const height = z.sub(base).div(spacing).add(atan(seen.y, seen.x).div(2 * PI)).add(large.y.mul(uneven)).fract().toVar();
-      const plate = height.lessThan(underside).select(ease(height.div(underside)), ease(height.sub(underside).div(1 - underside)).oneMinus());
+      const { spacing, threads, uneven, underside, size } = platesConfig;
+      const plate = bandAt(z.sub(base).sub(plateRise).div(spacing).sub(atan(seen.y, seen.x).mul(threads / (2 * PI))).add(large.y.mul(uneven)), underside);
       heads.assign(mix(heads, plate.mul(2).sub(1).mul(size), layered));
     });
     return heads;
@@ -559,6 +566,7 @@ export function createCloudNodes() {
       for (const [i, tile] of baseTiles.entries()) baseRises[i as 0 | 1].value = wrap(frame.rise * cloudDetail.baseRise / cloudDetail.rise, tile);
       const inward = frame.rise * cloudDetail.inward / cloudDetail.rise;
       for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile].entries()) comesIn[i as 0 | 1].value = wrap(inward, tile);
+      plateRise.value = wrap(frame.rise, platesConfig.spacing);
       const { from: lowest, to: highest } = cloudBox(frame);
       from.value.set(lowest[0] - east, lowest[1] - north, lowest[2]);
       to.value.set(highest[0] - east, highest[1] - north, highest[2]);
