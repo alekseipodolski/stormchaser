@@ -515,6 +515,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
 | 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. Aleksei accepts the look. The cloud pass takes at most 7 ms |
 | 2.12 | Cirrus: a thin veil of ice cloud around the storm | Height and direction come from the sounding, the rest from the seed. Aleksei accepts the look. Goal: at most 0.2 ms |
+| 2.17 | Wheat of late May, with waves of the wind | Waves run over the wheat with the wind of the storm, near and far, and the danger for the player stays as it was. Aleksei accepts the look. Goals of 2.5: 1.5 ms for the grass, 2 ms for the ground |
 
 **Order:**
 
@@ -1159,6 +1160,56 @@ At touchdown (1110 s) the short funnel is seen from 1.5 and 3 km, and the dust f
 - [Elie, 2007](https://commons.wikimedia.org/wiki/File:F5_tornado_Elie_Manitoba_2007.jpg): also a funnel brighter than the cloud behind it over a low, wide patch of dust. The real one is much slimmer, ragged at the top, and its dust is thinner and lets the bright sky through.
 - [Dimmitt, 1995](https://commons.wikimedia.org/wiki/File:Dimmitt_Tornado1_-_NOAA.jpg): against the light the funnel and the dust are one black shape, and dust climbs along the whole funnel. Ours keeps a bright funnel over dark dust, and its dust stays low.
 - [LaGrange](https://commons.wikimedia.org/wiki/File:Rope_tornado_in_LaGrange,_Wyoming.jpg) and [Yuma](https://commons.wikimedia.org/wiki/File:Rope_Tornado_near_Yuma,_Colorado.jpg): ropes are long, thin and curved. Ours were short cones before task 1.4a. The new ones were seen in 8 pictures from 1.5 and 3 km and are long and thin and bend in a bow or an S. They were not compared with the photos again: that belongs to the pictures after the merge with the new look of the funnel.
+
+### 2.17 Waves over the wheat
+
+Files: `src/render/field-waves.ts`, `src/render/field-light.ts`, `src/render/grass.ts`; values in `waves`, `canopy`, `ripeness` and `grass.ears` of `src/config/field.ts`. Only the picture changes: the wind of the simulation and its gusts stay.
+
+```ts
+const waves = new WaveMap(anchor, wind, seconds)    // seconds of the storm, so `pause` stops the waves
+waves.update(camera); waves.render(renderer)        // once per frame, after the wind map
+waves.over(offset, blowing, share, footprint)       // { wind that the crop feels, wave -1..1, together 0..1 } in a shader
+```
+
+**What was measured.** `h` is the height of the crop, 0.8 m here. Read: the text of the papers, except where it says otherwise.
+
+| | Measured | Here |
+| --- | --- | --- |
+| Swing of a stalk of winter wheat with ears | 0.92 to 0.95 Hz [1], at any wind the frequency of the waves [2] | 0.95 Hz |
+| Speed of the waves | about the wind just above the crop [2]; eddies 1.8 times that at its top [3] | 1.5 times on average [TUNE] |
+| Length | 1 to 4 `h`, longer with more wind [2]; distance of the eddies 3 to 5 `h` [4] | speed / 0.95 Hz, 1.5 to 4.5 m, a single packet up to 45% longer or shorter [TUNE] |
+| Size of an eddy, to each side | 2.5 `h` along the wind, 1.1 `h` across [3] | half as strong at 1.4 to 2.7 m along and 1.1 to 3.2 m across [TUNE] |
+| Beginning | ears swing from 1.6 m/s at the top of the crop [5] | from 0.8, full at 2.3 m/s [TUNE] |
+| Over 20 m/s at 10 m | nothing found | from 4.5 to 9 m/s at the top of the crop the waves fall to 15% and the wheat stays down [TUNE] |
+
+[1] Baker et al. (2014). [2] [Py, de Langre, Moulia (2006)](https://yakari.polytechnique.fr/Django-pub/documents/py2006rp-1pp.pdf); their own field in France swung at 2.5 Hz. [3] [Finnigan, Shaw, Patton (2009)](https://www2.mmm.ucar.edu/people/patton/documents/finnigan_shaw_patton.JFM.2009.pdf). [4] Raupach (1996), cited in [2]. [5] [Maitani (1979)](https://doi.org/10.1007/BF02220406), known from a summary.
+
+**Wind at the top of the crop.** The wind map holds the wind 1 m above bare ground, 0.57 of that at 10 m. A logarithmic profile with 0.7 `h` for the displacement and 0.1 `h` for the roughness gives 0.23 of the wind at 10 m at the top of the wheat, so 0.4 of the map. For the same reason `?wind=5.7` stands for 10 m/s at 10 m.
+
+**Packets.** The waves are a sum of short packets. Each cell of a lattice of 7 m bears two after another, at a random place. A packet runs with the wind of its birthplace for 5 s, grows and fades. Its waves are counted from its own middle, so that exactly one passes over a stalk in every period. A phase calculated from the place in the world and a wind that changes would tear and wind itself up, more and more with the distance from the origin and with time. The strength follows the wind where the packet is now, so the waves ride in the gusts, and a slow noise makes them come in bursts of 32 m and 9 s.
+
+**No ripples in sand.** In the first draft about five packets of one size, nearly one length and similar strength lay over every place. They joined into long parallel crests, and only 41% of the field was calm (less than a fifth of the full strength). Now size, length, turn and strength are drawn for each packet, and few are strong. About half of the field is calm. From a camera 3 to 10 m high on, when hundreds of waves are in sight, only strong ones show.
+
+**Map.** The packets are drawn from above as squares into a texture of 512×512 cells of 0.5 m around the camera, once per frame. The blades and the ground read it once each. Both read it where the look meets the top of the crop, so near and far fit together. A wave smaller than a pixel fades out by itself, and all end 77 to 122 m from the camera. The gusts of the wind go on to the horizon.
+
+**Light.** The bend alone changes the brightness too little, so a crest is up to 32% brighter, more toward the sun, and more on single blades close by [TUNE]. A trough gets darker by a curve that never reaches black, takes at most half of the wind away, and every blade follows it by up to 60% more or less. Otherwise one trough near the camera was a round dark spot.
+
+**Ears.** Six of ten blades are stalks with an ear, the others leaves up to 80% of the height. A low sun shines on the ears and through them, strongest toward the viewer who looks at it.
+
+**Ripeness.** `ripeness`: 40% of the wheat fields are green, 45% green-gold, 15% nearly golden, each field in one color, drawn from the seed of the land. In the week to 26 May 2024 96 to 99% of the wheat in the three central districts of Kansas was headed, 47 to 73% coloring, and 2% of that of the state mature ([USDA](https://data.nass.usda.gov/Statistics_by_State/Kansas/Publications/Crop_Progress_and_Condition/2024/KS-weekly0528.pdf), see `docs/KANSAS_REFERENCE.md`). The division of the coloring fields and the colors are [TUNE]. `groundAlbedo` of the sky, the mean color of the ground, follows.
+
+**Other crops:** alfalfa takes part with 0.6 and pasture with 0.35 of the strength [TUNE].
+
+**Checked:**
+
+- `tests/waves.test.ts`, on the CPU: the length grows with the wind, a stalk swings within 15% of 0.95 Hz, the waves run 1 to 1.8 times as fast as the wind at the top of the crop, they are the same 60 km away after 2.5 hours in a wind that turns, begin with the wind and nearly end in a storm, and are short crests with calm field between. `tests/browser/grass.spec.ts`: the map on the GPU against the sum on the CPU, within 0.02. `tests/ground-map.test.ts`: the shares of the ripeness.
+- Pictures by day and in low sun, from 1.9, 12 and 25 m and from 3.5 km, and frames of films near a tornado.
+
+**Cost, not measured yet.** Counted: about 4400 squares in one pass per frame, each corner with two lookups of the wind of three texture reads, and one more texture read per blade corner and per pixel of the ground.
+
+**Accepted** by Aleksei on 2026-12-25 from the draft, with fields of different ripeness and on the condition that the ripples seen from above and the dark spot near the camera go.
+
+**Not checked:** the look in motion on a screen after these changes, fast driving and flying, the GPU time, and other computers.
 
 ### 2.11 Wide tornadoes
 

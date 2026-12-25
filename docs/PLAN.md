@@ -384,6 +384,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
   - [x] Small cumulus: the amount follows the moisture of the day, most of them stand in a few banks with wide empty sky between. On 2026-12-25 Aleksei chose this version ("fewer and in groups") and a base of 1300 m on the usual day, higher than the LCL. He accepted the look on the same day and asked for two last corrections: small clouds looked like two balls stuck together, and the rim of a near bank had little teeth
   - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by Aleksei on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
+- [x] Wheat of late May with waves of the wind (his wish of 2026-12-25): short crests run over the field with the wind of the storm, by measurements of real wheat; ears that catch a low sun; neighboring fields green, green-gold or nearly golden. Only the picture, the danger for the player is the same. Accepted by Aleksei on 2026-12-25 on two conditions, both worked in: no pattern like ripples in sand from above, no dark round spot close to the camera. The cost is still to be measured
 - [ ] Later, after the work on speed, from the same research
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
@@ -409,7 +410,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 - [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
 - [ ] Water towers as landmarks, placed where they are seen well: a ball on a thin stem and an old "tin can" for a village (chosen by Aleksei on 2026-12-25). Put off: a wide flat tank on legs and on a column
 - [ ] From `docs/KANSAS_REFERENCE.md`, accepted by Aleksei on 2026-12-25:
-  - Wheat fields differ from one another: green, green-gold and a few nearly golden, each field of one color.
+  - Wheat fields differ from one another: green, green-gold and a few nearly golden, each field of one color. Done in task 2.17.
   - Dust over bare soil takes the color of the soil below: gray-brown for the common Harney silt loam (about `#6E5D4B` dry), reddish where the soil is reddish, as in photos K02 and K10. The accepted dust of the tornado stays.
   - Barns white or weathered gray, not red.
   - Before the storm it is warm, and the wind grows toward it instead of falling calm.

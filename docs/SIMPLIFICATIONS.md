@@ -156,8 +156,13 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/render/ground*.ts`, `src/render/grass*.ts`, `src/render/field*.ts`, `src/config/field.ts`
 
 - The ground is flat, without the curve of the Earth, hills, creeks, trees, houses or roads. It ends 100 km from the camera.
-- The fields are random. Only the grid of one mile, the sizes of the fields and the kinds of crops follow central Kansas; the shares and colors of the crops are tuned by eye and not taken from statistics.
+- The fields are random. Only the grid of one mile, the sizes of the fields and the kinds of crops follow central Kansas; the shares and colors of the crops are tuned by eye and not taken from statistics, except how much of the wheat is coloring.
 - A blade bends at once and takes the shape for the wind of this moment. It has no mass and does not swing back after a gust. The small swinging is a sine wave.
+- The waves over the wheat are drawn, not computed: packets of cosine waves at random places, with the measured frequency and speed. No air moves over the crop, and the waves do not act on the wind. The player does not feel them.
+- For the look the waves differ from what was measured. Their brightness changes more than the bend alone would give. The crests are wider, half as strong up to 3.2 m from their middle, where an eddy reaches 0.9 m. A single packet may be up to 45% longer or shorter and then runs as much faster or slower, so some leave the measured range. A trough changes the wind less than a crest.
+- What one sees of the waves depends on the height of the camera: between 3 and 10 m the weak ones disappear. They end about 120 m from the camera, farther away only the gusts are seen.
+- Where the wheat is pressed down in a storm, and how much of the waves is left there, is tuned. No measurement was found.
+- All fields of wheat stand at the same height with the same share of ears, whatever their color. The ripeness is drawn for every field on its own, although in Kansas the south turns before the north. It stays the same through the season.
 - The law of the bend is chosen for its shape: in proportion to the square of the wind at first, with a limit in a storm. It was not fitted to measurements, and `bendSpeed` of each crop is tuned.
 - All blades feel the wind 1 m above the ground, short grass too, which stands in much weaker wind. The stand does not slow the wind down.
 - Grass never breaks, lies down for good, or flies away, not even in a tornado, and nothing flattens it: no vehicle, hail or rain.
