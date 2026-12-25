@@ -109,6 +109,7 @@ export const cloudDrawing = {
   // ends of the steps would be seen as thin lines on the relief. Another one for every ray would do that too, but takes 1 to 3 ms.
   surfaceShare: [0.42, 0.7], // TUNE
   depthPerStep: 0.6, // TUNE, optical thickness
+  deeper: 1, // TUNE, the longest step inside, as a share of the way to the surface; with 2 the rim of the anvil is grainy
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
   deepShadow: 50, // TUNE, optical thickness of the cloud toward the sun from which these are not read
   uneven: 8000, // TUNE, m, up to which the shortest steps have random lengths, or their ends are seen as lines on the relief

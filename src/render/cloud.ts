@@ -356,7 +356,10 @@ export class Cloud {
             });
             lastCloud.assign(t);
             const loss = density.mul(extinction).toVar();
-            step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
+            // Not much farther than the surface is behind the place: a long step would jump over a thin rim, and the first place in it, with
+            // next to no cloud, would stand for all of it. That was a pale strip with a sharp border around the anvil.
+            const longestStep = surface.mul(-config.deeper).clamp(least, least.mul(6));
+            step.assign(float(config.depthPerStep).div(loss).clamp(least, longestStep).mul(random.mul(0.5).add(0.75)));
             // Behind most of the cloud that a ray sees its light may be that of the last place.
             If(through.greaterThan(config.lastLight), () => {
               const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
