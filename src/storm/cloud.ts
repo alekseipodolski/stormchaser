@@ -331,10 +331,12 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   else if (phase !== 'tower') lowered = 1;
   if (!develops) lowered = 0;
   const drop = (1 - tornadoStrength.baseShare) * base;
+  const wallRadius = Math.max(wallCloud.radius * mesoR, wallCloud.aroundTornado * (tornado?.rm ?? 0));
   // Hidden in the cloud until it is lowered: there it has to be deeper than the rounding of the union.
   const lowering = (share: number) => bottom + wallCloud.merge * (1 - share) - drop * share;
   const ragged = cloudDetail.baseLumps + (cloudDetail.endLumps * field.scale - cloudDetail.baseLumps) * (bottom - base) / depth;
-  const wallLumps = Math.max(Math.min(wallCloud.lumps, wallCloud.lumpsShare * drop), cloudDetail.baseLumps);
+  const uneven = unevenWall(tornado?.rm ?? 0);
+  const wallLumps = Math.max(Math.min(wallCloud.lumps, wallCloud.lumpsShare * drop) * uneven, cloudDetail.baseLumps);
   const top = tornado ? tornado.topOffset : ([0, 0] as const);
 
   const tailDepth = Math.min(drop, tailCloud.depth);
@@ -373,14 +375,14 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
       thickness: field.anvilThickness * kept * (anvil.newThickness + (1 - anvil.newThickness) * opened),
       density: cloudDensity.anvil * kept,
     },
-    wall: { east: pos[0], north: pos[1], radius: wallCloud.radius * mesoR, bottom: lowering(lowered) },
+    wall: { east: pos[0], north: pos[1], radius: wallRadius, bottom: lowering(lowered) },
     wallLumps,
     tierLumps: ragged + Math.max(wallLumps - ragged, 0) * tiers.lumps * lowered,
-    wallTilt: Math.min(wallCloud.tilt * drop, wallCloud.mostTilt),
+    wallTilt: Math.min(wallCloud.tilt * drop, wallCloud.mostTilt) * uneven,
     wallSide: turned(cloudDetail.wallTurn * time + 2 * Math.PI * randomAt(field.seed, streams.cloud, 0, 0, 0, 2)),
     collar: {
       east: pos[0] + top[0], north: pos[1] + top[1],
-      radius: Math.min(Math.max(wallCloud.collarRadius * (tornado?.rm ?? 0), wallCloud.minCollar), wallCloud.radius * mesoR),
+      radius: Math.min(Math.max(wallCloud.collarRadius * (tornado?.rm ?? 0), wallCloud.minCollar), wallRadius),
       bottom: lowering(ease((tornado?.vm ?? 0) / wallCloud.collarSpeed)),
     },
     tail: {
@@ -405,6 +407,12 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     rise: cloudDetail.rise * time,
     drift: [field.groundWind[0] * time, field.groundWind[1] * time],
   };
+}
+
+/** How tilted and torn the wall cloud is around a tornado with this `rm`, m, as a share of what it is around a thin one. */
+export function unevenWall(rm: number): number {
+  const [begins, ends] = wallCloud.calmed;
+  return 1 - ease((rm - begins) / (ends - begins));
 }
 
 function clamp(value: number, lowest: number, highest: number): number {

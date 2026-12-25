@@ -55,6 +55,10 @@ export const forwardFlank = {
 /** The lower base under the mesocyclone. */
 export const wallCloud = {
   radius: 0.45, // TUNE, in mesoR, at the bottom
+  // A wide tornado lowers the base beyond this too, so the wall cloud is at least this wide, in `rm`, or its rim would cut the funnel off.
+  aroundTornado: 2.1, // TUNE
+  // A tornado between these `rm`, m, takes up more and more of the wall cloud, which then ends all around it: no longer tilted and with small lumps.
+  calmed: [210, 400], // TUNE
   slope: 0.7, // TUNE, m outward for every m up
   widest: 320, // TUNE, m outward at most, so that a deep one does not fill the clear slot
   above: 300, // TUNE, m, how far it reaches into the cloud above the base

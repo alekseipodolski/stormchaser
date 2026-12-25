@@ -4,7 +4,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import { interpolate } from '../src/atmosphere/numeric';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Vec3 } from '../src/atmosphere/types';
-import { tailCloud } from '../src/config/cloud';
+import { cloudDetail, tailCloud, wallCloud } from '../src/config/cloud';
 import { hodographs } from '../src/config/day';
 import {
   cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField,
@@ -354,6 +354,22 @@ describe('the cloud over time', () => {
     expect(frame.collar.radius).toBeLessThan(frame.wall.radius);
     // Only the tiers of the base are left there.
     expect(column(cloudFrame(field, state(0)), ...top, 0, lcl + 200, 10).lowest).toBeGreaterThan(lcl - 200);
+  });
+
+  it('gives a wide tornado a wider and more even wall cloud, and changes nothing for others', () => {
+    const base = 0.55 * lcl;
+    const around = (rm: number) => {
+      const state = stateOf(strong, { phase: 'tornado', tornado: { pos: [30_000, 20_000], topOffset: [0, 0], vm: 60, rm, base } });
+      return { mesoR: state.mesoR, frame: cloudFrame(field, state) };
+    };
+    const { frame: { wall, wallLumps, wallTilt } } = around(30);
+    for (const rm of [100, 206]) expect(around(rm).frame).toMatchObject({ wall, wallLumps, wallTilt });
+    for (const rm of [600, 750]) {
+      const { frame, mesoR } = around(rm);
+      expect(frame.wall.radius).toBeCloseTo(Math.max(wallCloud.radius * mesoR, 2.1 * rm), 6);
+      expect(frame.wallTilt).toBe(0);
+      expect(frame.wallLumps).toBe(cloudDetail.baseLumps);
+    }
   });
 
   it('turns the detail of the wall cloud counterclockwise', () => {

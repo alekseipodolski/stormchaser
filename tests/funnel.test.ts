@@ -58,6 +58,12 @@ const withTornado = (change: Partial<typeof tornado>): FunnelFrame => {
   return frame;
 };
 
+/** Way of a level ray to the axis through the dust that climbs, m, times the density of that. */
+const inTheWay = (rm: number): number => {
+  const { dust } = withTornado({ vm: 60, rm });
+  return dust.climbs * dust.core;
+};
+
 describe('funnel', () => {
   // Since the decision of Aleksei of 2026-12-25 the column is drawn down to the ground: without this stretch, and with it.
   it.each([false, true])('has the radius that follows from the pressure, stretched: %s', (isStretched) => {
@@ -122,16 +128,36 @@ describe('funnel', () => {
     }
   });
 
-  it('goes over into the wall cloud without a step', () => {
-    const frame = withTornado({ vm: 61, rm: 220 });
+  it.each([[61, 220], [61, 500], [45, 750], [68, 750], [100, 750]])('goes over into the wall cloud without a step with vm %s and rm %s', (vm, rm) => {
+    const frame = withTornado({ vm, rm });
     const { wall } = frame;
-    // The height of the surface along a line from the axis to beyond the edge of the wall cloud.
+    // The height of the surface along a line from the axis to the edge of the wall cloud.
     const heights: number[] = [];
-    for (let r = 0; r < wall.radius * 0.95; r += 5) heights.push(-funnelDepthAt(frame, [frame.foot[0] + r, frame.foot[1], 0]));
+    for (let r = 0; r < wall.radius; r += 5) heights.push(-funnelDepthAt(frame, [frame.foot[0] + r, frame.foot[1], 0]));
     const steps = heights.slice(1).map((height, i) => height - (heights[i] ?? NaN));
     expect(Math.min(...steps)).toBeGreaterThan(-0.5);
     expect(Math.max(...steps)).toBeLessThan(5 * 4); // nowhere steeper than 4 to 1, in steps of 5 m
     expect(heights.at(-1)).toBeGreaterThan(wall.bottom - 1);
+  });
+
+  it('is a wedge without a flare when it is wide, inside a wall cloud that reaches farther out', () => {
+    const narrow = withTornado({ rm: 200 });
+    for (const rm of [600, 750]) {
+      const frame = withTornado({ vm: 75, rm });
+      for (const share of [0, 0.5, 1]) expect(widthAt(share * frame.base, frame)).toBe(1);
+      expect(frame.wall.radius).toBeGreaterThan(2 * rm);
+      expect(frame.wall.radius).toBeGreaterThanOrEqual(narrow.wall.radius);
+      expect(frame.reach).toBeGreaterThan(1.5 * rm);
+      // The bottom of the wall cloud is level, so the funnel need not go up into it.
+      expect(frame.ceiling).toBeCloseTo(frame.wall.bottom, 9);
+      // The base is lower than the funnel is wide in the middle of its height.
+      expect(2 * drawnRadius(frame.base / 2, frame)).toBeGreaterThan(frame.base);
+    }
+  });
+
+  it('is not hidden by the dust that climbs around it when it is wide', () => {
+    expect(inTheWay(200)).toBeLessThan(inTheWay(250));
+    expect(inTheWay(750)).toBeCloseTo(inTheWay(250), 9);
   });
 
   it('follows the subvortices', () => {

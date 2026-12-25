@@ -110,6 +110,7 @@ function* cases(): Generator<Case, void> {
           const wide: StormState = { ...state, tornado: { ...tornado, vm: 100, rm: 500 } };
           while (windFrame(run.wind, wide).vortices.length !== 1 + subvortices.count[0] + number) wide.cycle++;
           yield { name: `${name}, wide`, run, state: wide, origin: [0, 0] };
+          if (number === 0) yield { name: `${name}, widest`, run, state: { ...wide, tornado: { ...tornado, vm: 80, rm: 750 } }, origin: [0, 0] };
           // Three hours later the storm is more than 100 km away, and the scene has moved along with it.
           const later = 3 * 3600;
           const pos: Vec2 = [state.pos[0] + state.motion[0] * later, state.pos[1] + state.motion[1] * later];
@@ -600,6 +601,7 @@ export async function drawFunnel(forceWebGL: boolean) {
   const results = [];
   for (const [name, change] of Object.entries({
     funnel: { vm: 61, rm: 220 }, rope: { vm: 60, rm: 25, topOffset: ropeTop }, 'thin rope': { vm: 45, rm: 12, topOffset: ropeTop },
+    'wide funnel': { vm: 61, rm: 700 },
     'thinnest rope': { vm: 60, rm: 7.5, topOffset: ropeTop },   // of a tornado with an `rm` of 30 m, the least there is
   })) {
     const state: StormState = { ...moment.state, tornado: { ...tornado, ...change } };
@@ -612,7 +614,9 @@ export async function drawFunnel(forceWebGL: boolean) {
     cloud.funnel.showOnlyColumn();
     const heights = Array.from({ length: 300 }, (_, i) => i * (frame.base - 120) / 300)
       .map((z) => ({ z, radius: drawnRadius(z, frame) })).filter(({ radius }) => radius >= 5);
-    for (const km of [1, 3, 6, 15]) {
+    // `drawnRadius` does not know the subvortices of a wide one, so there only the gaps are looked for. From 1 km the eye would be in its top.
+    const isWide = name === 'wide funnel';
+    for (const km of isWide ? [3, 6, 15] : [1, 3, 6, 15]) {
       distance.value = km * 1000;
       for (const angle of [0, 1, 2]) {
         view.value.set(Math.cos(angle), Math.sin(angle));
@@ -662,7 +666,7 @@ export async function drawFunnel(forceWebGL: boolean) {
           })).length;
           gaps.push({ name: `${name}, ${km} km, ${angle} rad`, checked: eyes.length * thick.length, seen });
         }
-        results.push({ name: `${name}, ${km} km, ${angle} rad`, heights: heights.length, checked, inside, outside, faint });
+        if (!isWide) results.push({ name: `${name}, ${km} km, ${angle} rad`, heights: heights.length, checked, inside, outside, faint });
       }
     }
   }

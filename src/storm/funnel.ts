@@ -4,6 +4,7 @@ import type { Vec2, Vec3 } from '../atmosphere/types';
 import { dust as dustConfig, funnel as funnelConfig, grounds, swirl } from '../config/funnel';
 import type { Ground } from '../config/funnel';
 import { tornadoWind } from '../config/wind';
+import { unevenWall } from './cloud';
 import type { CloudFrame, Lowering } from './cloud';
 import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
 import type { CloudNoise, NoiseChannel } from './cloud-noise';
@@ -122,7 +123,7 @@ function dustFrame(vm: number, rm: number, base: number, ground: Ground): DustFr
   const top = Math.min(height * sheath.height, base * sheath.ofBase);
   const strength = share * ease((speed - threshold) / over) + (1 - share) * Math.min(soilFlux(speed) / soilFlux(fullSpeed), 1) ** fluxPower;
   return {
-    strength, climbs: climbs * strength, core, radius, height, top, reach: radius * (1 + spread), ground,
+    strength, climbs: climbs * strength * Math.min(sheath.full / core, 1), core, radius, height, top, reach: radius * (1 + spread), ground,
   };
 }
 
@@ -155,14 +156,15 @@ export function funnelFrame(
   const [narrow, wideOpen] = flares.radii;
   const [fewest, most] = flares.share;
   const opens = fewest + (most - fewest) * randomAt(cloud.field.seed, streams.cloud, 0, cycle, 0, 14);
-  const flare = opens * ease((rm - narrow) / (wideOpen - narrow));
+  const [opened, closed] = flares.without;
+  const flare = opens * ease((rm - narrow) / (wideOpen - narrow)) * (1 - ease((rm - opened) / (closed - opened)));
   return {
     foot: [pos[0] - cloud.pos[0], pos[1] - cloud.pos[1]], top: topOffset, bend: wind.bend, base, vm, rm,
     vortices: wind.vortices.map((vortex) => [vortex.east - pos[0], vortex.north - pos[1], vortex.vm, vortex.rm]),
     wall, collar, depth, stretch, length: drawnDepth(depth, stretch), extra, dust,
     slim: slimmest + (1 - slimmest) * ease((rm - thin) / (full - thin)), flare,
     reach: Math.min(Math.max(wide, 1.5 * rm) * (1 + flare), outer),
-    ceiling: Math.max(wall.bottom, collar.bottom) + funnelConfig.overlap,
+    ceiling: Math.max(wall.bottom, collar.bottom) + funnelConfig.overlap * unevenWall(rm),
     swirl: [0, 1].map((i) => {
       const life = time / swirl.period + i / 2;
       const number = Math.floor(life);

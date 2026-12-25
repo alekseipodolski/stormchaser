@@ -17,9 +17,10 @@ export const funnel = {
   slim: { share: 0.75, radii: [20, 150] }, // TUNE
   /**
    * Only in the picture: the funnel of a wide vortex, between these `rm`, m, opens toward the cloud from this share of the height of the base on. At the
-   * base it is then wider by one of these shares, drawn for every tornado. Below, the width is that from the pressure.
+   * base it is then wider by one of these shares, drawn for every tornado. Below, the width is that from the pressure. Between the radii `without` this ends
+   * again: a wedge is about as wide as the base is high, or wider, and with a flare it would be a bowl.
    */
-  flares: { radii: [80, 180], share: [0.1, 0.5], from: 0.5 }, // TUNE
+  flares: { radii: [80, 180], without: [350, 600], share: [0.1, 0.5], from: 0.5 }, // TUNE
   /** Only in the picture: a tip in the air is pointed over this height, m, down to this share of its width, complete when it hangs this high, m. */
   point: { height: 130, blunt: 0.35, near: 80 }, // TUNE
   taper: 0.35, // TUNE, share of the radius of the wall cloud or the collar over which the lowering ends toward its edge
@@ -79,6 +80,10 @@ export const funnel = {
   baseBehind: 0.4, // TUNE, light of the base of the storm behind the funnel, as a share of that of the sky that reaches it
   lightToWall: [0.04, 0.5], // TUNE, shares of the height of the base: lowering over which the light of the cloud changes into that of the funnel
   wallSlope: 0.5, // TUNE, share of its slope with which the flare gets the light of the horizon, and none at the cloud, whose base is flat: with all of it a rim shines
+  // The same around a wide tornado, whose funnel begins near the rim of the wall cloud: the slope of this rim toward the open side, the share of the light on the
+  // side turned away, and the cosines toward the open side between which it becomes all of it.
+  wideRim: { slope: 0.7, shaded: 0.3, turns: [-0.3, 0.5] }, // TUNE
+  widestShadow: 800, // TUNE, m, greatest radius of its shadow in the haze
   wallShade: { slopes: [-0.05, 0.25], way: 440 }, // TUNE, slopes away from the sun between which the way through the cloud, m, grows to all of it
   toWall: [30, 130], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
   // A vortex with an `rm` below the first of these is a thin rope, m. Its top is wider, dissolves in the cloud around the height of the base, m, and
@@ -160,7 +165,9 @@ export const dust = {
   hollow: 0.35, // TUNE, how much less dust there is at the axis than at the core
   spread: 0.5, // TUNE, how much wider it is above than at the ground
   // TUNE, the dust that climbs around the vortex: height as a share of that of the skirt and at most of the base of the cloud, width in `rm`
-  sheath: { height: 4, ofBase: 0.9, width: 0.55 },
+  // It comes in through the circle around the vortex and rises through a ring that is as many times wider as thicker, so over a radius of `full`, m, there is
+  // less of it in every cubic meter: else it would hide a wide funnel.
+  sheath: { height: 4, ofBase: 0.9, width: 0.55, full: 250 },
   // Dust around the tip of a funnel that nearly touches the ground: width in `rm`, density, m above the tip where it ends, and the
   // height of the tip, m, from which there is none.
   pillar: { width: 0.5, density: 0.7, above: 130, reach: 260 }, // TUNE
