@@ -390,6 +390,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
   - [x] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km between the strongest winds; now 12.5%, before there were none)
 - [ ] Two quality levels
+- [ ] A VHS mode that the player switches on, agreed with Aleksei on 2026-12-25; the clean picture stays the usual one. It is also offered as a graphics setting for a weak computer: 480 lines of picture, and the softness, the noise and the date on the tape make the low resolution look intended. He took the soft version of the draft (branch `draft/vhs`, `?vhs`), where the clouds near a tornado take 3.7 ms instead of 5.6 on the M4 Max. He prepares a research on how to make it look good; wait for it before the work. To solve: text and road signs have to stay readable, the date and time come from the game, the effect becomes a pass in TSL
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
