@@ -192,7 +192,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The tiers around the tornado and the grooves of the tower are tuned spirals. They do not come from layers of the air or from the flow.
 - The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
 - Calm and wild places of the cloud, the plates around the lower tower and the bands under the base come from noise and tuned rules, not from the updraft or from layers of moist and dry air. The plates have one spacing on all days. Only their strength follows `mesoV` and the storm-relative helicity.
-- The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its lumps turn with the base instead of running along it into the wall cloud.
+- The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its size, its slope and the pattern of its lumps, which moves toward the wall cloud at one speed, are tuned and not computed.
 
 ## Drawing the cloud
 
