@@ -309,9 +309,12 @@ export class Cloud {
             const passed = exp(close.mul(share).mul(-vapor.extinction).mul(step)).toVar();
             const { above, below } = sky.ambient(place.z);
             const weight = through.mul(passed.oneMinus()).toVar();
-            // Gray like the cloud next to it, which gets less of the blue light from above.
-            const gray = above.mul(around.sky).add(below.mul(around.ground)).dot(vec3(0.2126, 0.7152, 0.0722));
-            gathered.addAssign(vec3(...vapor.color).mul(gray).div(PI).mul(weight));
+            // In the color of the shadow like the cloud next to it, or it would be seen as gray patches in the grooves.
+            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+            // Behind the thin edge of a near part it gets the light of that part. Its own would be a bright line there, as the rain that
+            // hides it beside the edge is drawn at the mean distance of both.
+            const isBehind = normal.dot(normal).greaterThan(0);
+            gathered.addAssign(isBehind.select(source, everywhere.mul(vapor.light).div(PI)).mul(weight));
             seenAt.addAssign(t.mul(weight));
             through.mulAssign(passed);
           });
@@ -320,11 +323,15 @@ export class Cloud {
             step.assign(float(config.depthPerStep).div(loss).clamp(least, least.mul(6)).mul(random.mul(0.5).add(0.75)));
             // Behind most of the cloud that a ray sees its light may be that of the last place.
             If(through.greaterThan(config.lastLight), () => {
-              // The large shape says where the outside is. Once for a ray is enough.
+              const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
+              // The large shape says where the outside is. Once for a ray is enough. Under the base it is read as far before the place
+              // as the lumps reach: in a hollow deep inside the shape another side may be the nearest, and the light would change in patches.
               If(normal.dot(normal).equal(0), () => {
-                Loop({ start: int(0), end: int(3), type: 'int', condition: '<' }, ({ i }) => {
+                const before = place.sub(direction.mul(shape.lumps.mul(under))).toVar();
+                Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }) => {
                   const axis = vec3(i.equal(0).select(float(1), 0), i.equal(1).select(float(1), 0), i.equal(2).select(float(1), 0)).toVar();
-                  normal.addAssign(axis.mul(nodes.shapeAt(place.add(axis.mul(300)).toVar()).distance.sub(shape.distance))); // m
+                  const { distance } = nodes.shapeAt(before.add(axis.mul(300)).toVar()); // m
+                  normal.addAssign(i.equal(3).select(vec3(-1), axis).mul(distance));
                 });
                 normal.addAssign(1e-3);
                 normal.divAssign(normal.length());
@@ -360,7 +367,6 @@ export class Cloud {
               const scattered = scatteredSun(phases, thickness, cosine);
               const { above, below } = sky.ambient(place.z);
               const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
-              const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
               const low = under.mul(around.side).toVar();
               If(low.greaterThan(0.01), () => {
                 // Not on the walls above the base: a young tower in the shadow of the anvil would shine like a lamp.
