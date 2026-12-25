@@ -330,6 +330,15 @@ export function createFunnelNodes(cloud: CloudNodes) {
         // The side of the sun is the light one, and it keeps some of its light where the cloud hides the sun.
         const toSide = vec3(toSun.xy.div(toSun.xy.length().max(1e-3)), 0).toVar();
         const along = toSide.add(brightest.mul(config.key.fromSky)).add(vec3(0, 0, config.key.up)).normalize().toVar();
+        // Seen half against the light, only a thin rim would be light. There this light comes a little from the front, so that a strip inside
+        // the outline is seen. Straight against the light nothing changes, and the tornado stays dark.
+        const toEye = vec3(from.div(from.length().max(1)), 0).toVar();
+        const toward = along.dot(toEye).toVar();
+        const sideways = along.sub(toEye.mul(toward)).toVar();
+        const frontal = mix(toward, toward.min(0).mul(-config.key.turns).add(toward.max(0)), toward.smoothstep(...config.key.behind)).toVar();
+        along.assign(sideways.div(sideways.length().max(1e-3)).mul(frontal.mul(frontal).oneMinus().max(0).sqrt()).add(toEye.mul(frontal)));
+        // A thin rope lets light through from every side.
+        const ropeLike = rm.smoothstep(...config.key.ropes).oneMinus().toVar();
         const keyLight = sunlight.mul(mix(float(config.key.least), 1, dustSun)).mul(vec3(...config.key.color).mul(1 / PI)).mul(depth.smoothstep(...config.key.young)).toVar();
 
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
@@ -526,10 +535,10 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const near = light.sample(place.add(outward).toVar());
               // The edge of the wall cloud hides the horizon from what is close below it.
               const seenStrip = wall.w.sub(z).div(config.shadow).clamp(0, 1).mul(isWall.oneMinus());
-              const lit = relief.smoothstep(...config.key.edge).toVar();
+              const lit = relief.smoothstep(...config.key.edge).max(ropeLike.mul(mix(...config.key.rope, z.div(base).smoothstep(...config.key.ropeHeights)))).toVar();
               // The light from the side ends gradually toward the cloud, and at the outline there is less cloud that could send it back.
               const { fades, limb } = config.key;
-              const own = base.sub(z).div(base).smoothstep(...fades).max(rm.smoothstep(...config.ropes).oneMinus()).mul(mix(float(limb), 1, normal.dot(direction).negate().smoothstep(0, 0.6)));
+              const own = base.sub(z).div(base).smoothstep(...fades).max(ropeLike).mul(mix(float(limb), 1, normal.dot(direction).negate().smoothstep(0, 0.6)));
               const turned = mix(float(config.darkSide), 1, lit);
               const shaded = mix(mix(float(config.shaded), 1, lit), 1, isWall);
               // Along the ray, the funnel behind this point.
