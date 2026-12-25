@@ -53,9 +53,9 @@ export const funnel = {
    * much it comes from the brightest side of the horizon and from above, between which cosines the surface
    * becomes light, and the share of it on a thin rope, which else is the brightest thing in the picture, with the radii, m, between
    * which it grows to all of it. A funnel that only begins to hang down gets less, `young`, m. Between the depths `fades`, shares of the height of
-   * the base, it grows from nothing at the cloud, and at the outline only `limb` of it is left.
+   * the base, it grows from nothing at the cloud, but not on a thin rope, which would be lost before the cloud. At the outline only `limb` of it is left.
    */
-  key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.6, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.45 }, // TUNE
+  key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.85, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.45 }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   level: 0.35, // TUNE, share of `rough` and of `key` that is left where the surface is level: from the side its strands would shine there like rays

@@ -359,7 +359,6 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const normal = vec3(0, 0, -1).toVar();
           const open = float(1).toVar();
           const flatness = float(1).toVar();
-          const isTorn = float(0).toVar(); // 1 in cloud outside the surface
           const relief = float(0).toVar(); // cosine between the surface with its detail and the brightest light
           isWall.assign(0);
           rising.assign(0);
@@ -449,7 +448,6 @@ export function createFunnelNodes(cloud: CloudNodes) {
               }).ElseIf(torn.greaterThan(0), () => {
                 // Torn cloud has no surface of its own that could be turned to the light.
                 relief.assign(normal.dot(along).mul(wisps.lit));
-                isTorn.assign(1);
               });
               // The detail may move the surface away here but not a little farther on, so the way to the smooth one counts too.
               step.assign(surface.min(smooth).mul(0.6).max(least));
@@ -531,7 +529,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const lit = relief.smoothstep(...config.key.edge).toVar();
               // The light from the side ends gradually toward the cloud, and at the outline there is less cloud that could send it back.
               const { fades, limb } = config.key;
-              const own = base.sub(z).div(base).smoothstep(...fades).mul(mix(float(limb), 1, normal.dot(direction).negate().smoothstep(0, 0.6)));
+              const own = base.sub(z).div(base).smoothstep(...fades).max(rm.smoothstep(...config.ropes).oneMinus()).mul(mix(float(limb), 1, normal.dot(direction).negate().smoothstep(0, 0.6)));
               const turned = mix(float(config.darkSide), 1, lit);
               const shaded = mix(mix(float(config.shaded), 1, lit), 1, isWall);
               // Along the ray, the funnel behind this point.
