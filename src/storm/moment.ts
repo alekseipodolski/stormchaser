@@ -1,5 +1,6 @@
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import type { CloudField } from './cloud';
+import type { CumulusField } from './cumulus';
 import type { StormState, TornadoState } from './types';
 import type { WindField } from './wind';
 
@@ -11,6 +12,7 @@ export interface StormRun {
   readonly indices: DayIndices;
   readonly wind: WindField;     // with `windFrame` and `windAt` it gives the wind on the page too
   readonly cloud: CloudField;   // with `cloudFrame` and `cloudAt` it gives the cloud
+  readonly cumulus: CumulusField;   // the small clouds around the storm
 }
 
 /** The precipitation of one minute of the storm. The next minute is a new object. */

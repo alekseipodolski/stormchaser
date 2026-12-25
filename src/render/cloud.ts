@@ -14,6 +14,7 @@ import type { FunnelFrame } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
 import { CloudLight, passing, scatteredSun } from './cloud-light';
 import { createCloudNodes } from './cloud-nodes';
+import { CumulusNodes } from './cumulus-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
 import type { Ray } from './rain-nodes';
@@ -77,6 +78,8 @@ export class Cloud {
   readonly light: CloudLight;
   /** The curtains of rain in the rays. */
   readonly rain: RainNodes | null;
+  /** The small clouds around the storm. */
+  readonly cumulus: CumulusNodes;
   readonly #lightning: LightningNodes | null;
   /** The funnel and the dust of the tornado, which the rays of the cloud meet too. */
   readonly funnel = createFunnelNodes(this.nodes);
@@ -111,6 +114,7 @@ export class Cloud {
   constructor(sky: Sky, weather?: CloudWeather) {
     this.#sky = sky;
     this.light = new CloudLight(this.nodes, sky);
+    this.cumulus = new CumulusNodes(sky, this.nodes, this.light);
     this.#lightning = weather?.lightning ?? null;
     this.rain = weather ? new RainNodes(sky, this.nodes, this.light, weather.storm, weather.lightning) : null;
     const [color, depth] = this.#rays.textures;
@@ -134,6 +138,7 @@ export class Cloud {
     this.#shape = this.nodes.update(moment.run.cloud, moment.state, origin);
     this.light.update(this.#shape);
     this.rain?.update(moment);
+    this.cumulus.update(moment);
     this.#vortex = this.funnel.update(moment, this.#shape);
     this.object.visible = true;
   }
@@ -195,6 +200,8 @@ export class Cloud {
       const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
       side.assign(open);
       shadow.assign(left.x.oneMinus().mul(left.y.smoothstep(...lowSun.fieldShadow).oneMinus()));
+      const { toSun } = this.#sky;
+      left.x.mulAssign(this.cumulus.sunOnGround(place, vec3(toSun.x, toSun.z.negate(), toSun.y)));
       const lightning = this.#lightning;
       if (lightning) {
         If(lightning.isLit, () => { left.y.addAssign(lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5))); });
@@ -474,6 +481,20 @@ export class Cloud {
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
       const air = sky.hazeAlong(inScene, distance);
       const result = gathered.mul(air.transmittance).add(air.light.mul(hidden)).toVar();
+
+      // The small clouds are before the storm or behind it, never both: near it there are none.
+      const small = this.cumulus.along(ray, through.greaterThan(0).select(last, distance));
+      const smallHidden = small.through.oneMinus().toVar();
+      If(smallHidden.greaterThan(1e-3), () => {
+        const airBefore = sky.hazeAlong(inScene, small.distance);
+        const added = small.light.mul(airBefore.transmittance).add(airBefore.light.mul(smallHidden)).toVar();
+        const isBefore = hidden.lessThan(1e-3).or(small.distance.lessThan(distance)).toVar();
+        const [stormShare, smallShare] = [isBefore.select(small.through, 1).toVar(), isBefore.select(float(1), through).toVar()];
+        result.assign(result.mul(stormShare).add(added.mul(smallShare)));
+        const [ofStorm, ofSmall] = [hidden.mul(stormShare).toVar(), smallHidden.mul(smallShare).toVar()];
+        distance.assign(distance.mul(ofStorm).add(small.distance.mul(ofSmall)).div(ofStorm.add(ofSmall).max(1e-4)));
+        through.mulAssign(small.through);
+      });
 
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.

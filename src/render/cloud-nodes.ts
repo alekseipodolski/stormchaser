@@ -282,6 +282,16 @@ export function createCloudNodes() {
     };
   }
 
+  /** Distance to the rim of the anvil seen from above, m, negative inside. As in `shapeAt`. */
+  function anvilRimAt(at: Vector2Node): Float {
+    const [fromFlank, fromAnvil] = [at.sub(flank.place).toVar(), at.sub(anvil.place).toVar()];
+    const core = capsule(
+      fromFlank.dot(flank.along).toVar(), fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(), flank.radius, flank.length, 0,
+    );
+    const across = fromAnvil.y.mul(anvilWind.x).sub(fromAnvil.x.mul(anvilWind.y)).toVar();
+    return capsule(fromAnvil.dot(anvilWind).toVar(), across, anvil.radius, anvil.length, anvilConfig.widening).min(core.sub(anvil.overRain));
+  }
+
   const sample = (from3D: typeof noise, place: Vector3Node): Node<'vec4'> => vec4(from3D.sample(place.add(0.5 / noiseSize)).level(int(0))).mul(2).sub(1);
   /** One value of the noise, -1 to 1, at a place given in tiles. */
   const read = (channel: 'x' | 'y', place: Vector3Node): Float => sample(noise, place)[channel];
@@ -566,6 +576,7 @@ export function createCloudNodes() {
     noise,
     placeOf,
     shapeAt,
+    anvilRimAt,
     surfaceAt,
     densityFrom,
     reliefAt,

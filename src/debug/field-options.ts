@@ -20,3 +20,8 @@ export function parseFieldOptions(search: string): FieldOptions {
 export function isCloudDrawn(search: string): boolean {
   return new URLSearchParams(search).get('cloud') !== '0';
 }
+
+/** `?cumulus=0` leaves out the small clouds around the storm, to compare the pictures. */
+export function isCumulusDrawn(search: string): boolean {
+  return new URLSearchParams(search).get('cumulus') !== '0';
+}
