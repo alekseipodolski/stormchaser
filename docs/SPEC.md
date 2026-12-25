@@ -1685,4 +1685,4 @@ All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, 
 | Seed 1, 1230 s, 3 km, 15:00 | 4.44 ms | 4.76 ms | +0.34 ms | -0.04 ms |
 | The same from 1.5 km | 5.42 ms | 5.77 ms | +0.38 ms | +0.11 ms |
 | Seed 383, 1360 s, 3 km, 20:10 | 5.08 ms | 5.39 ms | +0.36 ms | +0.02 ms |
-| Seed 1, 1215 s, 25 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
+| Seed 1, 1215 s, 28 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
