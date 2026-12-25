@@ -382,12 +382,17 @@ export class Cloud {
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
               const open = mix(float(config.crevice), 1, crease).toVar();
               const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
-              const scattered = scatteredSun(phases, thickness, cosine);
+              const { distance: rimsFrom, spread: anvilFrom, toSun: sunFrom, eye: eyeWithin, share: rimShare } = config.farRims;
+              const farRim = t.smoothstep(...rimsFrom).mul(shape.spread.smoothstep(...anvilFrom).max(under)).mul(direction.dot(toSun).smoothstep(...sunFrom))
+                .mul(eye.xy.length().smoothstep(...eyeWithin).oneMinus());
+              const scattered = scatteredSun(phases.mul(mix(float(1), rimShare, farRim)), thickness, cosine);
               const { above, below } = sky.ambient(place.z);
               const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
-              const { hollow, lip, from: hangsFrom } = lowSun.lips;
-              const low = under.mul(around.side).mul(mix(float(hollow), lip, hangs.smoothstep(...hangsFrom))).toVar();
+              const { lips: { hollow, lip, from: hangsFrom }, groovesSeen } = lowSun;
+              const seen = direction.z.smoothstep(...groovesSeen);
+              const lips = mix(float(1), mix(float(hollow), lip, hangs.smoothstep(...hangsFrom)), mix(float(lowSun.lipsBetween), 1, nodes.reliefAt(place, seen)));
+              const low = under.mul(around.side).mul(lips).toVar();
               If(low.greaterThan(0.01), () => {
                 // Not on the walls above the base: a young tower in the shadow of the anvil would shine like a lamp.
                 const isBelow = nodes.bottom.sub(place.z).div(lowSun.wallEdge);

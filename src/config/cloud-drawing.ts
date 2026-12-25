@@ -58,6 +58,10 @@ export const lowSun = {
   around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
   /** Shares of the light from the horizon that the hollows of the base and the lips between them get, and how far, in lumps, these hang out. */
   lips: { hollow: 0.1, lip: 3.2, from: [-0.3, 0.6] }, // TUNE
+  /** Share of this difference that the soft bands between the tiers and the grooves have. With all of it they would be rays from one point. */
+  lipsBetween: 0.1, // TUNE
+  /** How steeply a ray goes up, m for every m of it, between which the grooves get this difference too. Seen flat they are streaks. */
+  groovesSeen: [0.14, 0.3], // TUNE
   /** Walls get it from this far below the base, m, and undersides from this slope, 0..1. Walls above get this share of the strip of sky. */
   wallEdge: 150, // TUNE
   stripOnWalls: 0.4, // TUNE
@@ -81,6 +85,13 @@ export const lowSun = {
 } as const;
 
 export const cloudDrawing = {
+  /**
+   * Toward the sun a thin rim of cloud shines. From afar the rim of the anvil and that of the base are so narrow that they would
+   * be bright scratches. Between these distances, m, their sunlight goes down to `share`. `spread`: from where the cloud
+   * counts as anvil. `toSun`: cosines of the angle to the sun. `eye`: m from the mesocyclone, up to where one
+   * is under the storm, and from where one sees the whole anvil and its bright rim is wide. The rims of the tower keep it all.
+   */
+  farRims: { distance: [3500, 7000], spread: [0.3, 0.6], toSun: [0.6, 0.85], eye: [8000, 14_000], share: 0.15 }, // TUNE
   scale: 2, // TUNE, a ray for a square of this many pixels along each side, another pixel of it in every frame
   steps: 128, // TUNE, the most steps of a ray
   // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So

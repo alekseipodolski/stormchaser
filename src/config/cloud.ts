@@ -108,7 +108,9 @@ export const plates = {
   wild: 0.8, // TUNE, the same where it is wild
   // Under the outer base, where it is not torn, they sweep on toward the middle: whole numbers of tiers from one to the next, how many
   // wind in side by side, the share of one that its steeper side takes, and how far they reach down and up in lumps of the base.
-  inBase: { tiers: 4, threads: 3, hollow: 0.45, size: 0.45 }, // TUNE
+  // They end between the distances `from`, m from the middle. Closer in they would be straight rays from one point for somebody
+  // near the wall cloud, who looks along them.
+  inBase: { tiers: 4, threads: 3, hollow: 0.45, size: 0.45, from: [3000, 4000] }, // TUNE
   baseSteps: 2, // TUNE, steps in the base for every lump of it
   baseShare: 0.6, // TUNE, how flat these are, 1 would be level
 } as const;

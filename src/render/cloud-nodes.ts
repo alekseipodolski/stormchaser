@@ -328,7 +328,8 @@ export function createCloudNodes() {
   const grooveWay = (turns: Float, r: Float, large: Vector2Node): Float =>
     r.add(comesIn[2]).add(large.x.mul(cloudDetail.bent[1])).div(tiers.spacing * inBase.tiers)
       .add(turns.add(large.y.mul(cloudDetail.bent[0])).mul(inBase.threads)).toVar();
-  const grooveSize = (r: Float, torn: Float): Float => torn.oneMinus().mul(bandShare(r)).mul(plates).mul(inBase.size);
+  const groovesFrom = (r: Float): Float => ease(r.sub(inBase.from[0]).div(inBase.from[1] - inBase.from[0]));
+  const grooveSize = (r: Float, torn: Float): Float => torn.oneMinus().mul(groovesFrom(r)).mul(plates).mul(inBase.size);
   /** How strong the scraps are: most of them hang at the lips. */
   const scrapsAt = (torn: Float, near: Float, tier: Float): Float => torn.mul(mix(float(tiers.hollows), 1, tier.max(near.oneMinus())));
   const tierSize = (r: Float, near: Float, wild: Float): Float =>
@@ -525,6 +526,12 @@ export function createCloudNodes() {
     ? density.mul(ease(blur.div(2).sub(surface).div(soft.add(blur))))
     : density.mul(ease(surface.negate().div(soft)));
 
+  /** How much the relief of the underside is that of the tiers or, times `grooves`, of the grooves, 0..1. Between them it only has soft bands. */
+  const reliefAt = (place: Vector3Node, grooves: Float): Float => {
+    const r = place.xy.sub(lean.mul(place.z.sub(base))).length().toVar();
+    return tearing(r, place.z).torn.max(groovesFrom(r).mul(grooves));
+  };
+
   /** From a position in the scene to one around the mesocyclone. Exact only near the storm if both are far from the origin. */
   const placeOf = (position: Vector3Node): Vector3Node => vec3(position.x.sub(pos.x), position.z.negate().sub(pos.y), position.y);
 
@@ -561,6 +568,7 @@ export function createCloudNodes() {
     shapeAt,
     surfaceAt,
     densityFrom,
+    reliefAt,
     detailAt,
     /** The noise of the run, -1 to 1, at a place given in tiles: round heads in `x`, smooth in `y`. For the funnel too. */
     noiseAt: read,
