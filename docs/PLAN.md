@@ -357,10 +357,11 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 ### Stage 2. Storm prototype
 
 - [x] Cloud: tower, base, anvil, wall cloud, RFD clear slot
-- [ ] Funnel from pressure, dust, rope stage
-- [ ] Rain curtains, light by time of day, lightning
+- [x] Funnel from pressure, dust, rope stage
+- [x] Rain curtains, light by time of day, lightning
 - [x] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
 - [x] Field, grass in the wind, free camera
+- [ ] Speed: no stutter on the M4 Max, frame inside the budget with the accepted look
 - [ ] Two quality levels
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
