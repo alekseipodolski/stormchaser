@@ -24,6 +24,8 @@ export async function createRenderer(
   const renderer = new WebGPURenderer({
     forceWebGL,
     antialias: true,
+    // The MacBook Pro of 2019 has two graphics cards, and on battery the browser would take the slow one. It is only a wish.
+    powerPreference: 'high-performance',
     // A regular depth buffer cannot tell surfaces apart kilometers away when `near` is 0.1 m.
     // In WebGL 2 this needs EXT_clip_control; without it three.js warns and uses the regular buffer.
     reversedDepthBuffer: true,
