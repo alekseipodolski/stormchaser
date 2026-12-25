@@ -101,7 +101,8 @@ export class RainNodes {
       this.#to.value.set(...box?.to ?? [-1, -1, -1]); // no ray meets it
     }
     const { speed, windHeight, tiles, stretch } = shafts;
-    const { field, motion, mesoV, mesoR } = windFrame(run.wind, state);
+    const { field, motion } = windFrame(run.wind, state);
+    const { mesoV, mesoR } = state; // the whole rotation as in the precipitation map, also where a wide tornado has a part of it
     this.#lean.value.set(
       (background(field.backgroundU, windHeight) - motion[0]) / speed, (background(field.backgroundV, windHeight) - motion[1]) / speed,
     );
