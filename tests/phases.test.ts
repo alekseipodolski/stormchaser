@@ -4,8 +4,8 @@ import { dayIndices } from '../src/atmosphere/indices';
 import type { DayIndices } from '../src/atmosphere/types';
 import { wallCloud } from '../src/config/cloud';
 import { hodographs, startDay } from '../src/config/day';
-import { mesocyclone, phaseMinutes, tornadoLife, tornadoStrength } from '../src/config/storm';
-import { createPhases, tornadoProbability } from '../src/storm/phases';
+import { mesocyclone, phaseMinutes, tornadoLife, tornadoStrength, weakStage } from '../src/config/storm';
+import { createPhases, ropeSpeeds, tornadoProbability } from '../src/storm/phases';
 import type { Phase, StormState, TornadoState } from '../src/storm/types';
 import { expectShare } from './helpers/soundings';
 
@@ -160,7 +160,8 @@ describe('course of events', () => {
           if (next) expect(following[phase]).toContain(next);
           seen.add(`${phase} ${next ?? 'end'}`);
           expect(end - start).toBeGreaterThanOrEqual(phaseMinutes[phase][0] * 60 - 0.05);
-          expect(end - start).toBeLessThanOrEqual(phaseMinutes[phase][1] * 60 + 0.05);
+          const weak = phase === 'tornado' ? weakStage.minutes[1] : 0; // the weak stage at the beginning comes on top
+          expect(end - start).toBeLessThanOrEqual((phaseMinutes[phase][1] + weak) * 60 + 0.05);
         }
       }
     }
@@ -239,7 +240,7 @@ describe.each([...days, { name: 'no LFC', indices: noLfc }])('state on the day "
         if (tornado) {
           numbers.push(...tornado.pos, ...tornado.topOffset, tornado.vm, tornado.rm, tornado.base);
           valid &&= tornado.vm >= 0 && tornado.vm <= 100 && tornado.rm > 5 && tornado.rm <= 500
-            && tornado.base === 0.7 * indices.lcl;
+            && tornado.base === 0.55 * indices.lcl;
         }
         if (!valid || !numbers.every(Number.isFinite)) expect.unreachable(`Wrong state at ${time} s with the seed ${seed}.`);
       }
@@ -336,8 +337,9 @@ describe('tornado', () => {
     expect(ropes).toBeGreaterThan(5);
   });
 
-  // The limits were set on 2026-12-25 before the first run.
-  it('gets thin in the rope phase while its wind stays strong, and only then dies', () => {
+  // The rule for the wind is the decision of Aleksei of 2026-12-25 after the research, in place of a rope as strong as before.
+  it('gets thin and weaker in the rope phase, keeps the wind of a thin rope, and only then dies', () => {
+    const { speed, of } = tornadoLife.ropeSpeed;
     let ropes = 0;
     for (let seed = 0; seed < 40; seed++) {
       let highest = 0;
@@ -352,7 +354,9 @@ describe('tornado', () => {
         if (before) {
           if (tornado.vm > before.vm || tornado.rm > before.rm) expect.unreachable(`The rope of the seed ${seed} grows.`);
         } else ropes++;
-        if (phaseProgress < 0.7) expect(tornado.vm).toBeGreaterThan(0.85 * highest);
+        const thin = speed * Math.sqrt(highest / of);
+        if (phaseProgress < 0.7) expect(tornado.vm).toBeGreaterThan(thin * (1 - 1e-4));
+        if (phaseProgress > 0.5) expect(tornado.vm).toBeLessThan(thin * (1 + 1e-4));
         if (phaseProgress > 0.5) expect(tornado.rm).toBeLessThan(35);
         if (phaseProgress > 0.99) expect(tornado.vm).toBeLessThan(0.02 * highest);
         // The top stays under the wall cloud.
@@ -361,5 +365,69 @@ describe('tornado', () => {
       }
     }
     expect(ropes).toBeGreaterThan(20);
+  });
+
+  it('gives the drawing of a rope its speed without the death, and the one with which it began', () => {
+    for (const seed of seeds) {
+      let first = 0;
+      for (const { phase, phaseProgress, tornado } of play(withStp(5), seed)) {
+        if (phase !== 'rope' || !tornado) {
+          first = 0;
+          continue;
+        }
+        first ||= tornado.vm;
+        if (phaseProgress > 0.99) continue;
+        const { held, before } = ropeSpeeds(tornado.vm, phaseProgress);
+        if (Math.abs(before / first - 1) > 1e-6 || held < tornado.vm) expect.unreachable(`${before} m/s in place of ${first} at ${phaseProgress}`);
+      }
+    }
+  });
+});
+
+/** `vm` in every step of the first phase `tornado` of a run, and its highest value. */
+const firstTornado = (seed: number) => {
+  const speeds: number[] = [];
+  for (const { phase, tornado } of play(withStp(5), seed)) {
+    if (phase === 'tornado' && tornado) speeds.push(tornado.vm);
+    else if (speeds.length > 0) break;
+  }
+  return { speeds, highest: Math.max(...speeds) };
+};
+
+/** Steps with the turning points of `vm` until the first value over that of the weak stage. */
+const turns = (speeds: number[]) => {
+  const found: { step: number; vm: number }[] = [];
+  for (let i = 1; i < speeds.length - 1 && (speeds[i] ?? 0) <= weakStage.high[1]; i++) {
+    const [before = 0, now = 0, after = 0] = speeds.slice(i - 1, i + 2);
+    if ((now - before) * (after - now) < 0) found.push({ step: i, vm: now });
+  }
+  return found;
+};
+
+describe('weak stage', () => {
+  const tornadoes = Array.from({ length: 150 }, (_, seed) => firstTornado(seed)).filter(({ speeds }) => speeds.length > 0);
+  const weak = tornadoes.filter(({ speeds }) => turns(speeds).length > 0);
+
+  it('comes before about 40% of the tornadoes', () => {
+    // The standard error over more than 100 tornadoes is less than 5 percentage points.
+    expect(tornadoes.length).toBeGreaterThan(100);
+    expect(Math.abs(weak.length / tornadoes.length - 0.4)).toBeLessThan(0.15);
+  });
+
+  it('lets the wind rise and fall several times between two weak speeds before the tornado grows', () => {
+    for (const { speeds, highest } of weak) {
+      expect(highest).toBeGreaterThan(weakStage.high[1]);
+      const found = turns(speeds);
+      expect(found.length).toBeGreaterThanOrEqual(3);
+      for (const [i, { vm }] of found.entries()) {
+        const scale = Math.min(weakStage.mostOfPeak * highest / weakStage.high[1], 1);
+        const [least, most] = i % 2 ? weakStage.low : weakStage.high;
+        expect(vm).toBeGreaterThan(scale * least * (1 - 1e-3));
+        expect(vm).toBeLessThan(most * (1 + 1e-3));
+      }
+      const seconds = (found.at(-1)?.step ?? 0) / 10;
+      expect(seconds).toBeGreaterThanOrEqual(weakStage.minutes[0] * 60 - 1);
+      expect(seconds).toBeLessThanOrEqual(weakStage.minutes[1] * 60 + 1);
+    }
   });
 });

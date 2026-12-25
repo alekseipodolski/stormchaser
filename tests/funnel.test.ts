@@ -4,10 +4,10 @@ import { generateSounding } from '../src/atmosphere/hodograph';
 import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
-import { dust as dustConfig, funnel as config } from '../src/config/funnel';
+import { dust as dustConfig, funnel as funnelConfig } from '../src/config/funnel';
 import { tornadoLife } from '../src/config/storm';
 import { cloudFrame } from '../src/storm/cloud';
-import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, stretchFor, swirlAt } from '../src/storm/funnel';
+import { drawnRadius, dustAt, funnelDepthAt, funnelFrame, stretchFor, swirlAt, widthAt } from '../src/storm/funnel';
 import type { FunnelFrame } from '../src/storm/funnel';
 import { createPhases } from '../src/storm/phases';
 import { createStormRun } from '../src/storm/playback';
@@ -65,13 +65,29 @@ describe('funnel', () => {
       const drawn = withTornado({ vm });
       const frame = isStretched ? drawn : { ...drawn, stretch: 0 };
       for (let z = 20; z < frame.base - 60; z += 40) {
-        const radius = isStretched ? drawnRadius(z, frame) : funnelRadius(z, frame.base, vm, frame.rm);
+        const radius = isStretched ? drawnRadius(z, frame) : funnelRadius(z, frame.base, vm, frame.rm) * widthAt(z, frame);
         // Farther out the lowering ends toward the edge of the wall cloud.
         if (radius === 0 || radius > 250) continue;
         expect(funnelDepthAt(frame, beside(frame, radius, z))).toBeCloseTo(0, 1);
         expect(funnelDepthAt(frame, beside(frame, radius * 0.9, z))).toBeGreaterThan(0);
         expect(funnelDepthAt(frame, beside(frame, radius * 1.1, z))).toBeLessThan(0);
       }
+    }
+  });
+
+  it('is drawn a little slimmer when it is thin, and wider only near the cloud when it is wide', () => {
+    const { slim, flares } = funnelConfig;
+    for (const rm of [30, 60, 100, 200, 400]) {
+      const frame = withTornado({ vm: 75, rm });
+      const { base } = frame;
+      const low = widthAt(0.3 * base, frame);
+      expect(low).toBeGreaterThanOrEqual(slim.share);
+      if (rm >= slim.radii[1]) expect(low).toBe(1);
+      expect(widthAt(0, frame)).toBe(low);
+      expect(widthAt(flares.from * base, frame)).toBe(low);
+      if (rm <= flares.radii[0]) expect(widthAt(base, frame)).toBe(low);
+      if (rm >= flares.radii[1]) expect(widthAt(base, frame)).toBeGreaterThan(1.09);
+      expect(widthAt(base, frame)).toBeLessThanOrEqual(1 + flares.share[1]);
     }
   });
 
@@ -153,7 +169,7 @@ describe('life of the funnel and the dust', () => {
         const known = frame ?? last;
         if (known && !(frame && last)) {
           // It begins and ends when there is nothing to see.
-          expect(known.depth, where).toBeLessThan(config.leastDepth[0] + 0.5);
+          expect(known.depth, where).toBeLessThan(funnelConfig.leastDepth[0] + 0.5);
           expect(known.dust.strength, where).toBeLessThan(0.02);
         }
         if (frame && last) {

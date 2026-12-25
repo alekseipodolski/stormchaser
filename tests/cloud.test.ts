@@ -141,18 +141,18 @@ describe.each(days)('the cloud on the day $name', (day) => {
     expect(ahead).toBeGreaterThan(2 * behind);
   });
 
-  it('has a wall cloud that reaches down to 70% of the LCL, under the mesocyclone', () => {
+  it('has a wall cloud that reaches down to 55% of the LCL, under the mesocyclone', () => {
     let [sumX, sumY, count, lowest] = [0, 0, 0, Infinity];
     const tailless = withoutTail(frame);
     for (const [x, y] of places(6000, 100)) {
-      if (cloudAt(tailless, [frame.pos[0] + x, frame.pos[1] + y, 0.85 * lcl]) > 0) {
+      if (cloudAt(tailless, [frame.pos[0] + x, frame.pos[1] + y, 0.775 * lcl]) > 0) { // halfway down the wall cloud
         sumX += x;
         sumY += y;
         count++;
       }
       if (Math.hypot(x, y) < 500) lowest = Math.min(lowest, column(frame, x, y, 0, lcl, 10).lowest);
     }
-    expect(Math.abs(lowest - 0.7 * lcl)).toBeLessThan(100);
+    expect(Math.abs(lowest - 0.55 * lcl)).toBeLessThan(100);
     expect(Math.hypot(sumX / count, sumY / count)).toBeLessThan(300);
     // The weather service gives a fraction of a mile up to nearly 5 miles.
     const diameter = 2 * Math.sqrt(count * 100 ** 2 / Math.PI);
@@ -340,13 +340,13 @@ describe('the cloud over time', () => {
     const down = [0, 0.25, 0.5, 0.75, 1].map((phaseProgress) => lowest({ phase: 'organizing', phaseProgress, rfd: 0 }));
     expect(down).toEqual(down.toSorted((a, b) => b - a));
     expect(Math.abs((down[0] ?? NaN) - lcl)).toBeLessThan(100);
-    expect(Math.abs((down[4] ?? NaN) - 0.7 * lcl)).toBeLessThan(100);
+    expect(Math.abs((down[4] ?? NaN) - 0.55 * lcl)).toBeLessThan(100);
     // Before a new cycle `mesoV` does not fall below 10 m/s.
     expect(Math.abs(lowest({ phase: 'decay', phaseProgress: 1, mesoV: 10, rfd: 0 }) - lcl)).toBeLessThan(100);
   });
 
   it('carries the top of a rope that has left the wall cloud', () => {
-    const base = 0.7 * lcl;
+    const base = 0.55 * lcl;
     const top = [2 * base, 0] as const;
     const state = (vm: number): StormState => stateOf(strong, { phase: 'rope', tornado: { pos: [30_000, 20_000], topOffset: top, vm, rm: 60, base } });
     const frame = cloudFrame(field, state(25));
@@ -463,7 +463,7 @@ describe('the tail cloud', () => {
     const lowest = [0, 0.15, 0.3, 0.45, 0.6].map((way) => hangs(day, frame, alongTail(frame, way)));
     // Lower than the base may be anywhere, and no lower than the wall cloud with its lumps.
     for (const depth of lowest) expect(depth).toBeGreaterThan(100 * tail.depth / tailCloud.depth);
-    for (const depth of lowest) expect(depth).toBeLessThan(0.3 * lcl + tail.depth);
+    for (const depth of lowest) expect(depth).toBeLessThan(0.45 * lcl + tail.depth);
     expect(hangs(day, frame, alongTail(frame, 1.15))).toBeLessThan(100);
     // Whatever is low outside the mesocyclone is less than this far from its middle line.
     const reach = tailCloud.halfWidth * tail.depth + 250;
