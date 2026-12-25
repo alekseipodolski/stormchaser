@@ -103,9 +103,9 @@ export const cloudDrawing = {
   /**
    * Thin vapor close to the walls of the cloud, only drawn. It closes gaps of some 100 m between two parts of the storm, where a
    * hard piece of blue sky would shine through. 1/m at the surface and m to its end; m above the base where it begins and
-   * ends; and only where the cloud leaves no more than such a share of the light of the sky.
+   * ends; only where the cloud leaves no more than such a share of the light of the sky; and the share of the light around it that it sends.
    */
-  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], color: [0.97, 1, 1.06] }, // TUNE
+  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], light: 1.1 }, // TUNE
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass

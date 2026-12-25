@@ -55,18 +55,19 @@ export const forwardFlank = {
 /** The lower base under the mesocyclone. */
 export const wallCloud = {
   radius: 0.45, // TUNE, in mesoR, at the bottom
-  slope: 0.35, // TUNE, m outward for every m up
+  slope: 0.7, // TUNE, m outward for every m up
+  widest: 320, // TUNE, m outward at most, so that a deep one does not fill the clear slot
   above: 300, // TUNE, m, how far it reaches into the cloud above the base
   merge: 200, // TUNE, m
   collarRadius: 3, // TUNE, in `rm`: the lowering that carries the top of the tornado when it leaves the wall cloud
   minCollar: 250, // TUNE, m
   collarSpeed: 20, // TUNE, m/s, `vm` from which the collar has its full depth
   // It is lopsided: its radius changes along the rim by these shares, once and twice around it, and its bottom is tilted.
-  lopsided: [0.16, 0.1], // TUNE
+  lopsided: [0.2, 0.13], // TUNE
   tilt: 0.25, // TUNE, how much lower the bottom is at one side of the rim, as a share of its depth under the base
   mostTilt: 100, // TUNE, m
-  lumps: 130, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
-  lumpsShare: 0.6, // TUNE, at most this share of its depth
+  lumps: 220, // TUNE, m, how far the noise moves its rim, whose lower edge is torn
+  lumpsShare: 0.55, // TUNE, at most this share of its depth
   lumpsFrom: [0.4, 0.8], // TUNE, in radii from its middle, where it has the lumps of the base, to where these are complete
 } as const;
 
@@ -83,25 +84,50 @@ export const tailCloud = {
   height: 0.2, // TUNE, of its middle above the bottom of the wall cloud, as a share of that depth
   rise: -0.1, // TUNE, how much higher its tip is, as a share of that depth
   bend: 0.3, // TUNE, how far its tip bends to the right, seen from the wall cloud, as a share of its length: air that spirals in
-  lumps: 0.5, // TUNE, share of the lumps of the rim of the wall cloud
+  lumps: 0.8, // TUNE, share of the lumps of the rim of the wall cloud
   merge: 80, // TUNE, m
   hidden: 400, // TUNE, m, how much smaller than nothing its height is before it appears
 } as const;
 
-/** Layers like a stack of plates that wind around the lower tower, and the same steps in the base. */
+/**
+ * Smooth grooves in the side of the lower tower, where the air rises and turns at once: bands that wind up around it
+ * counterclockwise like the thread of a screw. And flat steps in the base.
+ */
 export const plates = {
   mesoSpeeds: [8, 24], // TUNE, m/s, `mesoV` with which they appear and are complete
-  helicity: [50, 350], // TUNE, m²/s², storm-relative, 0-3 km: a day with less has only the share `least` of them
+  helicity: [0, 200], // TUNE, m²/s², storm-relative, 0-3 km: a day with less has only the share `least` of them
   least: 0.35, // TUNE
-  spacing: 560, // TUNE, m from one to the next
-  underside: 0.28, // TUNE, share of it that the steep underside takes; above it the plate slopes back
+  spacing: 1050, // TUNE, m from one up to the next
+  threads: 8, // TUNE, whole number, how many of them wind around the tower side by side: this many times `spacing` is what one climbs on the way around
+  underside: 0.4, // TUNE, share of it that the steeper underside takes; above it the band slopes back
   size: 0.42, // TUNE, in lumps of the tower, how far they reach out and in
-  uneven: 0.55, // TUNE, in plates, how far the large lumps bend them up and down
-  height: [900, 3800], // TUNE, m above the base, between which they give way to the heads
-  share: 0.5, // TUNE, how much of the heads they replace where the cloud is calm
-  wild: 0.25, // TUNE, the same where it is wild
+  uneven: 0.45, // TUNE, in bands, how far the large lumps bend them up and down
+  height: [2200, 6000], // TUNE, m above the base, between which they give way to the heads
+  outside: [0.4, 0.8], // TUNE, in radii of the tower from the mesocyclone, between which they begin: closer in, on the wall behind the clear slot, they would be steep
+  share: 1, // TUNE, how much of the heads they replace where the cloud is calm
+  wild: 0.8, // TUNE, the same where it is wild
   baseSteps: 2, // TUNE, steps in the base for every lump of it
   baseShare: 0.6, // TUNE, how flat these are, 1 would be level
+} as const;
+
+/**
+ * The underside near the tornado hangs down in tiers: rings around the middle, wound like a spiral, each with a lip that is torn
+ * and a dark hollow behind it. Farther out the base is calm.
+ */
+export const tiers = {
+  reach: [1.4, 2.15], // TUNE, in radii of the wall cloud from its middle, between which the torn part of the underside ends
+  spacing: 520, // TUNE, m outward from one lip to the next
+  threads: 1, // TUNE, whole number, how many tiers farther out the lip is after a way around
+  slant: 0.8, // TUNE, m outward that count for every m up, so that the wall has them too
+  hollow: 0.4, // TUNE, share of a tier that its steep side takes
+  size: 0.3, // TUNE, in lumps of the base, how far they reach down and up. With `scraps` and the first of `baseShares` not more than 1 in all
+  lumps: 0.55, // TUNE, how much of the greater lumps of the wall cloud they have, 0 would be those of the base
+  even: 0.4, // TUNE, share of it that is left where the cloud is calm, so that a tier ends somewhere on its way around
+  crooked: 0.25, // TUNE, in tiers, how far the bands bend the lips
+  scraps: [0.24, 0.28], // TUNE, shares of the two sizes of bands where the base is torn, in place of those in `baseShares`
+  hollows: 0.3, // TUNE, share of them that is left in the hollows: most scraps hang at the lips
+  below: [30, 160], // TUNE, m under the base, between which everything is as torn as here, also the tail cloud
+  calm: 0.35, // TUNE, share of the bands that is left farther out
 } as const;
 
 /** The gap that the RFD clears behind the wall cloud. */
@@ -143,7 +169,8 @@ export const cumulus = {
 export const cloudDetail = {
   towerLumps: 800, // TUNE, m
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
-  anvilLumps: 250, // TUNE, m
+  anvilLumps: 140, // TUNE, m
+  flankCalm: [0.45, 0.85], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
   fullDepth: 8000, // TUNE, m, height of a storm from which the lumps have their full size
   baseLumps: 75, // TUNE, m, on the flat base and the middle of the wall cloud
   endLumps: 800, // TUNE, m, on the underside while the cloud dissolves from below
@@ -159,10 +186,11 @@ export const cloudDetail = {
   fineShares: [0.27, 0.32], // TUNE, of the round heads of the tower where it is calm and wild; toward the streaks of the anvil it goes to 0
   warp: 160, // TUNE, m, how far the large lumps push the small ones aside, which crowds them here and spreads them there
   fineWisps: 0.3, // TUNE, the same in the anvil and the cloud over the rain
-  rimHeads: 0.7, // TUNE, share of round heads like those of the tower on the upwind side of the anvil; the rest are streaks
-  rimFrom: 0.5, // TUNE, in radii of the anvil downwind from its upwind end, where these heads begin
-  rimTo: -0.6, // TUNE, the same, from where on there is nothing else
-  rimDepth: 6000, // TUNE, m from the rim inward over which they end; the middle of the anvil is smooth
+  // Round heads like those of the tower on the sides of the anvil and of the cloud over the rain next to it; the rest is smooth.
+  billows: 0.8, // TUNE, share of them beside the tower
+  billowLumps: 480, // TUNE, m
+  billowReach: [2000, 15_000], // TUNE, m from the side of the tower, between which they end
+  billowDepth: [300, 2200], // TUNE, m under the top, between which they begin: the upper face is smooth
   /**
    * The underside has a third size of lumps, and shares of its own for the large, the small and these. All curve inward
    * counterclockwise, like the air that flows in: the middle is turned by `spiral` radians against the surroundings, half of them
@@ -179,10 +207,11 @@ export const cloudDetail = {
   scraps: [0.75, 1], // TUNE, times the share of the smallest, where the cloud is calm and where it is wild
   bandsFrom: [150, 900], // TUNE, m from the middle, between which the bands begin: in the middle they would be spokes
   inward: 5, // TUNE, m/s, at which the bands move toward the middle
-  wallRing: [1.4, 1.9], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
+  wallRing: [1.9, 2.4], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
   // Only the picture has these: they are too small for the light and for the CPU.
   finestTile: 320, // TUNE, m, the same for the smallest scraps
   finestShare: 0.3, // TUNE, in lumps of the base, how far they are cut into the surface
+  finestCalm: 0.35, // TUNE, share of it where the base is not torn
   finestReach: [3500, 9000], // TUNE, m from the eye, over which they fade out before they are smaller than the rays
   smallestReach: [14_000, 30_000], // TUNE, m, the same for the lumps of `baseTile`
   streaks: 4.5, // TUNE, how much longer the detail of the anvil is along the wind
