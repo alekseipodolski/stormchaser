@@ -361,8 +361,19 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [x] Rain curtains, light by time of day, lightning
 - [x] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
 - [x] Field, grass in the wind, free camera
+- [ ] Edits after the tornado research, before the work on speed. Written down on 2026-12-25, not started: wait for Aleksei's word. First a draft beside the photos, tests and documents after his "yes"
+  - [ ] Rope: weaker wind, about 50 m/s near the axis instead of 71–86 (measured 40–60). Changes stage 1 and the danger for the player
+  - [ ] Birth: some tornadoes get a weak stage of 2–5 minutes, dust already turns, the funnel comes down and goes back up. Changes stage 1 and the danger for the player
+  - [ ] Width does not depend on the strength (now the correlation is 0.3), so thin and strong tornadoes happen. Changes stage 1
+  - [ ] Wall cloud lower: 0.55 of the base height instead of 0.7 (two measured storms: 0.4–0.5), with a crooked, torn edge. Changes stage 1
+  - [ ] Cloud: large smooth grooves on the side of the tower; near the funnel the bands stay, as arcs in tiers with torn, light edges; the rest of the underside calmer; torn tail that gets thinner; smooth anvil with a small dome
+  - [ ] Funnel and dust, picture only: almost smooth column with faint cross bands instead of twisted strands, torn wisps at its sides, no seam at the wall cloud. Thin funnels slimmer, wide ones keep the flare at the top, the rope thinner. Dust gray-brown and see-through, its amount differs from case to case. Check three positions of the sun: behind the viewer (light funnel on dark rain), at the side (warm strip and deep shadow), opposite (dark silhouette)
+  - [ ] Teal by day a little duller, gray-blue for weak storms: only a proposal, the current colors are accepted, so show both to Aleksei
 - [ ] Speed: no stutter on the M4 Max, frame inside the budget with the accepted look
-- [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud. Agreed with Aleksei on 2026-12-25
+- [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, and a rainbow opposite the sun. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
+- [ ] Later, after the work on speed, from the same research
+  - [ ] Small vortices inside a wide tornado: uneven, each lives 10–20 seconds, two or three visible at once
+  - [ ] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km, now there are none)
 - [ ] Two quality levels
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
