@@ -68,8 +68,12 @@ export const canopy = {
   waveOnBlades: 2.2, // TUNE, the same at the tips of the single blades close by, relative to that, because they differ from each other in brightness
   waveAgainstSun: 0.4, // TUNE, how much stronger that is toward the sun
   /** Seen from above one looks between the heads. From the first to the second sine of the angle below the horizon the waves fall to this share. */
-  wavesFromAbove: { from: [0.1, 0.45], left: 0.25 }, // TUNE
-  darkestTrough: 0.3, // TUNE, brightness that is always left
+  wavesFromAbove: { from: [0.1, 0.45], left: 0.35 }, // TUNE
+  /** From these heights of the camera, m, hundreds of waves are in sight. Then only those show whose strength lies between the two shares or above. */
+  wavesInView: { heights: [3, 10], strength: [0.5, 1] }, // TUNE, against a pattern like ripples in sand
+  troughs: 1.2, // TUNE, how much darker a trough gets than a crest gets brighter. It nears black slowly, so that even a deep one keeps its stalks
+  /** Every blade shows the waves by up to this share more or less than the others, so that a trough close by is no dark spot. */
+  waveSpread: 0.6, // TUNE
   /** Ears stand upright, so a low sun shines on them from the side with all its strength. Shares of its light: everywhere, and more against it. */
   ears: { lit: 0.06, glow: 0.7 }, // TUNE, the second is for the light that shines through the awns
   rootShade: 0.32, // TUNE, brightness at the foot of a blade relative to its tip
@@ -101,8 +105,9 @@ export const waves = {
   appear: [0.8, 2.3], // TUNE, m/s at the top of the wheat; ears begin to swing at 1.6 (Maitani 1979, known from a summary)
   /** In a storm the wheat stays down: from the first to the second speed at its top, m/s, the waves fall to this share. */
   pressed: { speeds: [4.5, 9], left: 0.15 }, // TUNE, no measurement
-  gain: 2.4, // TUNE, strength of the strongest packet, before the limit of 1
-  strength: 0.9, // TUNE, the largest change of the wind on the wheat, as a share of it
+  gain: 6.5, // TUNE, strength of the strongest packet, before the limit of 1
+  /** The largest change of the wind on the wheat, as a share of it. Less in a trough: stalks that stand up all at once are a dark spot. */
+  strength: { crest: 0.9, trough: 0.5 }, // TUNE
   crown: 0.8, // m, height of the wheat, from which one looks at the waves
   farFade: 13, // TUNE, how early waves vanish that are too small for a pixel
   /** Short groups of waves. Finnigan: an eddy reaches 2.5 heights of the crop to each side along the wind and 1.1 across. */
@@ -111,18 +116,20 @@ export const waves = {
     layers: 2, // TUNE, packets in every such place at once, the second in the middle of the life of the first
     life: 5, // TUNE, s
     drift: 1.2, // TUNE, their speed in that of their waves; by the measurements 1.8 to 1.5
-    halfLength: 5.5, // TUNE, m along the wind, where nothing is left. Half as strong at 0.54 of it
-    halfWidth: 6, // TUNE, m across
+    /** m, smallest and largest, to each side of the middle, where nothing is left. Half as strong at 0.54 of it. */
+    halfLength: [2.5, 5], // TUNE, along the wind
+    halfWidth: [2, 6], // TUNE, across
     skew: 0.6, // TUNE, m along for every m across, by up to this much the crests are turned
     bow: 0.25, // TUNE, waves by which the ends of a crest stay behind
-    weakest: 0.15, // TUNE, strength of the weakest relative to the strongest
-    lengths: 0.35, // TUNE, their waves are longer or shorter by up to this share
+    weakest: 0.05, // TUNE, strength of the weakest relative to the strongest
+    rarity: 1.6, // TUNE, exponent of a random number: most packets are weak, and the few strong ones stand alone
+    lengths: 0.45, // TUNE, their waves are longer or shorter by up to this share
   },
   /**
    * The waves come in bursts: patches of this size, m, that last about this long, s. They begin between two values of a noise
    * from -1 to 1. `least`: share of the strength that is left between them.
    */
-  bursts: { size: 32, life: 9, from: [-0.35, 0.35], least: 0.6 }, // TUNE
+  bursts: { size: 32, life: 9, from: [-0.3, 0.3], least: 0.55 }, // TUNE
   map: { size: 512, cell: 0.5, fade: [0.6, 0.95] }, // TUNE, cells, m, shares of its reach of 128 m between which the waves end
 } as const;
 

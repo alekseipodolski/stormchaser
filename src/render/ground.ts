@@ -5,7 +5,7 @@ import {
 } from 'three/tsl';
 import { canopy, grass, grid, land, surface as config } from '../config/field';
 import type { Anchor } from './anchor';
-import { plantLight, soilLight, throughAir, wavesFromAbove } from './field-light';
+import { plantLight, soilLight, throughAir, waveInView } from './field-light';
 import type { FieldLight } from './field-light';
 import { footprintOnCrop, onCrop } from './field-waves';
 import type { WaveMap } from './field-waves';
@@ -93,7 +93,7 @@ export function createGround({ anchor, surface, wind, waves, light, grid: withGr
       ...stand,
       offset,
       ears: ground.ears.mul(grass.ears.share),
-      wave: waving.wave.mul(wavesFromAbove(offset)),
+      wave: waveInView(waving.wave, offset),
     }).mul(between.oneMinus());
     const soil = soilLight(light, ground.soil.mul(texture.add(streaks).add(1).max(0.2)), offset);
     let result: Node<'vec3'> = mix(soil, plants, cover);

@@ -38,10 +38,13 @@ export interface PlantSurface {
   readonly wave: Node<'float'>;
 }
 
-/** How much of the light of the waves one sees on a whole stand of plants from this direction, 0..1. `offset`: from the camera, m. */
-export function wavesFromAbove(offset: Node<'vec3'>): Node<'float'> {
-  const { from, left } = config.wavesFromAbove;
-  return mix(float(1), float(left), offset.y.negate().div(offset.length().max(1e-3)).smoothstep(...from));
+/** What one sees of a wave, -1..1, on a whole stand of plants. `offset`: from the camera to the ground, m. */
+export function waveInView(wave: Node<'float'>, offset: Node<'vec3'>): Node<'float'> {
+  const { wavesFromAbove: above, wavesInView: many } = config;
+  const eye = offset.y.negate().toVar();
+  const steep = mix(float(1), float(above.left), eye.div(offset.length().max(1e-3)).smoothstep(...above.from));
+  const strong = mix(float(1), wave.abs().smoothstep(...many.strength), eye.smoothstep(...many.heights));
+  return wave.mul(steep).mul(strong);
 }
 
 /**
@@ -62,7 +65,8 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
   const mirror = sky.toSun.negate().reflect(normal).dot(toCamera).max(0).pow(config.sheenSharpness / 4);
   const mirrored = sky.ambient(ground).above.mul(share.sky).mul(0.25).add(sky.sunlight(ground).mul(share.sun).mul(mirror).mul(0.2));
   const sheen = mirrored.mul(lean).mul(config.sheen).mul(albedo.g.mul(2).add(0.05));
-  const crest = wave.mul(against.mul(config.waveAgainstSun).add(1)).mul(config.waveLight).add(1).max(config.darkestTrough);
+  const height = wave.mul(against.mul(config.waveAgainstSun).add(1)).mul(config.waveLight);
+  const crest = height.max(0).add(1).div(height.min(0).mul(config.troughs).oneMinus());
   const throughEars = sky.sunlight(ground).mul(share.sun).mul(albedo).mul(ears).mul(against.pow(4).mul(config.ears.glow).add(config.ears.lit));
   return diffuse.add(sheen).add(throughEars).mul(crest).div(Math.PI);
 }

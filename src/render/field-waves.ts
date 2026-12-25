@@ -40,7 +40,9 @@ const reach = size * cellWidth / 2;
 const { packets } = config;
 /** m, how far a packet reaches from the place of its birth: half of its way and its own size. */
 const farthest = packets.spacing + config.lengths[1] * (1 + packets.lengths) * config.frequency * packets.drift * packets.life / 2
-  + Math.hypot(packets.halfLength, packets.halfWidth);
+  + Math.hypot(packets.halfLength[1], packets.halfWidth[1]);
+/** m */
+const typicalWidth = (packets.halfWidth[0] + packets.halfWidth[1]) / 2;
 const side = 2 * Math.ceil((reach * config.map.fade[1] + farthest) / packets.spacing) + 1;
 
 /** What the waves do to the crop at a place. */
@@ -109,6 +111,7 @@ export class WaveMap {
       const salt = uint(int(birth).mul(packets.layers).add(layer).add(packets.layers));
       const random = cellRandom(lattice, salt).toVar();
       const more = cellRandom(lattice, salt.add(uint(1 << 20))).toVar();
+      const shape = cellRandom(lattice, salt.add(uint(1 << 22))).toVar();
       const home = vec2(place).add(random.xy).sub(rest).mul(packets.spacing).toVar();
 
       const blowing = wind.at(home).toVar();
@@ -120,10 +123,10 @@ export class WaveMap {
       // The strength is that of the wind where it is now, so the waves come and go with the gusts.
       const { strength } = waveIn(wind.at(middle).length());
       const alive = age.mul(age.oneMinus()).mul(4).toVar();
-      const share = strength.mul(alive).mul(burstAt(middle)).mul(mix(float(packets.weakest), float(1), more.x)).toVar();
+      const share = strength.mul(alive).mul(burstAt(middle)).mul(mix(float(packets.weakest), float(1), more.x.pow(packets.rarity))).toVar();
 
       const across = vec2(along.y.negate(), along.x);
-      const corner = positionGeometry.xy.mul(vec2(packets.halfLength, packets.halfWidth)).toVar();
+      const corner = positionGeometry.xy.mul(mix(vec2(packets.halfLength[0], packets.halfWidth[0]), vec2(packets.halfLength[1], packets.halfWidth[1]), shape.xy)).toVar();
       const waveCount = corner.x.add(corner.y.mul(more.y.sub(0.5).mul(2 * packets.skew))).div(length);
       // Over a stalk one wave passes in every period. The middle runs along, a little faster than the waves, so it sees them come toward it.
       const passed = age.mul(packets.life * config.frequency * (1 - packets.drift)).add(random.z);
@@ -176,13 +179,15 @@ export class WaveMap {
     // Waves that are smaller than a pixel average out. How far it reaches along the wind counts, and much less how far across.
     const seen = vec2(
       dx.dot(along).abs().add(dy.dot(along).abs()).div(length),
-      dx.dot(across).abs().add(dy.dot(across).abs()).div(packets.halfWidth),
+      dx.dot(across).abs().add(dy.dot(across).abs()).div(typicalWidth),
     ).toVar();
     const fade = seen.dot(seen).mul(-config.farFade).exp();
     const wave = this.at(offset).mul(config.gain).toVar();
     // Many packets in one place must not add up to a storm or turn the wind around.
     const limited = wave.div(wave.mul(wave).add(1).sqrt()).mul(share).mul(fade).toVar();
-    return { wind: blowing.mul(limited.mul(config.strength).add(1)).toVar(), wave: limited, together: strength.mul(share).toVar() };
+    const { crest, trough } = config.strength;
+    const change = limited.max(0).mul(crest).add(limited.min(0).mul(trough));
+    return { wind: blowing.mul(change.add(1)).toVar(), wave: limited, together: strength.mul(share).toVar() };
   }
 }
 

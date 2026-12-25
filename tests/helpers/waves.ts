@@ -56,8 +56,8 @@ function burstAt([x, z]: Pair, seconds: number): number {
 /** The sum of the waves at a place, without the end of the map. */
 export function waveAt([x, z]: Pair, seconds: number, wind: Wind): number {
   const { packets, frequency } = config;
-  const { spacing, layers, life, drift, halfLength, halfWidth } = packets;
-  const cells = Math.ceil((spacing + config.lengths[1] * (1 + packets.lengths) * frequency * drift * life / 2 + halfLength + halfWidth) / spacing);
+  const { spacing, layers, life, drift } = packets;
+  const cells = Math.ceil((spacing + config.lengths[1] * (1 + packets.lengths) * frequency * drift * life / 2 + packets.halfLength[1] + packets.halfWidth[1]) / spacing);
   const [column, row] = [Math.floor(x / spacing), Math.floor(z / spacing)];
   let sum = 0;
   for (let layer = 0; layer < layers; layer++) {
@@ -69,6 +69,9 @@ export function waveAt([x, z]: Pair, seconds: number, wind: Wind): number {
         const salt = birth * layers + layer + layers;
         const [placeX, placeZ, start] = cellRandomValues(i, k, salt);
         const [loud, turn, stretch] = cellRandomValues(i, k, salt + 2 ** 20);
+        const [long, wide] = cellRandomValues(i, k, salt + 2 ** 22);
+        const halfLength = mix(...packets.halfLength, long);
+        const halfWidth = mix(...packets.halfWidth, wide);
         const home = [(i + placeX) * spacing, (k + placeZ) * spacing] as const;
         const [east, north] = wind(...home);
         const speed = Math.hypot(east, north);
@@ -81,7 +84,7 @@ export function waveAt([x, z]: Pair, seconds: number, wind: Wind): number {
         const v = (dz * along[0] - dx * along[1]) / halfWidth;
         const window = Math.max(1 - u * u - v * v, 0) ** 2;
         if (window === 0) continue;
-        const strength = waveIn(Math.hypot(...wind(...middle))).strength * 4 * age * (1 - age) * (packets.weakest + (1 - packets.weakest) * loud) * burstAt(middle, seconds);
+        const strength = waveIn(Math.hypot(...wind(...middle))).strength * 4 * age * (1 - age) * (packets.weakest + (1 - packets.weakest) * loud ** packets.rarity) * burstAt(middle, seconds);
         // One wave passes a fixed place in every period, counted from the birth.
         const fromHome = u * halfLength + way + v * halfWidth * (turn - 0.5) * 2 * packets.skew;
         const phase = fromHome / length + drift * life * frequency / 2 - age * life * frequency - start + v * v * packets.bow;

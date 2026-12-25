@@ -10,7 +10,7 @@ import {
 import { bend, canopy, crops, grass as config, surface as land } from '../config/field';
 import { splitCoordinate } from './anchor';
 import type { Anchor } from './anchor';
-import { plantLight, throughAir, wavesFromAbove } from './field-light';
+import { plantLight, throughAir, waveInView } from './field-light';
 import type { FieldLight } from './field-light';
 import { footprintAt, onCrop } from './field-waves';
 import type { WaveMap, Waving } from './field-waves';
@@ -192,6 +192,7 @@ function createMaterial({ anchor, surface, wind, waves, light, seconds }: GrassO
       const stand = standNode(blowing, ground.bendSpeed);
       const spread = some.z.sub(0.5).mul(2 * config.colorSpread)
         .add(upper.dot(light.sky.toSun).abs().sub(0.5).mul(config.normalSpread)).mul(near).add(1);
+      const ownWave = others.y.sub(0.5).mul(2 * canopy.waveSpread).add(1).mul(canopy.waveOnBlades);
       const ripe = vec3(...config.ears.tint).sub(1).mul(eared.mul(isEar)).mul(near).add(1);
       const lit = plantLight(light, {
         albedo: ground.plant.mul(spread).mul(ripe),
@@ -199,7 +200,7 @@ function createMaterial({ anchor, surface, wind, waves, light, seconds }: GrassO
         lean: mix(angle.sin(), stand.lean, far),
         offset: point,
         ears: mix(eared.mul(isEar), ground.ears.mul(config.ears.share), far),
-        wave: wave.mul(mix(t.mul(canopy.waveOnBlades), wavesFromAbove(foot), far)),
+        wave: mix(wave.mul(t).mul(ownWave), waveInView(wave, foot), far.max(foot.y.negate().smoothstep(...canopy.wavesInView.heights))),
       });
       const depth = mix(mix(float(canopy.rootShade), 1.15, t.pow(0.8)), float(1), far);
       shade.assign(throughAir(light, lit.mul(depth), point));

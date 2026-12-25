@@ -32,6 +32,12 @@ function bestShift(pairs: (readonly [earlier: number[], later: number[]])[], mos
   return likeness.indexOf(Math.max(...likeness));
 }
 
+/** What the crop shows of the sum of the packets, as in `WaveMap.over`. */
+function shown(sum: number): number {
+  const wave = sum * waves.gain;
+  return wave / Math.sqrt(1 + wave * wave);
+}
+
 describe('the waves over the wheat', () => {
   // A wave is 1 to 4 heights of the crop long (Py 2006) and gets longer with the wind.
   it('get longer with the wind', () => {
@@ -70,6 +76,17 @@ describe('the waves over the wheat', () => {
     const far = lines.map(([x, z]) => profile([x + 60_000, z - 45_000], 9000, turning, 0.25, 160));
     expect(steepness(far) / steepness(near)).toBeGreaterThan(0.8);
     expect(steepness(far) / steepness(near)).toBeLessThan(1.2);
+  });
+
+  it('are short crests in a field that is calm between them, and no ripples from end to end', () => {
+    const wind = even(map(2.3));
+    const step = 0.5; // m
+    const crest = lines.map(([x, z]) => Array.from({ length: 80 }, (_, i) => shown(waveAt([x - along[1] * i * step, z + along[0] * i * step], 700, wind))));
+    const calm = crest.flat().filter((wave) => Math.abs(wave) < 0.2).length / crest.flat().length;
+    expect(calm).toBeGreaterThan(0.4);
+    // Half as like itself after less than 2 m along a crest.
+    const likeness = (shift: number) => mean(crest.map((line) => mean(line.slice(shift).map((wave, i) => wave * (line[i] ?? NaN)))));
+    expect(likeness(2 / step)).toBeLessThan(0.5 * likeness(0));
   });
 
   it('begin with the wind and are nearly gone in a storm', () => {
