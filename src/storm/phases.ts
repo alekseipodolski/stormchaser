@@ -1,8 +1,8 @@
 import { ease } from '../atmosphere/numeric';
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { wallCloud } from '../config/cloud';
-import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength } from '../config/storm';
-import { createRandom, streams } from './random';
+import { mesocyclone, phaseMinutes, tornadoChance, tornadoLife, tornadoStrength, weakStage } from '../config/storm';
+import { createRandom, randomAt, streams } from './random';
 import type { Phase, StormSim, StormState, TornadoState } from './types';
 
 // The life of the storm, docs/SPEC.md section 5. Everything random is drawn when a cycle begins. Between the changes of
@@ -26,6 +26,9 @@ interface TornadoPlan {
   vmPeak: number; rmPeak: number;   // when they are reached, share of the phase `tornado`
   tilt: Vec2;                   // unit vector
 }
+
+/** The weak stage at the beginning of some tornadoes: `vm`, m/s, at equal distances in time, from 0 to the value from which the tornado grows. */
+interface Birth { steps: number; speeds: readonly number[] }
 
 function blend(from: number, to: number, x: number): number {
   return from + (to - from) * ease(x);
@@ -71,39 +74,84 @@ function planTornado({ stp, motion }: DayIndices, random: Random): TornadoPlan {
   };
 }
 
+/** Has a stream of its own, so the storm is the same with and without it, only later. null for a tornado that grows at once. */
+function planBirth(seed: number, cycle: number, peak: number): Birth | null {
+  // The last number is chosen so that the first storm of the default seed grows at once, as in the pictures made before.
+  const draw = (index: number) => randomAt(seed, streams.birth, index, cycle, 1, 0);
+  if (draw(0) >= weakStage.chance) return null;
+  const seconds = between(weakStage.minutes, draw(1)) * 60;
+  const scale = Math.min(weakStage.mostOfPeak * peak / weakStage.high[1], 1);
+  const speeds = [0];
+  for (let i = 0; i < Math.round(seconds / weakStage.pulseSeconds); i++) {
+    speeds.push(scale * between(weakStage.high, draw(2 * i + 2)), scale * between(weakStage.low, draw(2 * i + 3)));
+  }
+  return { steps: Math.round(seconds * stepsPerSecond), speeds };
+}
+
+/** `vm` at the share `x` of the weak stage, m/s. */
+function birthSpeed({ speeds }: Birth, x: number): number {
+  const place = x * (speeds.length - 1);
+  const i = Math.min(Math.floor(place), speeds.length - 2);
+  return blend(speeds[i] ?? 0, speeds[i + 1] ?? 0, place - i);
+}
+
 /** Radius of the thin rope, m. `rm` is the highest value that the tornado had. Always less than the one it begins with. */
 function ropeRadius(rm: number): number {
   return tornadoLife.ropeRadius * Math.sqrt(rm / tornadoStrength.medianRadius);
 }
 
-/** The tornado at the share `x` of the phase `tornado`. */
-function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, x: number, pos: Vec2, base: number): TornadoState {
+/** From -1 to 0 in the weak stage, if there is one, and then from 0 to 1. */
+function sinceBirth(step: number, length: number, birth: Birth | null): number {
+  const weak = birth?.steps ?? 0;
+  return step < weak ? step / weak - 1 : Math.min((step - weak) / (length - weak), 1);
+}
+
+/** The tornado at the share `x` of the phase `tornado`; in the weak stage `x` goes from -1 to 0. */
+function tornadoAt({ vm, rm, vmPeak, rmPeak, tilt }: TornadoPlan, birth: Birth | null, x: number, pos: Vec2, base: number): TornadoState {
   const { startRadius, ropeStartSpeed, ropeStartRadius } = tornadoLife;
   const offset = base * tornadoLife.tilt;
   return {
     pos,
     topOffset: [tilt[0] * offset, tilt[1] * offset],
-    vm: vm * riseAndFall(0, vmPeak, ropeStartSpeed, x),
-    rm: rm * riseAndFall(startRadius, rmPeak, ropeStartRadius, x),
+    vm: birth && x < 0 ? birthSpeed(birth, 1 + x) : vm * riseAndFall((birth?.speeds.at(-1) ?? 0) / vm, vmPeak, ropeStartSpeed, x),
+    rm: rm * riseAndFall(startRadius, rmPeak, ropeStartRadius, Math.max(x, 0)),
     base,
   };
 }
 
-/** Speed of the rope at the share `x` of its phase, as a share of that at its beginning. */
-export const ropeSpeedShare = (x: number): number => 1 - ease((x - tornadoLife.ropeFall) / (1 - tornadoLife.ropeFall));
+/** How far the rope is thin, and what is left of its speed while it dies, at the share `x` of its phase. */
+function ropeCourse(x: number): { thin: number; alive: number } {
+  const { ropeThin, ropeFall } = tornadoLife;
+  return { thin: ease(x / ropeThin), alive: 1 - ease((x - ropeFall) / (1 - ropeFall)) };
+}
 
 /**
- * The same in the phase `rope`: first the vortex gets thin, while it leans more and more, and then its wind dies. Mobile radars
- * found that the wind stays strong while the funnel shrinks, docs/SPEC.md section 5. `reach`: greatest offset of the top, m.
+ * The speeds that the drawing of a rope needs, m/s, from its `vm` at the share `x` of its phase: `held` is the one without its death, `before` the
+ * one with which the phase began.
+ */
+export function ropeSpeeds(vm: number, x: number): { held: number; before: number } {
+  const { ropeStartSpeed: start, ropeSpeed: { speed, of } } = tornadoLife;
+  const { thin, alive } = ropeCourse(x);
+  const held = vm / Math.max(alive, 1e-6);
+  // `ropeAt` the other way round: held = (1 - thin) start peak + thin speed sqrt(peak / of), solved for the root of the peak.
+  const [a, b] = [(1 - thin) * start, thin * speed / Math.sqrt(of)];
+  const root = 2 * held / (b + Math.sqrt(b * b + 4 * a * held));
+  return { held, before: start * root * root };
+}
+
+/**
+ * The same in the phase `rope`: first the vortex gets thin and weaker, while it leans more and more, and then its wind dies.
+ * `reach`: greatest offset of the top, m.
  */
 function ropeAt({ vm, rm, tilt }: TornadoPlan, x: number, pos: Vec2, base: number, reach: number): TornadoState {
-  const { ropeStartSpeed, ropeStartRadius, ropeThin, ropeLean, ropeFall } = tornadoLife;
+  const { ropeStartSpeed, ropeSpeed, ropeStartRadius, ropeLean } = tornadoLife;
+  const { thin, alive } = ropeCourse(x);
   const offset = blend(base * tornadoLife.tilt, reach, x / ropeLean);
   return {
     pos,
     topOffset: [tilt[0] * offset, tilt[1] * offset],
-    vm: vm * blend(ropeStartSpeed, 0, (x - ropeFall) / (1 - ropeFall)),
-    rm: blend(rm * ropeStartRadius, ropeRadius(rm), x / ropeThin),
+    vm: ((1 - thin) * ropeStartSpeed * vm + thin * ropeSpeed.speed * Math.sqrt(vm / ropeSpeed.of)) * alive,
+    rm: (1 - thin) * rm * ropeStartRadius + thin * ropeRadius(rm),
     base,
   };
 }
@@ -117,23 +165,27 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
   const tornadoRandom = createRandom(seed, streams.tornado);
 
   /** Always draws the same number of values, so the outcome of one cycle does not change the next one. */
-  function planCycle() {
+  function planCycle(number: number) {
     const steps = (phase: Phase) => Math.round(between(phaseMinutes[phase], phaseRandom()) * 60 * stepsPerSecond);
-    return {
-      steps: {
-        tower: steps('tower'), // only the first cycle has this phase
-        organizing: steps('organizing'),
-        rfd: steps('rfd'),
-        tornado: steps('tornado'),
-        rope: steps('rope'),
-        decay: steps('decay'),
-      },
+    const lengths = {
+      tower: steps('tower'), // only the first cycle has this phase
+      organizing: steps('organizing'),
+      rfd: steps('rfd'),
+      tornado: steps('tornado'),
+      rope: steps('rope'),
+      decay: steps('decay'),
+    };
+    const plan = {
+      steps: lengths,
       mesoV: between(mesocyclone.peakSpeed, phaseRandom()),
       tornadoDraw: phaseRandom(),
       newCycleDraw: phaseRandom(),
       newCycleDistance: between(mesocyclone.newCycleDistance, phaseRandom()),
       tornado: planTornado(indices, tornadoRandom),
     };
+    const birth = planBirth(seed, number, plan.tornado.vm);
+    lengths.tornado += birth?.steps ?? 0;
+    return { ...plan, birth };
   }
 
   const mesoR = between(mesocyclone.radius, phaseRandom());
@@ -142,7 +194,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
   // Without a level of free convection the tower does not grow into a storm, and nothing starts to rotate.
   const develops = indices.lfc !== null;
 
-  let cycle = planCycle();
+  let cycle = planCycle(0);
   let cycleNumber = 0;
   let steps = 0;
   let phase: Phase = 'tower';
@@ -187,8 +239,8 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
         break;
       case 'decay':
         if (to.mesoV === 0) break; // the end: the storm stays as it is and only moves on
-        cycle = planCycle();
         cycleNumber++;
+        cycle = planCycle(cycleNumber);
         enter('organizing', { mesoV: cycle.mesoV });
         break;
     }
@@ -220,7 +272,7 @@ export function createPhases(indices: DayIndices, seed: number): Pick<StormSim, 
         mesoV: blend(from.mesoV, to.mesoV, x),
         mesoR,
         rfd: blend(from.rfd, to.rfd, x),
-        tornado: phase === 'tornado' ? tornadoAt(cycle.tornado, x, pos, base)
+        tornado: phase === 'tornado' ? tornadoAt(cycle.tornado, cycle.birth, sinceBirth(steps - phaseStart, length, cycle.birth), pos, base)
           : phase === 'rope' ? ropeAt(cycle.tornado, x, pos, base, reach) : null,
       };
     },

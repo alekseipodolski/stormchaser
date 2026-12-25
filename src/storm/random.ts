@@ -57,7 +57,7 @@ export function threefry4x32(
  * Independent sources of randomness within one seed: drawing more from one does not change the others.
  * A new number changes every storm of that source, so add new ones at the end and do not renumber.
  */
-export const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7 } as const;
+export const streams = { phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7, birth: 8 } as const;
 export type Stream = (typeof streams)[keyof typeof streams];
 
 // The third key word keeps the sequences and the lattice apart even if they use the same stream.

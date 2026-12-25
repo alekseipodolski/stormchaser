@@ -6,7 +6,7 @@ import { tornadoWind } from '../config/wind';
 import type { CloudFrame, Lowering } from './cloud';
 import { noiseChannels, noiseSize, readCloudNoise } from './cloud-noise';
 import type { CloudNoise, NoiseChannel } from './cloud-noise';
-import { ropeSpeedShare } from './phases';
+import { ropeSpeeds } from './phases';
 import { randomAt, streams } from './random';
 import type { StormState } from './types';
 import { angularShare, deficitShare, funnelRadius, vortexProfile } from './vortex';
@@ -61,10 +61,11 @@ export interface FunnelFrame {
  * The surface is drawn where the pressure lowers the base by `d`, but at the depth `d / (1 - stretch d)`: near the cloud this is the same, and
  * the farther down, the more it is stretched. The result is the `stretch` with which the column has the radius `touchdown.radius` at the
  * ground, and less for a slow vortex. 0 for one whose pressure does this alone. The wind, the pressure and the danger do not know it.
+ * `strongest`: the speed that decides whether it reaches the ground. A rope that did before stays there while its wind gets weaker.
  */
-export function stretchFor(base: number, vm: number): number {
+export function stretchFor(base: number, vm: number, strongest = vm): number {
   const { speeds: [begins, complete], radius } = funnelConfig.touchdown;
-  const share = ease((vm - begins) / (complete - begins));
+  const share = ease((strongest - begins) / (complete - begins));
   return share === 0 ? 0 : share * Math.max(g / (vm * vm * deficitShare(radius)) - 1 / base, 0);
 }
 
@@ -113,7 +114,8 @@ export function funnelFrame(cloud: CloudFrame, wind: WindFrame, { time, cycle, p
   // They are so far apart that at each of them the others add little.
   const extra = wind.vortices.slice(1).reduce((most, vortex) => Math.max(most, vortex.vm ** 2 / g * (vortexProfile.centralShare + 0.1)), 0);
   // The rope keeps the stretch while its wind dies, so that it draws back from the ground evenly.
-  const stretch = stretchFor(base, phase === 'rope' ? vm / Math.max(ropeSpeedShare(phaseProgress), 1e-6) : vm);
+  const { held, before } = phase === 'rope' ? ropeSpeeds(vm, phaseProgress) : { held: vm, before: vm };
+  const stretch = stretchFor(base, held, before);
   const [least] = funnelConfig.leastDepth;
   if (depth <= least && dust.strength === 0) return null;
   const disc = ({ east, north, radius, bottom }: Lowering): Disc => ({ x: east - cloud.pos[0], y: north - cloud.pos[1], radius, bottom });

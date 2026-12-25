@@ -39,11 +39,29 @@ export const tornadoStrength = {
   baseShare: 0.55, // TUNE, base under the mesocyclone as a share of the LCL: the inflow is rain-cooled. Two measured storms had 0.40 to 0.51
 } as const;
 
+/**
+ * Some tornadoes begin with a weak stage before they grow: dust already turns at the ground, while the funnel comes partway down and goes back up.
+ * In two well-timed cases this took 10 and 14 min. Here it is shorter, for the game. It makes the phase `tornado` longer.
+ */
+export const weakStage = {
+  chance: 0.4, // TUNE
+  minutes: [2, 5], // TUNE
+  pulseSeconds: 60, // TUNE, about how long the funnel needs to come down and go back once
+  high: [27, 33], // TUNE, m/s, `vm` when it hangs lowest, about a third of the way down
+  low: [18, 21], // TUNE, m/s, in between: enough for dust
+  mostOfPeak: 0.8, // TUNE, share of the highest `vm` of the tornado that this stage stays below
+} as const;
+
 /** How a tornado changes. Speeds and radii are shares of the highest value, tilts are shares of the base height. */
 export const tornadoLife = {
   peakTime: [0.3, 0.7], // TUNE, share of the phase `tornado`, drawn separately for the speed and the radius
   startRadius: 0.4, // TUNE
-  ropeStartSpeed: 0.9, // TUNE, kept until the rope dies: the funnel hangs down by the square of the speed
+  ropeStartSpeed: 0.9, // TUNE, at the end of the phase `tornado`
+  /**
+   * `vm` of the thin rope, m/s, if the highest `vm` was `of`; it grows with the root of that. Kept until the rope dies. With the motion of the
+   * storm the strongest wind is then 40 to 60 m/s, as that of the debris around the rope of Union City (1973).
+   */
+  ropeSpeed: { speed: 32, of: 60 }, // TUNE
   ropeStartRadius: 0.7, // TUNE
   ropeRadius: 15, // TUNE, m, of the thin rope if the highest `rm` was `medianRadius`; it grows with the root of that
   ropeThin: 0.5, // TUNE, share of the phase `rope` after which it is as thin as this
