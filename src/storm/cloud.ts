@@ -654,18 +654,21 @@ function baseLumps({ field: { noise }, rise, plates: layered, wall, bottom }: Cl
     const band = (tile: number, tiles: number, up: number) => readCloudNoise(
       noise, noiseChannels.lumps, turns * tiles * noiseSize, out * noiseSize / tile, ((z - up) / tile + turns) * noiseSize,
     );
+    const { inBase } = plates;
     const near = nearAt(r / wall.radius);
     const torn = Math.max(near, ease((bottom - z - tiers.below[0]) / (tiers.below[1] - tiers.below[0])));
     const finest = smallest * (scraps[0] + (scraps[1] - scraps[0]) * wild);
     const middle = band(fineTile, around[0], rise);
     const way = (out + tiers.slant * (z - bottom)) / tiers.spacing + tiers.threads * turns + tiers.crooked * middle;
     const tier = bandAt(way, 1 - tiers.hollow);
+    const groove = bandAt(out / (tiers.spacing * inBase.tiers) + inBase.threads * turns, 1 - inBase.hollow);
     // The creases between the heads are thin webs. Turned inside out they are the scraps of the torn part.
     const left = torn * (tiers.hollows + (1 - tiers.hollows) * Math.max(tier, 1 - near));
     const calm = tiers.calm * (1 - torn);
     lumps += bands * ((calm * small - left * tiers.scraps[0]) * middle
       + (calm * finest - left * tiers.scraps[1]) * band(baseTile, around[1], baseRise * time))
-      + ease((r - tiers.from[0]) / (tiers.from[1] - tiers.from[0])) * tiers.size * (2 * tier - 1) * near * (tiers.even + (1 - tiers.even) * wild);
+      + ease((r - tiers.from[0]) / (tiers.from[1] - tiers.from[0])) * tiers.size * (2 * tier - 1) * near * (tiers.even + (1 - tiers.even) * wild)
+      + bands * layered * inBase.size * (2 * groove - 1) * (1 - torn);
   }
   const waves = 2 * Math.PI * plates.baseSteps;
   return lumps + plates.baseShare * layered * Math.sin(waves * lumps) / waves;

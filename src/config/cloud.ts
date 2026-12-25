@@ -97,15 +97,18 @@ export const plates = {
   mesoSpeeds: [8, 24], // TUNE, m/s, `mesoV` with which they appear and are complete
   helicity: [0, 200], // TUNE, m²/s², storm-relative, 0-3 km: a day with less has only the share `least` of them
   least: 0.35, // TUNE
-  spacing: 1050, // TUNE, m from one up to the next
-  threads: 8, // TUNE, whole number, how many of them wind around the tower side by side: this many times `spacing` is what one climbs on the way around
+  spacing: 1700, // TUNE, m from one up to the next
+  threads: 6, // TUNE, whole number, how many of them wind around the tower side by side: this many times `spacing` is what one climbs on the way around
   underside: 0.4, // TUNE, share of it that the steeper underside takes; above it the band slopes back
-  size: 0.42, // TUNE, in lumps of the tower, how far they reach out and in
-  uneven: 0.45, // TUNE, in bands, how far the large lumps bend them up and down
+  size: 0.5, // TUNE, in lumps of the tower, how far they reach out and in
+  uneven: 0.3, // TUNE, in bands, how far the large lumps bend them up and down
   height: [2200, 6000], // TUNE, m above the base, between which they give way to the heads
   outside: [0.4, 0.8], // TUNE, in radii of the tower from the mesocyclone, between which they begin: closer in, on the wall behind the clear slot, they would be steep
   share: 1, // TUNE, how much of the heads they replace where the cloud is calm
   wild: 0.8, // TUNE, the same where it is wild
+  // Under the outer base, where it is not torn, they sweep on toward the middle: whole numbers of tiers from one to the next, how many
+  // wind in side by side, the share of one that its steeper side takes, and how far they reach down and up in lumps of the base.
+  inBase: { tiers: 4, threads: 3, hollow: 0.45, size: 0.45 }, // TUNE
   baseSteps: 2, // TUNE, steps in the base for every lump of it
   baseShare: 0.6, // TUNE, how flat these are, 1 would be level
 } as const;

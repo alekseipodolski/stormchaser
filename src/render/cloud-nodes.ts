@@ -323,6 +323,12 @@ export function createCloudNodes() {
   const tierWay = (turns: Float, r: Float, z: Float, large: Vector2Node, middle: Float): Float =>
     r.add(comesIn[2]).add(large.x.mul(cloudDetail.bent[1])).add(z.sub(bottom).mul(tiers.slant)).div(tiers.spacing)
       .add(turns.add(large.y.mul(cloudDetail.bent[0])).mul(tiers.threads)).add(middle.mul(tiers.crooked)).toVar();
+  /** The same way for the grooves of the outer base, in grooves. */
+  const { inBase } = platesConfig;
+  const grooveWay = (turns: Float, r: Float, large: Vector2Node): Float =>
+    r.add(comesIn[2]).add(large.x.mul(cloudDetail.bent[1])).div(tiers.spacing * inBase.tiers)
+      .add(turns.add(large.y.mul(cloudDetail.bent[0])).mul(inBase.threads)).toVar();
+  const grooveSize = (r: Float, torn: Float): Float => torn.oneMinus().mul(bandShare(r)).mul(plates).mul(inBase.size);
   /** How strong the scraps are: most of them hang at the lips. */
   const scrapsAt = (torn: Float, near: Float, tier: Float): Float => torn.mul(mix(float(tiers.hollows), 1, tier.max(near.oneMinus())));
   const tierSize = (r: Float, near: Float, wild: Float): Float =>
@@ -372,12 +378,16 @@ export function createCloudNodes() {
     const left = scrapsAt(torn, near, tier).toVar();
     const reaches = tierSize(r, near, wild).toVar();
     const middleShare = calm.mul(small).sub(left.mul(tiers.scraps[0])).mul(bands).toVar();
-    lumps.addAssign(middle.mul(middleShare).add(tier.mul(2).sub(1).mul(reaches)));
+    const sweep = grooveWay(turns, r, both);
+    const sweeps = grooveSize(r, torn).toVar();
+    lumps.addAssign(middle.mul(middleShare).add(tier.mul(2).sub(1).mul(reaches)).add(bandAt(sweep, 1 - inBase.hollow).mul(2).sub(1).mul(sweeps)));
     const middleSide = sideOf(0);
     if (sideways && outward && middleSide) {
       const middleSlope = sample(slopes, first).xy.dot(middleSide).mul(steepest * noiseSize).toVar();
       const waySlope = outward.div(tiers.spacing).add(sideways.mul(tiers.threads)).add(middleSlope.mul(tiers.crooked));
-      slope.addAssign(middleSlope.mul(middleShare).add(bandSlope(way, 1 - tiers.hollow).mul(waySlope).mul(reaches).mul(2)));
+      const sweepSlope = outward.div(tiers.spacing * inBase.tiers).add(sideways.mul(inBase.threads));
+      slope.addAssign(middleSlope.mul(middleShare).add(bandSlope(way, 1 - tiers.hollow).mul(waySlope).mul(reaches).mul(2))
+        .add(bandSlope(sweep, 1 - inBase.hollow).mul(sweepSlope).mul(sweeps).mul(2)));
     }
     const scraps = mix(float(cloudDetail.scraps[0]), cloudDetail.scraps[1], wild).mul(calm).mul(smallest).sub(left.mul(tiers.scraps[1])).mul(bands);
     const addSmallest = (weight: Float) => add(bandPlace(1, turns, r, z, both), weight, sideOf(1), cloudDrawing.fineRelief);
@@ -423,7 +433,8 @@ export function createCloudNodes() {
     const middle = read('x', bandPlace(0, turns, r, z, large)).toVar();
     const tier = bandAt(tierWay(turns, r, z, large, middle), 1 - tiers.hollow).toVar();
     return torn.oneMinus().mul(tiers.calm * cloudDetail.baseShares[1]).sub(scrapsAt(torn, near, tier).mul(tiers.scraps[0])).mul(middle)
-      .mul(bandShare(r)).add(tier.mul(2).sub(1).mul(tierSize(r, near, wildAt(large.y))));
+      .mul(bandShare(r)).add(tier.mul(2).sub(1).mul(tierSize(r, near, wildAt(large.y))))
+      .add(bandAt(grooveWay(turns, r, large), 1 - inBase.hollow).mul(2).sub(1).mul(grooveSize(r, torn)));
   }
 
   /** The heads of the tower and its plates. */
@@ -611,7 +622,7 @@ export function createCloudNodes() {
       }
       for (const [i, tile] of baseTiles.entries()) baseRises[i as 0 | 1].value = wrap(frame.rise * cloudDetail.baseRise / cloudDetail.rise, tile);
       const inward = frame.rise * cloudDetail.inward / cloudDetail.rise;
-      for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile, tiers.spacing].entries()) comesIn[i as 0 | 1 | 2].value = wrap(inward, tile);
+      for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile, tiers.spacing * inBase.tiers].entries()) comesIn[i as 0 | 1 | 2].value = wrap(inward, tile);
       plateRise.value = wrap(frame.rise, platesConfig.spacing);
       const { from: lowest, to: highest } = cloudBox(frame);
       from.value.set(lowest[0] - east, lowest[1] - north, lowest[2]);
