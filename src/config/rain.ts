@@ -57,7 +57,7 @@ export const openStrip = {
   spread: 0.1, // TUNE, sine of the elevation over which it fades away from the horizon
   elevation: 0.05, // TUNE, slope of the way to the point of the sky whose color it has: at the horizon it is pale, higher up blue
   /** Shares of the distance of the mesocyclone between which it begins: the storm hides that sky from the rain in front of it. */
-  from: [0.3, 1], // TUNE
+  from: [0.65, 1], // TUNE
 } as const;
 
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
