@@ -382,7 +382,9 @@ export class Cloud {
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
               const open = mix(float(config.crevice), 1, crease).toVar();
               const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
-              const scattered = scatteredSun(phases, thickness, cosine);
+              const { distance: rimsFrom, spread: anvilFrom, share: rimShare } = config.farRims;
+              const farRim = t.smoothstep(...rimsFrom).mul(shape.spread.smoothstep(...anvilFrom).max(under));
+              const scattered = scatteredSun(phases.mul(mix(float(1), rimShare, farRim)), thickness, cosine);
               const { above, below } = sky.ambient(place.z);
               const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
