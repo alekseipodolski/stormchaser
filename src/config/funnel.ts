@@ -50,7 +50,8 @@ export const funnel = {
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   level: 0.35, // TUNE, share of `rough` and of `key` that is left where the surface is level: from the side its strands would shine there like rays
   rough: [0.35, 0.22], // TUNE, how much the detail changes this slope, on the column and where it leaves the wall cloud
-  shaded: [0.46, 0.49, 0.55], // TUNE, red, green and blue: share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
+  sameHue: 0.9, // TUNE, share of the light from the horizon that has the color of the cloud beside it on the shaded side
+  shaded: 0.49, // TUNE, share of the light of the sun and the sky above that the side gets which is turned away from the brightest light
   darkSide: 0.03, // TUNE, share of the light of the horizon that a surface gets which is turned away from its brightest part
   /**
    * Elevation, degrees, up to which the sky at the horizon is open under the base of the storm. The grid of the light does not

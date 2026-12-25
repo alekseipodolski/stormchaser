@@ -34,6 +34,8 @@ type Vector3Node = Node<'vec3'>;
 
 const { PI } = Math;
 const ease = (x: Float): Float => x.smoothstep(0, 1);
+const brightness = (color: Vector3Node): Float => color.dot(vec3(0.2126, 0.7152, 0.0722));
+
 /** `pow` of a negative number is not defined in shaders. */
 const squared = (x: Float): Float => { const once = x.toVar(); return once.mul(once); };
 
@@ -477,16 +479,24 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const seenStrip = wall.w.sub(z).div(config.shadow).clamp(0, 1).mul(isWall.oneMinus());
               const lit = relief.smoothstep(...config.key.edge).toVar();
               const turned = mix(float(config.darkSide), 1, lit);
-              const shaded = mix(mix(sky.mood.funnel.mul(vec3(...config.shaded)), vec3(1), lit), vec3(1), isWall);
+              const shaded = mix(mix(float(config.shaded), 1, lit), 1, isWall);
               // Along the ray, the funnel behind this point.
               const straight = q.dot(way).toVar();
               const rest = sqrt(straight.mul(straight).sub(square.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(straight).div(square).max(0);
               // The dust around the foot takes away the light from the side.
               const inDust = exp(dustLoss.mul(dust.core).mul(-0.6)).max(dustConfig.onFunnel).toVar();
               const glow = exp(rest.mul(cloudLoss).mul(-config.dense)).mul(isWall.oneMinus()).mul(inDust).mul(config.glow);
+              const plain = fromSky.mul(near.sky).add(fromGround.mul(near.ground)).toVar();
+              const inShade = light.shade(plain, near.sky).toVar();
+              // The funnel is made of the same cloud, so in its brightness it has the color of the light that the base gets here.
+              const beside = inShade.add(sunlight.mul(scatteredSun(phases, near.sunThickness, float(cloudOptics.deepCosine))).mul(light.direct(float(1))).mul(PI).mul(sky.mood.funnel)).toVar();
+              const hue = beside.div(brightness(beside).max(1e-6)).toVar();
+              const everywhere = mix(hue.mul(brightness(plain)), inShade, isWall);
+              const strip = horizonLight(normal).toVar();
+              const fromStrip = mix(strip, hue.mul(brightness(strip)), lit.oneMinus().mul(config.sameHue));
               const fromSide = light.fromHorizon(normal.xy.dot(cloud.toOpen), rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall);
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded).mul(shaded).mul(shaded).mul(light.direct(isWall))
-                .add(light.shade(fromSky.mul(near.sky).add(fromGround.mul(near.ground)), near.sky.max(isWall.oneMinus())).mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(horizonLight(normal).mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))
+                .add(everywhere.mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(fromStrip.mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))
                 .add(keyLight.mul(lit).mul(flatness).mul(mix(leastKey, 1, drawn.smoothstep(thinRope, wideFunnel))).mul(isWall.oneMinus()).mul(inDust).mul(open))
                 .add(behind.mul(glow)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });

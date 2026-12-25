@@ -136,7 +136,7 @@ export class CloudLight {
   /** The same on the field, klx. Upright plants get the light of the strip too, and with it a field under the storm is not dark. */
   onField(side: Float): Vector3Node {
     const { onField, edgeOnField, stripOnField: [least, most] } = lowSun;
-    return this.lowLight.mul(side.smoothstep(...edgeOnField).mul(onField)).add(this.#strip.mul(mix(float(least), most, side)));
+    return this.lowLight.mul(side.smoothstep(...edgeOnField).mul(onField)).add(this.#strip.mul(mix(float(least), most, side)).mul(this.#sky.mood.field));
   }
 
   /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */

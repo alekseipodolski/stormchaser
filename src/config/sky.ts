@@ -127,7 +127,6 @@ export const opening = {
  */
 export const toneMapping = {
   gain: 1, // TUNE, of the light before AgX
-  contrast: 1.45, // TUNE, how much larger differences get around the pivot
   pivot: 0.52, // TUNE, the brightness that stays
   /** Saturation of strong colors. That of pale ones is in mood.ts. `from`: chroma, a share of the brightness, between which one becomes the other. */
   saturation: { strong: 0.85, from: [0.1, 0.8] }, // TUNE
