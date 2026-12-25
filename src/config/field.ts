@@ -12,17 +12,28 @@ export const land = {
 } as const;
 
 /**
- * What grows or lies on a field in May. `share`: relative number of fields. `colors`: a field has a color between the two.
+ * What grows or lies on a field in May. `share`: relative number of fields. `colors`: a field has a color between the two; for wheat see `ripeness`.
  * `cover`: part of the soil hidden by plants. `height`: m. `rows`: 1 if the plants stand in rows with soil in between.
  * `bendSpeed`: wind at which a plant leans by half of the largest angle, m/s. `waves`: how strong the waves of the wind are, 1 for wheat.
  */
 export const crops = {
-  wheat: { share: 45, colors: [0x4c6535, 0x7f8249], cover: 1, height: 0.8, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE
+  wheat: { share: 45, cover: 1, height: 0.8, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE
   pasture: { share: 20, colors: [0x59663a, 0x77754a], cover: 0.95, height: 0.35, rows: 0, bendSpeed: 9, waves: 0.35 }, // TUNE
   soil: { share: 14, colors: [0x6b5846, 0x6b5846], cover: 0, height: 0, rows: 0, bendSpeed: 20, waves: 0 }, // TUNE
   corn: { share: 9, colors: [0x486f35, 0x587c3f], cover: 0.35, height: 0.25, rows: 1, bendSpeed: 16, waves: 0 }, // TUNE
   stubble: { share: 7, colors: [0x9c8d68, 0x857a5a], cover: 0.8, height: 0.15, rows: 0, bendSpeed: 24, waves: 0 }, // TUNE
   alfalfa: { share: 5, colors: [0x3f6631, 0x4c7238], cover: 1, height: 0.45, rows: 0, bendSpeed: 12, waves: 0.6 }, // TUNE
+} as const;
+
+/**
+ * Wheat of late May: every field has the color of one stage. In the week to 26 May 2024, an early year, 96 to 99% of the wheat of central Kansas
+ * was headed, 47 to 73% was coloring, depending on the district, and 2% of that of the whole state was mature: USDA, Kansas Crop Progress and
+ * Condition, 28 May 2024, see docs/KANSAS_REFERENCE.md section 2. The colors are TUNE, and so is the division of what is coloring.
+ */
+export const ripeness = {
+  green: { share: 40, colors: [0x4c6535, 0x66753f] },
+  turning: { share: 45, colors: [0x7c7f47, 0x91884b] },
+  golden: { share: 15, colors: [0x9d894e, 0xa58e56] },
 } as const;
 
 /** How a section is divided into fields. The shares are relative. */

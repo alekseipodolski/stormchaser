@@ -1,4 +1,4 @@
-import { crops, division, land } from '../config/field';
+import { crops, division, land, ripeness } from '../config/field';
 import { randomAt, streams } from '../storm/random';
 
 // Which crop grows where. The land of central Kansas is divided into square sections of one mile, these into quarters, and
@@ -16,7 +16,7 @@ export const cellSize = land.section / land.cells;
 export interface GroundMap {
   /** Index in `cropNames`. */
   readonly crop: Uint8Array;
-  /** Where the color of the field lies between the two of its crop, 0..1. */
+  /** Random number that decides about the color of the field, 0..1, for `fieldColors`. */
   readonly tint: Float32Array;
   /** Brightness of the field relative to others with the same crop. */
   readonly shade: Float32Array;
@@ -34,6 +34,20 @@ export function pick(shares: readonly number[], random: number): number {
     if (rest < 0) return i;
   }
   return shares.length - 1;
+}
+
+/** The two colors between which a field has its own, and how far it is from the first to the second, 0..1. */
+export function fieldColors(crop: Crop, tint: number): { from: number; to: number; amount: number } {
+  if (crop !== 'wheat') {
+    const [from, to] = crops[crop].colors;
+    return { from, to, amount: tint };
+  }
+  const stages = Object.values(ripeness);
+  const total = stages.reduce((sum, { share }) => sum + share, 0);
+  const index = pick(stages.map(({ share }) => share), tint);
+  const { share, colors: [from, to] } = stages[index] ?? ripeness.green;
+  const before = stages.slice(0, index).reduce((sum, stage) => sum + stage.share, 0);
+  return { from, to, amount: Math.min((tint * total - before) / share, 1) };
 }
 
 type Rectangle = readonly [column: number, row: number, columns: number, rows: number];

@@ -6,7 +6,7 @@ import type { Node } from 'three/webgpu';
 import { float, ivec2, mix, texture, uint, vec2, vec3 } from 'three/tsl';
 import { crops, division, land, surface as config } from '../config/field';
 import type { Anchor } from './anchor';
-import { cellSize, createDetailNoise, createGroundMap, cropNames, mapSize } from './ground-map';
+import { cellSize, createDetailNoise, createGroundMap, cropNames, fieldColors, mapSize } from './ground-map';
 import { smoothNoise } from './noise';
 
 /** What the ground is like at a place. Everything can be blended, so a pixel that sees several fields gets their average. */
@@ -95,14 +95,13 @@ export class GroundSurface {
     const colors = new Uint8Array(cells * 4);
     const plants = new Uint8Array(cells * 4);
     const fields = new Uint8Array(cells * 4);
-    const ends = cropNames.map((name) => crops[name].colors.map((hex) => new Color(hex)));
     const color = new Color();
+    const other = new Color();
     for (let cell = 0; cell < cells; cell++) {
-      const index = map.crop[cell] ?? 0;
-      const name = cropNames[index] ?? 'pasture';
+      const name = cropNames[map.crop[cell] ?? 0] ?? 'pasture';
       const { cover, height, rows, bendSpeed, waves } = crops[name];
-      const [first, second] = ends[index] ?? [];
-      if (first && second) color.lerpColors(first, second, map.tint[cell] ?? 0).multiplyScalar(map.shade[cell] ?? 1);
+      const { from, to, amount } = fieldColors(name, map.tint[cell] ?? 0);
+      color.set(from).lerp(other.set(to), amount).multiplyScalar(map.shade[cell] ?? 1);
       const { r, g, b } = color.clone().convertLinearToSRGB();
       colors.set([r, g, b, cover].map((value) => Math.round(value * 255)), cell * 4);
       plants.set([height, rows, map.northSouth[cell] ?? 0, map.pivot[cell] ?? 0].map((value) => Math.round(value * 255)), cell * 4);

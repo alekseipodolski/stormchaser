@@ -1,8 +1,8 @@
 import { Color } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { crops, division, land, surface } from '../src/config/field';
+import { crops, division, land, ripeness, surface } from '../src/config/field';
 import { groundAlbedo } from '../src/config/sky';
-import { cellSize, createDetailNoise, createGroundMap, cropNames, mapCell, mapSize, pick } from '../src/render/ground-map';
+import { cellSize, createDetailNoise, createGroundMap, cropNames, fieldColors, mapCell, mapSize, pick } from '../src/render/ground-map';
 
 const map = createGroundMap();
 const share = (name: string) => map.crop.filter((crop) => cropNames[crop] === name).length / map.crop.length;
@@ -42,9 +42,33 @@ describe('the map of the fields', () => {
     expect(mapCell(east + 1 + land.sections * land.section, north - 1)).toBe(0);
   });
 
+  it('has wheat of every ripeness next to each other, and gives a field one color', () => {
+    const stage = (cell: number) => Object.values(ripeness).findIndex(({ colors }) => colors[0] === fieldColors('wheat', map.tint[cell] ?? NaN).from);
+    const wheat = [...map.crop.keys()].filter((cell) => cropNames[map.crop[cell] ?? NaN] === 'wheat');
+    // Coloring, golden fields included: 47 to 73% by the reports of the districts.
+    const coloring = wheat.filter((cell) => stage(cell) > 0).length / wheat.length;
+    expect(coloring).toBeGreaterThan(0.47);
+    expect(coloring).toBeLessThan(0.73);
+    const golden = wheat.filter((cell) => stage(cell) === 2).length / wheat.length;
+    expect(golden).toBeGreaterThan(0.1);
+    expect(golden).toBeLessThan(0.2);
+    for (const cell of wheat.filter((one) => map.pivot[one] && one % 2 === 0)) expect(map.tint[cell + 1]).toBe(map.tint[cell]);
+  });
+
   it('starts the scene in wheat', () => {
     expect(cropNames[map.crop[mapCell(35, -20)] ?? NaN]).toBe('wheat');
   });
+});
+
+it('goes through the colors of every stage of ripeness', () => {
+  const total = Object.values(ripeness).reduce((sum, stage) => sum + stage.share, 0);
+  let before = 0;
+  for (const { share: part, colors: [from, to] } of Object.values(ripeness)) {
+    expect(fieldColors('wheat', (before + part / 2) / total)).toMatchObject({ from, to });
+    expect(fieldColors('wheat', (before + part / 2) / total).amount).toBeCloseTo(0.5);
+    before += part;
+  }
+  expect(fieldColors('soil', 0.3)).toEqual({ from: crops.soil.colors[0], to: crops.soil.colors[1], amount: 0.3 });
 });
 
 it('picks in proportion to the shares', () => {
@@ -82,8 +106,10 @@ it('has the mean color that the sky takes for the ground', () => {
   const circle = Math.PI / 4 * division.pivotRadius ** 2;
   const mean = new Color(0, 0, 0);
   for (const [cell, index] of map.crop.entries()) {
-    const { colors: [from, to], cover } = crops[cropNames[index] ?? 'pasture'];
-    const plants = mix(new Color(from), new Color(to), map.tint[cell] ?? 0).multiplyScalar(map.shade[cell] ?? 1);
+    const name = cropNames[index] ?? 'pasture';
+    const { cover } = crops[name];
+    const { from, to, amount } = fieldColors(name, map.tint[cell] ?? 0);
+    const plants = mix(new Color(from), new Color(to), amount).multiplyScalar(map.shade[cell] ?? 1);
     const field = mix(soil, plants, cover);
     mean.add(mix(pasture, field, map.pivot[cell] ? circle : 1).multiplyScalar(1 / map.crop.length));
   }

@@ -54,7 +54,7 @@ export const air = {
  * edge of the ground it is drawn as part of the sky. This is the mean color of src/config/field.ts,
  * and tests/ground-map.test.ts checks that it still is.
  */
-export const groundAlbedo: Rgb = [0.142, 0.154, 0.056]; // TUNE
+export const groundAlbedo: Rgb = [0.165, 0.164, 0.059]; // TUNE
 
 export const sun = {
   /**
