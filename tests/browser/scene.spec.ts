@@ -29,10 +29,11 @@ for (const [backend, search] of [['webgpu', ''], ['webgl', 'renderer=webgl']]) {
 }
 
 // Toward the sun just before it sets: the disc, the halo and the haze over the ground.
-for (const [backend, search] of [['webgpu', ''], ['webgl', 'renderer=webgl']]) {
+// WebGL draws the edges of thin blades a little differently in so many pixels that it needs a picture of its own.
+for (const [backend, search, picture] of [['webgpu', '', 'sunset.png'], ['webgl', 'renderer=webgl', 'sunset-webgl.png']] as const) {
   test(`draws the sunset on ${backend}`, async ({ page }) => {
     expect(await openScene(page, `date=2016-05-24&time=20:35&camera=0,0,2,295,10&${search}`)).toBe(backend);
-    await expect(page).toHaveScreenshot('sunset.png');
+    await expect(page).toHaveScreenshot(picture);
   });
 }
 
