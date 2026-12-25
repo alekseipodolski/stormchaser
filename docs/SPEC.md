@@ -520,7 +520,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.5 | Field and grass in the wind, cloud shadows | The grass bends with the shared wind. Goals: 2 ms for the ground, 1.5 ms for the grass |
 | 2.6 | Funnel, dust, rope stage | The funnel has the shape calculated in task 1.4, goal 2 ms |
 | 2.7 | Rain curtains, hail, lightning | Rain is seen where the radar shows it. The same seed gives the same lightning. Goal 1 ms |
-| 2.8 | Everything in one scene: time scrubbing in 3D, two quality levels | The quality does not change the storm. The simple level also works on WebGL 2 |
+| 2.8 | Everything in one scene: time scrubbing in 3D | The two quality levels, which were a part of this task, moved to stage 6 on 2026-12-25. They must not change the storm, and the simple one must also work on WebGL 2 |
 | 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their speed and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
 | 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. Aleksei accepts the look. The cloud pass takes at most 7 ms |
@@ -536,7 +536,7 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 **The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
 
-**Speed on each Mac [TUNE]:** the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
+**Speed on each Mac [TUNE]:** At the end of stage 2 all Macs are measured with the only level there is, the full one. The goals for the simple one wait for stage 6: the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
 
 The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
 

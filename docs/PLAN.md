@@ -380,7 +380,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - Possible improvements from [`@takram/three-clouds`](https://github.com/takram-design-engineering/three-geospatial/tree/main/packages/clouds) (MIT, only the techniques, no new dependency; name the authors if code is carried over). Each one changes the picture: first measure the gain, then show Aleksei both versions side by side and in motion, and keep it only after his "yes"
     - [x] Fewer rays for the cloud, accepted by Aleksei on 2026-12-25: one for 16 pixels in a frame instead of one for 4, the rest from earlier frames. First only on Retina screens, where the number of rays then stays near that of a 1080p screen. Watch for trails and blur at the funnel and the torn edges; the authors name both as known faults
     - [ ] Not needed now, there is no more grain than before. Smoother noise for the rays: blue noise made for several frames instead of the simple one, for less grain with few rays. Make our own texture or check the license of theirs first
-    - [ ] What to turn off at the lower quality level, for the item "Two quality levels": fine detail of the cloud, rays of the sun, fewer steps toward the sun, a ray that ends earlier. Agreed on 2026-12-25: on a usual screen a ray for 3×3 pixels at the full level and for 4×4 at the simple one
+    - [ ] What to turn off at the lower quality level, for the item "Two quality levels" of stage 6: fine detail of the cloud, rays of the sun, fewer steps toward the sun, a ray that ends earlier. Agreed on 2026-12-25: on a usual screen a ray for 3×3 pixels at the full level and for 4×4 at the simple one
 - [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
   - [x] Small cumulus: the amount follows the moisture of the day, most of them stand in a few banks with wide empty sky between. On 2026-12-25 Aleksei chose this version ("fewer and in groups") and a base of 1300 m on the usual day, higher than the LCL. He accepted the look on the same day and asked for two last corrections: small clouds looked like two balls stuck together, and the rim of a near bank had little teeth
   - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by Aleksei on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
@@ -389,7 +389,6 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
   - [x] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km between the strongest winds; now 12.5%, before there were none)
-- [ ] Two quality levels
 - [ ] A VHS mode that the player switches on, agreed with Aleksei on 2026-12-25; the clean picture stays the usual one. It is also offered as a graphics setting for a weak computer: 480 lines of picture, and the softness, the noise and the date on the tape make the low resolution look intended. He took the soft version of the draft (branch `draft/vhs`, `?vhs`), where the clouds near a tornado take 3.7 ms instead of 5.6 on the M4 Max. He prepares a research on how to make it look good; wait for it before the work. To solve: text and road signs have to stay readable, the date and time come from the game, the effect becomes a pass in TSL
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
@@ -443,6 +442,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 ### Stage 6. Release
 
 - [ ] Tutorial and "Mentor" mode
+- [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
 - [ ] Settings for quality, controls, subtitles, and camera shake
 - [ ] "Storm of the day" and a leaderboard
 - [ ] Attribution of data and model authors
