@@ -693,6 +693,7 @@ function createCloudScene(renderer: WebGPURenderer) {
 export async function compareCloudShadow(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky, camera, cloud } = createCloudScene(renderer);
+  cloud.cumulus.amount.value = 0; // `cloudAt` knows only the storm, and the small clouds throw shadows of their own
   renderer.setDrawingBufferSize(32, 18, 1);
   const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1230);
   const [east, north] = moment.state.pos;
