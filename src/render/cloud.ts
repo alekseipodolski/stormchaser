@@ -388,8 +388,10 @@ export class Cloud {
               const { above, below } = sky.ambient(place.z);
               const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
-              const { hollow, lip, from: hangsFrom } = lowSun.lips;
-              const low = under.mul(around.side).mul(mix(float(hollow), lip, hangs.smoothstep(...hangsFrom))).toVar();
+              const { lips: { hollow, lip, from: hangsFrom }, groovesSeen } = lowSun;
+              const seen = direction.z.smoothstep(...groovesSeen);
+              const lips = mix(float(1), mix(float(hollow), lip, hangs.smoothstep(...hangsFrom)), mix(float(lowSun.lipsBetween), 1, nodes.reliefAt(place, seen)));
+              const low = under.mul(around.side).mul(lips).toVar();
               If(low.greaterThan(0.01), () => {
                 // Not on the walls above the base: a young tower in the shadow of the anvil would shine like a lamp.
                 const isBelow = nodes.bottom.sub(place.z).div(lowSun.wallEdge);

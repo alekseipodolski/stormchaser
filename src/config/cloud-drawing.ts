@@ -58,6 +58,10 @@ export const lowSun = {
   around: [-0.5, 1.2], // TUNE, slopes toward the light where it begins and where it is complete
   /** Shares of the light from the horizon that the hollows of the base and the lips between them get, and how far, in lumps, these hang out. */
   lips: { hollow: 0.1, lip: 3.2, from: [-0.3, 0.6] }, // TUNE
+  /** Share of this difference that the soft bands between the tiers and the grooves have. With all of it they would be rays from one point. */
+  lipsBetween: 0.1, // TUNE
+  /** How steeply a ray goes up, m for every m of it, between which the grooves get this difference too. Seen flat they are streaks. */
+  groovesSeen: [0.14, 0.3], // TUNE
   /** Walls get it from this far below the base, m, and undersides from this slope, 0..1. Walls above get this share of the strip of sky. */
   wallEdge: 150, // TUNE
   stripOnWalls: 0.4, // TUNE
