@@ -345,6 +345,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const degree = Math.PI / 180;
   const half = (to - from) * rfd * degree / 2;
   const middleAngle = Math.atan2(rear[1], rear[0]) + from * degree + half;
+  // Around a wide tornado its inner edge stays beside the wall cloud, or it would lay bare the flat top of that one. The outer edge stays.
+  const besideWall = (wallRadius - wallCloud.radius * mesoR) / 2;
   const slotDepth = Math.min(clearSlot.depth, clearSlot.depthShare * depth) + clearSlot.edge;
 
   return {
@@ -396,8 +398,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     plates: develops ? field.plates * ease((mesoV - plates.mesoSpeeds[0]) / (plates.mesoSpeeds[1] - plates.mesoSpeeds[0])) : 0,
     wallTop: develops ? Math.min(bottom + wallCloud.above, towerTop) : base - tower.radius * mesoR, // far below: none
     slot: {
-      radius: clearSlot.distance * mesoR,
-      halfWidth: clearSlot.halfWidth * mesoR * (clearSlot.startWidth + (1 - clearSlot.startWidth) * rfd),
+      radius: clearSlot.distance * mesoR + besideWall,
+      halfWidth: clearSlot.halfWidth * mesoR * (clearSlot.startWidth + (1 - clearSlot.startWidth) * rfd) - besideWall,
       top: bottom - clearSlot.edge + slotDepth * rfd * (clearSlot.deepening + (1 - clearSlot.deepening) * rfd),
       middle: turned(middleAngle),
       end: turned(half),

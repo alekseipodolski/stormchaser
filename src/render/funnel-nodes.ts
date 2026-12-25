@@ -560,11 +560,13 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const strip = horizonLight(normal).toVar();
               const fromStrip = mix(strip, hue.mul(brightness(strip)), lit.oneMinus().mul(config.sameHue));
               // A wide funnel begins near the rim of the wall cloud, which is upright and lit on one side only. There it is the same.
-              const { slope: rimSlope, shaded: rimShaded, turns: rimTurns } = config.wideRim;
+              const { slope: rimSlope, shaded: rimShaded, turns: rimTurns, heights: rimHeights } = config.wideRim;
               const atRim = rm.smoothstep(...wallCloud.calmed).toVar();
               const toOpen = q.dot(cloud.toOpen).div(r.max(1)).toVar();
-              const facing = normal.xy.dot(cloud.toOpen).mul(isWall.oneMinus()).mul(config.wallSlope).add(atRim.mul(toOpen).mul(isWall).mul(rimSlope));
-              const fromSide = light.fromHorizon(facing, rising.mul(-cloudDetail.baseLumps), near.side).mul(isWall)
+              // Down this funnel the light ends slowly. With the end of `isWall`, halfway down, it was a bright strip over a dark body.
+              const besideRim = mix(isWall, z.div(wall.w.max(1)).smoothstep(...rimHeights), atRim).toVar();
+              const facing = normal.xy.dot(cloud.toOpen).mul(isWall.oneMinus()).mul(atRim.oneMinus()).mul(config.wallSlope).add(atRim.mul(toOpen).mul(rimSlope));
+              const fromSide = light.fromHorizon(facing, rising.mul(-cloudDetail.baseLumps), near.side).mul(besideRim)
                 .mul(mix(1, mix(float(rimShaded), 1, toOpen.smoothstep(...rimTurns)), atRim));
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded).mul(shaded).mul(shaded).mul(light.direct(isWall))
                 .add(everywhere.mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(fromStrip.mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))

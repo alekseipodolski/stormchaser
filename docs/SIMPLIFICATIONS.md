@@ -263,7 +263,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - The bands, wisps, waves and the tongues of dust are noise and waves that turn with the wind. They are not computed from the flow. The outline can only move a little, because the axis of the wind stays where it is.
 - A rope has three bows of tuned sizes in drawn directions. They turn slowly at a constant rate and do not follow from the wind. It dissolves from the ground up and never breaks in the middle.
 - The small vortices inside a wide tornado are in its wind and its pressure, but the picture does not show them. So the player cannot see where the strongest wind is, only that the tornado is wide.
-- Around a wide tornado the wall cloud is made wider and level, so that the funnel fits under it. The mesocyclone keeps its size.
+- Around a wide tornado the wall cloud is made wider and level, so that the funnel fits under it, and the clear slot narrower. The mesocyclone keeps its size.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
 - Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and a little warmer than the gray-brown that the research says for plants, because Aleksei chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.

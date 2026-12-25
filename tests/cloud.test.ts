@@ -362,13 +362,16 @@ describe('the cloud over time', () => {
       const state = stateOf(strong, { phase: 'tornado', tornado: { pos: [30_000, 20_000], topOffset: [0, 0], vm: 60, rm, base } });
       return { mesoR: state.mesoR, frame: cloudFrame(field, state) };
     };
-    const { frame: { wall, wallLumps, wallTilt } } = around(30);
-    for (const rm of [100, 206]) expect(around(rm).frame).toMatchObject({ wall, wallLumps, wallTilt });
+    const { frame: { wall, wallLumps, wallTilt, slot } } = around(30);
+    for (const rm of [100, 206]) expect(around(rm).frame).toMatchObject({ wall, wallLumps, wallTilt, slot });
     for (const rm of [600, 750]) {
       const { frame, mesoR } = around(rm);
       expect(frame.wall.radius).toBeCloseTo(Math.max(wallCloud.radius * mesoR, 2.1 * rm), 6);
       expect(frame.wallTilt).toBe(0);
       expect(frame.wallLumps).toBe(cloudDetail.baseLumps);
+      // The clear slot begins as far from the wall cloud as else, or it would cut the cloud off above it, and ends where it did.
+      expect(frame.slot.radius - frame.slot.halfWidth - frame.wall.radius).toBeCloseTo(slot.radius - slot.halfWidth - wall.radius, 6);
+      expect(frame.slot.radius + frame.slot.halfWidth).toBeCloseTo(slot.radius + slot.halfWidth, 6);
     }
   });
 

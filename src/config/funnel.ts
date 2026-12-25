@@ -91,8 +91,9 @@ export const funnel = {
   lightToWall: [0.04, 0.5], // TUNE, shares of the height of the base: lowering over which the light of the cloud changes into that of the funnel
   wallSlope: 0.5, // TUNE, share of its slope with which the flare gets the light of the horizon, and none at the cloud, whose base is flat: with all of it a rim shines
   // The same around a wide tornado, whose funnel begins near the rim of the wall cloud: the slope of this rim toward the open side, the share of the light on the
-  // side turned away, and the cosines toward the open side between which it becomes all of it.
-  wideRim: { slope: 0.7, shaded: 0.3, turns: [-0.3, 0.5] }, // TUNE
+  // side turned away, and the cosines toward the open side between which it becomes all of it, and
+  // the heights, shares of that of the bottom of the wall cloud, between which this light begins on the way up.
+  wideRim: { slope: 0.15, shaded: 0.3, turns: [-0.3, 0.5], heights: [0.35, 1.1] }, // TUNE
   widestShadow: 800, // TUNE, m, greatest radius of its shadow in the haze
   wallShade: { slopes: [-0.05, 0.25], way: 440 }, // TUNE, slopes away from the sun between which the way through the cloud, m, grows to all of it
   toWall: [30, 130], // TUNE, m of lowering over which the detail of the wall cloud changes into that of the funnel
