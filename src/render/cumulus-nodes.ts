@@ -105,11 +105,11 @@ export class CumulusNodes {
     this.#anvil.value = cloud.develops ? 1 : 0;
   }
 
-  /** How much the storm holds the clouds down at a place, 0..1. */
+  /** How much the storm holds the clouds down at a place, 0..1. As `cumulusHeldAt`. */
   #heldAt(place: Node<'vec2'>): Float {
-    const { distance, anvil } = cumulusNearStorm;
-    const rim = this.#cloud.anvilRimAt(place).min(this.#cloud.anvilRimAt(place.add(this.#toAnvil).toVar()));
-    return place.length().smoothstep(...distance).oneMinus().mul(this.#storm).max(rim.smoothstep(...anvil).oneMinus().mul(this.#anvil)).toVar();
+    const { distance, anvil, shadow } = cumulusNearStorm;
+    const free = this.#cloud.anvilRimAt(place).smoothstep(...anvil).min(this.#cloud.anvilRimAt(place.add(this.#toAnvil).toVar()).smoothstep(...shadow));
+    return place.length().smoothstep(...distance).oneMinus().mul(this.#storm).max(free.oneMinus().mul(this.#anvil)).toVar();
   }
 
   /** Where the maps are read for a place: the tops lean with the shear. */
@@ -122,6 +122,7 @@ export class CumulusNodes {
     return vec4(this.#places.sample(place.add(this.#shift).div(cumulusField.tile)).level(int(0))).toVar();
   }
 
+  /** As `cumulusLife`. */
   #lifeOf(lasting: Float, held: Float): Float {
     const { fading } = cumulusNearStorm;
     return lasting.sub(held.mul(1 + fading)).add(fading).div(fading).clamp(0, 1).mul(this.amount).toVar();

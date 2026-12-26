@@ -479,6 +479,14 @@ function capsule(x: number, y: number, radius: number, length: number, widening:
   return across * cosine - x * widening - radius;
 }
 
+/** Distance to the rim of the anvil seen from above, m, negative inside, at a place east and north of the mesocyclone. */
+export function anvilRimAt({ field: { anvilWind: [wx, wy] }, anvil: top, flank }: CloudFrame, x: number, y: number): number {
+  const [anvilX, anvilY, flankX, flankY] = [x - top.x, y - top.y, x - flank.x, y - flank.y];
+  const [fx, fy] = flank.along;
+  const core = capsule(flankX * fx + flankY * fy, flankY * fx - flankX * fy, flank.radius, flank.length, 0);
+  return Math.min(capsule(anvilX * wx + anvilY * wy, anvilY * wx - anvilX * wy, top.radius, top.length, anvil.widening), core - top.overRain);
+}
+
 /** Distance to a lowering, which reaches up into the cloud. `away` is the distance from its axis. */
 function loweringDistance({ radius, bottom }: Lowering, top: number, away: number, z: number): number {
   const { slope, widest } = wallCloud;
