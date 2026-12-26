@@ -71,9 +71,10 @@ export const funnel = {
   /**
    * `key`, `shaded` and `darkSide` are made for a low sun. With a high one, between `elevations`, degrees, they change to these values: the storm above the
    * tornado hides such a sun, and with the values for a low one the funnel was half cream and half black under an evenly lit cloud.
-   * `dust`: `key.least` and `dust.darkKey` for the dust. Nearly all of its light is this key, so what its light side loses goes to the dark one.
+   * `dust`: the same for the dust, nearly all of whose light is this key. `key.least`, `dust.darkKey`, the first of `key.edge`, and `paler`: how much of its color
+   * the soil loses in this light on the light side, at the same luminance, or it would be orange under a gray sky. The dark side stays brown and dark: without it the dust is flat.
    */
-  highSun: { elevations: [27, 45], least: 0.15, shaded: 0.65, darkSide: 0.25, dust: { least: 0.25, darkKey: 0.7 } }, // TUNE
+  highSun: { elevations: [27, 45], least: 0.15, shaded: 0.65, darkSide: 0.25, dust: { least: 0.38, darkKey: 0.2, edge: -0.6, paler: 0.75 } }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   // TUNE, m, at most, on a column and on a wedge. The cells of the noise get wider with the vortex, and over less than one of them it is a facet with hard edges.

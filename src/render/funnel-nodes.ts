@@ -339,6 +339,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
         // Where the sun reaches the tornado, its dark side stays dark.
         const evenly = sunIsHigh.mul(dustSun.oneMinus()).toVar();
         const dustDarkKey = mix(float(dustConfig.darkKey), highSun.dust.darkKey, evenly).toVar();
+        const dustEdge = mix(float(config.key.edge[0]), highSun.dust.edge, evenly).toVar();
 
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
 
@@ -588,9 +589,10 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const [mean, most] = dustConfig.shade;
               const shade = billows.mul(most).add(mean).clamp(mean - most, mean + most);
               const fromHorizon = horizonLight(out).add(horizonLight(out.mul(vec3(-1, -1, 1))).mul(dustConfig.lucid));
-              const sunny = out.dot(along).add(billows.mul(0.3)).smoothstep(...config.key.edge);
+              const sunny = out.dot(along).add(billows.mul(0.3)).smoothstep(dustEdge, config.key.edge[1]).toVar();
+              const inKey = mix(dustColor, vec3(brightness(dustColor)), evenly.mul(sunny).mul(highSun.dust.paler));
               source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(fromHorizon).mul(mix(float(dustConfig.dark), 1, sunny))
-                .add(dustKey.mul(PI).mul(mix(dustDarkKey, 1, sunny))).add(flash.mul(PI)))
+                .add(flash.mul(PI))).add(inKey.mul(dustKey).mul(PI).mul(mix(dustDarkKey, 1, sunny)))
                 .mul(shade).mul(dustLoss).div(PI));
             });
             const passed = exp(loss.mul(step).negate()).toVar();
