@@ -170,6 +170,13 @@ export const cumulusDrawing = {
   besides: 0.6, // TUNE, how much more light of the sky the highest parts get, because it also comes from the sides. In the shadow of the anvil nothing else shapes them
   /** Where the storm covers the sky they get this share of its light from the strip of sky under the anvil and from the storm itself, without the blue. */
   beside: 0.55, // TUNE
+  /**
+   * Share of the light of the open sky and of the ground that they get in the shadow of the storm. A surface faces the sky or the ground, never
+   * both, so half of their sum is the most. It is less, because the storm hides the bright part of the sky, around the sun. In the sun they
+   * keep all of it, which there stands for the sunlight scattered within them. With all of it in the shadow a small cloud had 3.4 times the
+   * light of the anvil behind it and hung white before it.
+   */
+  inShadow: 0.3, // TUNE
   crevice: 0.55, // TUNE, share of the light from everywhere that reaches the creases between the heads
   sunSteps: [60, 230, 600], // TUNE, m toward the sun, where the density is read, and from the second on the thickness of the column there. Without the
   // third a low sun lit places at the shaded side through the creases between two heads

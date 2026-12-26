@@ -279,10 +279,14 @@ export class CumulusNodes {
             // Only the open sky over them is blue. The horizon, the lit storm and the ground between them send light that is nearly white:
             // the warm sunlight and the blue skylight together make a level gray surface white, also when the sun is low.
             const brightness = vec3(0.2126, 0.7152, 0.0722);
+            // In the shadow of the storm nothing but this light is left, and there it may not add up to more than there is, see `inShadow`.
+            const shadow = passing(around.sunThickness).oneMinus().toVar();
+            const part = mix(float(1), config.inShadow, shadow).toVar();
             const besides = around.sky.oneMinus().mul(config.beside).add(share.mul(config.besides));
-            const fromSky = ambient.above.mul(around.sky).add(ambient.above.dot(brightness).mul(besides)).mul(passing(column));
+            const fromSky = ambient.above.mul(around.sky).mul(part).add(ambient.above.dot(brightness).mul(besides)).mul(passing(column));
             const fromGround = mix(ambient.below, vec3(ambient.below.dot(brightness)), config.neutral);
-            const everywhere = fromSky.add(fromGround.mul(below).mul(around.ground));
+            // It takes the color of the shadow as the storm beside it does. In the sun it keeps its own.
+            const everywhere = this.#light.shade(fromSky.add(fromGround.mul(below).mul(around.ground).mul(part)), mix(float(1), around.sky, shadow));
             const left = exp(loss.mul(step).negate()).toVar();
             const weight = through.mul(left.oneMinus()).toVar();
             light.addAssign(sunlit.add(everywhere.div(Math.PI)).mul(open).mul(weight));
