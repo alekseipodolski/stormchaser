@@ -280,6 +280,22 @@ export const cloudDetail = {
   mix: 1500, // TUNE, m, over which the look of the tower changes into that of the anvil
 } as const;
 
+/**
+ * Mammatus: smooth pouches that hang from the underside of the anvil and from the high part of the cloud over the rain. They are 1 to 3 km wide and about 0.5 km long, and one lasts about 10
+ * minutes: https://en.wikipedia.org/wiki/Mammatus_cloud, a secondary source; the review behind it, Schultz et al. (2006), J. Atmos. Sci. 63,
+ * 2409-2435, could not be read. The noise makes them from the large lumps, an eighth of `cloudDetail.coarseTile` wide.
+ */
+export const mammatus = {
+  lumps: 520, // TUNE, m, how far they hang down and the creases between them go up
+  edge: 130, // TUNE, m, over which they reach their density: they look firm, unlike the rest of the anvil
+  under: [700, 1500], // TUNE, m under the top of the anvil, between which they begin: its upper face has none
+  rim: [0.12, 0.4], // TUNE, shares of `anvil.edge` from the rim inward, between which they begin: at the rim the anvil is too thin
+  besides: [1500, 5000], // TUNE, m from the side of the tower, between which they begin
+  patches: [-0.5, 0], // TUNE, of the smooth noise, between which a part of the underside gets them
+  flat: 0.35, // TUNE, how much slower their pattern changes upward: they are pouches and not balls
+  from: [500, 1300], // TUNE, s after the anvil begins to spread, between which they form
+} as const;
+
 /** How dense the cloud is, 1 for the tower, and over how many meters it gets there from the surface. */
 export const cloudDensity = {
   anvil: 0.3, // TUNE

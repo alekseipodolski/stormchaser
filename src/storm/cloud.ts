@@ -1,7 +1,7 @@
 import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
 import {
-  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, plates, tailCloud, tiers, tower, wallCloud,
+  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, mammatus, plates, tailCloud, tiers, tower, wallCloud,
 } from '../config/cloud';
 import { precipitationAmount, precipitationMap } from '../config/precipitation';
 import { tornadoStrength } from '../config/storm';
@@ -85,6 +85,7 @@ export interface CloudFrame {
     readonly x: number; readonly y: number; readonly radius: number; readonly length: number;   // its upwind end
     readonly overRain: number;      // how far it reaches from the axis of the cloud over the rain
     readonly thickness: number; readonly density: number;
+    readonly pouches: number;       // how strong its mammatus are, 0 to 1
   };
   /** The funnel belongs inside `radius` of this one, or of the collar once it has left it. */
   readonly wall: Lowering;
@@ -388,6 +389,7 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
       overRain: hidden - anvil.edge + (anvil.overRain * (wet.radius - wet.heavyRadius) + anvil.edge - hidden) * opened,
       thickness: field.anvilThickness * kept * (anvil.newThickness + (1 - anvil.newThickness) * opened),
       density: cloudDensity.anvil * kept,
+      pouches: opened * ease((age - mammatus.from[0]) / (mammatus.from[1] - mammatus.from[0])),
     },
     wall: { east: pos[0], north: pos[1], radius: wallRadius, bottom: lowering(lowered) },
     wallLumps,
@@ -542,10 +544,10 @@ function tailDistance(frame: CloudFrame, east: number, north: number, z: number)
 }
 
 /** Positions in the output of `cloudShapeAt`. */
-export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 4, tail: 5 } as const;
+export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 4, tail: 5, pouches: 6 } as const;
 
 /**
- * Writes the large shape at a place relative to the ground to `out`, which needs 6 places. No noise is read.
+ * Writes the large shape at a place relative to the ground to `out`, which needs 7 places. No noise is read.
  *
  * - `distance`: to the smooth surface, m, negative inside. Not exact, but not too large by more than `steepness`.
  * - `lumps`: how far the noise moves the surface here, m. If the distance is larger, there is no cloud.
@@ -553,6 +555,7 @@ export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 
  * - `density`: that density, 0 to 1.
  * - `spread`: 0 where the detail is that of the tower, 1 where it is that of the anvil and the rain cloud.
  * - `tail`: 1 where the detail under the base is that of the tail cloud.
+ * - `pouches`: 1 where the detail of the anvil is that of its mammatus.
  */
 export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: number, out: Float64Array): void {
   const { field, pos, bottom, ragged, tower: main, line, flank, anvil: top, slot } = frame;
@@ -620,18 +623,22 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const sheet = cloudDensity.flank + (top.density - cloudDensity.flank) * icy;
   const { towerLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth } = cloudDetail;
   // Next to the tower the anvil still billows. Farther out it is smooth and drawn out to streaks.
-  const heads = billows * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
-    * ease((field.top - z - billowDepth[0]) / (billowDepth[1] - billowDepth[0]));
-  const streaky = spread * (1 - heads);
   const [rough, calmed] = cloudDetail.flankCalm;
   const smooth = Math.max(icy, ease((up / Math.max(flank.top - field.base, 1) - rough) / (calmed - rough)));
+  const pouches = top.pouches * smooth * ease((field.top - z - mammatus.under[0]) / (mammatus.under[1] - mammatus.under[0]))
+    * ease((inward - mammatus.rim[0]) / (mammatus.rim[1] - mammatus.rim[0])) * ease((upright - mammatus.besides[0]) / (mammatus.besides[1] - mammatus.besides[0]));
+  const heads = billows * (1 - pouches) * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
+    * ease((field.top - z - billowDepth[0]) / (billowDepth[1] - billowDepth[0]));
+  const streaky = spread * (1 - heads);
   const farDown = ease(downwind / anvil.farDown);
   // The downwind rim of the anvil is frayed: from far away its small lumps cannot be seen, and it was as if cut with a knife. Its
   // upper face stays level.
   const frayed = anvil.frays * icy * (1 - ease(inward / anvil.frayed)) * ease((field.top - z) / anvil.fraysBelow + 0.5) * farDown;
   const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth + frayed;
-  const sheetLumps = calmLumps + (Math.max(billowLumps, calmLumps) - calmLumps) * heads;
-  const sheetEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
+  const billowed = calmLumps + (Math.max(billowLumps, calmLumps) - calmLumps) * heads;
+  const sheetLumps = billowed + (mammatus.lumps - billowed) * pouches;
+  const calmEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
+  const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * pouches;
   // The towers of the flanking line are hardly wider than the lumps of the main one are high, so with all of those they would be one round head.
   const besideTower = ease((mainTower - upright) / flankingLine.merge - 0.25);
   const heaps = towerLumps * (1 + (flankingLine.lumps - 1) * besideTower);
@@ -661,6 +668,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   out[cloudShape.density] = 1 + (sheet - 1) * streaky;
   out[cloudShape.spread] = streaky;
   out[cloudShape.tail] = inTail;
+  out[cloudShape.pouches] = pouches;
 }
 
 /** Large and small lumps together, -1 to 1. The place is in m in the coordinates of the pattern. */
@@ -817,7 +825,7 @@ function uprightLumps(frame: CloudFrame, spread: number, tail: number, east: num
 const still: Vec2 = [1, 0];
 
 /** The noise that moves the surface at this place, -1 to 1, and `wildness`. */
-function detailAt(frame: CloudFrame, spread: number, tail: number, east: number, north: number, z: number): number {
+function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: number, east: number, north: number, z: number): number {
   const { field, drift } = frame;
   let detail = 0;
   wildness = 0;
@@ -826,12 +834,19 @@ function detailAt(frame: CloudFrame, spread: number, tail: number, east: number,
     const [wx, wy] = field.anvilWind;
     const x = east - drift[0];
     const y = north - drift[1];
-    detail += spread * lumpsAt(field, noiseChannels.wisps, cloudDetail.fineWisps, (x * wx + y * wy) / cloudDetail.streaks, y * wx - x * wy, z);
+    const [along, across] = [(x * wx + y * wy) / cloudDetail.streaks, y * wx - x * wy];
+    let sheet = lumpsAt(field, noiseChannels.wisps, cloudDetail.fineWisps, along, across, z);
+    if (pouches > 0) {
+      const texels = noiseSize / cloudDetail.coarseTile;
+      const patch = ease((sheet - mammatus.patches[0]) / (mammatus.patches[1] - mammatus.patches[0]));
+      sheet += (patch * readCloudNoise(field.noise, noiseChannels.lumps, along * cloudDetail.streaks * texels, across * texels, z * mammatus.flat * texels) - sheet) * pouches;
+    }
+    detail += spread * sheet;
   }
   return detail;
 }
 
-const shape = new Float64Array(6);
+const shape = new Float64Array(7);
 
 /** How much cloud there is at a place relative to the ground: 0 outside, 1 in the middle of the tower, less in the anvil. */
 export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
@@ -844,7 +859,7 @@ export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
   const [soft, crisp] = cloudDensity.softness;
   if (distance <= -lumps - soft * edge) return density;
   const spread = at(shape, cloudShape.spread);
-  const surface = distance - lumps * detailAt(frame, spread, at(shape, cloudShape.tail), east, north, z);
+  const surface = distance - lumps * detailAt(frame, spread, at(shape, cloudShape.tail), at(shape, cloudShape.pouches), east, north, z);
   const softness = 1 + (1 - spread) * (soft + (crisp - soft) * wildness - 1);
   return density * ease(-surface / (edge * softness));
 }

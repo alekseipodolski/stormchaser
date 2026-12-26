@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Break, Fn, If, Loop, exp, float, int, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
+import { Break, Fn, If, Loop, exp, float, int, max, mix, renderGroup, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
@@ -258,6 +258,24 @@ export class RainNodes {
       passed.assign(passed.sub(config.opaque).max(0).div(1 - config.opaque));
     });
     return passed;
+  }
+
+  /**
+   * Sunlight that falls on the rain along a ray and has not been weakened by the rain before it, klx, and the mean distance of it, m, in `w`.
+   * This times the phase function of the rainbow is its light. Has to be called inside `Fn`.
+   */
+  sunlitAlong(ray: Ray): Node<'vec4'> {
+    const light = vec3(0).toVar();
+    const [seen, all] = [float(0).toVar(), float(1e-6).toVar()];
+    this.#march(ray, (t, place, extinction, step, before) => {
+      const { sunThickness } = this.#light.sampleInside(place);
+      const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow);
+      const weight = before.mul(exp(extinction.mul(step).negate()).oneMinus()).mul(exp(sunThickness.add(own).negate())).toVar();
+      light.addAssign(this.#sky.sunlight(place.z).mul(weight));
+      seen.addAssign(t.mul(weight));
+      all.addAssign(weight);
+    });
+    return vec4(light, seen.div(all));
   }
 
   /** Share of the light that rain and hail let through along a ray. For the comparison with the CPU. */

@@ -605,7 +605,7 @@ describe('the variety of the billows', () => {
     const widths = patches.map(({ angle, z }) => wayTo(angle, z, 0.05) - wayTo(angle, z, 0.6)).filter((width) => width > 0).toSorted((a, b) => a - b);
     const at = (share: number) => widths[Math.floor(share * widths.length)] ?? NaN;
     expect(at(0.8) / at(0.2)).toBeGreaterThan(1.5);
-    const out = new Float64Array(6);
+    const out = new Float64Array(7);
     const { x, y, length } = frame.anvil;
     const [wx, wy] = strong.field.anvilWind;
     cloudShapeAt(frame, frame.pos[0] + x + wx * length, frame.pos[1] + y + wy * length, strong.field.top - 500, out);
@@ -617,7 +617,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
   // Where the detail of the rain cloud began too early, the side of the tower was smooth and ended in a straight edge.
   it.each(days)('keeps the heads of the tower on its side up to the surface of the rain cloud on the day $name', (day) => {
     const { field } = day;
-    const out = new Float64Array(6);
+    const out = new Float64Array(7);
     const depth = field.top - field.base;
     let near = 0;
     for (const change of [{ rfd: 0 }, { phase: 'organizing', phaseProgress: 0.5, mesoV: 15, rfd: 0 }] satisfies Partial<StormState>[]) {

@@ -5,7 +5,7 @@ import type { Node } from 'three/webgpu';
 import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
-  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, plates as platesConfig, tailCloud, tiers,
+  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, mammatus, plates as platesConfig, tailCloud, tiers,
   tower as towerConfig, wallCloud,
 } from '../config/cloud';
 import { cloudDrawing } from '../config/cloud-drawing';
@@ -31,6 +31,7 @@ export interface CloudShapeNodes {
   readonly density: Float;
   readonly spread: Float;
   readonly tail: Float;
+  readonly pouches: Float;
   /** A ray can go this far without looking, m; 0 or less near the cloud. */
   readonly clear: Float;
 }
@@ -47,6 +48,8 @@ export interface DetailUse {
   readonly isRough?: boolean;
   /** `tail` of the shape. Without it there is no tail cloud here. */
   readonly tail?: Float;
+  /** `pouches` of the shape. Without it the anvil has no mammatus here. */
+  readonly pouches?: Float;
 }
 
 /** From 0 to 1 while x goes from 0 to 1, as `ease` on the CPU. */
@@ -142,7 +145,7 @@ export function createCloudNodes() {
     place: pair(), along: pair(), length: number(1), radius: number(), widening: number(), heavy: pair(), reach: number(1),
     rise: number(), top: number(), shoulder: number(1), edge: number(1),
   };
-  const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number() };
+  const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number(), pouches: number() };
   /** x and y from the mesocyclone, radius, bottom. */
   const wall = uniform(new Vector4()).setGroup(renderGroup);
   const collar = uniform(new Vector4()).setGroup(renderGroup);
@@ -165,6 +168,7 @@ export function createCloudNodes() {
   const wispShares = [1 - cloudDetail.fineWisps, cloudDetail.fineWisps] as const;
   const rises = [number(), number()] as const;
   const drifts = [pair(), pair()] as const; // along the wind of the anvil and across it
+  const pouchDrift = number(); // the same along it for the mammatus, which are not drawn out
   const baseTiles = [cloudDetail.baseTile, cloudDetail.finestTile] as const;
   const baseRises = [number(), number()] as const;
   const comesIn = [number(), number(), number()] as const; // the bands of the base, for the tiles of the small and the smallest lumps, and the tiers
@@ -282,17 +286,19 @@ export function createCloudNodes() {
     const spread = upright.sub(rainy.add(blend).min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const icy = rainy.sub(flat).div(2 * blend).add(0.5).clamp(0, 1).toVar();
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
-    const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
-      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).toVar();
-    const streaky = spread.mul(heads.oneMinus()).toVar();
     const [rough, calmed] = cloudDetail.flankCalm;
     const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
+    const pouches = anvil.pouches.mul(smooth).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
+      .mul(ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0]))).mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0])));
+    const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
+      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.oneMinus()).toVar();
+    const streaky = spread.mul(heads.oneMinus()).toVar();
     const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
     const frayed = icy.mul(ease(inward.div(anvilConfig.frayed)).oneMinus()).mul(anvilConfig.frays)
       .mul(ease(topHeight.sub(z).div(anvilConfig.fraysBelow).add(0.5))).mul(farDown);
     const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
-    const sheetLumps = calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps);
-    const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
+    const sheetLumps = mix(calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps), mammatus.lumps, pouches);
+    const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), mammatus.edge, pouches).toVar();
     const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
     const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
     const lumps = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
@@ -320,6 +326,7 @@ export function createCloudNodes() {
       density: sheet.sub(1).mul(streaky).add(1).mul(present).toVar(),
       spread: streaky,
       tail: inTail,
+      pouches,
       clear: distance.sub(towerLumps).div(steepness).max(toBase.min(toLowerings)).toVar(),
     };
   }
@@ -549,7 +556,7 @@ export function createCloudNodes() {
 
   /** `detailAt`. Has to be called inside `Fn`. */
   function detailAt(place: Vector3Node, spread: Float, use: DetailUse = {}): Float {
-    const { isRough, wildness, tail: inTail } = use;
+    const { isRough, wildness, tail: inTail, pouches } = use;
     const { x, y, z } = place;
     const detail = float(0).toVar();
     If(spread.lessThan(1), () => {
@@ -593,7 +600,17 @@ export function createCloudNodes() {
       const across = y.mul(anvilWind.x).sub(x.mul(anvilWind.y)).toVar();
       const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along, across).add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
         .reduce((sum, part) => sum.add(part));
-      detail.addAssign(wisps.mul(spread));
+      if (!pouches) {
+        detail.addAssign(wisps.mul(spread));
+        return;
+      }
+      const sheet = wisps.toVar();
+      If(pouches.greaterThan(0), () => {
+        const patch = ease(sheet.sub(mammatus.patches[0]).div(mammatus.patches[1] - mammatus.patches[0]));
+        const at = vec3(x.mul(anvilWind.x).add(y.mul(anvilWind.y)).add(pouchDrift), across.add(drifts[0].y), z.mul(mammatus.flat)).div(cloudDetail.coarseTile);
+        sheet.assign(mix(sheet, read('x', at).mul(patch), pouches));
+      });
+      detail.addAssign(sheet.mul(spread));
     });
     return detail;
   }
@@ -602,13 +619,13 @@ export function createCloudNodes() {
    * Distance to the surface with its lumps, m, negative inside. `use` as in `detailAt`. Also makes `edge` of the shape softer or
    * crisper, so `densityFrom` comes after it. Has to be called inside `Fn`.
    */
-  function surfaceAt(place: Vector3Node, { distance, lumps, edge: soft, spread, tail: inTail }: CloudShapeNodes, use?: DetailUse): Float {
+  function surfaceAt(place: Vector3Node, { distance, lumps, edge: soft, spread, tail: inTail, pouches }: CloudShapeNodes, use?: DetailUse): Float {
     const surface = distance.toVar();
     // Elsewhere the lumps cannot change whether there is cloud, or that it has its full density.
     const [softest, crispest] = cloudDensity.softness;
     If(distance.lessThan(lumps).and(distance.greaterThan(lumps.add(soft.mul(softest)).negate())), () => {
       const wildness = float(0).toVar();
-      surface.subAssign(lumps.mul(detailAt(place, spread, { ...use, wildness, tail: inTail })));
+      surface.subAssign(lumps.mul(detailAt(place, spread, { ...use, wildness, tail: inTail, pouches })));
       soft.mulAssign(mix(float(softest), crispest, wildness).sub(1).mul(spread.oneMinus()).add(1));
     });
     return surface;
@@ -719,6 +736,7 @@ export function createCloudNodes() {
           wrap((moved[0] * wx + moved[1] * wy) / cloudDetail.streaks, tile), wrap(moved[1] * wx - moved[0] * wy, tile),
         );
       }
+      pouchDrift.value = wrap(moved[0] * wx + moved[1] * wy, cloudDetail.coarseTile);
       for (const [i, tile] of baseTiles.entries()) baseRises[i as 0 | 1].value = wrap(frame.rise * cloudDetail.baseRise / cloudDetail.rise, tile);
       const inward = frame.rise * cloudDetail.inward / cloudDetail.rise;
       for (const [i, tile] of [cloudDetail.fineTile, cloudDetail.baseTile, tiers.spacing * inBase.tiers].entries()) comesIn[i as 0 | 1 | 2].value = wrap(inward, tile);

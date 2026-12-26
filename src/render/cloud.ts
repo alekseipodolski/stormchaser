@@ -23,6 +23,7 @@ import type { Ray } from './rain-nodes';
 import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
+import { Rainbow } from './rainbow';
 import { reliefAt, sunThroughGaps, undersideLight } from './overcast';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
@@ -79,6 +80,8 @@ const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float =
 /** What a ray has met: its light with the air before it, what passes, and the distance, m. Variables. */
 interface RaySoFar { readonly result: Vector3Node; readonly through: Float; readonly distance: Float }
 
+interface SmallBefore { readonly leftOf: (near: Float, far: Float) => Float; readonly finish: () => void }
+
 export class Cloud {
   /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
   readonly object: Mesh;
@@ -110,6 +113,7 @@ export class Cloud {
   readonly #old = texture(this.#pictures[0]?.texture);
   readonly #shown = texture(this.#pictures[1]?.texture);
   readonly #funnelRays: FunnelRays;
+  readonly #rainbow: Rainbow | null;
   readonly #tracing: QuadMesh;
   /** The rays of an overcast day, made when there is one: those up to the layer, and those to the storm above it. */
   #tracingOvercast: { below: QuadMesh; above: QuadMesh } | null = null;
@@ -142,6 +146,13 @@ export class Cloud {
     this.#funnelRays = new FunnelRays(this.funnel, sky, this.light, this.#lightning, this.#small, (pixel) => {
       const ray = this.#rayAt(pixel);
       return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
+    });
+    this.#rainbow = this.rain && new Rainbow(sky, this.rain, {
+      rayAt: (point) => this.#rayTo(this.#direction(point), float(0.5)),
+      metAt: (point) => {
+        const met = vec4(texture(depth, point).level(int(0))).toVar();
+        return { distance: met.x.mul(1000), hidden: vec4(texture(color, point).level(int(0))).w.oneMinus(), rain: met.y };
+      },
     });
     this.#tracing = quad('cloud rays', this.#trace('open'));
     this.#joining = quad('cloud picture', this.#join());
@@ -208,6 +219,7 @@ export class Cloud {
       this.above.share.value = Math.min(Math.max((Math.hypot(place.value.x, place.value.y) - from) / (to - from), 0), 1);
       if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingOvercast.above);
     } else this.#tracing.render(renderer);
+    this.#rainbow?.render(renderer, this.#full.value);
     this.#pictures = this.#pictures.toReversed();
     const [shown, old] = this.#pictures;
     if (shown && old) {
@@ -304,11 +316,17 @@ export class Cloud {
 
   /** The ray of a pixel of the small picture in this frame. Has to be called inside `Fn`. */
   #rayAt(pixel: Node<'vec2'>): VortexRay & Ray {
+    const direction = this.#direction(pixel.mul(this.#scale).add(this.#offset).add(0.5).div(this.#full));
+    return this.#rayTo(direction, interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))));
+  }
+
+  /** The ray in a direction, which need not be a unit vector. Has to be called inside `Fn`. */
+  #rayTo(there: Vector3Node, chance: Float): VortexRay & Ray {
     const { asymmetry, second } = cloudOptics;
     const { toSun: sun } = this.#sky;
-    const direction = this.#direction(pixel.mul(this.#scale).add(this.#offset).add(0.5).div(this.#full)).normalize().toVar();
+    const direction = there.normalize().toVar();
     const toSun = vec3(sun.x, sun.z.negate(), sun.y).toVar();
-    const random = interleavedGradientNoise(pixel.add(this.#frame.mul(5.588238))).toVar();
+    const random = chance.toVar();
     const facing = direction.dot(toSun).toVar();
     const phases = vec2(henyeyGreenstein(facing, asymmetry), henyeyGreenstein(facing, asymmetry * second.asymmetry)).toVar();
     const spacing = this.#eye.down.length().mul(this.#scale.mul(2)).div(this.#full.y);
@@ -520,7 +538,7 @@ export class Cloud {
         const air = sky.hazeAlong(inScene, seenAt.div(hides.max(0.001)));
         const result = gathered.mul(air.transmittance).add(air.light.mul(hides)).toVar();
         const distance = hides.greaterThan(0.001).select(seenAt.div(hides.max(0.001)), last).toVar();
-        this.#addSmall({ result, through, distance, hidden: hides }, ray, inScene, float(2e5));
+        this.#addSmall({ result, through, distance, hidden: hides }, ray, inScene, float(2e5)).finish();
         this.#addIce({ result, through, distance }, ray, inScene, () => vec3(0));
         return vec4(result, through);
       }
@@ -593,7 +611,7 @@ export class Cloud {
       const air = sky.hazeAlong(inScene, distance);
       const result = gathered.mul(air.transmittance).add(air.light.mul(hidden)).toVar();
 
-      if (!isOvercast) this.#addSmall({ result, through, distance, hidden }, ray, inScene, last);
+      const small = isOvercast ? null : this.#addSmall({ result, through, distance, hidden }, ray, inScene, last);
 
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
@@ -611,7 +629,8 @@ export class Cloud {
           const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
-          result.subAssign(lost.mul(seen));
+          // Behind a small cloud only what shines through it is taken away, or its rim would be black.
+          result.subAssign(lost.mul(seen).mul(small?.leftOf(mix(from, to, p.mul(p)), mix(from, to, q.mul(q))) ?? 1));
           missing.addAssign(lost);
           before.assign(until);
         });
@@ -621,6 +640,7 @@ export class Cloud {
       If(through.greaterThan(0).and(distance.lessThan(reach.mul(0.99))), () => {
         dimmed(distance, reach, config.hazeSteps, through);
       });
+      small?.finish();
       // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
       const counts = float(1).toVar();
       if (!isOvercast) counts.assign(this.#addIce({ result, through, distance }, ray, inScene, (at) => missing.mul(at.div(reach).min(1))));
@@ -632,20 +652,29 @@ export class Cloud {
     return kind === 'above' ? color : outputStruct(color, depth);
   }
 
-  /** Adds the small clouds to a ray. They are before the storm or behind it, never both: near it there are none. */
-  #addSmall({ result, through, distance, hidden }: RaySoFar & { readonly hidden: Float }, ray: VortexRay & Ray, inScene: Vector3Node, last: Float): void {
+  /**
+   * Adds the small clouds to a ray. They are before the storm or behind it, never both: near it there are none. `distance` stays that of the
+   * storm until `finish`. `leftOf`: what they let through of the light from a piece of the way, between two distances, m.
+   */
+  #addSmall({ result, through, distance, hidden }: RaySoFar & { readonly hidden: Float }, ray: VortexRay & Ray, inScene: Vector3Node, last: Float): SmallBefore {
     const small = this.cumulus.along(ray, through.greaterThan(0).select(last, distance));
     const smallHidden = small.through.oneMinus().toVar();
+    const isBefore = hidden.lessThan(1e-3).or(small.distance.lessThan(distance)).toVar();
+    const parts = vec2(1, 0).toVar(); // of the storm and of the small clouds, in what the ray has met
     If(smallHidden.greaterThan(1e-3), () => {
       const airBefore = this.#sky.hazeAlong(inScene, small.distance);
       const added = small.light.mul(airBefore.transmittance).add(airBefore.light.mul(smallHidden)).toVar();
-      const isBefore = hidden.lessThan(1e-3).or(small.distance.lessThan(distance)).toVar();
       const [stormShare, smallShare] = [isBefore.select(small.through, 1).toVar(), isBefore.select(float(1), through).toVar()];
       result.assign(result.mul(stormShare).add(added.mul(smallShare)));
-      const [ofStorm, ofSmall] = [hidden.mul(stormShare).toVar(), smallHidden.mul(smallShare).toVar()];
-      distance.assign(distance.mul(ofStorm).add(small.distance.mul(ofSmall)).div(ofStorm.add(ofSmall).max(1e-4)));
+      parts.assign(vec2(hidden.mul(stormShare), smallHidden.mul(smallShare)));
       through.mulAssign(small.through);
     });
+    return {
+      leftOf: (near, far) => isBefore.select(mix(float(1), small.through, far.sub(small.distance).div(far.sub(near).max(1)).clamp(0, 1)), 1),
+      finish: () => {
+        If(parts.y.greaterThan(0), () => { distance.assign(distance.mul(parts.x).add(small.distance.mul(parts.y)).div(parts.x.add(parts.y).max(1e-4))); });
+      },
+    };
   }
 
   /** Adds the cirrus to a ray. `missing`: light that the air as far as a distance does not send. Returns how much the distance of the ray counts. */
@@ -808,7 +837,7 @@ export class Cloud {
     material.blendDst = OneMinusSrcAlphaFactor;
     material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
     const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
-    material.fragmentNode = vec4(color.rgb, color.a.oneMinus());
+    material.fragmentNode = vec4(this.#rainbow ? color.rgb.add(this.#rainbow.light()) : color.rgb, color.a.oneMinus());
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];
