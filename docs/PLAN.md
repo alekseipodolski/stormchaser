@@ -394,6 +394,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - The picture is 16:9 as usual, 4:3 is a setting. A little less noise than in the draft, so that the dark cloud keeps its detail
   - Two settings, not one: the size of the picture and the look, because some players need the speed without the noise
   - The limit of three flashes in a second has to hold with the stronger contrast of this mode too
+  - The year on the tape is always 1998, by Aleksei's wish. Day, month and time come from the game
   - Shake, focus and the sound of the tape come with the camera and the sound of the game
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
