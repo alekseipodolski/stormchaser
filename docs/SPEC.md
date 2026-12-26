@@ -685,7 +685,7 @@ The last four are the same on WebGPU and WebGL 2. They check the tables, not the
 | `daylight` | Light of the clear day on level ground, klx, and the part of it that comes straight from the sun |
 | `exposure` | That of a clear day. The view multiplies it by the opening under the cloud |
 | `setTime(time)` | Moves the sun, the lights and the exposure |
-| `setHaze(haze)` | Changes to the air of another day, about 0.25 s |
+| `setHaze(haze)` | Changes to the air of another day, about 0.1 s |
 
 **Haze of the day, task 2.31** [TUNE]. Before this every day had a visual range of 100 km and a deep blue sky. Aleksei looked at his research of the sky around tornadoes and agreed on three days on 2026-12-26, with blue sky left high up and far from the storm.
 

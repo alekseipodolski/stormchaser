@@ -78,7 +78,7 @@ export class Sky {
     return this.#daylight;
   }
 
-  /** Changes to the air of another day. Takes about a quarter of a second, so not for every frame. */
+  /** Changes to the air of another day. Takes about 0.1 s, so not for every frame. */
   setHaze(haze: HazeOfDay): void {
     this.#model = buildSkyTables(haze);
     this.#read.setTables(this.#model);
