@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { generateSounding } from '../src/atmosphere/hodograph';
 import { dayIndices } from '../src/atmosphere/indices';
-import { cumulusDrawing, cumulusField } from '../src/config/cumulus';
+import { cumulusDrawing, cumulusField, cumulusNearStorm } from '../src/config/cumulus';
 import { hodographs } from '../src/config/day';
-import { createCumulusField, cumulusDistance, cumulusHeldBack, cumulusLumpsReach, cumulusPlaces, cumulusShapes } from '../src/storm/cumulus';
+import { anvilRimAt, cloudAt, cloudFrame, createCloudField } from '../src/storm/cloud';
+import {
+  createCumulusField, cumulusDistance, cumulusHeldAt, cumulusHeldBack, cumulusLife, cumulusLumpsReach, cumulusPlaces, cumulusShapes,
+} from '../src/storm/cumulus';
 import type { Cumulus } from '../src/storm/cumulus';
+import { createPrecipitationField } from '../src/storm/precipitation';
+import type { StormState } from '../src/storm/types';
+import { createWindField } from '../src/storm/wind';
 
 const fieldFor = (qv0: number, seed = 1) => {
   const sounding = generateSounding({ qv0, hodograph: hodographs.moderate });
@@ -136,5 +142,69 @@ describe('cumulus around the storm', () => {
     expect(cumulusHeldBack(storm, { phase: 'tornado', phaseProgress: 0.5, mesoV: 25 })).toBe(1);
     expect(cumulusHeldBack(storm, { phase: 'decay', phaseProgress: 1, mesoV: 0 })).toBe(0);
     expect(cumulusHeldBack({ develops: false }, { phase: 'tower', phaseProgress: 1, mesoV: 0 })).toBe(0);
+  });
+
+  describe('near the anvil', () => {
+    const sounding = generateSounding({ qv0: 0.014, hodograph: hodographs.moderate });
+    const { indices } = usual;
+    const storm = createCloudField(sounding, indices, createPrecipitationField(sounding, indices, createWindField(sounding, 1), 1), 1);
+    const [atRim, open] = cumulusNearStorm.anvil;
+    const openShadow = cumulusNearStorm.shadow[1];
+    // At 900 s the anvil is young, at 5400 s it is long.
+    const frames = [900, 1400, 2400, 5400].map((time) => {
+      const state: StormState = {
+        time, phase: 'tornado', phaseProgress: 0.5, cycle: 0, pos: [0, 0], motion: indices.motion, mesoV: 25, mesoR: 2500, rfd: 1, tornado: null,
+      };
+      return { frame: cloudFrame(storm, state), heldBack: cumulusHeldBack(storm, state) };
+    });
+    const places: [number, number][] = [];
+    for (let x = -60_000; x <= 100_000; x += 2000) for (let y = -60_000; y <= 60_000; y += 2000) places.push([x, y]);
+
+    it('has none under the anvil and around it, however long they last', () => {
+      for (const { frame, heldBack } of frames) {
+        let under = 0;
+        for (const [x, y] of places) {
+          const rim = anvilRimAt(frame, x, y);
+          if (rim > atRim) continue;
+          under++;
+          expect(cumulusLife(1, cumulusHeldAt(Math.hypot(x, y), rim, Infinity, heldBack))).toBeCloseTo(0, 9);
+        }
+        expect(under).toBeGreaterThan(50);
+      }
+    });
+
+    it('has all of them far away', () => {
+      for (const { frame, heldBack } of frames) {
+        const far = places.filter(([x, y]) => Math.hypot(x, y) >= cumulusNearStorm.distance[1] && anvilRimAt(frame, x, y) >= open);
+        expect(far.length).toBeGreaterThan(1000);
+        for (const [x, y] of far) expect(cumulusLife(0, cumulusHeldAt(Math.hypot(x, y), anvilRimAt(frame, x, y), openShadow, heldBack))).toBe(1);
+      }
+    });
+
+    it('lets them shrink step by step on the way to it', () => {
+      for (const lasting of [0.1, 0.5, 1]) {
+        let before = 1;
+        for (let rim = open; rim >= atRim; rim -= 50) {
+          const life = cumulusLife(lasting, cumulusHeldAt(Infinity, rim, Infinity, 1));
+          expect(life).toBeLessThanOrEqual(before + 1e-9);
+          expect(before - life).toBeLessThan(0.1);
+          before = life;
+        }
+        expect(before).toBeCloseTo(0, 9);
+      }
+    });
+
+    it('knows where the rim of the drawn anvil is', () => {
+      for (const { frame } of frames) {
+        const height = frame.field.top - 400;
+        let clouds = 0;
+        for (const [x, y] of places) {
+          if (cloudAt(frame, [x, y, height]) === 0) continue;
+          clouds++;
+          expect(anvilRimAt(frame, x, y)).toBeLessThan(atRim);
+        }
+        expect(clouds).toBeGreaterThan(50);
+      }
+    });
   });
 });

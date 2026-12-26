@@ -122,7 +122,12 @@ export const cumulusOptics = { at100: 0.035, power: 2 / 3 } as const; // TUNE
  */
 export const cumulusNearStorm = {
   distance: [6000, 15_000], // TUNE, m from the mesocyclone, where there are none and where there are all, around the 8 to 10 km above
-  anvil: [-4000, 1500], // TUNE, m outward from the rim of the anvil or of its shadow, where there are none and where there are all
+  /**
+   * m outward from the rim of the anvil, where there are none and where there are all. In between the first to go are gone at 6 km already, and
+   * the last ones at 1.8 km. Aleksei wants none there: before the dark underside a small cloud looks as if it were pasted on.
+   */
+  anvil: [1800, 7500], // TUNE
+  shadow: [-4000, 1500], // TUNE, the same for the rim of its shadow. In the evening that is far away, and the clouds there have the open sky behind them
   farthestShadow: 40_000, // TUNE, m, how far a low sun moves the shadow: later it is too weak to matter
   fading: 0.2, // TUNE, share of this way over which one cloud shrinks to nothing
 } as const;

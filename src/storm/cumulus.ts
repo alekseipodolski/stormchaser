@@ -1,6 +1,6 @@
 import { ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2 } from '../atmosphere/types';
-import { cumulusDrawing, cumulusField as config, cumulusOptics } from '../config/cumulus';
+import { cumulusDrawing, cumulusField as config, cumulusNearStorm, cumulusOptics } from '../config/cumulus';
 import { precipitationAmount } from '../config/precipitation';
 import type { CloudField } from './cloud';
 import { createRandom, streams } from './random';
@@ -61,6 +61,24 @@ function wrapped(way: number): number {
 export function cumulusHeldBack({ develops }: Pick<CloudField, 'develops'>, { phase, phaseProgress, mesoV }: Pick<StormState, 'phase' | 'phaseProgress' | 'mesoV'>): number {
   if (!develops) return 0;
   return ease(phase === 'tower' ? phaseProgress : mesoV / precipitationAmount.fullMesoSpeed);
+}
+
+/** 0 where a range begins to 1 where it ends. */
+const freeAt = (value: number, [none, all]: readonly [number, number]) => ease((value - none) / (all - none));
+
+/**
+ * How much the storm holds the clouds down at a place, 0..1. `away`: from the mesocyclone, m. `rim` and `shadowRim`: from the rim of the anvil and of
+ * its shadow, m, negative inside. `storm` is `cumulusHeldBack`.
+ */
+export function cumulusHeldAt(away: number, rim: number, shadowRim: number, storm: number): number {
+  const { distance, anvil, shadow } = cumulusNearStorm;
+  return Math.max((1 - freeAt(away, distance)) * storm, 1 - Math.min(freeAt(rim, anvil), freeAt(shadowRim, shadow)));
+}
+
+/** What the storm leaves of a cloud, 0..1. `lasting` is that of the cloud. */
+export function cumulusLife(lasting: number, held: number): number {
+  const { fading } = cumulusNearStorm;
+  return Math.min(Math.max((lasting - held * (1 + fading) + fading) / fading, 0), 1);
 }
 
 /** Optical thickness of a cloud from its base up to a height, m: the integral of the extinction. */
