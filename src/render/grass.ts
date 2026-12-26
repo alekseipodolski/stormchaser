@@ -156,6 +156,7 @@ function createMaterial({ anchor, surface, wind, waves, light, seconds }: GrassO
       [some, others]: BladeRoot['random'], { wind: blowing, wave, together }: Waving,
     ): void {
       const side = positionGeometry.x;
+      const eyeHeight = foot.y.negate().toVar();
       const t = mix(positionGeometry.y, positionGeometry.z, eared).toVar();
       const turn = others.z.mul(2 * Math.PI).toVar();
       const ownWay = vec2(turn.cos(), turn.sin()).toVar();
@@ -203,8 +204,12 @@ function createMaterial({ anchor, surface, wind, waves, light, seconds }: GrassO
         wave: mix(wave.mul(t).mul(ownWave), waveInView(wave, foot), far.max(foot.y.negate().smoothstep(...canopy.wavesInView.heights))),
       });
       const depth = mix(mix(float(canopy.rootShade), 1.15, t.pow(0.8)), float(1), far);
-      shade.assign(throughAir(light, lit.mul(depth), point));
-      clip.assign(projectOffset(point));
+      // The picture of the cloud lies just before the ground and takes away what the air in the shadow of the storm does not send, as far as the ground.
+      // The tips of blades far away stood before it and their feet behind it, and the air before both ended at the blade. So some were brighter
+      // than the field and some darker, and the wind made them flicker. Now they get the air and the depth of the ground behind them.
+      const toGround = eyeHeight.div(point.y.negate().max(eyeHeight.div(config.groundBehind))).toVar();
+      shade.assign(throughAir(light, lit.mul(depth), point.mul(mix(float(1), toGround, far))));
+      clip.assign(projectOffset(point.mul(mix(float(1), toGround.mul(0.95).max(1), far)))); // the same place in the picture
     }
   })();
   material.colorNode = shade;

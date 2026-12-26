@@ -162,11 +162,12 @@ export const grass = {
   layers: [
     { spacing: 0.095, radius: 18, segments: 4, width: 0.012 }, // TUNE
     { spacing: 0.2, radius: 50, segments: 3, width: 0.017 }, // TUNE
-    { spacing: 0.75, radius: 220, segments: 2, width: 0.03 }, // TUNE
+    { spacing: 0.75, radius: 120, segments: 2, width: 0.03 }, // TUNE, 220 until task 2.35: farther away single blades only flickered
   ],
   blend: [1, 20], // TUNE, m, over this distance the blades lose what tells them apart and get the color of the ground
   fadeStart: 0.25, // TUNE, share of the radius from which blades of a layer begin to end, each at its own distance
   shrink: 0.7, // TUNE, share of its own distance from which a blade gets shorter
+  groundBehind: 10, // TUNE, the ground behind a blade counts at most this many times as far away as the blade
   minPixels: 1.3, // TUNE, blades are never narrower, because a line thinner than a pixel flickers
   heightSpread: 0.35, // TUNE, blades are up to this share taller or shorter
   colorSpread: 0.08, // TUNE, blades are up to this share brighter or darker
