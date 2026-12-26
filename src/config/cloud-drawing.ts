@@ -219,6 +219,13 @@ export const cloudDrawing = {
    * With all of `crevice` the heads there, which had lost the warm sun, were pale blue bubbles.
    */
   lowEven: 0.7, // TUNE
+  /**
+   * Thin ice that falls out of the right side of the anvil, seen along the forward flank, only in the light of a low sun. Without it the sun, which
+   * shines in under the overhang, turned the air before a viewer below the anvil into a white wall. By look: the storm has no rain there. 1/m next to
+   * the anvil, alone a view of some 16 km; m below it over which it falls to a third; m to the right of the rain and m above the ground between which it
+   * begins; and as in `lowAir` the heights of the sun, degrees, between which it ends.
+   */
+  ice: { extinction: 2.5e-4, below: 2500, beside: [3000, 8000], heights: [3000, 6000], sun: [12, 25] }, // TUNE
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it

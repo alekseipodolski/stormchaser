@@ -266,6 +266,7 @@ export class CloudLight {
           const start = near.x.max(near.y).max(near.z).max(0).toVar();
           const length = far.x.min(far.y).min(far.z).min(start.add(reach)).sub(start).toVar();
           const sum = float(0).toVar();
+          const ice = float(0).toVar();
           If(length.greaterThan(0), () => {
             Loop({ start: int(0), end: steps, type: 'int' }, ({ i }) => {
               const [p, q] = [float(i).div(float(steps)), float(i).add(1).div(float(steps))];
@@ -274,9 +275,14 @@ export class CloudLight {
               const shape = cloud.shapeAt(at, float(1), stride.mul(0.5).add(detailed ? cloudDetail.towerLumps : 0));
               const surface = detailed ? cloud.surfaceAt(at, shape, { isRough: true }) : shape.distance;
               sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
+              if (detailed) ice.addAssign(cloud.iceAt(at, shape.distance).mul(stride));
             });
           });
-          return sum.mul(cloudOptics.extinction);
+          if (!detailed) return sum.mul(cloudOptics.extinction);
+          const [allBelow, noneAbove] = cloudDrawing.ice.sun;
+          const isLow = direction.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
+          // The ice only takes light. As the thickness of cloud that lets through as much as both together:
+          return sum.mul(cloudOptics.extinction).mul(reflection).add(1).mul(ice.mul(isLow).exp()).sub(1).div(reflection);
         };
 
         // A function of its own in the shader. Written out for each of the 13 ways, its variables took more than the 8192 bytes that WGSL allows

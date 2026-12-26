@@ -780,6 +780,13 @@ export function createCloudNodes() {
     surfaceAt,
     densityFrom,
     reliefAt,
+    /** Optical thickness of 1 m of the ice that falls from the anvil, `cloudDrawing.ice`, at a place this far from the cloud, m. */
+    iceAt: (place: Vector3Node, distance: Float): Float => {
+      const { extinction, below, beside, heights } = cloudDrawing.ice;
+      const away = place.xy.sub(flank.place).toVar();
+      const toRight = away.x.mul(flank.along.y).sub(away.y.mul(flank.along.x));
+      return distance.max(0).div(-below).exp().mul(extinction).mul(toRight.smoothstep(...beside)).mul(place.z.smoothstep(...heights));
+    },
     detailAt,
     veilAt,
     /** The noise of the run, -1 to 1, at a place given in tiles: round heads in `x`, smooth in `y`. For the funnel too. */
