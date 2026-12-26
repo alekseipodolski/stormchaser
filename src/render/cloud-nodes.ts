@@ -222,10 +222,12 @@ export function createCloudNodes() {
     const side = vec2(x, y).sub(tower.xy).sub(lean.mul(up)).length().sub(tower.z).toVar();
     const upright = cut(side, z.sub(tower.w), tower.z.mul(towerConfig.shoulder)).toVar();
     const main = upright.toVar();
+    const toBottom = bottom.sub(z).toVar();
     for (let i = 0; i < flankingLine.towers; i++) {
       const one = line.element(i);
       const dz = z.sub(z.clamp(bottom, one.w.sub(one.z).max(bottom)));
-      upright.assign(join(upright, vec3(vec2(x, y).sub(one.xy), dz).length().sub(one.z).toVar(), flankingLine.merge));
+      const round = vec3(vec2(x, y).sub(one.xy), dz).length().sub(one.z).toVar();
+      upright.assign(join(upright, cut(round, toBottom, flankingLine.foot).toVar(), flankingLine.merge));
     }
 
     const fromFlank = vec2(x, y).sub(flank.place).toVar();
@@ -287,10 +289,11 @@ export function createCloudNodes() {
     const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
     const sheetLumps = calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps);
     const sheetEdge = scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge).toVar();
-    const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25));
+    const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
     const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
     const lumps = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
-    const above = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth))).toVar();
+    const uprightDepth = besideTower.mul(flankingLine.lumpsFrom - baseDepth).add(baseDepth);
+    const above = ease(z.sub(bottom).div(mix(uprightDepth, flankDepth, spread))).toVar();
     const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
     const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
     const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge))

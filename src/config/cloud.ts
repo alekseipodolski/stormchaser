@@ -199,6 +199,10 @@ export const flankingLine = {
   growth: 0.3, // TUNE, share of the way over which they grow to that radius
   fullMesoSpeed: 15, // TUNE, m/s, `mesoV` from which the line is complete
   merge: 500, // TUNE, m
+  // Below, their side bends into their flat base over `foot`, m, and their lumps are complete this far above the base, `lumpsFrom`, m. With the sharp corner and
+  // the smooth lowest 700 m of the main tower the foot of a far one was a box with straight edges under the nearer base.
+  foot: 1000, // TUNE
+  lumpsFrom: 250, // TUNE
   lumps: 0.55, // TUNE, share of the lumps of the main tower that the others have: they are only 0.4 to 1 km wide and would be one round head
   fineShare: 0.6, // TUNE, share of the small heads in them, without the grooves of the main tower
   alone: [800, 1400], // TUNE, m along the line from the side of the main tower, whose lumps reach 800 m, between which its detail gives way to theirs

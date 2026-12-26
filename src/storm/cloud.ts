@@ -559,7 +559,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
     const dz = z - clamp(z, bottom, Math.max(at(line, i + 3) - radius, bottom));
     const dx = x - at(line, i);
     const dy = y - at(line, i + 1);
-    upright = join(upright, Math.sqrt(dx * dx + dy * dy + dz * dz) - radius, flankingLine.merge);
+    upright = join(upright, cut(Math.sqrt(dx * dx + dy * dy + dz * dz) - radius, bottom - z, flankingLine.foot), flankingLine.merge);
   }
 
   // The cloud over the rain, a cone that opens upward. Its underside is lowest over the heaviest rain.
@@ -640,7 +640,8 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const alongIt = clamp(alongTail(frame, east, north)[0] / frame.tail.length, 0, 1);
   const onTail = lumpsOnTail(frame, alongIt);
   const least = beside + (onTail - beside) * inTail;
-  const above = ease((z - bottom) / (baseDepth + (cloudDetail.flankDepth - baseDepth) * spread));
+  const uprightDepth = baseDepth + (flankingLine.lumpsFrom - baseDepth) * besideTower;
+  const above = ease((z - bottom) / (uprightDepth + (cloudDetail.flankDepth - uprightDepth) * spread));
   const uprightEdge = frame.edge * (cloudDensity.baseEdge + (1 - cloudDensity.baseEdge) * above) * (1 + (tailCloud.edge.share - 1) * inTail * ease((alongIt - tailCloud.edge.from) / (1 - tailCloud.edge.from)));
   // While the slot opens, its sides become calm.
   const opened = clamp((slot.top - bottom + clearSlot.edge) / (2 * clearSlot.edge), 0, 1);
