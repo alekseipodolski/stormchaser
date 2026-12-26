@@ -388,7 +388,7 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [ ] Last corrections of the look, wished by Aleksei on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
   - [ ] 05 (seed 2, 1150 s): the tail cloud is a finely speckled patch beside the smooth cloud, with a loose dark piece at its end
   - [ ] 02 (seed 383, 1360 s): the tail cloud is a smooth pointed blade
-  - [ ] 09 (seed 1, 1400 s, 15:30): the dust is orange on the left and almost black on the right under an evenly gray sky
+  - [x] 09 (seed 1, 1400 s, 15:30): the dust was orange on the left and almost black on the right under an evenly gray sky. Now it is gray-beige with a dark brown side: an even light was flat, so the difference that gives it volume stays. Accepted by Aleksei on 2026-12-26
 - [ ] Later, after the work on speed, from the same research
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
