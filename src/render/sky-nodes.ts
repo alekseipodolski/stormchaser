@@ -4,12 +4,13 @@ import {
   asin, atan, exp, float, Fn, If, int, Loop, max, min, mix, sin, sqrt, step, texture, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { air, groundAlbedo, sun, tables } from '../config/sky';
+import type { HazeOfDay } from '../config/sky';
 import type { SkyTables, Table } from './sky-model';
 
 // The formulas of src/render/sky-model.ts for the GPU, and the two tables that depend on the camera and the sun.
 // Everything runs in fragment shaders, so WebGL 2 needs nothing special.
 
-const { planetRadius: R, top, rayleigh, ozone, haze } = air;
+const { planetRadius: R, top, rayleigh, ozone } = air;
 const longest = top * (2 * R + top);
 const { PI } = Math;
 
@@ -68,8 +69,7 @@ const angleCosine = (mu: Float, muSun: Float, cosAzimuth: Float) =>
   mu.mul(muSun).add(sqrt(max(mu.mul(mu).oneMinus().mul(muSun.mul(muSun).oneMinus()), 0)).mul(cosAzimuth));
 
 const rayleighPhase = (nu: Float) => nu.mul(nu).add(1).mul(3 / (16 * PI));
-const hazePhase = (nu: Float) => {
-  const g = haze.asymmetry;
+const hazePhase = (nu: Float, g: number) => {
   return nu.mul(nu).add(1).mul(3 / (8 * PI) * (1 - g * g) / (2 + g * g)).div(nu.mul(-2 * g).add(1 + g * g).pow(1.5));
 };
 
@@ -105,7 +105,7 @@ export function createSkyReaders(source: SkyTables) {
     const share = muSun.sub(horizonSine(height)).div(2 * sun.angularRadius).add(0.5).saturate();
     return transmittance(height, muSun).mul(share.mul(share).mul(share.mul(-2).add(3)));
   };
-  return { transmittance, scattering, ambient, sunlight };
+  return { haze: source.haze, transmittance, scattering, ambient, sunlight };
 }
 
 export type SkyReaders = ReturnType<typeof createSkyReaders>;
@@ -130,7 +130,7 @@ function march(
 }
 
 /** What the air does to light per meter at a height. */
-function medium(h: Float) {
+function medium(haze: HazeOfDay, h: Float) {
   const scatteredR = vector(rayleigh.scattering).mul(exp(h.div(-rayleigh.scaleHeight))).toVar();
   const hazeDensity = exp(h.div(-haze.scaleHeight)).toVar();
   const ozoneDensity = max(h.sub(ozone.height).abs().div(ozone.halfWidth).oneMinus(), 0);
@@ -148,11 +148,11 @@ function integrate(read: SkyReaders, ray: Ray, distance: Float, steps: number): 
   const light = vec3(0).toVar();
   const through = vec3(1).toVar();
   const phaseR = rayleighPhase(nu).toVar();
-  const phaseH = hazePhase(nu).toVar();
+  const phaseH = hazePhase(nu, read.haze.asymmetry).toVar();
   const r = height.add(R).toVar();
   march(ray, distance, steps, (h, t, length) => {
     const muSunHere = r.mul(muSun).add(t.mul(nu)).div(h.add(R)).toVar();
-    const { scatteredR, scatteredH, loss } = medium(h);
+    const { scatteredR, scatteredH, loss } = medium(read.haze, h);
     const source = read.sunlight(h, muSunHere).mul(scatteredR.mul(phaseR).add(scatteredH.mul(phaseH)))
       .add(read.scattering(h, muSunHere).mul(scatteredR.add(scatteredH)));
     const passed = exp(loss.mul(length).negate()).toVar();
@@ -236,7 +236,7 @@ export function drawHaze(read: SkyReaders, { height, muSun }: SkyState): Node<'v
       color.assign(integrate(read, ray, distance, steps).light);
     }).Else(() => {
       const depth = vec3(0).toVar();
-      march(ray, distance, steps, (h, _, length) => depth.addAssign(medium(h).loss.mul(length)));
+      march(ray, distance, steps, (h, _, length) => depth.addAssign(medium(read.haze, h).loss.mul(length)));
       color.assign(exp(depth.negate()));
     });
     return vec4(color, 1);

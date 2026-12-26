@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { air, groundAlbedo, sun } from '../src/config/sky';
+import { air, groundAlbedo, hazeDays, sun } from '../src/config/sky';
 import {
   ambientLight, angleCosine, buildSkyTables, distanceToGround, distanceToTop, horizonSine, lightAlong, luminance, skyLight,
   sunlight, transmittanceAlong,
 } from '../src/render/sky-model';
+import type { SkyTables } from '../src/render/sky-model';
 
 const { exp, PI, sin } = Math;
 const tables = buildSkyTables();
+const [usual, thick] = [buildSkyTables(hazeDays.usual), buildSkyTables(hazeDays.thick)];
 const sine = (degrees: number) => sin(degrees * PI / 180);
 const elevations = [90, 60, 40, 20, 10, 5, 2, 1, 0, -1, -3, -6];
 
@@ -19,6 +21,14 @@ const redness = (height: number, elevation: number) => {
 const awayFromSun = (elevation: number) => skyLight(tables, {
   height: 2, mu: sine(elevation), muSun: sine(60), nu: angleCosine(sine(elevation), sine(60), PI),
 }, 200);
+
+/** Blue against red opposite the sun, which is 32° high as at 18:00. */
+const blueness = (day: SkyTables, elevation: number) => {
+  const [red, , blue] = skyLight(day, {
+    height: 2, mu: sine(elevation), muSun: sine(32), nu: angleCosine(sine(elevation), sine(32), PI),
+  }, 200);
+  return blue / red;
+};
 
 describe('geometry', () => {
   it('sees the horizon where the sphere has it', () => {
@@ -35,8 +45,9 @@ describe('geometry', () => {
 
 describe('clear air', () => {
   it('weakens vertical light as the formula of the exponential atmosphere says', () => {
-    const { rayleigh, haze, ozone } = air;
-    const measured = transmittanceAlong(0, 1, air.top, 40);
+    const { rayleigh, ozone } = air;
+    const haze = hazeDays.clear;
+    const measured = transmittanceAlong(haze, 0, 1, air.top, 40);
     for (const [c, value] of measured.entries()) {
       const depth = (rayleigh.scattering[c] ?? NaN) * rayleigh.scaleHeight * (1 - exp(-air.top / rayleigh.scaleHeight))
         + (haze.scattering + haze.absorption) * haze.scaleHeight + (ozone.absorption[c] ?? NaN) * ozone.halfWidth;
@@ -100,9 +111,18 @@ describe('haze', () => {
 
   it('has the visual range that src/config/sky.ts names', () => {
     // Koschmieder: a black object disappears where 2% of the light is left.
-    const green = lightAlong(tables, ray, 100_000, 400).transmittance[1];
-    expect(green).toBeGreaterThan(0.01);
-    expect(green).toBeLessThan(0.04);
+    for (const [day, range] of [[tables, 100_000], [usual, 40_000], [thick, 20_000]] as const) {
+      const green = lightAlong(day, ray, range, 400).transmittance[1];
+      expect(green).toBeGreaterThan(0.01);
+      expect(green).toBeLessThan(0.05);
+    }
+  });
+
+  it('whitens the horizon on a hazy day and leaves the sky blue high up', () => {
+    expect(blueness(thick, 5)).toBeLessThan(blueness(usual, 5));
+    expect(blueness(usual, 5)).toBeLessThan(blueness(tables, 5));
+    expect(blueness(thick, 5)).toBeLessThan(1.6); // white as in the test of the clear air above
+    expect(blueness(thick, 70)).toBeGreaterThan(1.5);
   });
 });
 

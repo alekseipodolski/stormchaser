@@ -3,6 +3,7 @@ import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
 import { startTime } from '../config/sky';
+import type { HazeOfDay } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
 import type { StormMoment } from '../storm/moment';
 import { Cloud } from './cloud';
@@ -48,6 +49,8 @@ export interface ViewOptions {
   size?: { readonly width: number; readonly height: number };
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
+  /** The air of the day. Without it, a clear one. */
+  haze?: HazeOfDay;
   field?: FieldOptions;
   /** false leaves out the cloud with its shadows, the rain and the lightning, for pictures and tests of something else. */
   cloud?: boolean;
@@ -69,7 +72,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   container.append(canvas);
 
   const scene = new Scene();
-  const sky = new Sky(options.time ?? startTime);
+  const sky = new Sky(options.time ?? startTime, options.haze);
   setToneMapping(renderer, sky.mood);
   scene.backgroundNode = sky.background();
   scene.fogNode = sky.fog();

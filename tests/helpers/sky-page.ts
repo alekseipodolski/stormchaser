@@ -3,6 +3,8 @@ import type { Node } from 'three/webgpu';
 import { Fn, int, ivec2, screenCoordinate, textureLoad, vec4 } from 'three/tsl';
 import type { LocalTime } from '../../src/atmosphere/sun';
 import { createRenderer } from '../../src/render/renderer';
+import { hazeDays } from '../../src/config/sky';
+import type { HazeKind } from '../../src/config/sky';
 import { Sky } from '../../src/render/sky';
 import { points } from './sky-points';
 import type { Colors, Measured } from './sky-points';
@@ -12,9 +14,9 @@ import type { Colors, Measured } from './sky-points';
 /** Pixels in a row. three.js wants rows of WebGPU to be a multiple of 256 bytes, and a pixel has 16. */
 const width = 64;
 
-export async function measure(forceWebGL: boolean, time: LocalTime, height: number): Promise<{ backend: string; values: Measured }> {
+export async function measure(forceWebGL: boolean, time: LocalTime, height: number, haze: HazeKind): Promise<{ backend: string; values: Measured }> {
   const { renderer, backend } = await createRenderer(forceWebGL, (problem) => { throw new Error(problem); });
-  const sky = new Sky(time);
+  const sky = new Sky(time, hazeDays[haze]);
   sky.update(renderer, height);
 
   const data = new Float32Array(4 * width);

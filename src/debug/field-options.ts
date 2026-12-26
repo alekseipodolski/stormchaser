@@ -1,3 +1,5 @@
+import { hazeDays } from '../config/sky';
+import type { HazeKind } from '../config/sky';
 import type { FieldOptions } from '../render/field';
 
 /**
@@ -29,4 +31,10 @@ export function isCumulusDrawn(search: string): boolean {
 /** `?cirrus=0` leaves out the thin ice cloud high above, to compare the pictures. */
 export function isCirrusDrawn(search: string): boolean {
   return new URLSearchParams(search).get('cirrus') !== '0';
+}
+
+/** `?haze=clear`, `usual` or `thick`: the air of another day, to compare the pictures. null without it or with another word. */
+export function parseHaze(search: string): HazeKind | null {
+  const name = new URLSearchParams(search).get('haze') ?? '';
+  return Object.hasOwn(hazeDays, name) ? name as HazeKind : null;
 }

@@ -6,13 +6,14 @@ import type { Node, NodeMaterial as Material, WebGPURenderer } from 'three/webgp
 import { cameraPosition, float, output, positionLocal, positionWorld, uniform, vec4 } from 'three/tsl';
 import { sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
-import { exposure as exposureConfig, place, tables } from '../config/sky';
+import { exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
+import type { HazeOfDay } from '../config/sky';
 import { MoodNodes } from './mood';
 import { toScene } from './coordinates';
 import { ambientLight, buildSkyTables, luminance, sunlight } from './sky-model';
-import type { Rgb } from './sky-model';
+import type { Rgb, SkyTables } from './sky-model';
 import { createSkyReaders, drawHaze, drawSkyView, hazeSize, readHaze, readSkyView, skyAngles, solarLight, sunDisc } from './sky-nodes';
-import type { Haze } from './sky-nodes';
+import type { Haze, SkyReaders } from './sky-nodes';
 
 const { cos, max, PI, sin } = Math;
 
@@ -34,8 +35,8 @@ export class Sky {
   readonly #direction = uniform(new Vector3(0, 1, 0));
   readonly #heading = uniform(new Vector2(1, 0)); // the horizontal part of `toSun`, a unit vector
   readonly #state = { height: uniform(1), muSun: uniform(1) };
-  readonly #model = buildSkyTables();
-  readonly #read = createSkyReaders(this.#model);
+  readonly #model: SkyTables;
+  readonly #read: SkyReaders;
   readonly #view = target(tables.view);
   readonly #haze = target(hazeSize);
   readonly #quads: { quad: QuadMesh; target: RenderTarget }[];
@@ -48,7 +49,9 @@ export class Sky {
   #daylight = { level: 0, sunPart: 0 };
   #isCurrent = false;
 
-  constructor(time: LocalTime) {
+  constructor(time: LocalTime, haze: HazeOfDay = hazeDays.clear) {
+    this.#model = buildSkyTables(haze);
+    this.#read = createSkyReaders(this.#model);
     this.toSun = this.#direction;
     this.#quads = [
       { quad: quad('sky view', drawSkyView(this.#read, this.#state)), target: this.#view },

@@ -36,18 +36,31 @@ export const air = {
     height: 25_000,
     halfWidth: 15_000,
   },
-  /**
-   * Haze, the same for all colors. Hillaire has scattering 3.996e-6 and scale height 1200, which is very clean air
-   * with a visual range of 220 km. Before a storm the air of the plains is moist: with these values it is about
-   * 100 km at the ground.
-   */
-  haze: {
-    scattering: 22.5e-6, // TUNE
-    absorption: 2.5e-6, // TUNE, a tenth of the extinction as in Bruneton (2017)
-    scaleHeight: 2000, // TUNE
-    asymmetry: 0.8,
-  },
 } as const;
+
+/** The haze of a day, the same for all colors. Its density falls with the height as an exponential. */
+export interface HazeOfDay {
+  readonly scattering: number;
+  readonly absorption: number;
+  readonly scaleHeight: number;
+  /** Mean cosine of the angle of scattering. */
+  readonly asymmetry: number;
+}
+
+/**
+ * Hillaire has scattering 3.996e-6 and scale height 1200, which is very clean air with a visual range of 220 km. Before a
+ * storm the air of the plains is moist, and its haze lies in the lowest 1 to 2 km. So on hazy days it is dense and low:
+ * the horizon gets white, and high up the sky stays blue, as Aleksei asked on 2026-12-26.
+ *
+ * The absorption of the clear day is a tenth of the extinction as in Bruneton (2017). Moist haze is mostly water: it absorbs
+ * less and sends more light aside, so it is white and not gray also away from the sun. Visual ranges at the ground, by Koschmieder:
+ */
+export const hazeDays = {
+  clear: { scattering: 22.5e-6, absorption: 2.5e-6, scaleHeight: 2000, asymmetry: 0.8 }, // TUNE, about 100 km
+  usual: { scattering: 78e-6, absorption: 2e-6, scaleHeight: 1300, asymmetry: 0.65 }, // TUNE, about 40 km
+  thick: { scattering: 156e-6, absorption: 4e-6, scaleHeight: 1100, asymmetry: 0.65 }, // TUNE, about 20 km
+} as const satisfies Record<string, HazeOfDay>;
+export type HazeKind = keyof typeof hazeDays;
 
 /**
  * Mean color of the ground from far away. The light that it reflects brightens the sky from below, and beyond the

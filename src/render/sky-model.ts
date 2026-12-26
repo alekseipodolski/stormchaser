@@ -1,4 +1,5 @@
-import { air, groundAlbedo, sun, tables } from '../config/sky';
+import { air, groundAlbedo, hazeDays, sun, tables } from '../config/sky';
+import type { HazeOfDay } from '../config/sky';
 
 // Scattering of sunlight in the clear air, on the CPU: Sébastien Hillaire, "A Scalable and Production Ready Sky and
 // Atmosphere Rendering Technique", Computer Graphics Forum 39 (4), 2020, https://doi.org/10.1111/cgf.14050.
@@ -9,7 +10,7 @@ import { air, groundAlbedo, sun, tables } from '../config/sky';
 // an error of half a meter in the 32-bit numbers of the GPU.
 
 const { cos, exp, max, min, PI, sqrt } = Math;
-const { planetRadius: R, top, rayleigh, ozone, haze } = air;
+const { planetRadius: R, top, rayleigh, ozone } = air;
 
 export type Rgb = [red: number, green: number, blue: number];
 const channels = [0, 1, 2] as const;
@@ -38,20 +39,17 @@ export function distanceToGround(height: number, mu: number): number | null {
 // Densities relative to the greatest one, for heights from 0 up. The loops below call these millions of times when the
 // page opens, so they create no objects.
 const airDensity = (height: number) => exp(-height / rayleigh.scaleHeight);
-const hazeDensity = (height: number) => exp(-height / haze.scaleHeight);
 const ozoneDensity = (height: number) => max(1 - Math.abs(height - ozone.height) / ozone.halfWidth, 0);
-const hazeExtinction = haze.scattering + haze.absorption;
 
 export const rayleighPhase = (nu: number) => 3 / (16 * PI) * (1 + nu * nu);
 
 /** Cornette and Shanks (1992), section 3 of the paper. */
-export function hazePhase(nu: number): number {
-  const g = haze.asymmetry;
+export function hazePhase(nu: number, g: number): number {
   return 3 / (8 * PI) * (1 - g * g) * (1 + nu * nu) / ((2 + g * g) * (1 + g * g - 2 * g * nu) ** 1.5);
 }
 
 /** Share of the light that is left after a distance along a ray, by direct summation. */
-export function transmittanceAlong(height: number, mu: number, distance: number, steps: number): Rgb {
+export function transmittanceAlong(haze: HazeOfDay, height: number, mu: number, distance: number, steps: number): Rgb {
   let [clear, hazy, ozonic] = [0, 0, 0];
   let near = 0;
   for (let i = 1; i <= steps; i++) {
@@ -59,12 +57,12 @@ export function transmittanceAlong(height: number, mu: number, distance: number,
     const far = distance * (i / steps) ** 2;
     const h = max(heightAlong(height, mu, (near + far) / 2), 0);
     clear += airDensity(h) * (far - near);
-    hazy += hazeDensity(h) * (far - near);
+    hazy += exp(-h / haze.scaleHeight) * (far - near);
     ozonic += ozoneDensity(h) * (far - near);
     near = far;
   }
   const passed = (c: 0 | 1 | 2) =>
-    exp(-clear * rayleigh.scattering[c] - hazy * hazeExtinction - ozonic * ozone.absorption[c]);
+    exp(-clear * rayleigh.scattering[c] - hazy * (haze.scattering + haze.absorption) - ozonic * ozone.absorption[c]);
   return [passed(0), passed(1), passed(2)];
 }
 
@@ -103,7 +101,7 @@ function read({ width, height, data }: Table, x: number, y: number, out: Rgb): R
  * How much light passes from the edge of the atmosphere to a height, for rays that miss the ground. The coordinates are
  * those of Bruneton and Neyret (2008), section 4: `x` the distance to the edge, `y` the distance to the horizon.
  */
-function buildTransmittance(): Table {
+function buildTransmittance(haze: HazeOfDay): Table {
   const { width, height: rows, steps } = tables.transmittance;
   const data = new Float32Array(4 * width * rows);
   for (let j = 0; j < rows; j++) {
@@ -113,7 +111,7 @@ function buildTransmittance(): Table {
     for (let i = 0; i < width; i++) {
       const d = shortest + (farthest - shortest) * i / (width - 1);
       const mu = d === 0 ? 1 : (longest - horizon * horizon - d * d) / (2 * (R + height) * d);
-      data.set([...transmittanceAlong(height, min(mu, 1), d, steps), 1], 4 * (j * width + i));
+      data.set([...transmittanceAlong(haze, height, min(mu, 1), d, steps), 1], 4 * (j * width + i));
     }
   }
   return { width, height: rows, data };
@@ -145,6 +143,8 @@ const heightFromY = (y: number) => y * y * top;
 const darkSun = horizonSine(top) - 0.05;
 
 export interface SkyTables {
+  /** What the tables were computed for. */
+  readonly haze: HazeOfDay;
   readonly transmittance: Table;
   /** Light scattered more than once, the same in all directions, per unit of sunlight, 1/sr. */
   readonly scattering: Table;
@@ -167,6 +167,7 @@ interface Scattered {
  * it is single scattering with equal light in all directions, as in section 5.5.3 of the paper.
  */
 function integrate(
+  haze: HazeOfDay,
   transmittance: Table,
   multiple: Table | null,
   { height, mu, muSun, nu, distance, steps }: Ray & { distance: number; steps: number },
@@ -177,7 +178,8 @@ function integrate(
   const direct: Rgb = [0, 0, 0];
   const diffuse: Rgb = [0, 0, 0];
   const uniform = 1 / (4 * PI);
-  const [phaseR, phaseH] = multiple ? [rayleighPhase(nu), hazePhase(nu)] : [uniform, uniform];
+  const [phaseR, phaseH] = multiple ? [rayleighPhase(nu), hazePhase(nu, haze.asymmetry)] : [uniform, uniform];
+  const hazeExtinction = haze.scattering + haze.absorption;
   for (let i = 0; i < steps; i++) {
     const near = distance * (i / steps) ** 2;
     const far = distance * ((i + 1) / steps) ** 2;
@@ -185,7 +187,7 @@ function integrate(
     const h = max(heightAlong(height, mu, t), 0);
     const muSunHere = ((R + height) * muSun + t * nu) / (R + h);
     const clear = airDensity(h);
-    const hazy = hazeDensity(h);
+    const hazy = exp(-h / haze.scaleHeight);
     const ozonic = ozoneDensity(h);
     const sh = hazy * haze.scattering;
     const share = sunShare(h, muSunHere);
@@ -235,7 +237,7 @@ function groundLight(transmittance: Table, muSun: number, sky: Rgb): Rgb {
 }
 
 /** Equations 5 to 10 of the paper: the second scattering exactly, all later ones as a geometric series. */
-function buildScattering(transmittance: Table): Table {
+function buildScattering(haze: HazeOfDay, transmittance: Table): Table {
   const { width, height: rows, steps, zeniths } = tables.scattering;
   const data = new Float32Array(4 * width * rows);
   for (let i = 0; i < width; i++) {
@@ -250,7 +252,7 @@ function buildScattering(transmittance: Table): Table {
       for (const ray of rays) {
         const toGround = distanceToGround(height, ray.mu);
         const distance = toGround ?? distanceToTop(height, ray.mu);
-        const result = integrate(transmittance, null, { height, muSun, ...ray, distance, steps });
+        const result = integrate(haze, transmittance, null, { height, muSun, ...ray, distance, steps });
         for (const c of channels) {
           second[c] += (result.light[c] + (toGround === null ? 0 : ground[c] * result.transmittance[c])) / rays.length;
           transfer[c] += result.transfer[c] / rays.length;
@@ -262,7 +264,7 @@ function buildScattering(transmittance: Table): Table {
   return { width, height: rows, data };
 }
 
-function buildAmbient(transmittance: Table, scattering: Table): Table {
+function buildAmbient(haze: HazeOfDay, transmittance: Table, scattering: Table): Table {
   const { width, height: levels, steps, zeniths } = tables.scattering;
   const data = new Float32Array(4 * width * levels * 2);
   for (let i = 0; i < width; i++) {
@@ -278,7 +280,7 @@ function buildAmbient(transmittance: Table, scattering: Table): Table {
           const toGround = distanceToGround(height, ray.mu);
           const distance = toGround ?? distanceToTop(height, ray.mu);
           const { light, transmittance: through } = distance === 0 ? { light: [0, 0, 0], transmittance: [1, 1, 1] } as const
-            : integrate(transmittance, scattering, { height, muSun, ...ray, distance, steps });
+            : integrate(haze, transmittance, scattering, { height, muSun, ...ray, distance, steps });
           for (const c of channels) {
             const radiance = light[c] + (toGround === null ? 0 : ground[c] * through[c]);
             sum[c] += radiance * Math.abs(ray.mu) * 2 * PI / rays.length;
@@ -292,10 +294,10 @@ function buildAmbient(transmittance: Table, scattering: Table): Table {
   return { width, height: levels * 2, data };
 }
 
-export function buildSkyTables(): SkyTables {
-  const transmittance = buildTransmittance();
-  const scattering = buildScattering(transmittance);
-  return { transmittance, scattering, ambient: buildAmbient(transmittance, scattering) };
+export function buildSkyTables(haze: HazeOfDay = hazeDays.clear): SkyTables {
+  const transmittance = buildTransmittance(haze);
+  const scattering = buildScattering(haze, transmittance);
+  return { haze, transmittance, scattering, ambient: buildAmbient(haze, transmittance, scattering) };
 }
 
 /** The tables are for sunlight of the strength 1. This turns their values into klx or kcd/m². */
@@ -318,7 +320,7 @@ export function ambientLight({ ambient }: SkyTables, height: number, muSun: numb
 
 /** Light that comes along a ray, kcd/m², and the share of the light from its end that arrives. For checks of the GPU. */
 export function lightAlong(sky: SkyTables, ray: Ray, distance: number, steps: number): { light: Rgb; transmittance: Rgb } {
-  const { light, transmittance } = integrate(sky.transmittance, sky.scattering, { ...ray, distance, steps });
+  const { light, transmittance } = integrate(sky.haze, sky.transmittance, sky.scattering, { ...ray, distance, steps });
   return { light: inKilolux(light), transmittance };
 }
 

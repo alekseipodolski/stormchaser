@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { build } from 'vite';
 import { sunPosition, toJulianDay } from '../../src/atmosphere/sun';
-import { place } from '../../src/config/sky';
+import { hazeDays, place } from '../../src/config/sky';
+import type { HazeKind } from '../../src/config/sky';
 import { ambientLight, buildSkyTables, lightAlong, skyLight, sunlight } from '../../src/render/sky-model';
 import type { Rgb } from '../../src/render/sky-model';
 import type * as SkyPage from '../helpers/sky-page';
@@ -19,7 +20,8 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-const tables = buildSkyTables();
+/** The usual day lies between the two. */
+const hazes: HazeKind[] = ['clear', 'thick'];
 /** Steps of the sums that the tables are compared with. */
 const steps = 1000;
 
@@ -27,9 +29,10 @@ const steps = 1000;
 // brightest sky of the moment where the value is smaller.
 const limits = { sky: 0.05, hazeLight: 0.05, hazeTransmittance: 0.02, sunlight: 0.02, above: 0.02, below: 0.02 };
 
-for (const backend of ['webgpu', 'webgl']) {
-  test(`the tables of the sky agree with the model on ${backend}`, async ({ page }) => {
+for (const [backend, haze] of ['webgpu', 'webgl'].flatMap((name) => hazes.map((day) => [name, day] as const))) {
+  test(`the tables of the sky agree with the model on ${backend}, ${haze} day`, async ({ page }) => {
     test.setTimeout(120_000);
+    const tables = buildSkyTables(hazeDays[haze]);
     await page.goto('./?viewer'); // any page of the origin without a renderer: WebGPU needs a secure one
     await page.addScriptTag({ content: await bundle() });
     const worst: Record<string, { error: number; where: string }> = {};
@@ -37,9 +40,9 @@ for (const backend of ['webgpu', 'webgl']) {
       for (const height of heights) {
         // One renderer after another.
         // oxlint-disable-next-line no-await-in-loop
-        const measured = await page.evaluate(([webgl, at, h]) =>
-          (window as unknown as { skyPage: typeof SkyPage }).skyPage.measure(webgl, at, h),
-        [backend === 'webgl', time, height] as const);
+        const measured = await page.evaluate(([webgl, at, h, air]) =>
+          (window as unknown as { skyPage: typeof SkyPage }).skyPage.measure(webgl, at, h, air),
+        [backend === 'webgl', time, height, haze] as const);
         expect(measured.backend).toBe(backend);
 
         const sun = sunPosition(toJulianDay(time), place);
@@ -48,9 +51,9 @@ for (const backend of ['webgpu', 'webgl']) {
         const expected = points.map(({ direction: [east, north, up], distance }) => {
           const nu = east * Math.sin(sun.azimuth) * flat + north * Math.cos(sun.azimuth) * flat + up * muSun;
           const ray = { height, mu: up, muSun, nu };
-          const haze = lightAlong(tables, ray, distance, steps);
+          const along = lightAlong(tables, ray, distance, steps);
           return {
-            sky: skyLight(tables, ray, steps), hazeLight: haze.light, hazeTransmittance: haze.transmittance,
+            sky: skyLight(tables, ray, steps), hazeLight: along.light, hazeTransmittance: along.transmittance,
             sunlight: sunlight(tables, distance / 10, muSun), ...ambientLight(tables, distance / 10, muSun),
           };
         });
