@@ -1168,12 +1168,26 @@ cloud.funnel.shown                               // the frame on the screen
 
 **The same with a high sun, task 2.25** [TUNE]. At 15:30 a tornado was cream on one side and almost black on the other, with a hard line between them, under an evenly lit cloud. This was not right. The sun stood 59° high in the southwest, behind the whole storm: the optical thickness toward it is about 660, and 2% of its light arrives, as light without a direction. `funnel.key` still gave 40% (`key.least`), and the other side was made dark for contrast, with 0.42 of the light from above and 0.03 of that of the horizon. These values are made for a low sun, which shines in under the cloud: at 19:15 and 20:10 91% and all of it arrive. Now, as the sun climbs from 27° to 45°, they change to 0.15, 0.65 and 0.25 (`funnel.highSun`). One side is still the lighter one, for the style. Below 27° nothing changes, and where the sun reaches the tornado its dark side stays dark. This task left the light on the dust as it was, see the next paragraph.
 
-**The dust with a high sun, task 2.27** [TUNE]. Not accepted by Aleksei yet. After task 2.25 the dust of the same tornado was still orange on one side and almost black on the other. With its terms switched off one at a time, the cause was `funnel.key` again: it is nearly all of the light on this dust, and the side turned away got only 0.12 of it (`dust.darkKey`). Without the key the whole skirt is blue-black, so less key alone would only make it dark. Now the light side loses some and the dark side gets more: between the same 27° and 45° `key.least` for the dust goes from 0.4 to 0.25, and `dust.darkKey` from 0.12 to 0.7 (`funnel.highSun.dust`). The second change is smaller the more sunlight arrives, and with all of it nothing changes. No texture lookups or steps were added; the GPU time was not measured.
+**The dust with a high sun, task 2.27** [TUNE]. Not accepted by Aleksei yet. After task 2.25 the dust of the same tornado was still orange on one side and almost black on the other. With its terms switched off one at a time, the cause was `funnel.key` again: it is nearly all of the light on this dust, and the side turned away got only 0.12 of it (`dust.darkKey`).
 
-- View 09 of 2.9, sRGB in the thick dust left and right: from 97, 89, 72 and 33, 37, 36 to 86, 80, 66 and 67, 64, 53. The field before it has 72, 77, 47. The funnel above the dust is the same.
-- Every quarter of an hour from 16:45 to 18:30 the dust changes without a jump. Below 27°, views 06 and 08 and seed 1 at 18:30, 19:15 and 20:10, the pictures are the same as before, but for the differences that two pictures of one version also have.
-- Also looked at: 09 from three other sides, the dust before the funnel comes down (1120 s), and, in a build for the trial only, bare soil and a sun that reaches the tornado. No tornado was found that a high sun really reaches, so the last was forced.
-- The dust of a wide tornado stays dark, because `wedge.key` leaves it little of the key; its far side is a little lighter and no longer blue-black.
+First both sides were made nearly the same, with `key.least` 0.25 and `darkKey` 0.7. Aleksei rejected this on 2026-12-26: the difference between the sides gave the dust its volume, and without it the dust was flat. He wants the volume, less orange, and a dark side that is not quite black.
+
+The orange comes from two warm colors, that of the soil times that of the key. Without the color of the key the dust turns mauve; without that of the soil it gets the cream of the funnel. So now, between the same 27° and 45° (`funnel.highSun.dust`):
+
+- the soil loses 0.75 of its color in the key, at the same luminance (`paler`), all of this on the light side and nothing on the dark one, which would be olive else;
+- `darkKey` goes from 0.12 to 0.2, and the passage between the sides begins at a cosine of -0.6 instead of -0.35 (`edge`), which makes it softer;
+- `key.least` goes from 0.4 to 0.38, because the softer passage makes the light side a little brighter.
+
+The more sunlight arrives, the less of this applies, and with all of it nothing changes. No texture lookups or steps were added; the GPU time was not measured.
+
+| View 09 of 2.9, thick dust | Light side, sRGB and luminance | Dark side | Ratio |
+| --- | --- | --- | --- |
+| Before | 97, 89, 72; 0.102 | 33, 37, 36; 0.018 | 5.6 |
+| Rejected | 86, 80, 66; 0.082 | 67, 64, 53; 0.051 | 1.6 |
+| Now | 95, 92, 77; 0.107 | 45, 47, 42; 0.028 | 3.9 |
+
+- Every quarter of an hour from 16:45 to 18:15 the dust changes without a visible jump. Below 27°, views 06 and 08 and seed 1 at 18:30, 19:15 and 20:10, the pictures are the same as before, but for the differences that two pictures of one version also have.
+- Also looked at: 09 from three other sides and at 11:30, the dust before the funnel comes down (1120 s), a wide tornado, whose dust stays dark, and, in a build for the trial only, bare soil and a sun that reaches the tornado. No tornado was found that a high sun really reaches, so the last was forced. Over bare soil the dark side is now of a stronger brown than the light one; the game does not use this ground yet.
 - Nobody has watched it in motion.
 
 **With the rain.** `RainNodes.between` replaces `addTo` of 2.7. It gets the cloud and the tornado, each with its own mean distance, and gives the light of the rain and what the rain before each of them lets through:
