@@ -238,23 +238,27 @@ export class Cloud {
   shares(offset: Vector3Node): { sun: Float; sky: Float; low: Vector3Node; shadow: Float } {
     const shadow = float(0).toVar();
     const side = float(0).toVar();
+    const bySmall = float(0).toVar(); // of the sunlight under the storm, what the small clouds take
     const both = Fn(() => {
       const place = this.#eye.place.add(vec3(offset.x, offset.z.negate(), offset.y)).toVar();
       const { sunThickness, sky, side: open } = this.light.sample(place);
       const left = mix(vec2(1), vec2(passing(sunThickness), sky), this.nodes.present).toVar();
       side.assign(open);
-      shadow.assign(left.x.oneMinus().mul(left.y.smoothstep(...lowSun.fieldShadow).oneMinus()));
+      const under = left.y.smoothstep(...lowSun.fieldShadow).oneMinus().toVar(); // how much the storm hides the upper sky
+      shadow.assign(left.x.oneMinus().mul(under));
       const { toSun } = this.#sky;
       const sunward = vec3(toSun.x, toSun.z.negate(), toSun.y).toVar();
-      left.x.mulAssign(this.cumulus.sunOnGround(place, sunward));
       If(this.#sky.gray.greaterThan(0), () => { left.x.mulAssign(sunThroughGaps(this.layerBottom, place.xy, sunward)); });
+      const small = this.cumulus.sunOnGround(place, sunward).toVar();
+      bySmall.assign(left.x.mul(small.oneMinus()).mul(under));
+      left.x.mulAssign(small);
       const lightning = this.#lightning;
       if (lightning) {
         If(lightning.isLit, () => { left.y.addAssign(lightning.onGround(place).div(this.#sky.ambient(float(0)).above.g.max(1e-5))); });
       }
       return left;
     })().toVar();
-    return { sun: both.x, sky: both.y, low: this.light.onField(side).mul(shadow).mul(this.rain?.fromSide ?? 1), shadow };
+    return { sun: both.x, sky: both.y, low: this.light.onField(side).mul(shadow).add(this.light.besideSmall(side).mul(bySmall)).mul(this.rain?.fromSide ?? 1), shadow };
   }
 
   /** Share of the light from a distance, m, that the funnel and the dust let through at this pixel. Has to be called inside `Fn`. */

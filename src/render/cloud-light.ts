@@ -136,8 +136,21 @@ export class CloudLight {
 
   /** The same on the field, klx. Upright plants get the light of the strip too, and with it a field under the storm is not dark. */
   onField(side: Float): Vector3Node {
-    const { onField, edgeOnField, stripOnField: [least, most] } = lowSun;
-    return this.lowLight.mul(side.smoothstep(...edgeOnField).mul(onField)).add(this.#strip.mul(mix(float(least), most, side)).mul(this.#sky.mood.field));
+    return this.lowLight.mul(side.smoothstep(...lowSun.edgeOnField).mul(lowSun.onField)).add(this.#stripOnField(side));
+  }
+
+  /**
+   * The same where a small cloud hides the sun from a field under the storm, klx: only the strip of sky, because that cloud hides the low sun too.
+   * Never more than the sunlight that is missing, so that no shadow is brighter than the field around it.
+   */
+  besideSmall(side: Float): Vector3Node {
+    const sunlight = this.#sky.clearSunlight(float(0)).mul(this.#sky.toSun.y.max(0));
+    return this.#stripOnField(side).mul(lowSun.besideSmall).min(sunlight);
+  }
+
+  #stripOnField(side: Float): Vector3Node {
+    const [least, most] = lowSun.stripOnField;
+    return this.#strip.mul(mix(float(least), most, side)).mul(this.#sky.mood.field);
   }
 
   /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */

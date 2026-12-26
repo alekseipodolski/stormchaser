@@ -68,6 +68,12 @@ export const lowSun = {
   facesDown: 0.35, // TUNE
   onField: 1, // TUNE, share of it that plants and soil get
   stripOnField: [0.35, 0.9], // TUNE, share of the light of the strip of sky at the horizon that plants get, where nothing of the way to it is open and all of it
+  /**
+   * Share of the light of that strip which the field under the storm gets where a small cloud hides the sun. Without it such a shadow kept 0.3 of
+   * the light at 20:00, by calculation, and far away it was a black line along the horizon. With it the shadow keeps 0.7. On open land it is 0.6,
+   * which 0.35 would give here too, but then a thin dark line is left.
+   */
+  besideSmall: 0.5, // TUNE
   /** Shares of the light of the sky between which a field without sunlight goes from the shadow of the storm to open land. */
   fieldShadow: [0.45, 0.95], // TUNE
   edgeOnField: [0.1, 0.6], // TUNE, open share of the way to it between which the field gets from shadow to light
