@@ -177,7 +177,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/storm/cloud.ts`, `src/storm/cloud-noise.ts`
 
 - The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
-- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no mammatus, shelf cloud, or scud apart from the shreds of the tail cloud.
+- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There is no shelf cloud, and no scud apart from the shreds of the tail cloud.
+- The mammatus are noise. It decides where they hang, not the sinking air or the falling ice that make real ones, and the time after which they form is tuned. Single pouches do not grow and dissolve: the pattern moves with the anvil. The folds and pouches on the rear of the storm are another noise, chosen for the look from there.
 - Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, the size and the bend of the tail cloud, and what follows from the state.
 - The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
@@ -202,7 +203,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 - Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
-- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no rainbow, glory, halo or green light in the cloud.
+- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud. The rainbow is in the rain, see below.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
 - The parts of the cloud do not light each other, and the ground gets only what the sky and the sun send through the cloud. Light that the cloud scatters down to the ground from its sides is missing.
 - The light more than 400 m from a point comes from cells of 0.4 km near the storm and up to 4 km far from it. The edge of the shadow on the ground is blurred, mostly outward, and small gaps in the cloud make no rays of light.
@@ -225,6 +226,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - They do not live: each keeps its age, size and shape for the whole run and only drifts. All of them move with one wind, and the lumps climb at a constant rate. The field repeats after 41 km.
 - Every cloud has one flat base at the same height and one surface over each place from above, so nothing hangs over. Dissolving ones are thin and torn by tuned numbers.
 - The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. They get thinner there. The air that sinks is not computed.
+- In the shadow of the storm they get tuned shares of the light of the sky, of the ground and of the horizon, `beside` and `inShadow`. The shadow of a small cloud on the field under the storm gets half of the light of the strip of sky at the horizon, also a tuned share.
 - They do not act on the storm, the wind or the rain, and no thermals belong to them.
 - Lightning does not light them.
 - They throw shadows on the field, but not on each other, on the storm, in the haze or on the rain. A cloud shades itself by the column over a place, not by its true shape toward the sun. The shadow of the storm on them is read once for each ray.
@@ -249,7 +251,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
 
-- Below the base a third of the rain is drawn, except in the core. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
+- Below the base a third of the rain is drawn, except in the core, before the sky, the storm and the tornado. So one sees them farther through rain in the picture than the rain of the game would allow. The ground has all of the rain before it, so at the horizon the field fades more than the sky just above it. Radar and rain at the vehicle have all of it.
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
 - The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
@@ -279,7 +281,8 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 ## Rain, hail and lightning in the picture
 
-- The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. Only the light of the open sky behind the storm knows all of the rain along the ray, by one tuned curve, the same for all places on it; near the sun thick rain is still 2 to 3 times too bright. There is no rainbow and no green light in hail.
+- The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. Only the light of the open sky behind the storm knows all of the rain along the ray, by one tuned curve, the same for all places on it; near the sun thick rain is still 2 to 3 times too bright. There is no green light in hail.
+- The rainbow is that of round drops, without waves. Real large drops are flat, which changes the bow from place to place, and small ones make supernumerary bows inside it; both are missing. All drops have one tuned blur, and hail counts as rain. The bow is 1.7 times as bright as the formula says. The light of the rain itself knows nothing of the bow. The streaks of rain near the camera do not show it.
 - The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
 - The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.

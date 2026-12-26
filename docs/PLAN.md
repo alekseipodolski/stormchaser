@@ -421,6 +421,8 @@ Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes
   - The look accepted by Aleksei on 2026-12-26, and his addition: farther toward the horizon the cloud passes into blue sky. It breaks up between 24 and 42 km from the mesocyclone
   - Accepted by Aleksei on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
 - [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
+  - First part done, its look accepted by Aleksei on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
+  - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 
 Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: night, dust, smoke. The first drafts are on the branch `draft/sky-kinds`.
@@ -431,6 +433,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Vehicle on Rapier: traction, crosswind, rollover
 - [ ] Radar with delay and signal loss
 - [ ] The storm from stage 1 as simple shapes
+- [ ] Relief of the ground without more triangles (bump mapping) for bare soil, stubble, rows, roads and ditches, when these come with the map. For wheat, walls of stalks in the material of the ground were tried on the branch `draft/ground-relief`: they are only for the look, save no time, and move more at 15 to 50 m
 - [ ] Rough filming and run scoring
 
 **Done when** at least three out of five players start a second run on their own and can explain why the previous one succeeded or failed.

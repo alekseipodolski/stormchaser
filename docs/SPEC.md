@@ -1119,7 +1119,7 @@ The limit was 0.6 ms more. Two pages with the same old version differed by about
 
 Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 he agreed to three changes and to some loss of realism for them. Only the drawing changes: the storm, the maps of the rain, the radar, the rain for the game, the shape of the cloud, the sun and the exposure are as before. Values are in `src/config/cloud-drawing.ts` (`lowSun`), `rain.ts` (`rainDrawing`) and `sky.ts` (`toneMapping`).
 
-**Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ended when 1% of the light would pass, before 0.5%, because the thin veil made the core about 1.4 ms slower. Since 2.20 it is 0.25%, see there. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
+**Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ended when 1% of the light would pass, before 0.5%, because the thin veil made the core about 1.4 ms slower. Since 2.20 it is 0.25%, see there. Since 2.34 this holds only for what stands before the sky: rays that end at the ground have all of the rain before them. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
 
 **Light strip under the base,** after the tornado research, agreed on 2026-12-25 [TUNE], `openStrip` in `src/config/rain.ts`. Rain scatters mostly forward, so in front of an open sky it glows in the color of that sky. Before, the rain behind the storm had only the dim mean light and was a gray wall. `#behind` in `rain-nodes.ts` reads once for a ray how open the sky is 9 km behind the mesocyclone, 500 m high, from the grid of the light, and the color of the sky there at a slope of 0.05. The glow fades away from the horizon over a sine of 0.1, and rain in front of the storm does not get it. The rain around a place takes 0.65 of it, so dense shafts are darker than the gaps. Since 2.20 all of the rain along the ray weakens it too. So there is no strip on the side of the heavy rain. The shafts have more contrast, 2.35 instead of 2, and the drawn curtains hold about a sixth more rain than the map (a tenth before), because then they let through as much light as the smooth rain. The map and the radar are the same as before.
 
@@ -1131,8 +1131,9 @@ Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 
 | `shade(light, sky)` | Light of the sky and the ground in the color of the shadow, see 2.4d |
 | `direct(under)` | Share of the real sunlight that is drawn on the underside |
 | `onField(side)` | The light of `fromHorizon` for the field, klx |
+| `besideSmall(side)` | The part of it from the strip of sky, for the shadow of a small cloud on the field under the storm, klx, see 2.34 |
 
-**Field.** `Cloud.shares` also gives `shadow`, 0 to 1, how much a place is in the shadow of the storm, and `low`, the light from the side there. Plants get 0.35 to 0.9 of the light of the strip, because they stand upright, and at least 0.05 of the light of the open sky. In the shadow 0.7 of their color is that of straw: green grass in blue light was emerald. Rain at the camera weakens the light from the side.
+**Field.** `Cloud.shares` also gives `shadow`, 0 to 1, how much a place is in the shadow of the storm, and `low`, the light from the side there. Plants get 0.12 to 0.9 of the light of the strip (0.35 to 0.9 before 2.34, which lost the shadow of the storm), because they stand upright, and at least 0.05 of the light of the open sky. In the shadow 0.7 of their color is that of straw: green grass in blue light was emerald. Rain at the camera weakens the light from the side.
 
 **Gaps.** Vapor up to 200 m from the walls of the cloud, 0.3 to 5 km above the base and only under much cloud, closes a gap of about 200 m between the tower and the cloud beside it. A hard piece of blue sky was seen there. It is only where 700 m to the left and to the right of the place the farther cloud is less than 350 to 600 m away [TUNE]: at the free edge of the tower it was a pale strip, seen from the north to the east. The steps of a ray only add up how much vapor there is, in up to four parts of its way. The two places beside it and its light are read after the steps, once for each part, and only for rays that see the sky. One place for all of the vapor of a ray, and parts of half the size, 60 instead of 120 m of the densest vapor, showed the blue gap again. It took 0.7 to 0.85 ms from 3 km before this and 0.4 to 0.6 ms less now.
 
@@ -1675,8 +1676,9 @@ How often the tornado is seen from 3.5 km, seed 1, from 1120 to 1700 s, by the e
 - *The light from all sides.* The light grid knows the upper sky only. The air near the ground also gets the light of the ground and of the strip of sky at the horizon: summed over all directions 200 m above the ground 0.16 to 0.2 is left where the storm hides everything, `airLit`. Near the camera it is left out, so that the storm stays dark, which is a choice for the look.
 - *One black row of pixels,* also before this task. A pixel at the horizon is partly ground, and it lost the light of the whole shaded sky. Now it loses the share of its air. A ray that ends at the ground is changed to the distance of its pixel with what the rain lets through, and not taken if it went five times as far or a fifth.
 - *One white row.* The middle of a pixel can lie above the horizon while a corner of it is ground. There the ground was read endlessly far away. It is interpolated at the covered part of the pixel now (`centroid`).
+- *A black line far away* was left in some views: the shadow of a small cloud on the field under the storm. And the field behind the rain was too sharp. Both are corrected in 2.34.
 
-**Small clouds in the shadow of the anvil** were nearly black. They keep at least 0.55 of the light of the sky instead of 0.25, `cumulusDrawing.beside`, because they see the open strip under the anvil.
+**Small clouds in the shadow of the anvil** were nearly black. Their share of the light of the sky went up from at least 0.25 to at least 0.55, `cumulusDrawing.beside`, because they see the open strip under the anvil. That made them too white, and 2.34 changed it again: `beside` is now the share of the light from the sides without the blue, and `inShadow` lowers the rest.
 
 **Steps.** In the bands a step of a ray is at most 240 m, `bandStep`, and a ray has up to 80 steps.
 
@@ -1702,7 +1704,7 @@ The engine of Safari accepted all 14 pipelines that the page asked for, with its
 - **Scraps at the torn edge** were nearly black under the anvil (29 of 255). The clear sky beside them and the field in the sun light them too, `scraps`.
 - **Rain before the bright strip at the horizon.** Single photons followed through a curtain 3 km deep give a total brightness of 0.82, 0.68, 0.48, 0.26, 0.12 and 0.06 of the strip for an optical thickness of 0.25, 0.5, 1, 2, 4 and 8: even, without an edge, and never brighter than the strip. From far away the game follows this shape with about twice the light, near the storm with more, see `docs/SIMPLIFICATIONS.md`.
 
-**Private memory.** The rays of a clear day fill 8140 of the 8192 bytes that WGSL allows, and Safari refuses more. The overcast day has shaders of its own. `byDay(clear, any)` picks a formula while a shader is built, so nothing of the layer is in the shader of a clear day: it has the same formulas as before this task. A plain flag does not work, because three.js makes the nodes inside `If` and `Loop` later. `shader-limits.spec.ts` checks both days.
+**Private memory.** The rays of a clear day filled 8140 of the 8192 bytes that WGSL allows, and Safari refuses more. Since 2.34 it is 8124. The overcast day has shaders of its own. `byDay(clear, any)` picks a formula while a shader is built, so nothing of the layer is in the shader of a clear day: it has the same formulas as before this task. A plain flag does not work, because three.js makes the nodes inside `If` and `Loop` later. `shader-limits.spec.ts` checks both days.
 
 **Measured** on an Apple M4 Max in Chromium without a screen, WebGPU, 1920×1080, whole frames of still views, medians of 4 bursts of 12 frames:
 
@@ -1714,6 +1716,53 @@ The engine of Safari accepted all 14 pipelines that the page asked for, with its
 | 44 km from the north | 4.19 ms | not measured | 4.89 ms |
 
 On a way from 3.5 km outward in steps of 100 m no jump of the light was found where the layers pass into one another. Not measured: the RTX 3060, other Macs, and the speed in Safari.
+
+### 2.34 Beauty around the storm, first part
+
+**What it is** [TUNE], the look accepted by Aleksei on 2026-12-26: mammatus and calm areas on the anvil, folds on the rear of the storm, a rainbow, the light on small clouds near the storm, the far field in the rain, and the field under the storm. The rays of the low sun and the bands of cloud toward the storm are the second part and not made yet. Files: `src/config/{cloud,rainbow,cumulus,rain,cloud-drawing,field}.ts`, `src/storm/cloud.ts`, `src/render/{cloud-nodes,cloud,cloud-light,rainbow-model,rainbow,rain-nodes,cumulus-nodes,ground}.ts`.
+
+**Mammatus,** `mammatus`. Smooth pouches hang from the underside of the anvil and, with 0.6 of the strength, from the high side of the cloud over the rain. They are the round heads of the noise of the tower, up to 520 m deep, with a firm edge of 130 m instead of the soft one of the anvil.
+
+- `cloudShapeAt` has a seventh value, `pouches`: 1 where the detail is that of the mammatus, -1 where it is that of the rear, see below. `cloud-nodes.ts` has the same formula. The detail stays between -1 and 1, so the bound for the rays holds.
+- They begin 700 to 1500 m under the top of the anvil, so its upper face has none, not at its thin rim, and 1.5 to 5 km beside the tower. They form 500 to 1300 s after the anvil begins to spread.
+- The size, 1 to 3 km, and the life of about 10 minutes are from [Wikipedia](https://en.wikipedia.org/wiki/Mammatus_cloud), a secondary source. The review behind it, Schultz et al. (2006), J. Atmos. Sci. 63, 2409-2435, could not be read.
+
+**Areas,** `cloudDetail.areas`. The streaks of the anvil had one strength everywhere, and its side toward the evening sun was as even as corrugated iron. Now a smooth noise with a tile of 51.2 km makes areas in which only 0.12 of the streaks is left. It also pushes the streaks aside, by 0.7 km across the wind, so that they turn a little and differ in length. The mammatus hang where the streaks are weak.
+
+**Folds of the rear,** `rearFolds`. From the rear one sees the side of the cloud over the rain face-on and lit by the evening sun. The heads of the mammatus have straight creases between them, which looked like paving stones there. So this side has a detail of its own from the smooth noise: broad folds up to 6 km wide (0.47), round pouches in patches (0.43) and weak streaks (0.1). The pouches are the noise folded at 0, with rounded creases. They end 1.5 to 4 km under the top, because at the rim they were knobs.
+
+**Rainbow.** `rainbow-model.ts` calculates the light of a round drop without three.js, `rainbow.ts` draws it.
+
+- *The colors* come from the rays of Descartes: 6000 rays into one drop, bent by the law of Snell, weakened by the formulas of Fresnel, and reflected inside once or twice. This is done every 5 nm from 390 to 700 nm. The refractive index of water is from IAPWS (1997), the colors of the wavelengths from Wyman, Sloan and Shirley (2013). Both formulas were written down from memory, the texts were not read again; the index was compared with 1.3330 of handbooks at 589 nm and is 1.3333.
+- *The result* is blurred by the disc of the sun, 0.53°, and by 0.22° [TUNE] for the waves of light and for drops that are not round. The first bow is brightest at 41.9° in red, 41.5° in green and 40.8° in blue, the second one at 51.0°, 51.7° and 52.9°. Between them it is dark. Inside the first bow the sky is a little brighter than outside the second.
+- *Where it is seen:* a picture of a quarter of the size has the sunlight that falls on the drawn rain in each direction, with the shadow of the storm and the air. The table of colors is read in every pixel and multiplied by it. So there is a bow only where the sun shines on rain, only as far as a cloud or the tornado leaves the rain free, and with the sun higher than 42° the first bow is below the horizon. It has no tuned place.
+- *The strength* is 1.7 times that of the formula [TUNE], a choice for the look: the rain of the game sends out more light of its own than real rain, and the bow would be pale before it.
+
+**Small clouds near the storm.** Three errors made them white, or gave them a black rim.
+
+- *No black rim.* What the storm lets through was read after the small cloud had been added. So a small cloud behind rain or behind a thin anvil had air before it as if in the sun. Now the air is dimmed as far as the nearest thing on the ray and then behind it, with what each lets through (`#addSmall`).
+- *Neutral light.* Only the open sky above them is blue. The light from the horizon, the storm and the ground is nearly white. `cumulusDrawing.beside`, 0.55, is the share of the light of the hidden sky that they get from there, without the blue.
+- *In the shadow of the storm* they got the light of the whole sky and of the whole ground added up, 3.4 times that of the anvil behind them, and hung white before it. Now their sides and bases get half of each, `inShadow`, because an upright side faces half of the sky and half of the ground. Toward the top the share of the sky grows to all of it. With 0.3 at every height the clouds before the open sky were slate gray. The color of the shadow acts only where less than 0.65 of the sky is open.
+
+**Shadows of small clouds on the field.**
+
+- *Light in them,* `lowSun.besideSmall`. Under the storm the field gets little light from the upper sky. The light of the open horizon was added only where the storm itself hides the sun. So the shadow of a small cloud there kept 0.3 of the light at 20:00, by calculation, and from afar it was a black line along the horizon. Now it gets half of the light of that strip too and keeps 0.7, never more than the field around it.
+- *Their soft edge.* The sun is a disc, so with a low sun a shadow has a wide edge: 750 m along the light with the sun at 7.6°. With the sun lower than about 20° the clouds are read at five places of the disc, `penumbra`.
+
+**All of the rain before the ground.** Only a third of the rain is drawn, for the sky and the tornado behind it, see "Veil of rain" in 2.4c. The field behind the rain had the same thin rain before it and was sharp as far as the horizon. Now a ray that ends at the ground gets the rest of the rain too, `beforeGround`, behind everything else that the ray has met, so the tornado keeps its contrast. An error of a step counts three times there, so these rays take steps of at most 1/24 of their way.
+
+**The field under the storm.**
+
+- *The shadow of the storm* was lost at some places: plants got at least 0.35 of the light of the strip of sky at the horizon even where the storm hides all of it. Now it is 0.12, `lowSun.stripOnField`. In the open it stays 0.9.
+- *The feet of the stalks* were darker than the ground between them, so the stalks stood out from it, most of all where the wind lays them down: it made the ground brighter and not the feet. Now the ground close by has 0.45 of the light of the whole stand, `canopy.floorShade`, and the feet 0.5, whatever the wind does. By the law of Beer 8 to 22% of the light would reach the soil under wheat with a leaf area of 3 to 5; it is more here, because the drawn stand is thinner. Under plants lower than 0.3 m, corn and stubble, the ground is lighter than that. They are not on the map now.
+
+**Private memory.** The largest shader, "cloud rays" of a clear day, now has 8124 of the 8192 bytes that WGSL allows. The detail of the anvil is a function of its own in the shader (`sheetOfAnvil`), so its variables do not count there.
+
+**Checks without a GPU.** `tests/rainbow-model.test.ts`: the angles and the order of the colors of both bows, the dark band, no more light than falls on the drop. `tests/cloud.test.ts`: where the mammatus and the folds are, that the detail stays between -1 and 1, that they form late, and that the streaks are weak in some areas. `tests/field-shade.test.ts` compares only the two shares in the config; that the shader uses them like this was seen in pictures.
+
+**Motion.** 30 s of the storm of seed 1 from 1400 s on, a picture every half second, from near the tornado and from the rear, and a camera that moves 200 m at the rainbow, a picture every 4 frames. The only jumps are flashes of lightning, at the same moments as before this task. Over 45 frames in a row the sky at the rear changes less from frame to frame than before, 0.017 instead of 0.029 of 255 on average, and at the rainbow as much as before, 0.023. A person has not looked at it moving on a screen yet.
+
+**Safari.** The engine of Safari, WebKit in a window of an own small program, opened a view near the tornado, the rainbow and an overcast day without an error. Not checked: Safari itself and the frame time in it.
 
 ### 2.10 Small cumulus
 
@@ -1757,7 +1806,7 @@ All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they 
 
 **Shape.** A cloud is a heap of half ellipsoids on a flat base. So one height for each place from above holds its shape, and the way to its surface is a formula. The domes are bent by smooth hills and joined softly, or a bank would be a heap of balls. Thickness and age blend between neighbors: where they jumped from one cell to the next, the rim had teeth like a comb. Noise adds lumps, not on the base and not at its rim, and along the outline the surface is smoothed, or it had little teeth. A cloud narrower than 900 m is a row of bumps on one low foot; without the foot it looked like two balls stuck together. The tops lean with the shear.
 
-**Light.** Two streams through the optical thickness of the column, which is spread sideways ([Marshak et al. 1998](https://ntrs.nasa.gov/api/citations/19980237538/downloads/19980237538.pdf)). So the base is dark under the thickest part and light at the rim. Toward the sun the density is read once near by, and the column twice farther on.
+**Light.** Two streams through the optical thickness of the column, which is spread sideways ([Marshak et al. 1998](https://ntrs.nasa.gov/api/citations/19980237538/downloads/19980237538.pdf)). So the base is dark under the thickest part and light at the rim. Toward the sun the density is read once near by, and the column twice farther on. The light near the storm and the soft edge of the shadows are in 2.34.
 
 **Near the storm** there are none up to 6 km from the mesocyclone and all of them from 15 km on, and none under the anvil and in its shadow. The sources are in `cumulusNearStorm`. Without a storm nothing holds them down.
 
