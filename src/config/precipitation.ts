@@ -71,17 +71,17 @@ export const sources = {
  * the mesocyclone, and a smaller dry zone that lies farther toward the inflow. The bands
  * below hide the tornado and in their gaps it keeps nearly its whole contrast, which Aleksei asked for on 2026-12-26.
  */
-export const wrappedHook = { ...sources.hook, ahead: -1200, left: 1200, radius: 2500, amount: 3e6 } as const; // TUNE
+export const wrappedHook = { ...sources.hook, ahead: -1200, left: 1200, radius: 2000, amount: 8e5 } as const; // TUNE
 export const wrappedWeakEcho = { radius: 1300, ahead: 1500, edge: 900 } as const; // TUNE, m
 
 /** Bands of rain that go around the mesocyclone on such a day, hide the tornado for a while and open again. See src/storm/rain-bands.ts. */
 export const rainBands = {
   turn: 0.014, // TUNE, rad/s: the widest arm passes every 7.5 minutes. Air 1.5 km from the center at 20 m/s turns as fast
   inner: [400, 1100], // TUNE, m from the center, over which they begin
-  outer: [3500, 5500], // TUNE, m, over which they end
+  outer: [2600, 4000], // TUNE, m, over which they end
   winding: 1.3, // TUNE, how far they turn from one distance to another 2.7 times as large, radians
   arms: [0.6, 0.3, 0.1], // TUNE, shares of one, two and three arms. Mostly one, so that the gap is wide and the tornado keeps its contrast there
-  contrast: 3.2, // TUNE, natural logarithm of how much more it rains in the middle of a band than on the map
+  contrast: 4, // TUNE, natural logarithm of how much more it rains in the middle of a band than on the map
   balance: -2.4, // TUNE, the same added everywhere in the bands
 } as const;
 

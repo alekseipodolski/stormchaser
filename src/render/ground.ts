@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
+import { BufferGeometry, Float32BufferAttribute, InterpolationSamplingMode, InterpolationSamplingType, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
   cameraProjectionMatrix, cameraViewMatrix, color, dFdx, dFdy, float, Fn, mix, positionGeometry, varying, vec3, vec4,
@@ -63,7 +63,9 @@ export function createGround({ anchor, surface, wind, waves, light, grid: withGr
   material.fog = false;
   const toGround = vec3(positionGeometry.x, anchor.position.y.negate(), positionGeometry.z);
   material.vertexNode = projectOffset(toGround);
-  const offset = varying(toGround, 'groundOffset');
+  // Read inside the ground also where only a corner of a pixel is ground. The middle of a pixel at the horizon can be above it, where the
+  // ground would be endlessly far away: with all of the air before it, that row was a bright line.
+  const offset = varying(toGround, 'groundOffset').setInterpolation(InterpolationSamplingType.PERSPECTIVE, InterpolationSamplingMode.CENTROID);
 
   material.colorNode = Fn(() => {
     const place = offset.xz.toVar();

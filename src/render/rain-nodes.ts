@@ -290,13 +290,14 @@ export class RainNodes {
     const [beforeCloud, beforeVortex] = [float(1).toVar(), float(1).toVar()]; // what the rain in front of each lets through
     const last = cloud.through.lessThan(0.01).select(ray.last.min(cloudAt), ray.last).toVar();
     const behind = this.#behind(ray);
+    // The storm hides that sky from the rain in front of it. A ray that goes past the storm or away from it has nothing between the two.
+    const toStorm = ray.eye.xy.negate().normalize().dot(ray.direction.xy.div(ray.direction.xy.length().max(1e-3))).smoothstep(...strip.toStorm).toVar();
     const passed = this.#march({ ...ray, last }, (t, place, extinction, step, before) => {
       const lost = exp(extinction.mul(step).negate()).oneMinus().toVar();
       const [isBeforeCloud, isBeforeVortex] = [t.lessThan(cloudAt).toVar(), t.lessThan(vortexAt).toVar()];
       const weight = before.mul(lost).mul(isBeforeCloud.select(1, cloud.through)).mul(isBeforeVortex.select(1, vortex.through)).toVar();
       If(weight.greaterThan(0.002), () => {
-        // The storm hides that sky from the rain in front of it.
-        const reached = t.div(ray.eye.xy.length().max(1)).smoothstep(...strip.from);
+        const reached = mix(float(1), t.div(ray.eye.xy.length().max(1)).smoothstep(...strip.from), toStorm);
         const { once, again, even } = this.lightParts(place, extinction, ray.direction, behind.mul(reached));
         light.addAssign(once.mul(phases.x).add(again.mul(phases.y)).add(even).mul(weight));
       });

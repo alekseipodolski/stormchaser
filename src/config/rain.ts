@@ -78,6 +78,8 @@ export const openStrip = {
   deep: { half: 15, power: 2.5, reads: 12, reach: 18_000 }, // TUNE
   /** Shares of the distance of the mesocyclone between which it begins: the storm hides that sky from the rain in front of it. */
   from: [0.65, 1], // TUNE
+  /** Cosines of the angle between the ray and the way to the mesocyclone between which this counts. Past the storm all of the rain glows. */
+  toStorm: [0.2, 0.8], // TUNE
 } as const;
 
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */

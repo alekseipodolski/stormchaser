@@ -648,10 +648,16 @@ export class Cloud {
               weight.mulAssign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
               If(isSky, () => { value.assign(vec4(value.xyz.max(0).add(value.xyz.min(0).mul(airPart)), value.w)); });
               If(isSteep.and(climb.lessThan(0)), () => {
-                const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
+                const ratio = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).toVar();
+                // A ray that went ten times as far tells nothing about this pixel. The next row of rays is nearer to it then.
+                weight.mulAssign(ratio.greaterThan(0.2).and(ratio.lessThan(5)).select(float(1), 1e-3));
+                const longer = ratio.clamp(0.2, 5).toVar();
                 const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
                 const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
-                value.assign(vec4(value.xyz.mul(more), passed));
+                // Below 0 is what the shadow takes from the air of the ground behind the rain: it goes with the distance and with what the
+                // rain lets through.
+                const less = longer.mul(passed.div(value.w.max(1e-4)).min(5));
+                value.assign(vec4(value.xyz.max(0).mul(more).add(value.xyz.min(0).mul(less)), passed));
               });
             }
             sum.addAssign(value.mul(weight));
