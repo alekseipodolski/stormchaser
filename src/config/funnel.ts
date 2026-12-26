@@ -71,8 +71,9 @@ export const funnel = {
   /**
    * `key`, `shaded` and `darkSide` are made for a low sun. With a high one, between `elevations`, degrees, they change to these values: the storm above the
    * tornado hides such a sun, and with the values for a low one the funnel was half cream and half black under an evenly lit cloud.
+   * `dust`: `key.least` and `dust.darkKey` for the dust. Nearly all of its light is this key, so what its light side loses goes to the dark one.
    */
-  highSun: { elevations: [27, 45], least: 0.15, shaded: 0.65, darkSide: 0.25 }, // TUNE
+  highSun: { elevations: [27, 45], least: 0.15, shaded: 0.65, darkSide: 0.25, dust: { least: 0.25, darkKey: 0.7 } }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   // TUNE, m, at most, on a column and on a wedge. The cells of the noise get wider with the vortex, and over less than one of them it is a facet with hard edges.
@@ -198,7 +199,7 @@ export const dust = {
   shade: [0.75, 0.5], // TUNE, light in the billows: mean, and how much more or less there is on them and in the creases
   lucid: 0.4, // TUNE, share of the light at the horizon behind the dust that comes through to this side
   dark: 1, // TUNE, share of the light from all sides on the side turned away from the sun
-  darkKey: 0.12, // TUNE, share of `funnel.key` there: the dust scatters it on, or it would be black under the storm
+  darkKey: 0.12, // TUNE, share of `funnel.key` there: the dust scatters it on, or it would be black under the storm; more with a high sun, `funnel.highSun`
   onFunnel: 0.55, // TUNE, share of its light that the funnel gets at least inside the dust
   veil: [0.75, 0.62, 0.5], // TUNE, red, green and blue of the light from all sides that is left inside the thickest dust
 } as const;
