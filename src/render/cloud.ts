@@ -80,7 +80,7 @@ const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float =
 /** What a ray has met: its light with the air before it, what passes, and the distance, m. Variables. */
 interface RaySoFar { readonly result: Vector3Node; readonly through: Float; readonly distance: Float }
 
-interface SmallBefore { readonly nearest: Float; readonly through: Float; readonly finish: () => void }
+interface SmallBefore { readonly nearest: Float; readonly farthest: Float; readonly through: Float; readonly finish: () => void }
 
 export class Cloud {
   /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
@@ -640,7 +640,7 @@ export class Cloud {
       dimmed(float(0), nearest, config.hazeSteps, () => float(1));
       const left = small?.through ?? through;
       If(left.greaterThan(0).and(nearest.lessThan(reach.mul(0.99))), () => {
-        dimmed(nearest, reach, config.hazeSteps, (at) => at.lessThan(distance).select(left, through));
+        dimmed(nearest, reach, config.hazeSteps, (at) => at.lessThan(small?.farthest ?? distance).select(left, through));
       });
       small?.finish();
       // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
@@ -656,12 +656,14 @@ export class Cloud {
 
   /**
    * Adds the small clouds to a ray. They are before the storm or behind it, never both: near it there are none. `distance` stays that of the
-   * storm until `finish`. `nearest`: distance of the first thing that the ray meets, m. `through`: what passes that one.
+   * storm until `finish`. `nearest` and `farthest`: distances of the first and the last thing that the ray meets, m. `through`: what passes the
+   * first one. It is read before the small cloud is added, or the air between the storm and a small cloud behind it would not be dimmed.
    */
   #addSmall({ result, through, distance, hidden }: RaySoFar & { readonly hidden: Float }, ray: VortexRay & Ray, inScene: Vector3Node, last: Float): SmallBefore {
     const small = this.cumulus.along(ray, through.greaterThan(0).select(last, distance));
     const smallHidden = small.through.oneMinus().toVar();
     const isBefore = hidden.lessThan(1e-3).or(small.distance.lessThan(distance)).toVar();
+    const first = isBefore.select(small.through, through).toVar();
     const parts = vec2(1, 0).toVar(); // of the storm and of the small clouds, in what the ray has met
     If(smallHidden.greaterThan(1e-3), () => {
       const airBefore = this.#sky.hazeAlong(inScene, small.distance);
@@ -673,7 +675,8 @@ export class Cloud {
     });
     return {
       nearest: isBefore.and(smallHidden.greaterThan(1e-3)).select(small.distance, distance),
-      through: isBefore.select(small.through, through),
+      farthest: smallHidden.greaterThan(1e-3).select(distance.max(small.distance), distance),
+      through: first,
       finish: () => {
         If(parts.y.greaterThan(0), () => { distance.assign(distance.mul(parts.x).add(small.distance.mul(parts.y)).div(parts.x.add(parts.y).max(1e-4))); });
       },
