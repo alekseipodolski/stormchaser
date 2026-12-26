@@ -27,7 +27,8 @@ export const rainDrawing = {
    */
   veil: 1 / 3, // TUNE
   /** Shares of the height of the base between which it becomes all of it: above, the rain hides the far side of the storm. */
-  veilTop: [0.55, 1.1], // TUNE
+  veilTop: [2, 4], // TUNE
+  shadowTop: [1, 1.4], // TUNE, times the height of the base, between which `highShadow` begins
   /** 1/m, the same for the extinction: the core of about 40 mm/h and more stays a wall. */
   veilCore: [2e-3, 3.5e-3], // TUNE
   soft: 0.7, // TUNE, how the rain is smoothed between the cells of the map, 0..1, see `smoothRainAround`
@@ -58,7 +59,7 @@ export const rainDrawing = {
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
-  highShadow: 3, // TUNE, times `ownShadow` above the base: there the sun comes to it only from the side, through more of it
+  highShadow: 4, // TUNE, times `ownShadow` above the base: there the sun comes to it only from the side, through more of it
   ownShadow: 1800, // TUNE
   fieldShadow: 300, // TUNE, m, the way through the rain at the camera that weakens the light from the horizon on the field
   ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions

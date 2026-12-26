@@ -396,7 +396,7 @@ export class Cloud {
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
         const place = eye.add(direction.mul(t)).toVar();
-        const shape = nodes.shapeAt(place, climb, isOvercast ? undefined : float(anvilVeil.reach[1] * anvilVeil.parts[1])); // the veil needs the most
+        const shape = nodes.shapeAt(place, climb, isOvercast ? undefined : float(anvilVeil.reach[1] * anvilVeil.parts[1]), true); // the veil needs the most
         if (isOvercast) this.#joinLayer(place, shape, climb);
         If(taken.greaterThanEqual(config.farPatience), () => {
           tired.addAssign(taken.greaterThanEqual(config.patience).select(float(1), t.smoothstep(...config.farFrom).mul(shape.spread.oneMinus())));

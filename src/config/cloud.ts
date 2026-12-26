@@ -73,6 +73,12 @@ export const forwardFlank = {
   bay: { height: 1200, slope: 0.4 }, // TUNE
   neck: 0.45, // TUNE
   /**
+   * The sheet is wider than the rain below it, which gets narrower to the far end and ends soon behind the tower, `behind` times as fast. From `from` m
+   * before the border of the rain on the sheet dissolves, by e times over every `fades` m, torn by long waves of `torn` m. Not nearer to the tower than
+   * `besideTower`, m. Only in the picture: for the light it is whole and stands there for the light rain, whose shadow the grid of the light does not have.
+   */
+  sheetRim: { from: -2500, fades: 600, torn: 1500, behind: 3, besideTower: [300, 2300] }, // TUNE
+  /**
    * Under the anvil the tower and the core of the heavy rain are one round column: its middle lies `toRain` m from that of the tower toward the heaviest
    * rain, its radius is `radius` m at the base and grows by `widening` for every m up. That gives 13 km at a height of 6 km, an estimate of the research.
    */
@@ -81,7 +87,7 @@ export const forwardFlank = {
    * The cloud over the rain is a flat sheet: it reaches `wide` m farther than the narrow part of the rain, and its top is at `height`, m above the base.
    * Long waves make its top uneven by `bumps` m and its rim by `ragged` m. It frays over `soft` m. `even`: share of `rise` that is left of its underside.
    */
-  sheet: { wide: 3500, height: 2100, bumps: 600, ragged: 1300, soft: 1300, even: 0.15 }, // TUNE
+  sheet: { wide: 3500, height: 1850, bumps: 500, ragged: 1300, soft: 1300, even: 0.15 }, // TUNE
   toTower: 3500, // TUNE, m, over which it and the tower bend into each other
   neckMerge: 3000, // TUNE, m, over which roof and neck bend into each other
   // Without an anvil that is thick enough to rain, it covers all of the rain itself, as a cone up to its top: before the anvil has opened and when the storm ends.

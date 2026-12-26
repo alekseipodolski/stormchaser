@@ -2,7 +2,7 @@ import {
   Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { atan, cos, exp, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
   anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, forwardFlank, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
@@ -234,9 +234,10 @@ export function createCloudNodes() {
 
   /**
    * `cloudShapeAt` and `cloudDistanceAt`, whose `climb` it takes. Has to be called inside `Fn`. Farther than `within`, m, from the surface it leaves out all but
-   * `distance`, `clear`, `tail` and nearly `spread`, which saves half of the work: there is no cloud there.
+   * `distance`, `clear`, `tail` and nearly `spread`, which saves half of the work: there is no cloud there. `drawn`: for the picture, where the rim of the
+   * sheet over the rain dissolves, see `sheetRim`.
    */
-  function shapeAt(place: Vector3Node, climb: Float = float(1), within?: Float): CloudShapeNodes {
+  function shapeAt(place: Vector3Node, climb: Float = float(1), within?: Float, drawn = false): CloudShapeNodes {
     const { x, y, z } = place;
     const up = z.sub(base).toVar();
     const side = vec2(x, y).sub(tower.xy).sub(lean.mul(up)).length().sub(tower.z).toVar();
@@ -362,6 +363,14 @@ export function createCloudNodes() {
       lumps.assign(least.add(sized.max(least).sub(least).mul(above).mul(calm.oneMinus())));
       soften.assign(uprightEdge.add(sheetEdge.sub(uprightEdge).mul(streaky)));
       density.assign(sheet.sub(1).mul(streaky).add(1).mul(present));
+      if (drawn) {
+        const { sheetRim } = forwardFlank;
+        const [touching, apart] = sheetRim.besideTower;
+        const outward = alongFlank.max(alongFlank.mul(-sheetRim.behind)).div(flank.length).clamp(0, 1);
+        const toBorder = core.sub(outward.oneMinus().mul(flank.beyond)).add(uneven.mul(sheetRim.torn));
+        const where = ease(column.min(main).sub(touching).div(apart - touching)).mul(ease(fromLid.sub(1.4).div(0.6)).oneMinus()).mul(anvil.folds.oneMinus());
+        density.mulAssign(exp(toBorder.sub(sheetRim.from).max(0).div(-sheetRim.fades).mul(where)));
+      }
       spread.assign(streaky);
       pouches.assign(hung);
     };

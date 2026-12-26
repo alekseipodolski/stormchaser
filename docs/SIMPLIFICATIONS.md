@@ -249,7 +249,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
 
-- Below the base a third of the rain is drawn, except in the core. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
+- Below twice the height of the base a third of the rain is drawn, and all of it from four times that height, except in the core, where all of it is drawn. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
 - The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
@@ -288,6 +288,8 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.
 - Rain high up at the side of the cloud is drawn as rain, though it would be ice.
+- The rim of the low cloud over the rain is wider than the rain below it. In the picture it dissolves there (`sheetRim`), but the light, the shadow and the cloud of the model still have all of it: it stands for the shadow of the rain, which the grid of the light does not know. So the picture lets a little of the sky through where `cloudAt` finds thick cloud, and the test "shows no sky through the cloud" fails there.
+- Above the base the own shadow of the rain is made stronger by a tuned number (`highShadow`).
 - The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.
 - One streak stands for many drops and is much more visible than a single one.
 - The bands of rain around a wrapped tornado are a tuned pattern that turns as a whole. They do not come from the wind or from the drops, and the map of the rain does not know that a band has passed. They do not change the wind, the cloud or the tornado. The hail does not have them.
