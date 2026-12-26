@@ -435,6 +435,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] The storm from stage 1 as simple shapes
 - [ ] Relief of the ground without more triangles (bump mapping) for bare soil, stubble, rows, roads and ditches, when these come with the map. For wheat, walls of stalks in the material of the ground were tried on the branch `draft/ground-relief`: they are only for the look, save no time, and move more at 15 to 50 m
 - [ ] Rough filming and run scoring
+- [ ] Measure the CPU time of the radar and of the vehicle as soon as they run. Rule agreed with Aleksei on 2026-12-26: calculations stay in TypeScript; one that takes more than 1 to 2 ms a frame, or keeps its thread from staying ahead, is moved to Rust as WASM, only that one, and its results are compared with the old ones
 
 **Done when** at least three out of five players start a second run on their own and can explain why the previous one succeeded or failed.
 
@@ -483,6 +484,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 - [ ] Tutorial and "Mentor" mode
 - [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
+- [ ] Shorter preparation of a run. Measured on 2026-12-26 on the M4 Max in Node 24, other work running: about 1 s, of it 0.4 s for the cloud and 0.5 s for the small cumulus, while one second of the storm takes about 1 ms. First two threads and a cleaner inner loop, Rust only if that is not enough. A trial with the noise of the cloud gave the same bytes: 115 to 119 ms now, 90 to 92 ms in cleaner TypeScript, 31 to 32 ms in Rust. Rust ran natively, so WASM in a browser is not measured and is probably slower than that
 - [ ] A known fault of the cloud, left by Aleksei on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
 - [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
 - [ ] Settings for quality, controls, subtitles, and camera shake
