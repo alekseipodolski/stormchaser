@@ -244,18 +244,18 @@ export class CloudLight {
         ).toVar();
 
         /** Optical thickness of the cloud from here in a direction. The steps grow, because far from here only the sum counts. */
-        const thickness = (direction: Vector3Node, steps: number, reach: number, detailed: boolean): Float => {
+        const thickness = (from: Vector3Node, direction: Vector3Node, steps: Node<'int'>, reach: number, detailed: boolean): Float => {
           const way = direction.abs().max(1e-4).mul(direction.lessThan(0).select(vec3(-1), vec3(1))).toVar();
-          const [a, b] = [cloud.from.sub(place).div(way).toVar(), cloud.to.sub(place).div(way).toVar()];
+          const [a, b] = [cloud.from.sub(from).div(way).toVar(), cloud.to.sub(from).div(way).toVar()];
           const [near, far] = [a.min(b).toVar(), a.max(b).toVar()];
           const start = near.x.max(near.y).max(near.z).max(0).toVar();
           const length = far.x.min(far.y).min(far.z).min(start.add(reach)).sub(start).toVar();
           const sum = float(0).toVar();
           If(length.greaterThan(0), () => {
-            Loop({ start: int(0), end: int(steps), type: 'int' }, ({ i }) => {
-              const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
+            Loop({ start: int(0), end: steps, type: 'int' }, ({ i }) => {
+              const [p, q] = [float(i).div(float(steps)), float(i).add(1).div(float(steps))];
               const stride = q.mul(q).sub(p.mul(p)).mul(length).toVar();
-              const at = place.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
+              const at = from.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
               const shape = cloud.shapeAt(at);
               const surface = detailed ? cloud.surfaceAt(at, shape, { isRough: true }) : shape.distance;
               sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
@@ -264,20 +264,28 @@ export class CloudLight {
           return sum.mul(cloudOptics.extinction);
         };
 
-        const sun = passing(thickness(this.#toSun, config.sunSteps, 60_000, true)).toVar();
+        // A function of its own in the shader. Written out for each of the 13 ways, its variables took more than the 8192 bytes that WGSL allows
+        // for those of the whole shader, and Safari refused it: tests/browser/shader-limits.spec.ts. One loop over the ways cost 2 ms a frame.
+        const roughly = Fn(([start, direction, steps]: [Vector3Node, Vector3Node, Node<'int'>]) => thickness(start, direction, steps, 40_000, false))
+          .setLayout({
+            name: 'thicknessOnWay', type: 'float',
+            inputs: [{ name: 'start', type: 'vec3' }, { name: 'direction', type: 'vec3' }, { name: 'steps', type: 'int' }],
+          });
+
+        const sun = passing(thickness(place, this.#toSun, int(config.sunSteps), 60_000, true)).toVar();
         const above = float(0).toVar();
         const below = float(0).toVar();
         // How much of the light on the ground in clear weather comes straight from the sun.
         const direct = sky.sunlight(float(0)).g.mul(sky.toSun.y.max(0)).toVar();
         const sunPart = direct.div(direct.add(sky.ambient(float(0)).above.g).max(1e-6)).toVar();
         for (const { x, y, up, share: weight } of directions) {
-          above.addAssign(passing(thickness(vec3(x, y, up), config.skySteps, 40_000, false)).mul(weight));
-          const down = passing(thickness(vec3(x, y, -up), config.groundSteps, 40_000, false)).toVar();
+          above.addAssign(passing(roughly(place, vec3(x, y, up), int(config.skySteps))).mul(weight));
+          const down = passing(roughly(place, vec3(x, y, -up), int(config.groundSteps))).toVar();
           const onGround = this.#read(this.#turn(vec3(place.xy.add(vec2(x, y).mul(place.z.div(up))), 0)).toVar()).toVar();
           below.addAssign(down.mul(weight).mul(mix(onGround.y, onGround.x, sunPart)));
         }
         const toSide = vec3(cloud.toOpen.mul(this.#slant.x), this.#slant.y).toVar();
-        const side = passing(thickness(toSide, config.sideSteps, 40_000, false));
+        const side = passing(roughly(place, toSide, int(config.sideSteps)));
         result.assign(vec4(sun, above, below, side));
       });
       return result;
