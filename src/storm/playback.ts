@@ -1,4 +1,5 @@
 import { generateSounding } from '../atmosphere/hodograph';
+import { meltingLevel } from '../atmosphere/profile';
 import type { DayIndices, GeneratedDay, Sounding } from '../atmosphere/types';
 import { precipitationMap } from '../config/precipitation';
 import { createCirrusField } from './cirrus';
@@ -48,7 +49,7 @@ export type SendAnswer = (answer: StormAnswer, transfer: ArrayBufferLike[]) => v
 export function createStormRun(sounding: Sounding, indices: DayIndices, seed: number, wrapped = false): StormRun {
   const wind = createWindField(sounding, seed);
   const cloud = createCloudField(sounding, indices, createPrecipitationField(sounding, indices, wind, seed, wrapped), seed);
-  return { seed, indices, wrapped, wind, cloud, cumulus: createCumulusField(sounding, indices, seed), cirrus: createCirrusField(sounding, seed) };
+  return { seed, indices, wrapped, melting: meltingLevel(sounding), wind, cloud, cumulus: createCumulusField(sounding, indices, seed), cirrus: createCirrusField(sounding, seed) };
 }
 
 /** Plays the storm as the page asks for it. */

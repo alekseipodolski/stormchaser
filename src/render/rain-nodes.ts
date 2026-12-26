@@ -5,6 +5,7 @@ import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
 import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
+import { rainbow } from '../config/rainbow';
 import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
@@ -90,6 +91,7 @@ export class RainNodes {
   readonly shaftShare = uniform(1).setGroup(renderGroup);
   readonly #bandStep = uniform(1e7).setGroup(renderGroup);  // m, the longest step in the bands of rain-bands.ts, without them no limit
   readonly #rainbow = createRainbow();
+  readonly #melting = uniform(4000).setGroup(renderGroup);  // m, see `StormRun`
   #pair: MapPair | null = null;
 
   constructor(sky: Sky, cloud: CloudNodes, light: CloudLight, storm: StormNodes, lightning: LightningNodes) {
@@ -108,6 +110,7 @@ export class RainNodes {
       this.#from.value.set(...box?.from ?? [0, 0, 0]);
       this.#to.value.set(...box?.to ?? [-1, -1, -1]); // no ray meets it
     }
+    this.#melting.value = run.melting;
     this.#bandStep.value = bandsAt(run.wrapped, state).strength > 0 ? config.bandStep : 1e7;
     const { speed, windHeight, tiles, stretch } = shafts;
     const { field, motion } = windFrame(run.wind, state);
@@ -168,7 +171,7 @@ export class RainNodes {
    * Light that rain with this extinction sends out, kcd/m², where nothing shines through it: `once * x + again * y + even`,
    * where x and y are the two phase functions of the cloud for the direction from the sun. `direction`: that of the view, for flashes. Rain has nearly the same mean
    * cosine: large drops have 0.88. `behind`: light from behind the storm, see
-   * `#behind`, for the rain of a ray. `onDrops`: the sunlight for the rainbow, klx. The light that is taken away from the low sun, see `lowSun`, is left in it.
+   * `#behind`, for the rain of a ray. `onDrops`: the sunlight for the rainbow on liquid drops, klx. The light that is taken away from the low sun, see `lowSun`, is left in it.
    */
   lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow)): { once: Vector3Node; again: Vector3Node; even: Vector3Node; onDrops: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
@@ -183,7 +186,7 @@ export class RainNodes {
     const low = this.#light.lowLight.mul(side.mul(lowSun.inRain)).mul(exp(own.mul(-second.attenuation)));
     return {
       once: sunlight.mul(exp(thickness.negate())),
-      onDrops: onDrops.mul(exp(thickness.negate())),
+      onDrops: onDrops.mul(exp(thickness.negate())).mul(place.z.sub(this.#melting).smoothstep(...rainbow.melting).oneMinus()),
       again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
         .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))

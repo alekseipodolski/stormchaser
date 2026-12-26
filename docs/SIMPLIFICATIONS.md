@@ -202,7 +202,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 - Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
-- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no rainbow, glory, halo or green light in the cloud.
+- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud, and the rainbow is only in the rain.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
 - The parts of the cloud do not light each other, and the ground gets only what the sky and the sun send through the cloud. Light that the cloud scatters down to the ground from its sides is missing.
 - The light more than 400 m from a point comes from cells of 0.4 km near the storm and up to 4 km far from it. The edge of the shadow on the ground is blurred, mostly outward, and small gaps in the cloud make no rays of light.
@@ -283,11 +283,11 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 
 ## Rain, hail and lightning in the picture
 
-- The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. Only the light of the open sky behind the storm knows all of the rain along the ray, by one tuned curve, the same for all places on it; near the sun thick rain is still 2 to 3 times too bright. There is no rainbow and no green light in hail.
+- The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. Only the light of the open sky behind the storm knows all of the rain along the ray, by one tuned curve, the same for all places on it; near the sun thick rain is still 2 to 3 times too bright. There is no green light in hail.
 - The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
 - The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.
-- Rain high up at the side of the cloud is drawn as rain, though it would be ice.
+- Rain high up at the side of the cloud is drawn as rain, though it would be ice. Only the rainbow knows it: it ends within some hundred meters around the height where the sounding of the day has 0 °C. The rain cools the air, so real ice melts a little lower than that.
 - The rim of the low cloud over the rain is wider than the rain below it. In the picture it dissolves there (`sheetRim`), but the light, the shadow and the cloud of the model still have all of it: it stands for the shadow of the rain, which the grid of the light does not know. So the picture lets a little of the sky through where `cloudAt` finds thick cloud, and the test "shows no sky through the cloud" fails there.
 - Above the base the own shadow of the rain is made stronger by a tuned number (`highShadow`).
 - The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.

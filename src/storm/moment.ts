@@ -12,6 +12,7 @@ export interface StormRun {
   readonly seed: number;
   readonly indices: DayIndices;
   readonly wrapped: boolean;    // the tornado is wrapped in rain
+  readonly melting: number;     // m over the ground, where the air of the day has 0 °C
   readonly wind: WindField;     // with `windFrame` and `windAt` it gives the wind on the page too
   readonly cloud: CloudField;   // with `cloudFrame` and `cloudAt` it gives the cloud
   readonly cumulus: CumulusField;   // the small clouds around the storm

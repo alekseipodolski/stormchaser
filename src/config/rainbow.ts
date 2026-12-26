@@ -11,5 +11,10 @@ export const rainbow = {
   blur: 0.22, // TUNE
   /** Half of the light that a large drop takes out of a ray goes past it and is bent by less than a degree. The rest goes through it. */
   share: 0.5,
-  strength: 2, // TUNE, 1 is what the formula says. The rain of the game sends out more light of its own than real rain, and the bow would be pale before it
+  /**
+   * Only liquid drops make a bow, so it ends around the height where the air of the day has 0 °C: from full to nothing between these heights over it, m.
+   * Ice needs some hundred meters below it to melt, and a few drops stay liquid above it.
+   */
+  melting: [-600, 200], // TUNE
+  strength: 2.3, // TUNE, 1 is what the formula says. The rain of the game sends out more light of its own than real rain, and the bow would be pale before it
 } as const;
