@@ -329,9 +329,15 @@ export function createFunnelNodes(cloud: CloudNodes) {
         along.assign(sideways.div(sideways.length().max(1e-3)).mul(frontal.mul(frontal).oneMinus().max(0).sqrt()).add(toEye.mul(frontal)));
         // A thin rope lets light through from every side.
         const ropeLike = rm.smoothstep(...config.key.ropes).oneMinus().toVar();
-        const keyFor = (least: number): Vector3Node => sunlight.mul(mix(mix(float(config.key.least), least, wedge), 1, dustSun))
+        const { highSun } = config;
+        const [fromHeight, toHeight] = highSun.elevations.map((degrees) => Math.sin(degrees * PI / 180)) as [number, number];
+        const sunIsHigh = sky.toSun.y.smoothstep(fromHeight, toHeight).toVar();
+        const keyFor = (usual: Float, least: number): Vector3Node => sunlight.mul(mix(mix(usual, least, wedge), 1, dustSun))
           .mul(vec3(...config.key.color).mul(1 / PI)).mul(depth.smoothstep(...config.key.young)).toVar();
-        const [keyLight, dustKey] = [keyFor(config.wedge.key[0]), keyFor(config.wedge.key[1])];
+        const keyLight = keyFor(mix(float(config.key.least), highSun.least, sunIsHigh), config.wedge.key[0]);
+        const dustKey = keyFor(float(config.key.least), config.wedge.key[1]);
+        // Where the sun reaches the tornado, its dark side stays dark.
+        const evenly = sunIsHigh.mul(dustSun.oneMinus()).toVar();
 
         const [leastKey, thinRope, wideFunnel] = config.key.thin;
 
@@ -543,8 +549,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
               // The light from the side ends gradually toward the cloud, and at the outline there is less cloud that could send it back.
               const { fades, limb } = config.key;
               const own = base.sub(z).div(base).smoothstep(...fades).max(ropeLike).mul(mix(float(limb), 1, normal.dot(direction).negate().smoothstep(0, 0.6)));
-              const turned = mix(float(config.darkSide), 1, lit);
-              const shaded = mix(mix(float(config.shaded), 1, lit), 1, isWall);
+              const turned = mix(mix(float(config.darkSide), highSun.darkSide, evenly), 1, lit);
+              const shaded = mix(mix(mix(float(config.shaded), highSun.shaded, evenly), 1, lit), 1, isWall);
               // Along the ray, the funnel behind this point.
               const straight = q.dot(way).toVar();
               const rest = sqrt(straight.mul(straight).sub(square.mul(r.mul(r).sub(drawn.mul(drawn)))).max(0)).sub(straight).div(square).max(0);

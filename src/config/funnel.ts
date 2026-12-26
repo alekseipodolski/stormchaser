@@ -68,6 +68,11 @@ export const funnel = {
    * behind it is bright, more before the cloud, changing between `ropeHeights`, shares of the height of the base.
    */
   key: { color: [0.15, 0.135, 0.11], least: 0.4, fromSky: 0.25, up: 0, edge: [-0.35, 1], thin: [0.85, 15, 90], young: [0, 350], fades: [0.05, 0.6], limb: 0.35, behind: [-0.98, -0.75], turns: 0.3, rope: [0.15, 0.5], ropeHeights: [0.1, 0.6], ropes: [25, 70] }, // TUNE
+  /**
+   * `key`, `shaded` and `darkSide` are made for a low sun. With a high one, between `elevations`, degrees, they change to these values: the storm above the
+   * tornado hides such a sun, and with the values for a low one the funnel was half cream and half black under an evenly lit cloud.
+   */
+  highSun: { elevations: [27, 45], least: 0.15, shaded: 0.65, darkSide: 0.25 }, // TUNE
   crevice: 0.75, // TUNE, share of the light of the sky that reaches the deepest creases of the detail
   relief: 0.2, // TUNE, share of the radius, distance over which the slope of the surface toward the light is taken
   // TUNE, m, at most, on a column and on a wedge. The cells of the noise get wider with the vortex, and over less than one of them it is a facet with hard edges.
