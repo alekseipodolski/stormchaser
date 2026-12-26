@@ -317,9 +317,11 @@ export const rearFolds = {
   height: [0.08, 0.3], // TUNE, shares of the height of the cloud over the rain, between which they begin
   lumps: 740, // TUNE, m, how far all of it moves the surface, not more than `cloudDetail.towerLumps`
   edge: 800, // TUNE, m, over which the cloud reaches its density there. With 350 it had the hard skin of a rock
-  finer: [2, 4], // TUNE, whole numbers, how many times the folds and the pouches repeat in a tile of `cloudDetail.areas`: they are up to 6 and 3 km wide
+  // TUNE, whole numbers, how many times the folds and the pouches repeat in a tile of `cloudDetail.areas` along the wind and across it: they are up to 13 and
+  // 4 km long and 6 and 2 km wide. As long as wide they were round pits like craters.
+  finer: [[1, 2], [3, 6]],
   flat: 0.5, // TUNE, how much slower they change upward, or they stuck out of the outline as thin lobes
-  shares: { folds: 0.47, pouches: 0.43, streaks: 0.1 }, // TUNE, 1 in all
+  shares: { folds: 0.55, pouches: 0.22, streaks: 0.13 }, // TUNE, at most 1 in all
   soft: 0.2, // TUNE, of that noise, over which a crease is rounded. With 0 they were cut in like the folds of a brain
   below: [1500, 4000], // TUNE, m under the top of the anvil, between which the pouches begin: at the rim they were knobs
 } as const;

@@ -866,9 +866,9 @@ function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: numb
     }
     if (pouches < 0) {
       const { finer, shares, below, soft, flat } = rearFolds;
-      const smoothAt = (times: number) => {
-        const texels = noiseSize / areas.tile * times;
-        return readCloudNoise(field.noise, noiseChannels.wisps, along * cloudDetail.streaks * texels, across * texels, z * flat * texels);
+      const smoothAt = ([longer, wider]: readonly [number, number]) => {
+        const texels = noiseSize / areas.tile;
+        return readCloudNoise(field.noise, noiseChannels.wisps, along * cloudDetail.streaks * texels * longer, across * texels * wider, z * flat * texels * wider);
       };
       const patch = (1 - ease((area - mammatus.areas[0]) / (mammatus.areas[1] - mammatus.areas[0]))) * ease((field.top - z - below[0]) / (below[1] - below[0]));
       const round = smoothAt(finer[1]);

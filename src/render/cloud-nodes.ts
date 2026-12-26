@@ -584,9 +584,9 @@ export function createCloudNodes() {
       const { finer, shares, below, soft, flat } = rearFolds;
       const at = vec3(vec2(along, across).add(areaDrift), z.mul(flat)).div(areas.tile).toVar();
       const patch = ease(area.sub(mammatus.areas[0]).div(mammatus.areas[1] - mammatus.areas[0])).oneMinus().mul(ease(topHeight.sub(z).sub(below[0]).div(below[1] - below[0])));
-      const round = read('y', at.mul(finer[1])).toVar();
+      const round = read('y', at.mul(vec3(finer[1][0], finer[1][1], finer[1][1]))).toVar();
       round.assign(round.mul(round).mul(1 + soft).div(round.abs().add(soft)));
-      sheet.assign(mix(sheet, read('y', at.mul(finer[0])).mul(shares.folds).add(round.mul(patch).mul(shares.pouches)).add(wisps.mul(shares.streaks)), pouches.negate()));
+      sheet.assign(mix(sheet, read('y', at.mul(vec3(finer[0][0], finer[0][1], finer[0][1]))).mul(shares.folds).add(round.mul(patch).mul(shares.pouches)).add(wisps.mul(shares.streaks)), pouches.negate()));
     });
     return sheet;
   }).setLayout({ name: 'sheetOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'pouches', type: 'float' }] });
