@@ -4,6 +4,7 @@ import { Break, If, Loop, exp, float, int, mix, renderGroup, texture, uniform, v
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing } from '../config/cloud-drawing';
 import { cumulusDrawing as config, cumulusField, cumulusNearStorm, cumulusOptics } from '../config/cumulus';
+import { sun } from '../config/sky';
 import { cumulusHeldBack } from '../storm/cumulus';
 import type { CumulusField } from '../storm/cumulus';
 import type { StormMoment } from '../storm/moment';
@@ -171,9 +172,21 @@ export class CumulusNodes {
     const climb = toSun.z.max(0.05).toVar();
     const under = place.xy.add(toSun.xy.div(climb).mul(this.#base.add(120).sub(place.z))).toVar();
     const at = this.#placeAt(under);
-    const { square, density } = this.#read(under, this.#lifeOf(at.y, this.#heldAt(under)));
-    const thickness = thicknessBelow(square.max(0).sqrt()).mul(density).div(climb);
-    return mix(float(1), passing(thickness), this.#cloud.present);
+    const life = this.#lifeOf(at.y, this.#heldAt(under));
+    const through = (there: Node<'vec2'>) => {
+      const { square, density } = this.#read(there, life);
+      return passing(thicknessBelow(square.max(0).sqrt()).mul(density).div(climb));
+    };
+    const left = through(under).toVar();
+    // The sun is a disc. Seen from the ground its upper and its lower edge stand behind places of the clouds that are h * angle / sin^2 of its
+    // height apart: 750 m with the sun at 7.6 degrees. A sharp shadow was a dark line in the distance.
+    If(climb.lessThan(config.penumbra.below), () => {
+      const reach = toSun.xy.mul(this.#base.sub(place.z).mul(sun.angularRadius).div(climb.mul(climb))).toVar();
+      const { places } = config.penumbra;
+      for (const share of places) left.addAssign(through(under.add(reach.mul(share))));
+      left.divAssign(places.length + 1);
+    });
+    return mix(float(1), left, this.#cloud.present);
   }
 
   /** Follows a ray as far as `limit`, m. Has to be called inside `Fn`. */

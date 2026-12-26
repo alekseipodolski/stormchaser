@@ -128,6 +128,11 @@ export const cumulusNearStorm = {
 } as const;
 
 export const cumulusDrawing = {
+  /**
+   * The soft edge of their shadows. `places`: where the clouds are read besides the middle of the sun, in radii of its disc; five even weights at
+   * these places spread the light as far as a whole disc does. Only with the sun below this sine of its height: higher up it is less than 60 m.
+   */
+  penumbra: { places: [-0.7, -0.35, 0.35, 0.7], below: 0.35 }, // TUNE
   steps: 256, // TUNE, the most of a ray. Only rays through the thin rim of a near cloud need more than 100
   leastStep: 20, // TUNE, m
   headroom: 45, // TUNE, m, how far the lumps can reach over the highest dome
