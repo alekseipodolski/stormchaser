@@ -397,6 +397,8 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
+**Accepted** by Aleksei on 2026-12-26. The frame on the M4 Max: 8.1 to 8.9 ms in the median, 95% below 12.9 ms, 2 of 7204 frames over 16.7 ms, each the first of its flight, measured in a browser without a screen. What is still open above does not hold the stage: the look of the small vortices, smoother noise, and the optional scud, rainbow and rays of the sun.
+
 **Done when** a frame fits into 16.7 ms on the M4 Max and Aleksei accepts the look of the storm. The speed on the other computers and the judgment of people who know storms are checks outside the stages, see below.
 
 ### Stage 3. Chase prototype
