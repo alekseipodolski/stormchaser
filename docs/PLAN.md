@@ -404,6 +404,14 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 **Done when** at least three out of five players start a second run on their own and can explain why the previous one succeeded or failed.
 
+**Open questions,** marked by Aleksei on 2026-12-26. Nothing here is decided; the proposals come from the draft of the task list. They have to be answered before the tasks they touch begin.
+
+- [ ] **Which storms does a player get?** On the usual day only 24% of 400 storms have a tornado within 30 minutes, so most first runs would be empty. Proposal: a fixed list for the prototype, two runs with a tornado, one without, then by chance
+- [ ] **A short debrief already in this stage?** It is planned for stage 4, but "Done when" asks that players can explain their run. Proposal: a plain one here, the full one in stage 4
+- [ ] **Photos or film?** Proposal: single photos here, film later
+- [ ] **Who are the five players, and on which computer?** Proposal: people who have not seen the game, on the M4 Max, because the speed on other computers is not measured
+- [ ] **How does the wind roll the truck over or loft it?** By the numbers in section 7 of `SPEC.md` it only slides on wet roads: tipping needs a friction of about 0.89, wet asphalt has 0.6. It needs a lift force with a source, which the specification does not have
+
 ### Stage 4. Complete run
 
 - [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
