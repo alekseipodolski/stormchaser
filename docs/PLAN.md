@@ -386,9 +386,9 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by Aleksei on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
 - [x] Wheat of late May with waves of the wind (his wish of 2026-12-25): short crests run over the field with the wind of the storm, by measurements of real wheat; ears that catch a low sun; neighboring fields green, green-gold or nearly golden. Only the picture, the danger for the player is the same. Accepted by Aleksei on 2026-12-25 on two conditions, both worked in: no pattern like ripples in sand from above, no dark round spot close to the camera. The cost is still to be measured
 - [x] Wheat on every field, up to the waist (0.9 m), all the same until the map of stage 3 (his wish of 2026-12-26). The mixture of crops is kept and can be switched on again
-- [ ] Last corrections of the look, wished by Aleksei on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
-  - [ ] 05 (seed 2, 1150 s): the tail cloud is a finely speckled patch beside the smooth cloud, with a loose dark piece at its end
-  - [ ] 02 (seed 383, 1360 s): the tail cloud is a smooth pointed blade
+- [x] Last corrections of the look, wished by Aleksei on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
+  - [x] 05 (seed 2, 1150 s): the tail cloud was a finely speckled patch beside the smooth cloud, with a loose dark piece at its end. Corrected, accepted by Aleksei on 2026-12-26
+  - [x] 02 (seed 383, 1360 s): the tail cloud was a smooth pointed blade. Now its edge is uneven and torn, accepted by Aleksei on 2026-12-26
   - [x] 09 (seed 1, 1400 s, 15:30): the dust was orange on the left and almost black on the right under an evenly gray sky. Now it is gray-beige with a dark brown side: an even light was flat, so the difference that gives it volume stays. Accepted by Aleksei on 2026-12-26
 - [ ] Later, after the work on speed, from the same research
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
