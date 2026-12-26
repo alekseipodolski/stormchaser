@@ -2,7 +2,7 @@ import { generateSounding } from '../atmosphere/hodograph';
 import { dayIndices } from '../atmosphere/indices';
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { viewer as config } from '../config/viewer';
-import { moistureWith } from '../game/run';
+import { dayWith } from '../game/run';
 import type { RunSettings } from '../game/run';
 import { Replay } from '../storm/replay';
 import type { StormState } from '../storm/types';
@@ -56,7 +56,7 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   let clock = 0;                // chosen time, steps, with a fraction while playing
 
   const createRun = () => {
-    const replay = new Replay(createStorm, generateSounding(run.day), run.seed);
+    const replay = new Replay(createStorm, generateSounding(run.day), run.seed, run.day.wrapped);
     return { replay, timeline: buildTimeline(replay.storm.indices, run.seed) };
   };
   let { replay, timeline } = createRun();
@@ -286,9 +286,9 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   function findTornado(): void {
     const days = new Map<number, DayIndices>();
     const seed = nextTornadoSeed((candidate) => {
-      const qv0 = moistureWith(run, candidate);
-      const indices = days.get(qv0) ?? dayIndices(generateSounding({ ...run.day, qv0 }));
-      days.set(qv0, indices);
+      const day = dayWith(run, candidate);
+      const indices = days.get(day.qv0) ?? dayIndices(generateSounding(day));
+      days.set(day.qv0, indices);
       return indices;
     }, run.seed);
     if (seed !== null) seedInput.set(seed);
@@ -352,7 +352,7 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   });
   const { storm, mesocyclone, tornado } = config.extents;
 
-  const { moisture, presets, wind, show: showDay } = dayFields(run.day, () => changeRun(true));
+  const { moisture, rain, presets, wind, show: showDay } = dayFields(run.day, () => changeRun(true));
   const seedInput = seedField(run, () => {
     showDay();
     changeRun(false);
@@ -393,7 +393,7 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
       message, summary, tornadoList,
       element('h2', {}, 'Now'), stormFacts.element,
       pointTitle, pointFacts.element,
-      element('h2', {}, 'Day'), presets, moisture,
+      element('h2', {}, 'Day'), presets, moisture, rain,
       element('details', {}, element('summary', {}, 'Hodograph'), ...wind),
       dayFacts.element,
       element('h2', {}, 'What the map shows'),

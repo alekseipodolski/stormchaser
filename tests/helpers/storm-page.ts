@@ -19,6 +19,7 @@ import { createPhases, stepsPerSecond } from '../../src/storm/phases';
 import { createPrecipitationField, finishMap, packMaps, readMap, startMap } from '../../src/storm/precipitation';
 import { rainExtinction } from '../../src/storm/rain-optics';
 import { createStormRun, stepsPerPair } from '../../src/storm/playback';
+import { bandFactor, bandsAt } from '../../src/storm/rain-bands';
 import { createRandom, streams } from '../../src/storm/random';
 import { Replay } from '../../src/storm/replay';
 import { createStorm } from '../../src/storm/storm';
@@ -110,6 +111,7 @@ function* cases(): Generator<Case, void> {
           while (windFrame(run.wind, wide).subvortices.length !== 2 + number % 3) wide.cycle++;
           yield { name: `${name}, wide`, run, state: wide, origin: [0, 0] };
           if (number === 0) yield { name: `${name}, widest`, run, state: { ...wide, tornado: { ...tornado, vm: 80, rm: 750 } }, origin: [0, 0] };
+          yield { name: `${name}, wrapped in rain`, run: { ...run, wrapped: true }, state, origin: [0, 0] };
           // Three hours later the storm is more than 100 km away, and the scene has moved along with it.
           const later = 3 * 3600;
           const pos: Vec2 = [state.pos[0] + state.motion[0] * later, state.pos[1] + state.motion[1] * later];
@@ -209,11 +211,13 @@ export async function compare(forceWebGL: boolean) {
     // The same storm with another tornado has the same rain.
     if (!maps || maps.run !== run || maps.mesoV !== state.mesoV || maps.rfd !== state.rfd) {
       const sounding = generateSounding({ qv0: 0.014, hodograph: hodographs[name.split(',')[0] as keyof typeof hodographs] });
-      const field = createPrecipitationField(sounding, run.indices, run.wind, run.seed);
+      const field = createPrecipitationField(sounding, run.indices, run.wind, run.seed, run.wrapped);
+      const bands = bandsAt(run.wrapped, state);
       // Two maps of different strength, as between two minutes.
       const before = finishMap(startMap(field, state));
       const after = finishMap(startMap(field, { ...state, mesoV: state.mesoV * 0.8, rfd: 1 - state.rfd }));
-      const read = (kind: 'rain' | 'hail', p: Vec3) => readMap(before[kind], p) * (1 - mapShare) + readMap(after[kind], p) * mapShare;
+      const read = (kind: 'rain' | 'hail', p: Vec3) => (readMap(before[kind], p) * (1 - mapShare) + readMap(after[kind], p) * mapShare)
+        * (kind === 'rain' ? bandFactor(bands, p[0], p[1]) : 1);
       maps = { run, mesoV: state.mesoV, rfd: state.rfd, pair: { minute: 0, data: packMaps(before, after) }, read };
     }
     nodes.update({ run, state, maps: maps.pair, mapShare }, origin);
@@ -296,7 +300,7 @@ export async function compareCloud(forceWebGL: boolean) {
   const results = [];
   const shape = new Float64Array(6);
   for (const { name, run, state, origin } of cases()) {
-    if (name.endsWith('narrow') || name.endsWith('wide')) continue; // the same cloud
+    if (['narrow', 'wide', 'wrapped in rain'].some((end) => name.endsWith(end))) continue; // the same cloud
     nodes.update(run.cloud, state, origin);
     const frame = cloudFrame(run.cloud, state);
     const places = cloudPlaces(frame);
@@ -500,7 +504,7 @@ function funnelPlaces(frame: FunnelFrame): Vec3[] {
 /** Every moment with a funnel: those of `cases`, and the middle of the rope stage, when the vortex leans and bends most. */
 function* funnelCases(): Generator<Case, void> {
   for (const test of cases()) {
-    if (!test.state.tornado) continue;
+    if (!test.state.tornado || test.run.wrapped) continue; // rain does not change the shape
     yield test;
     const { tornado } = test.state;
     if (test.name.endsWith('narrow')) {

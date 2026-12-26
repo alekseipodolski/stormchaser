@@ -25,7 +25,7 @@ for (const backend of ['webgl', 'webgpu']) {
     const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.compare(forceWebGL), backend === 'webgl');
     await info.attach('comparison', { body: JSON.stringify(found, null, 1), contentType: 'application/json' });
     expect(found.backend).toBe(backend);
-    expect(found.results).toHaveLength(4 * (6 + 3) + 1);
+    expect(found.results).toHaveLength(4 * (6 + 4) + 1);
     for (const { name, worst } of found.results) {
       for (const [quantity, { used, ...where }] of Object.entries(worst)) {
         expect(used, `${name}: ${quantity}, ${JSON.stringify(where)}`).toBeLessThanOrEqual(1);

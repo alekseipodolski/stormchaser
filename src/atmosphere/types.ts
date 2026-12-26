@@ -29,4 +29,5 @@ export interface Hodograph {
 export interface GeneratedDay {
   qv0: number;                  // moisture at the ground, kg/kg
   hodograph: Hodograph;
+  wrapped?: boolean;            // rain hides the tornado from most sides (an HP supercell); false without it
 }

@@ -30,17 +30,38 @@ export function moistureOf(seed: number): number {
   return startDay.qv0;
 }
 
-/** The moisture that this run gets with another seed: that of its day, or the same one if it was changed by hand. */
-export function moistureWith({ seed, day }: RunSettings, another: number): number {
-  return day.qv0 === moistureOf(seed) ? moistureOf(another) : day.qv0;
+/** Whether rain hides the tornado of a run. */
+export function isWrapped(seed: number): boolean {
+  const qv0 = moistureOf(seed);
+  const chance = moistureOfDays.find((day) => day.qv0 === qv0)?.wrapped ?? 0;
+  // This number too is chosen for the seeds 1 and 17, which stay open.
+  return randomAt(seed, streams.day, 1, 0, 1, 0) < chance;
 }
 
-/** Settings of a new run. The seed comes from `?seed=`; a missing or wrong one gives the default. */
+/** The day that this run gets with another seed. What was changed by hand stays. */
+export function dayWith({ seed, day }: RunSettings, another: number): GeneratedDay {
+  return {
+    ...day,
+    qv0: day.qv0 === moistureOf(seed) ? moistureOf(another) : day.qv0,
+    wrapped: day.wrapped === isWrapped(seed) ? isWrapped(another) : day.wrapped ?? false,
+  };
+}
+
+/**
+ * Settings of a new run. The seed comes from `?seed=`; a missing or wrong one gives the default. `?rain=wrapped` hides the tornado
+ * in rain and `?rain=open` does not, whatever the seed says.
+ */
 export function createRun(search: string): RunSettings {
-  const seed = parseSeed(new URLSearchParams(search).get('seed') ?? '') ?? defaultSeed;
+  const parameters = new URLSearchParams(search);
+  const seed = parseSeed(parameters.get('seed') ?? '') ?? defaultSeed;
+  const rain = parameters.get('rain');
   return {
     seed,
-    day: { qv0: moistureOf(seed), hodograph: { ...startDay.hodograph } },
+    day: {
+      qv0: moistureOf(seed),
+      hodograph: { ...startDay.hodograph },
+      wrapped: rain === 'wrapped' || (rain !== 'open' && isWrapped(seed)),
+    },
   };
 }
 

@@ -1,18 +1,18 @@
 import type { GeneratedDay } from '../atmosphere/types';
 import { dayLimits, hodographs } from '../config/day';
-import { moistureWith, parseSeed, withSeed } from '../game/run';
+import { dayWith, parseSeed, withSeed } from '../game/run';
 import type { RunSettings } from '../game/run';
 import { element } from './element';
 
 // The fields that edit the settings of a run in place. The debug panel and the storm viewer share them.
 
-/** The field for the seed, which it also keeps in the address. Another seed brings its day, unless the moisture was changed by hand. `set` puts in a seed that was not typed. */
+/** The field for the seed, which it also keeps in the address. Another seed brings its day, but what was changed by hand stays. `set` puts in a seed that was not typed. */
 export function seedField(run: RunSettings, onChange = () => {}) {
   const input = element('input', { type: 'text', inputMode: 'numeric', value: String(run.seed) });
   const set = (seed: number) => {
     input.value = String(seed);
     if (seed === run.seed) return;
-    run.day.qv0 = moistureWith(run, seed);
+    Object.assign(run.day, dayWith(run, seed));
     run.seed = seed;
     history.replaceState(history.state, '', withSeed(location.href, seed));
     onChange();
@@ -43,8 +43,14 @@ export function dayFields(day: GeneratedDay, onChange = () => {}) {
   const moisture = slider('qv0, g/kg', dayLimits.qv0, 1000, () => day.qv0, (value) => { day.qv0 = value; });
   const wind = windKeys.map((key) =>
     slider(`${key}, m/s`, dayLimits[key], 1, () => day.hodograph[key], (value) => { day.hodograph[key] = value; }));
+  const rain = element('input', { type: 'checkbox' });
+  rain.addEventListener('change', () => {
+    day.wrapped = rain.checked;
+    onChange();
+  });
   const show = () => {
     for (const { update } of [moisture, ...wind]) update();
+    rain.checked = day.wrapped ?? false;
     for (const { button, preset } of presets) {
       button.ariaPressed = String(windKeys.every((key) => day.hodograph[key] === preset[key]));
     }
@@ -61,6 +67,7 @@ export function dayFields(day: GeneratedDay, onChange = () => {}) {
     /** Call it when something else has changed the day. */
     show,
     moisture: moisture.label,
+    rain: element('label', {}, 'Tornado wrapped in rain', rain),
     presets: element('div', { className: 'presets' }, ...presets.map(({ button }) => button)),
     wind: wind.map(({ label }) => label),
   };

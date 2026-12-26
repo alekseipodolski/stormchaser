@@ -12,20 +12,21 @@ export const hodographs = {
 export const startDay = {
   qv0: 0.014, // TUNE, kg/kg
   hodograph: hodographs.moderate, // TUNE
+  wrapped: false,
 } as const;
 
 /**
  * Moisture of the days of the runs, kg/kg, and how often each comes. A moist day has more energy, lower clouds, more tornadoes and more
- * haze, a dry one the opposite. No statistics stand behind the shares. In steps, so that the usual day is exactly `startDay`.
+ * haze, a dry one the opposite. `wrapped` is the chance that rain hides the tornado, a quarter over all days: such storms need moist air. No statistics stand behind the shares. In steps, so that the usual day is exactly `startDay`.
  */
 export const moistureOfDays = [
-  { qv0: 0.0125, share: 1 }, // TUNE, all of them
-  { qv0: 0.013, share: 2 },
-  { qv0: 0.0135, share: 3 },
-  { qv0: 0.014, share: 4 },
-  { qv0: 0.0145, share: 3 },
-  { qv0: 0.015, share: 2 },
-  { qv0: 0.0155, share: 1 },
+  { qv0: 0.0125, share: 1, wrapped: 0.05 }, // TUNE, all of them
+  { qv0: 0.013, share: 2, wrapped: 0.1 },
+  { qv0: 0.0135, share: 3, wrapped: 0.2 },
+  { qv0: 0.014, share: 4, wrapped: 0.25 },
+  { qv0: 0.0145, share: 3, wrapped: 0.3 },
+  { qv0: 0.015, share: 2, wrapped: 0.4 },
+  { qv0: 0.0155, share: 1, wrapped: 0.5 },
 ] as const;
 
 /** Limits of the sliders in the debug panel. */

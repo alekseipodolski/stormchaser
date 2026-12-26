@@ -47,7 +47,7 @@ export class DebugPanel {
 
   constructor(options: DebugPanelOptions) {
     this.#options = options;
-    const { moisture, presets, wind, show } = dayFields(options.run.day, options.onRunChange);
+    const { moisture, rain, presets, wind, show } = dayFields(options.run.day, options.onRunChange);
     const onSeedChange = () => {
       show();
       options.onRunChange();
@@ -56,7 +56,7 @@ export class DebugPanel {
       this.#timings,
       element('h2', {}, 'Run'), seedField(options.run, onSeedChange).element,
       element('h2', {}, 'Atmosphere'),
-      moisture, presets, ...wind,
+      moisture, rain, presets, ...wind,
     );
     this.#showTimings();
 

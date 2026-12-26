@@ -3,6 +3,8 @@ import { precipitationMap, reflectivity as hailSizes } from '../config/precipita
 import { rainOptics as config } from '../config/rain';
 import type { MapPair } from './moment';
 import { packedLevels } from './precipitation';
+import { bandFactor, noBands } from './rain-bands';
+import type { Bands } from './rain-bands';
 
 // How much rain and hail hide, docs/SPEC.md section 10, task 2.7: the extinction, 1/m, is the cross-section of all drops in a
 // m³ times two. The numbers of drops and stones are those behind the reflectivity of src/storm/reflectivity.ts, or close to it.
@@ -36,7 +38,7 @@ export function rainExtinction(rain: number, hail: number): number {
 const { cells, levels, spacing, levelSpacing, west, south } = precipitationMap;
 
 /** Rain, mm/h, and hail, mm, at a place around the mesocyclone, from what the page has: `precipAt` without the storm. */
-export function readPair({ data }: MapPair, share: number, [x, y, up]: Vec3): { rain: number; hail: number } {
+export function readPair({ data }: MapPair, share: number, [x, y, up]: Vec3, bands: Bands = noBands): { rain: number; hail: number } {
   const values = new Float16Array(data.buffer);
   const [column, row, height] = [(x - west) / spacing, (y - south) / spacing, Math.max(up, 0) / levelSpacing];
   const [i, j, k] = [Math.floor(column), Math.floor(row), Math.floor(height)];
@@ -52,7 +54,7 @@ export function readPair({ data }: MapPair, share: number, [x, y, up]: Vec3): { 
     }
     return sum;
   };
-  return { rain: read(0) * (1 - share) + read(2) * share, hail: read(1) * (1 - share) + read(3) * share };
+  return { rain: (read(0) * (1 - share) + read(2) * share) * bandFactor(bands, x, y), hail: read(1) * (1 - share) + read(3) * share };
 }
 
 function placeOf([i = NaN, j = NaN, k = NaN]: readonly number[]): Vec3 {

@@ -31,7 +31,12 @@ export const rainDrawing = {
   /** 1/m, the same for the extinction: the core of about 40 mm/h and more stays a wall. */
   veilCore: [2e-3, 3.5e-3], // TUNE
   soft: 0.7, // TUNE, how the rain is smoothed between the cells of the map, 0..1, see `smoothRainAround`
-  steps: 60, // TUNE, the most steps of a ray
+  steps: 80, // TUNE, the most steps of a ray
+  /**
+   * m, the longest step in the bands of a tornado wrapped in rain, which are narrower than the rain of the map. Less than 0.6 of `coarse`, so
+   * that a step of that length is always taken again: with 280 it depended on the way through the rain, and a sharp line was seen there.
+   */
+  bandStep: 240, // TUNE
   /**
    * m, the longest step; for long ways it grows to a `share` of them. One place stands for the whole step, and the shafts are 200 to 900 m
    * wide: with 900 m and 1/24 neighboring rays differed so much that the rain looked woven.
@@ -139,6 +144,11 @@ export const lightningDrawing = {
   reach: 3500, // TUNE
   /** m, closer to the light it does not get brighter: a channel is long and has branches. In the cloud and in the open air. */
   spread: { inCloud: 2000, open: 350 }, // TUNE
+  /**
+   * Rain between a flash and the eye. Drops scatter light mostly forward, so this rain shines, and a tornado in front of it is a dark
+   * outline. `asymmetry` is less than the 0.88 of single drops, because the light is scattered several times.
+   */
+  curtain: { strength: 150, asymmetry: 0.6, reach: 1100 }, // TUNE, `strength` in units of light spread evenly; `reach` in m, the rain takes the light
   throughBase: 0.12, // TUNE, share of the light in the cloud that comes out below
   color: [0.86, 0.95, 1.25], // TUNE, bluish white
   /**

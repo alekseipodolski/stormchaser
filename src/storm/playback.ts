@@ -19,6 +19,8 @@ export const stepsPerPair = precipitationMap.interval * stepsPerSecond;
 export interface RunStart {
   readonly seed: number;
   readonly day: GeneratedDay | Sounding;
+  /** For a `Sounding`; a generated day says it itself. */
+  readonly wrapped?: boolean;
 }
 
 /** What the page wants. A request replaces the one before it. */
@@ -43,10 +45,10 @@ export type StormAnswer = { readonly jump: number } & (
 export type SendAnswer = (answer: StormAnswer, transfer: ArrayBufferLike[]) => void;
 
 /** What the page has to know about a run. It takes about 0.3 s, nearly all of them for the cloud. */
-export function createStormRun(sounding: Sounding, indices: DayIndices, seed: number): StormRun {
+export function createStormRun(sounding: Sounding, indices: DayIndices, seed: number, wrapped = false): StormRun {
   const wind = createWindField(sounding, seed);
-  const cloud = createCloudField(sounding, indices, createPrecipitationField(sounding, indices, wind, seed), seed);
-  return { seed, indices, wind, cloud, cumulus: createCumulusField(sounding, indices, seed), cirrus: createCirrusField(sounding, seed) };
+  const cloud = createCloudField(sounding, indices, createPrecipitationField(sounding, indices, wind, seed, wrapped), seed);
+  return { seed, indices, wrapped, wind, cloud, cumulus: createCumulusField(sounding, indices, seed), cirrus: createCirrusField(sounding, seed) };
 }
 
 /** Plays the storm as the page asks for it. */
@@ -105,10 +107,10 @@ export class Playback {
     return this.#next > this.#until;
   }
 
-  #begin({ seed, day }: RunStart): Replay {
-    const sounding = 'hodograph' in day ? generateSounding(day) : day;
-    const replay = new Replay(createStorm, sounding, seed);
-    const run = createStormRun(sounding, replay.storm.indices, seed);
+  #begin({ seed, day, wrapped: chosen = false }: RunStart): Replay {
+    const [sounding, wrapped] = 'hodograph' in day ? [generateSounding(day), day.wrapped ?? false] : [day, chosen];
+    const replay = new Replay(createStorm, sounding, seed, wrapped);
+    const run = createStormRun(sounding, replay.storm.indices, seed, wrapped);
     const { wind, cloud, cumulus, cirrus } = run;
     const buffers = [
       wind.backgroundU, wind.backgroundV, wind.gusts.east, wind.gusts.north, cloud.noise.data, cumulus.shapes, cumulus.places, cirrus.map,

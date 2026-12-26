@@ -66,6 +66,25 @@ export const sources = {
   },
 } as const;
 
+/**
+ * The hook and the dry zone under the updraft on a day when the tornado is wrapped in rain (an HP supercell): more rain, thrown closer around
+ * the mesocyclone, and a smaller dry zone that lies farther toward the inflow. From 5 km the tornado is hardly seen, from 2 km well.
+ * Agreed with Aleksei on 2026-12-26.
+ */
+export const wrappedHook = { ...sources.hook, ahead: -1200, left: 1200, radius: 2500, amount: 3e6 } as const; // TUNE
+export const wrappedWeakEcho = { radius: 700, ahead: 2000, edge: 900 } as const; // TUNE, m
+
+/** Bands of rain that go around the mesocyclone on such a day, hide the tornado for a while and open again. See src/storm/rain-bands.ts. */
+export const rainBands = {
+  turn: 0.014, // TUNE, rad/s: with two arms one passes every 3.7 minutes. Air 1.5 km from the center at 20 m/s turns as fast
+  inner: [400, 1100], // TUNE, m from the center, over which they begin
+  outer: [3500, 5500], // TUNE, m, over which they end
+  winding: 1.3, // TUNE, how far they turn from one distance to another 2.7 times as large, radians
+  arms: [0.2, 0.6, 0.2], // TUNE, shares of one, two and three arms, so that not every opening is the same
+  contrast: 2.4, // TUNE, natural logarithm of how much more it rains in the middle of a band than on the map
+  balance: -0.7, // TUNE, the same added everywhere in the bands
+} as const;
+
 /** The updraft lets nothing fall here. */
 export const weakEcho = {
   radius: 2500, // docs/SPEC.md, m

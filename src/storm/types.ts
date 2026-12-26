@@ -38,8 +38,9 @@ export interface StormSim {
   windAt(p: Vec3, out: Float64Array): void;   // wind relative to the ground
   pressureDeficitAt(p: Vec3): number;         // Pa
   precipAt(p: Vec3): { rain: number; hail: number };   // mm/h; diameter, mm
-  precipitation(): Precipitation;             // what precipAt reads, for the GPU
+  precipitation(): Precipitation;             // the maps that precipAt reads, for the GPU, without the bands of rain-bands.ts
 }
 
 // A type rather than `declare function`, which would let callers import a value that does not exist yet.
-export type CreateStorm = (sounding: Sounding, seed: number) => StormSim;
+// `wrapped`: the tornado is wrapped in rain. false without it.
+export type CreateStorm = (sounding: Sounding, seed: number, wrapped?: boolean) => StormSim;

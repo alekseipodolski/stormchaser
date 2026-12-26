@@ -11,8 +11,8 @@ export class Replay {
   target = 0;
   readonly #create: () => StormSim;
 
-  constructor(createStorm: CreateStorm, sounding: Sounding, seed: number) {
-    this.#create = () => createStorm(sounding, seed);
+  constructor(createStorm: CreateStorm, sounding: Sounding, seed: number, wrapped = false) {
+    this.#create = () => createStorm(sounding, seed, wrapped);
     this.storm = this.#create();
   }
 

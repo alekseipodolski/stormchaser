@@ -13,6 +13,8 @@ import { drawnRadius, funnelFrame, rimReach } from '../storm/funnel';
 import type { FunnelFrame, Strands } from '../storm/funnel';
 import type { StormMoment } from '../storm/moment';
 import { radiusOfDeficit, vortexProfile } from '../storm/vortex';
+import { bandsAt } from '../storm/rain-bands';
+import type { Bands } from '../storm/rain-bands';
 import { rainExtinction, readPair } from '../storm/rain-optics';
 import { windFrame } from '../storm/wind';
 import type { Vec2 } from '../atmosphere/types';
@@ -292,8 +294,8 @@ export function createFunnelNodes(cloud: CloudNodes) {
         const [fromSky, fromGround] = [above.toVar(), below.toVar()];
         const around = light.sample(eye.add(direction.mul(start.add(end).mul(0.5))).toVar());
         const dustSun = passing(around.sunThickness).toVar();
-        // A flash is a point far away. A white surface that it lights sends out about twice what a drop in the air does.
-        const flash = lightning ? lightning.inAir(eye.add(direction.mul(start.add(end).mul(0.5))).toVar()).mul(2).toVar() : vec3(0);
+        // A flash is a point far away. From behind it lights only the rain there, and the funnel is a dark outline before it.
+        const flash = lightning ? lightning.onBody(eye.add(direction.mul(start.add(end).mul(0.5))).toVar(), direction).toVar() : vec3(0);
         // The base around the funnel shines from the inside like the rest of the cloud.
         const inCloud = (place: Vector3Node) => (lightning ? mix(flash, lightning.inCloud(place), isWall) : flash);
         const isWall = float(0).toVar();
@@ -628,7 +630,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
   }
 
   /** Finds from which sides the light of the horizon reaches the tornado through the rain. */
-  function showHorizon(maps: StormMoment['maps'], share: number, [x, y]: Vec2): void {
+  function showHorizon(maps: StormMoment['maps'], share: number, [x, y]: Vec2, bands: Bands): void {
     const sides = 8;
     const [one, two, main] = [openness.one.value.set(0, 0), openness.two.value.set(0, 0), brightest.value.set(0, 0, 0)];
     let sum = 0;
@@ -637,7 +639,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       const [east, north] = [Math.cos(angle), Math.sin(angle)];
       let thickness = 0;
       for (let way = 250; way < 10_000 && maps.data.length > 0; way += 500) {
-        const { rain, hail } = readPair(maps, share, [x + east * way, y + north * way, 200]);
+        const { rain, hail } = readPair(maps, share, [x + east * way, y + north * way, 200], bands);
         thickness += 500 * rainExtinction(rain, hail);
       }
       const passes = Math.exp(-thickness);
@@ -699,7 +701,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
       shadow.value = Math.min(drawnRadius(shown.base / 2, { ...shown, slim: 1, flare: 0 }), config.widestShadow);
       waves.value.set(...shown.waves);
       drawnReach.value = rimReach(shown);
-      showHorizon(maps, mapShare, shown.foot);
+      showHorizon(maps, mapShare, shown.foot, bandsAt(run.wrapped, state));
       wall.value.set(shown.wall.x, shown.wall.y, shown.wall.radius, shown.wall.bottom);
       collar.value.set(shown.collar.x, shown.collar.y, shown.collar.radius, shown.collar.bottom);
       for (const [name, node] of Object.entries(dust)) node.value = shown.dust[name as keyof typeof dust];

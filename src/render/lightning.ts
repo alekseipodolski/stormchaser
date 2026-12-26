@@ -26,6 +26,10 @@ export interface LightningNodes {
   inCloud(place: Vector3Node): Vector3Node;
   /** The same for a drop of rain or a bit of haze in the open air. */
   inAir(place: Vector3Node): Vector3Node;
+  /** The same for rain that is seen along a unit vector: bright before a flash. */
+  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node;
+  /** The same for a matte body, seen along a unit vector: bright if the light is on this side of it, dark if it is behind it. */
+  onBody(place: Vector3Node, direction: Vector3Node): Vector3Node;
   /** Light on the level ground, klx, without its color. */
   onGround(place: Vector3Node): Float;
 }
@@ -71,17 +75,31 @@ export class LightningLight implements LightningNodes {
   }
 
   /** Spread evenly over a sphere, and the light of the cloud as if it came from its middle. */
-  #around(place: Vector3Node, share: (toLight: Vector3Node, rSquared: Float) => Float): Float {
-    const free = (to: Vector3Node, power: Float) => {
+  #around(place: Vector3Node, share: (toLight: Vector3Node, rSquared: Float) => Float, shareInside = share): Float {
+    const free = (part: typeof share) => (to: Vector3Node, power: Float) => {
       const rSquared = to.dot(to).add(config.spread.open ** 2).toVar();
-      return power.div(rSquared.mul(4 * Math.PI)).mul(share(to, rSquared));
+      return power.div(rSquared.mul(4 * Math.PI)).mul(part(to, rSquared));
     };
-    return this.#sum(this.#belowNode, 1, free, place)
-      .add(this.#sum(this.#insideNode, 2, free, place).mul(config.throughBase));
+    return this.#sum(this.#belowNode, 1, free(share), place)
+      .add(this.#sum(this.#insideNode, 2, free(shareInside), place).mul(config.throughBase));
   }
 
   inAir(place: Vector3Node): Vector3Node {
     return this.#around(place, () => float(1)).div(4 * Math.PI).mul(tint);
+  }
+
+  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node {
+    const { strength, asymmetry: g, reach } = config.curtain;
+    // The phase function of Henyey and Greenstein, 1 in the mean.
+    const phase = (to: Vector3Node, rSquared: Float) =>
+      float(1 + g * g).sub(to.dot(direction).div(rSquared.sqrt()).mul(2 * g)).pow(-1.5).mul(exp(rSquared.sqrt().div(-reach))).mul((1 - g * g) * strength);
+    return this.#around(place, phase, () => float(1)).div(4 * Math.PI).mul(tint);
+  }
+
+  onBody(place: Vector3Node, direction: Vector3Node): Vector3Node {
+    // The share of the lit side of a sphere that is seen, squared, is close to the phases of a matte sphere.
+    const facing = (to: Vector3Node, rSquared: Float) => to.dot(direction).div(rSquared.sqrt()).oneMinus().mul(0.5).pow2();
+    return this.#around(place, facing).div(Math.PI).mul(tint);
   }
 
   onGround(place: Vector3Node): Float {

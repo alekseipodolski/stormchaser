@@ -4,6 +4,7 @@ import { precipitationMap } from '../config/precipitation';
 import { createPhases } from './phases';
 import { advanceMap, createPrecipitationField, finishMap, readMap, startMap } from './precipitation';
 import type { MapJob } from './precipitation';
+import { bandFactor, bandsAt } from './rain-bands';
 import type { CreateStorm, Precipitation, StormState } from './types';
 import { createWindField, pressureDeficitAt, windAt, windFrame } from './wind';
 
@@ -15,10 +16,10 @@ const stepsPerMap = precipitationMap.interval * 10;
  * Rain and hail are a blend of the maps before and after the present time. Maps are computed only while somebody asks for
  * precipitation: the first question computes two of them at once, and then every `step` computes a small part of the next.
  */
-export const createStorm: CreateStorm = (sounding, seed) => {
+export const createStorm: CreateStorm = (sounding, seed, wrapped = false) => {
   const indices = dayIndices(sounding);
   const windField = createWindField(sounding, seed);
-  const precipitationField = createPrecipitationField(sounding, indices, windField, seed);
+  const precipitationField = createPrecipitationField(sounding, indices, windField, seed, wrapped);
   const phases = createPhases(indices, seed);
 
   // The same course of events, ahead of the storm: a map is needed before its time comes.
@@ -79,7 +80,7 @@ export const createStorm: CreateStorm = (sounding, seed) => {
       const p: Vec3 = [east - state.pos[0], north - state.pos[1], up];
       const mix = (from: number, to: number) => from + (to - from) * share;
       return {
-        rain: mix(readMap(before.rain, p), readMap(after.rain, p)),
+        rain: mix(readMap(before.rain, p), readMap(after.rain, p)) * bandFactor(bandsAt(wrapped, state), p[0], p[1]),
         hail: mix(readMap(before.hail, p), readMap(after.hail, p)),
       };
     },

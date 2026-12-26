@@ -64,7 +64,7 @@ const keptSlots = 1000;
 /** What is drawn for each flash. Adding a line does not change the others. */
 const draws = {
   chance: 0, moment: 1, kind: 2, strength: 3, startHeight: 4, startAngle: 5, startAway: 6, rainward: 7, endHeight: 8, endAngle: 9,
-  endAway: 10, outside: 11, count: 12, strokes: 100, channel: 1000,
+  endAway: 10, outside: 11, count: 12, tornado: 13, strokes: 100, channel: 1000,
 } as const;
 
 type Random = () => number;
@@ -143,7 +143,7 @@ function drawFlash(indices: DayIndices, seed: number, cloud: CloudField, slot: n
   return {
     slot, kind,
     time: (slot + draw(draws.moment) * flashTiming.jitter) * flashTiming.slot,
-    ...drawPlaces(frame, kind, draw),
+    ...drawPlaces(frame, kind, state.tornado !== null, draw),
     strokes: drawStrokes(draw(draws.count), sequence(seed, slot, draws.strokes)),
     strength: 0.6 + 0.9 * draw(draws.strength),
   };
@@ -154,7 +154,7 @@ function around([x, y]: Vec2, radius: number, away: number, angle: number): Vec2
   return [x + radius * Math.sqrt(away) * Math.cos(2 * Math.PI * angle), y + radius * Math.sqrt(away) * Math.sin(2 * Math.PI * angle)];
 }
 
-function drawPlaces(frame: CloudFrame, kind: FlashKind, draw: (what: number) => number): { start: Vec3; end: Vec3 } {
+function drawPlaces(frame: CloudFrame, kind: FlashKind, hasTornado: boolean, draw: (what: number) => number): { start: Vec3; end: Vec3 } {
   const { field, pos, bottom, tower, flank, anvil } = frame;
   const depth = Math.max(tower.top - bottom, 1);
   const place = (x: number, y: number, z: number): Vec3 => [pos[0] + x, pos[1] + y, z];
@@ -168,6 +168,13 @@ function drawPlaces(frame: CloudFrame, kind: FlashKind, draw: (what: number) => 
   const start = place(...from, startZ);
 
   if (kind === 'toGround') {
+    const { behindTornado } = flashPlaces;
+    if (hasTornado && draw(draws.tornado) < behindTornado.share) {
+      const angle = Math.atan2(flank.heavyY, flank.heavyX) + between(behindTornado.angle, draw(draws.endAngle)) * Math.PI / 180;
+      const away = between(behindTornado.away, draw(draws.endAway));
+      const [x, y] = [away * Math.cos(angle), away * Math.sin(angle)];
+      return { start: place(x, y, startZ), end: place(x, y, 0) }; // the channel itself is crooked
+    }
     if (draw(draws.outside) < flashPlaces.outsideShare) {
       return { start, end: place(...around(middle, flashPlaces.outsideSpread, 0.4 + 0.6 * draw(draws.endAway), draw(draws.endAngle)), 0) };
     }

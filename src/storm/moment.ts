@@ -11,6 +11,7 @@ import type { WindField } from './wind';
 export interface StormRun {
   readonly seed: number;
   readonly indices: DayIndices;
+  readonly wrapped: boolean;    // the tornado is wrapped in rain
   readonly wind: WindField;     // with `windFrame` and `windAt` it gives the wind on the page too
   readonly cloud: CloudField;   // with `cloudFrame` and `cloudAt` it gives the cloud
   readonly cumulus: CumulusField;   // the small clouds around the storm

@@ -1,6 +1,6 @@
 import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
-import { particles, precipitationAmount, precipitationMap, sources, tracing, weakEcho } from '../config/precipitation';
+import { particles, precipitationAmount, precipitationMap, sources, tracing, weakEcho, wrappedHook, wrappedWeakEcho } from '../config/precipitation';
 import { createRandom, streams } from './random';
 import type { StormState } from './types';
 import { stormWindAt, windFrame } from './wind';
@@ -27,6 +27,7 @@ export interface PrecipitationField {
   readonly motion: Vec2;        // of the storm without the shift to a new cycle, m/s
   readonly inflow: Vec2;        // toward the side the low-level air comes from; length 1, less if there is hardly any wind
   readonly particles: readonly Particle[];
+  readonly wrapped: boolean;    // the tornado is wrapped in rain
 }
 
 export interface PrecipitationMap {
@@ -59,15 +60,14 @@ function between([lowest, highest]: readonly [number, number], share: number): n
   return lowest + (highest - lowest) * share;
 }
 
-type Source = (typeof sources)[keyof typeof sources];
+type Source = (typeof sources)[keyof typeof sources] | typeof wrappedHook;
 
 /**
  * Evenly spread particles of a source. The points are the additive recurrence R4 of M. Roberts,
  * https://extremelearning.com.au/unreasonable-effectiveness-of-quasirandom-sequences/, moved by the seed. They leave less
  * noise than independent random numbers. The same particles serve every map, so the noise does not flicker.
  */
-function spread(kind: Particle['kind'], count: number, inflow: Vec2, random: () => number): Particle[] {
-  const source: Source = sources[kind];
+function spread(kind: Particle['kind'], source: Source, count: number, inflow: Vec2, random: () => number): Particle[] {
   const root = 1.1673039782614187; // of x⁵ = x + 1
   const start = [random(), random(), random(), random()] as const;
   const share = (i: number, axis: 0 | 1 | 2 | 3) => (start[axis] + (i + 1) * root ** -(axis + 1)) % 1;
@@ -92,7 +92,7 @@ function spread(kind: Particle['kind'], count: number, inflow: Vec2, random: () 
 }
 
 /** Prepares the precipitation of a run. */
-export function createPrecipitationField(sounding: Sounding, { motion }: DayIndices, wind: WindField, seed: number): PrecipitationField {
+export function createPrecipitationField(sounding: Sounding, { motion }: DayIndices, wind: WindField, seed: number, wrapped = false): PrecipitationField {
   let east = 0;
   let north = 0;
   const heights = 21;
@@ -109,10 +109,11 @@ export function createPrecipitationField(sounding: Sounding, { motion }: DayIndi
     motion,
     inflow,
     particles: [
-      ...spread('rain', tracing.rainParticles, inflow, random),
-      ...spread('hail', tracing.hailParticles, inflow, random),
-      ...spread('hook', tracing.hookParticles, inflow, random),
+      ...spread('rain', sources.rain, tracing.rainParticles, inflow, random),
+      ...spread('hail', sources.hail, tracing.hailParticles, inflow, random),
+      ...spread('hook', wrapped ? wrappedHook : sources.hook, tracing.hookParticles, inflow, random),
     ],
+    wrapped,
   };
 }
 
@@ -234,8 +235,9 @@ function smooth(plane: Float32Array): void {
 }
 
 /** Share of the precipitation that the updraft lets fall. */
-function fallout([ax, ay]: Vec2, x: number, y: number, z: number): number {
-  const { radius, ahead, edge, top, fade } = weakEcho;
+function fallout({ inflow: [ax, ay], wrapped }: PrecipitationField, x: number, y: number, z: number): number {
+  const { top, fade } = weakEcho;
+  const { radius, ahead, edge } = wrapped ? wrappedWeakEcho : weakEcho;
   const inside = 1 - ease((Math.hypot(x - ahead * ax, y - ahead * ay) - radius) / edge);
   return 1 - inside * (1 - ease((z - top) / fade));
 }
@@ -247,7 +249,7 @@ function finishLevel({ field, strength, rain, hail, hailSize }: MapJob, level: n
       const index = level * layer + row * cells + column;
       const edge = Math.min(row, column, cells - 1 - row, cells - 1 - column) * spacing;
       const share = ease(edge / precipitationMap.margin)
-        * fallout(field.inflow, west + column * spacing, south + row * spacing, level * levelSpacing);
+        * fallout(field, west + column * spacing, south + row * spacing, level * levelSpacing);
       const ice = hail[index] ?? NaN;
       rain[index] = (rain[index] ?? NaN) * share;
       // The mean diameter by mass where there is much ice, less where there is little, so that the hail has no hard edge.

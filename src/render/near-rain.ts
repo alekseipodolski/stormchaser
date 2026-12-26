@@ -11,6 +11,7 @@ import type { Vec2, Vec3 } from '../atmosphere/types';
 import { cloudOptics } from '../config/cloud-drawing';
 import { nearRain as config } from '../config/rain';
 import type { StormMoment } from '../storm/moment';
+import { bandsAt } from '../storm/rain-bands';
 import { rainExtinction, readPair } from '../storm/rain-optics';
 import { windAt, windFrame } from '../storm/wind';
 import { henyeyGreenstein } from './cloud';
@@ -90,7 +91,7 @@ export class NearRain {
   update(renderer: WebGPURenderer, camera: PerspectiveCamera, { run, state, maps, mapShare }: StormMoment, origin: Vec2, seconds: number): void {
     const [x, y, up] = fromScene(camera.position);
     const [east, north] = [x + origin[0], y + origin[1]];
-    const { rain, hail } = readPair(maps, mapShare, [east - state.pos[0], north - state.pos[1], up]);
+    const { rain, hail } = readPair(maps, mapShare, [east - state.pos[0], north - state.pos[1], up], bandsAt(run.wrapped, state));
     // It fades in from the least rain on, so that nothing appears at once.
     const isWet = rain > config.least || hail > 1;
     this.object.visible = isWet;

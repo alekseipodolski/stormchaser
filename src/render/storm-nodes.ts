@@ -1,11 +1,12 @@
-import { ClampToEdgeWrapping, Data3DTexture, HalfFloatType, LinearFilter, RGBAFormat } from 'three/webgpu';
+import { ClampToEdgeWrapping, Data3DTexture, HalfFloatType, LinearFilter, RGBAFormat, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Fn, int, mix, renderGroup, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { cos, exp, float, Fn, If, int, log, mix, renderGroup, sin, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
-import { precipitationMap } from '../config/precipitation';
+import { precipitationMap, rainBands } from '../config/precipitation';
 import { rainDrawing } from '../config/rain';
 import type { MapPair, StormMoment } from '../storm/moment';
 import { packedLevels } from '../storm/precipitation';
+import { bandsAt } from '../storm/rain-bands';
 import { createWindNodes } from './wind-nodes';
 
 /**
@@ -55,10 +56,30 @@ export function createStormNodes(): StormNodes {
   maps.needsUpdate = true;
   const mapsNode = texture3D(maps);
   let shown: MapPair | null = null;
+  const bands = uniform(new Vector3(0, 1, 0)).setGroup(renderGroup); // strength, cosine and sine of their turn
+  /** `bandFactor` on the CPU. */
+  const withBands = (water: Node<'vec2'>, from: Node<'vec3'>): Node<'vec2'> => {
+    const { inner, outer, winding, arms, contrast, balance } = rainBands;
+    const factor = float(1).toVar();
+    If(bands.x.greaterThan(0), () => {
+      const r = from.xy.length().max(1).toVar();
+      const inside = r.smoothstep(...inner).mul(r.smoothstep(...outer).oneMinus());
+      const wound = log(r.div(inner[1])).mul(winding).toVar();
+      const toCenter = from.xy.div(r).toVar();
+      const a = vec2(toCenter.dot(bands.yz), toCenter.y.mul(bands.y).sub(toCenter.x.mul(bands.z))).toVar();
+      const [c, s] = [cos(wound), sin(wound)];
+      const one = vec2(a.x.mul(c).sub(a.y.mul(s)), a.x.mul(s).add(a.y.mul(c))).toVar();
+      const square = one.y.mul(one.y).toVar();
+      const two = one.x.mul(one.x).sub(square).toVar();
+      const wave = one.x.mul(arms[0]).add(two.mul(arms[1])).add(one.x.mul(two.sub(square.mul(2))).mul(arms[2]));
+      factor.assign(exp(wave.mul(contrast).add(balance).mul(inside).mul(bands.x)));
+    });
+    return vec2(water.x.mul(factor), water.y);
+  };
   const rainAround = Fn(([from]: [Node<'vec3'>]) => {
     const cell = vec3(from.xy.sub(vec2(west, south)).div(spacing), from.z.max(0).div(levelSpacing));
     const values = vec4(mapsNode.sample(cell.add(0.5).div(vec3(cells, cells, packedLevels))).level(int(0))).toVar();
-    return mix(values.xy, values.zw, mapShare);
+    return withBands(mix(values.xy, values.zw, mapShare), from);
   });
 
   // Between the cells the map is linear, so its slope jumps at their edges. A ray that runs along such an edge adds up the same jump all the
@@ -82,7 +103,7 @@ export function createStormNodes(): StormNodes {
     const lowerRow = read(a.x, a.y).mul(before.x).add(read(b.x, a.y).mul(after.x));
     const upperRow = read(a.x, b.y).mul(before.x).add(read(b.x, b.y).mul(after.x));
     const values = lowerRow.mul(before.y).add(upperRow.mul(after.y)).toVar();
-    return mix(values.xy, values.zw, mapShare);
+    return withBands(mix(values.xy, values.zw, mapShare), from);
   });
 
   return {
@@ -97,6 +118,8 @@ export function createStormNodes(): StormNodes {
     update({ run, state, maps: pair, mapShare: share }, origin = [0, 0]) {
       wind.update(run.wind, state, origin);
       mapShare.value = share;
+      const { strength, turned } = bandsAt(run.wrapped, state);
+      bands.value.set(strength, ...turned);
       if (pair === shown) return;
       shown = pair;
       maps.image.data = pair.data;

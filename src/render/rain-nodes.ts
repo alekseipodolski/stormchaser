@@ -4,8 +4,10 @@ import { Break, exp, float, Fn, If, int, Loop, max, mix, renderGroup, uniform, v
 import { ease } from '../atmosphere/numeric';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
 import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
+import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
+import { bandsAt } from '../storm/rain-bands';
 import { hailFactor, hailSlope, rainFactor, rainPower, wetBox } from '../storm/rain-optics';
 import { angularShare } from '../storm/vortex';
 import { background, windFrame } from '../storm/wind';
@@ -82,6 +84,7 @@ export class RainNodes {
   readonly veil = uniform(config.veil).setGroup(renderGroup);
   /** 0 leaves out the shafts, for comparisons with the map. */
   readonly shaftShare = uniform(1).setGroup(renderGroup);
+  readonly #bandStep = uniform(1e7).setGroup(renderGroup);  // m, the longest step in the bands of rain-bands.ts, without them no limit
   #pair: MapPair | null = null;
 
   constructor(sky: Sky, cloud: CloudNodes, light: CloudLight, storm: StormNodes, lightning: LightningNodes) {
@@ -100,6 +103,7 @@ export class RainNodes {
       this.#from.value.set(...box?.from ?? [0, 0, 0]);
       this.#to.value.set(...box?.to ?? [-1, -1, -1]); // no ray meets it
     }
+    this.#bandStep.value = bandsAt(run.wrapped, state).strength > 0 ? config.bandStep : 1e7;
     const { speed, windHeight, tiles, stretch } = shafts;
     const { field, motion } = windFrame(run.wind, state);
     const { mesoV, mesoR } = state; // the whole rotation as in the precipitation map, also where a wide tornado has a part of it
@@ -152,11 +156,11 @@ export class RainNodes {
 
   /**
    * Light that rain with this extinction sends out, kcd/m², where nothing shines through it: `once * x + again * y + even`,
-   * where x and y are the two phase functions of the cloud for the direction from the sun. Rain has nearly the same mean
+   * where x and y are the two phase functions of the cloud for the direction from the sun. `direction`: that of the view, for flashes. Rain has nearly the same mean
    * cosine: large drops have 0.88. `behind`: light from behind the storm, see
    * `#behind`, for the rain of a ray.
    */
-  lightParts(place: Vector3Node, extinction: Float, behind: Vector3Node = vec3(0)): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
+  lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0)): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
     const { sunThickness, sky, ground, side } = this.#light.sampleInside(place);
     const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow).toVar(); // the rain around takes light too, all of it
@@ -170,7 +174,7 @@ export class RainNodes {
       again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
         .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))
-        .add(this.#lightning.inAir(place)).add(behind.mul(exp(own.mul(-strip.shadow)))),
+        .add(direction ? this.#lightning.inRain(place, direction) : this.#lightning.inAir(place)).add(behind.mul(exp(own.mul(-strip.shadow)))),
     };
   }
 
@@ -234,7 +238,8 @@ export class RainNodes {
         share.assign(share.add(0.618034).fract());
         const place = eye.add(direction.mul(middle)).toVar();
         const extinction = this.extinctionAt(place).toVar();
-        const wanted = float(config.depthPerStep).div(extinction.max(1e-7)).clamp(config.least, longest).toVar();
+        const most = place.xy.length().lessThan(rainBands.outer[1]).select(longest.min(this.#bandStep), longest);
+        const wanted = float(config.depthPerStep).div(extinction.max(1e-7)).clamp(config.least, most).toVar();
         // Too long for so much rain: the same way again in shorter steps.
         If(wanted.lessThan(length.mul(0.6)), () => { step.assign(wanted); }).Else(() => {
           If(extinction.greaterThan(1e-7), () => {
@@ -245,7 +250,8 @@ export class RainNodes {
           step.assign(wanted.min(step.mul(2)));
         });
       });
-      passed.assign(passed.lessThan(config.opaque).select(0, passed));
+      // Down to 0 without a jump, which the bright sky behind would show as a sharp line.
+      passed.assign(passed.sub(config.opaque).max(0).div(1 - config.opaque));
     });
     return passed;
   }
@@ -291,7 +297,7 @@ export class RainNodes {
       If(weight.greaterThan(0.002), () => {
         // The storm hides that sky from the rain in front of it.
         const reached = t.div(ray.eye.xy.length().max(1)).smoothstep(...strip.from);
-        const { once, again, even } = this.lightParts(place, extinction, behind.mul(reached));
+        const { once, again, even } = this.lightParts(place, extinction, ray.direction, behind.mul(reached));
         light.addAssign(once.mul(phases.x).add(again.mul(phases.y)).add(even).mul(weight));
       });
       seen.addAssign(t.mul(weight));
