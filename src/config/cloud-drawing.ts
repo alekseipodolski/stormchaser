@@ -209,10 +209,11 @@ export const cloudDrawing = {
   underAnvil: { shares: [0.6, 0.02], far: [3000, 11_000], open: [0.35, 0.95] }, // TUNE
   /**
    * What the way of a low sun to the side of the storm goes through besides the haze of the day, which is the same everywhere: the small clouds of the field
-   * and the more humid air that flows in. Optical thickness straight up from the base, and m over which it falls to a third. The clouds alone, which
-   * cover 0.12 of the sky and are 500 m thick, would be about 0.08. It counts by 1 / sine of the height of the sun, so at noon it is next to nothing.
+   * and the more humid air that flows in. Optical thickness straight up from the base, and m over which it falls to a third. It counts by 1 / sine of the
+   * height of the sun. The strength was chosen by look, for a low body darker than the neck in the evening: the clouds alone, which cover 0.12 of the sky and
+   * are 500 m thick, would be about 0.08. So it is only there with a low sun, all of it below the first of `sun`, degrees, and none above the second.
    */
-  lowAir: { thickness: 0.5, height: 2500 }, // TUNE
+  lowAir: { thickness: 0.5, height: 2500, sun: [12, 25] }, // TUNE
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it
