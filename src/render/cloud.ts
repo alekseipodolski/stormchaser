@@ -380,6 +380,7 @@ export class Cloud {
       const source = vec3(0).toVar();
       // The vapor in the gaps, up to four parts, the farthest one first: how much there is, m of the densest, and this times the distance.
       const { vapor } = config;
+      const veilSeen = eye.xy.length().smoothstep(...anvilVeil.seenFrom).toVar();
       const [amounts, places, lastVapor] = [vec4(0).toVar(), vec4(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
@@ -401,8 +402,8 @@ export class Cloud {
         });
         if (kind === 'open') {
           // It changes slowly from step to step, so it takes none of its own. Behind the cloud it is not seen.
-          If(shape.distance.lessThan(anvilVeil.reach[1] * anvilVeil.parts[1]).and(shape.spread.greaterThan(0)), () => {
-            const here = nodes.veilAt(place, shape.distance).mul(shape.spread).toVar();
+          If(shape.distance.lessThan(anvilVeil.reach[1] * anvilVeil.parts[1]).and(shape.spread.greaterThan(0)).and(veilSeen.greaterThan(0)), () => {
+            const here = nodes.veilAt(place, shape.distance).mul(shape.spread).mul(veilSeen).toVar();
             const amount = here.add(ice.z).mul(0.5).mul(t.sub(ice.w)).mul(through).toVar();
             ice.assign(vec4(ice.x.add(amount), ice.y.add(amount.mul(t)), here, t));
           }).Else(() => { ice.z.assign(0); ice.w.assign(t); });
@@ -428,13 +429,14 @@ export class Cloud {
           if (isOvercast) density.mulAssign(place.xy.length().smoothstep(...overcast.body.until).oneMinus());
           if (kind === 'open') {
           const over = place.z.sub(nodes.bottom).toVar();
-          If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
+          If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])).and(place.xy.length().lessThan(vapor.around[1])), () => {
             const isNext = amounts.x.greaterThan(vapor.part).or(amounts.x.greaterThan(0).and(t.sub(lastVapor).greaterThan(vapor.gap)));
             If(isNext.and(amounts.w.equal(0)), () => {
               amounts.assign(vec4(0, amounts.xyz));
               places.assign(vec4(0, places.xyz));
             });
-            const amount = surface.div(vapor.reach).oneMinus().mul(over.smoothstep(...vapor.from)).mul(over.smoothstep(...vapor.to).oneMinus()).mul(step).toVar();
+            const amount = surface.div(vapor.reach).oneMinus().mul(over.smoothstep(...vapor.from)).mul(over.smoothstep(...vapor.to).oneMinus())
+              .mul(place.xy.length().smoothstep(...vapor.around).oneMinus()).mul(step).toVar();
             amounts.x.addAssign(amount);
             places.x.addAssign(amount.mul(t));
             lastVapor.assign(t);
@@ -678,6 +680,9 @@ export class Cloud {
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
       const directShare = sky.directShare(direction.dot(toSun));
+      const { share: forward, cosines, thickness: [thin, thick] } = config.iceGlow;
+      const [icy, noIce] = config.ice.sun.map((degrees) => Math.sin(degrees * Math.PI / 180)) as [number, number];
+      const glow = direction.dot(toSun).smoothstep(...cosines).mul(toSun.z.smoothstep(icy, noIce).oneMinus()).mul(forward).toVar();
       const missing = vec3(0).toVar(); // of the light of the air as far as `reach`, with nothing before it
       const dimmed = (from: Float, to: Float, steps: number, seen: (at: Float) => Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
@@ -688,7 +693,7 @@ export class Cloud {
           const { sunThickness, sky: open } = light.sample(place);
           const { share: lit, below, far: away } = config.airLit;
           const fromBelow = place.z.smoothstep(...below).oneMinus().mul(middle.smoothstep(...away)).mul(lit);
-          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
+          const share = mix(mix(fromBelow, 1, open), mix(passing(sunThickness), 1, glow.mul(sunThickness.smoothstep(thin, thick).oneMinus())).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
           result.subAssign(lost.mul(seen(middle)));

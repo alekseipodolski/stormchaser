@@ -110,6 +110,8 @@ export const anvilVeil = {
    * `cloudDetail.areas.tile`. `upwind`: how much of the strands the rim toward the wind has, where they would stand out like flames.
    */
   fibers: { tiles: [6400, 3200], longer: [8, 4], bent: 0.25, fine: 0.4, contrast: 1.4, least: 0.4, between: 0.35, upwind: 0.35 }, // TUNE
+  /** m from the middle of the storm to the eye, between which it begins. From below the far rim shone through gaps in the cloud as white spots. */
+  seenFrom: [5000, 10_000], // TUNE
   cosine: 0.3, // TUNE, as if it were a surface with this cosine to the sun, so that it has the light of the cloud next to it
   toSun: 0.15, // TUNE, share of the glow toward the sun, or it would be a bright line there
 } as const;
@@ -180,7 +182,8 @@ export const cloudDrawing = {
    * found after the steps, and only for a ray that is not hidden: for up to four parts of its way, each with `part` m of the densest
    * vapor, or beginning after `gap` m without any.
    */
-  vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
+  /** `around`: m from the middle of the storm, between which it ends. At the far end of the low body, under the anvil, it was a strip like an eggshell. */
+  vapor: { around: [8000, 12_000], extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
   beforeVortex: [60, 250], // TUNE, m, how much nearer than the funnel the cloud has to be to hide it
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
   /**
@@ -199,6 +202,11 @@ export const cloudDrawing = {
    * 200 m and nothing at the base of the storm, so it ends between the heights `below`, m. Near the camera it is left out, to keep the storm dark
    * against the sky: it begins between the distances `far`, m.
    */
+  /**
+   * Ice sends most of the light on nearly in its direction. So close to the sun the air behind `ice` keeps this share of its glow, between these cosines;
+   * not behind a cloud, which is thicker than the last of `thickness` (as `sunThickness`). Without it the storm had a hard ragged border before the sun.
+   */
+  iceGlow: { share: 0.4, cosines: [0.87, 0.99], thickness: [200, 500] }, // TUNE
   airLit: { share: 0.2, below: [300, 1800], far: [8000, 30_000] }, // TUNE
   /**
    * Under the anvil the air also misses the light that the sky and lit air around it would send. The grid only knows the sun and the open sky, so this is the
@@ -206,7 +214,7 @@ export const cloudDrawing = {
    * comes in under the anvil, made a white wall of the air behind the tornado. Before the storm it is the first of `shares`, behind it the second, and it
    * changes between the distances `far`, m.
    */
-  underAnvil: { shares: [0.6, 0.02], far: [3000, 11_000], open: [0.35, 0.95] }, // TUNE
+  underAnvil: { shares: [0.3, 0.02], far: [3000, 11_000], open: [0.35, 0.95] }, // TUNE
   /**
    * What the way of a low sun to the side of the storm goes through besides the haze of the day, which is the same everywhere: the small clouds of the field
    * and the more humid air that flows in. Optical thickness straight up from the base, and m over which it falls to a third. It counts by 1 / sine of the
