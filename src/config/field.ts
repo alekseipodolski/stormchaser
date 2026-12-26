@@ -9,6 +9,8 @@ export const land = {
   sections: 128, // TUNE, sections along the field map before it repeats, 206 km
   origin: [-560, -330], // TUNE, east, north, m, of a section corner, so that the start of the scene is inside a field
   radius: 100_000, // TUNE, m, how far from the camera the ground is drawn
+  /** Wheat on every field, without circles and pastures, until the map of stage 3 is made. `false` gives the mixture of `crops` and `division`. */
+  onlyWheat: true,
 } as const;
 
 /**
@@ -17,7 +19,11 @@ export const land = {
  * `bendSpeed`: wind at which a plant leans by half of the largest angle, m/s. `waves`: how strong the waves of the wind are, 1 for wheat.
  */
 export const crops = {
-  wheat: { share: 45, cover: 1, height: 0.8, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE
+  /**
+   * `height`: up to the waist, by Aleksei's wish. In the trials of Kansas State University of 2019 (SRP1151, tables 5 and 6) the varieties were 27 to 38 inches
+   * tall at Beloit, 32 on average, and 29 to 36 at Hutchinson. This is 35 inches, a tall one.
+   */
+  wheat: { share: 45, cover: 1, height: 0.9, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE
   pasture: { share: 20, colors: [0x59663a, 0x77754a], cover: 0.95, height: 0.35, rows: 0, bendSpeed: 9, waves: 0.35 }, // TUNE
   soil: { share: 14, colors: [0x6b5846, 0x6b5846], cover: 0, height: 0, rows: 0, bendSpeed: 20, waves: 0 }, // TUNE
   corn: { share: 9, colors: [0x486f35, 0x587c3f], cover: 0.35, height: 0.25, rows: 1, bendSpeed: 16, waves: 0 }, // TUNE
@@ -119,7 +125,7 @@ export const waves = {
   gain: 6.5, // TUNE, strength of the strongest packet, before the limit of 1
   /** The largest change of the wind on the wheat, as a share of it. Less in a trough: stalks that stand up all at once are a dark spot. */
   strength: { crest: 0.9, trough: 0.5 }, // TUNE
-  crown: 0.8, // m, height of the wheat, from which one looks at the waves
+  crown: crops.wheat.height, // m, from which one looks at the waves
   farFade: 13, // TUNE, how early waves vanish that are too small for a pixel
   /** Short groups of waves. Finnigan: an eddy reaches 2.5 heights of the crop to each side along the wind and 1.1 across. */
   packets: {

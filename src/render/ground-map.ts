@@ -52,7 +52,8 @@ export function fieldColors(crop: Crop, tint: number): { from: number; to: numbe
 
 type Rectangle = readonly [column: number, row: number, columns: number, rows: number];
 
-export function createGroundMap(seed: number = land.seed): GroundMap {
+/** With `onlyWheat` the fields have the same borders, but wheat grows on all of them, to their corners. */
+export function createGroundMap(seed: number = land.seed, onlyWheat: boolean = land.onlyWheat): GroundMap {
   const cells = mapSize * mapSize;
   const map = {
     crop: new Uint8Array(cells),
@@ -63,7 +64,7 @@ export function createGroundMap(seed: number = land.seed): GroundMap {
   };
   /** Every purpose has a number, so that a new one does not change the others. */
   const random = (column: number, row: number, purpose: number) => randomAt(seed, streams.land, column, row, purpose, 0);
-  const cropShares = cropNames.map((name) => crops[name].share);
+  const cropShares = cropNames.map((name) => onlyWheat && name !== 'wheat' ? 0 : crops[name].share);
 
   const fill = ([column, row, columns, rows]: Rectangle, crop: number, pivot = false) => {
     const tint = random(column, row, 1);
@@ -77,7 +78,7 @@ export function createGroundMap(seed: number = land.seed): GroundMap {
         map.tint[cell] = tint;
         map.shade[cell] = shade;
         map.northSouth[cell] = Number(northSouth);
-        map.pivot[cell] = Number(pivot);
+        map.pivot[cell] = Number(pivot && !onlyWheat);
       }
     }
   };
@@ -91,7 +92,7 @@ export function createGroundMap(seed: number = land.seed): GroundMap {
   const { whole, pivot, halves, sixteenths } = division.quarters;
   for (let row = 0; row < mapSize; row += size) {
     for (let column = 0; column < mapSize; column += size) {
-      if (random(column, row, 4) < division.pastureSection) {
+      if (!onlyWheat && random(column, row, 4) < division.pastureSection) {
         fill([column, row, size, size], cropNames.indexOf('pasture'));
         continue;
       }

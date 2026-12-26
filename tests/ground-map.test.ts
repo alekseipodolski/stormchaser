@@ -4,13 +4,13 @@ import { crops, division, land, ripeness, surface } from '../src/config/field';
 import { groundAlbedo } from '../src/config/sky';
 import { cellSize, createDetailNoise, createGroundMap, cropNames, fieldColors, mapCell, mapSize, pick } from '../src/render/ground-map';
 
-const map = createGroundMap();
+const map = createGroundMap(land.seed, false);
 const share = (name: string) => map.crop.filter((crop) => cropNames[crop] === name).length / map.crop.length;
 
-describe('the map of the fields', () => {
+describe('the map of the fields with every crop', () => {
   it('is the same for the same seed and another one for another seed', () => {
-    expect(createGroundMap(land.seed)).toEqual(map);
-    expect(createGroundMap(land.seed + 1).crop).not.toEqual(map.crop);
+    expect(createGroundMap(land.seed, false)).toEqual(map);
+    expect(createGroundMap(land.seed + 1, false).crop).not.toEqual(map.crop);
   });
 
   it('has every crop, and wheat and pasture on most of the land', () => {
@@ -60,6 +60,22 @@ describe('the map of the fields', () => {
   });
 });
 
+describe('the map with wheat only', () => {
+  const wheat = createGroundMap(land.seed, true);
+
+  it('has wheat on every field, without circles', () => {
+    expect(new Set(wheat.crop)).toEqual(new Set([cropNames.indexOf('wheat')]));
+    expect(wheat.pivot.every((pivot) => pivot === 0)).toBe(true);
+  });
+
+  it('leaves the fields that were wheat before as they were', () => {
+    const before = [...map.crop.keys()].filter((cell) => cropNames[map.crop[cell] ?? NaN] === 'wheat');
+    for (const name of ['tint', 'shade', 'northSouth'] as const) {
+      expect(before.map((cell) => wheat[name][cell])).toEqual(before.map((cell) => map[name][cell]));
+    }
+  });
+});
+
 it('goes through the colors of every stage of ripeness', () => {
   const total = Object.values(ripeness).reduce((sum, stage) => sum + stage.share, 0);
   let before = 0;
@@ -105,13 +121,14 @@ it('has the mean color that the sky takes for the ground', () => {
   const pasture = mix(soil, mix(first, second, 0.4), crops.pasture.cover);
   const circle = Math.PI / 4 * division.pivotRadius ** 2;
   const mean = new Color(0, 0, 0);
-  for (const [cell, index] of map.crop.entries()) {
+  const drawn = createGroundMap(); // the one of the game
+  for (const [cell, index] of drawn.crop.entries()) {
     const name = cropNames[index] ?? 'pasture';
     const { cover } = crops[name];
-    const { from, to, amount } = fieldColors(name, map.tint[cell] ?? 0);
-    const plants = mix(new Color(from), new Color(to), amount).multiplyScalar(map.shade[cell] ?? 1);
+    const { from, to, amount } = fieldColors(name, drawn.tint[cell] ?? 0);
+    const plants = mix(new Color(from), new Color(to), amount).multiplyScalar(drawn.shade[cell] ?? 1);
     const field = mix(soil, plants, cover);
-    mean.add(mix(pasture, field, map.pivot[cell] ? circle : 1).multiplyScalar(1 / map.crop.length));
+    mean.add(mix(pasture, field, drawn.pivot[cell] ? circle : 1).multiplyScalar(1 / drawn.crop.length));
   }
   // The strips along the section lines, 2% of the land, are left out.
   for (const [i, value] of mean.toArray().entries()) expect(Math.abs(value / (groundAlbedo[i] ?? NaN) - 1)).toBeLessThan(0.03);

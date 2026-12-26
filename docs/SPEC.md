@@ -1275,7 +1275,7 @@ waves.update(camera); waves.render(renderer)        // once per frame, after the
 waves.over(offset, blowing, share, footprint)       // { wind that the crop feels, wave -1..1, together 0..1 } in a shader
 ```
 
-**What was measured.** `h` is the height of the crop, 0.8 m here. Read: the text of the papers, except where it says otherwise.
+**What was measured.** `h` is the height of the crop, 0.9 m here (0.8 m until task 2.28; the lengths and sizes below were tuned with that). Read: the text of the papers, except where it says otherwise.
 
 | | Measured | Here |
 | --- | --- | --- |
@@ -1302,7 +1302,9 @@ waves.over(offset, blowing, share, footprint)       // { wind that the crop feel
 
 **Ripeness.** `ripeness`: 40% of the wheat fields are green, 45% green-gold, 15% nearly golden, each field in one color, drawn from the seed of the land. In the week to 26 May 2024 96 to 99% of the wheat in the three central districts of Kansas was headed, 47 to 73% coloring, and 2% of that of the state mature ([USDA](https://data.nass.usda.gov/Statistics_by_State/Kansas/Publications/Crop_Progress_and_Condition/2024/KS-weekly0528.pdf), see `docs/KANSAS_REFERENCE.md`). The division of the coloring fields and the colors are [TUNE]. `groundAlbedo` of the sky, the mean color of the ground, follows.
 
-**Other crops:** alfalfa takes part with 0.6 and pasture with 0.35 of the strength [TUNE].
+**Other crops:** alfalfa takes part with 0.6 and pasture with 0.35 of the strength [TUNE]. They are not on the map now, see the next paragraph.
+
+**Wheat everywhere, up to the waist, task 2.28.** Aleksei's wish of 2026-12-26: every field is wheat until the map is made in stage 3. `land.onlyWheat` in `src/config/field.ts` does this, without circles of pivots and without pastures; with `false` the mixture of 2.5 is back. The borders of the fields, the paths along the section lines and the three stages of ripeness stay, and the fields that were wheat before look as they did. The wheat is 0.9 m high instead of 0.8, and single stalks differ by up to 35% as before. In the [trials of Kansas State University of 2019](https://www.ksre.k-state.edu/historicpublications/pubs/SRP1151.pdf) the varieties were 27 to 38 inches high at Beloit, 32 (0.81 m) on average, and 29 to 36 at Hutchinson, so 0.9 m is a tall one. `groundAlbedo` follows: the land is a quarter brighter in red and green, which brightens the sky a little from below. The wind and the danger do not change. The GPU time was not measured.
 
 **Checked:**
 
