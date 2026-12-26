@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Break, Fn, If, Loop, exp, float, int, max, mix, renderGroup, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Break, Fn, If, Loop, exp, float, int, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
@@ -19,6 +19,7 @@ import type { LightningNodes } from './lightning';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 import { byDay } from './by-day';
+import { createRainbow } from './rainbow';
 
 // Curtains of rain and hail for the rays of the cloud, docs/SPEC.md section 10, task 2.7. A `place` is that of cloud-nodes.ts:
 // [east, north, up] in m from the mesocyclone. The rain is that of the map which the radar shows, `precipAt`.
@@ -88,6 +89,7 @@ export class RainNodes {
   /** 0 leaves out the shafts, for comparisons with the map. */
   readonly shaftShare = uniform(1).setGroup(renderGroup);
   readonly #bandStep = uniform(1e7).setGroup(renderGroup);  // m, the longest step in the bands of rain-bands.ts, without them no limit
+  readonly #rainbow = createRainbow();
   #pair: MapPair | null = null;
 
   constructor(sky: Sky, cloud: CloudNodes, light: CloudLight, storm: StormNodes, lightning: LightningNodes) {
@@ -166,20 +168,22 @@ export class RainNodes {
    * Light that rain with this extinction sends out, kcd/m², where nothing shines through it: `once * x + again * y + even`,
    * where x and y are the two phase functions of the cloud for the direction from the sun. `direction`: that of the view, for flashes. Rain has nearly the same mean
    * cosine: large drops have 0.88. `behind`: light from behind the storm, see
-   * `#behind`, for the rain of a ray.
+   * `#behind`, for the rain of a ray. `onDrops`: the sunlight for the rainbow, klx. The light that is taken away from the low sun, see `lowSun`, is left in it.
    */
-  lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow)): { once: Vector3Node; again: Vector3Node; even: Vector3Node } {
+  lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow)): { once: Vector3Node; again: Vector3Node; even: Vector3Node; onDrops: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
     const { sunThickness, sky, ground, side } = this.#light.sampleInside(place);
     const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow) // the rain around takes light too, all of it
       .mul(place.z.div(this.#cloud.bottom.max(1)).smoothstep(...config.shadowTop).mul(config.highShadow - 1).add(1)).toVar();
-    const thickness = sunThickness.add(own).toVar();
+    const thickness = sunThickness.add(own);
     const { above, below } = this.#sky.ambient(place.z);
     const high = place.z.div(this.#cloud.bottom.max(1)).smoothstep(...lowSun.rainFrom).mul(1 - lowSun.rainBelow).add(lowSun.rainBelow);
-    const sunlight = this.#sky.sunlight(place.z).mul(this.#light.direct(high)).toVar();
-    const low = this.#light.lowLight.mul(side.mul(lowSun.inRain)).mul(exp(own.mul(-second.attenuation))).toVar();
+    const onDrops = this.#sky.sunlight(place.z);
+    const sunlight = onDrops.mul(this.#light.direct(high)).toVar();
+    const low = this.#light.lowLight.mul(side.mul(lowSun.inRain)).mul(exp(own.mul(-second.attenuation)));
     return {
       once: sunlight.mul(exp(thickness.negate())),
+      onDrops: onDrops.mul(exp(thickness.negate())),
       again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
         .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))
@@ -267,24 +271,6 @@ export class RainNodes {
     return passed;
   }
 
-  /**
-   * Sunlight that falls on the rain along a ray and has not been weakened by the rain before it, klx, and the mean distance of it, m, in `w`.
-   * This times the phase function of the rainbow is its light. Has to be called inside `Fn`.
-   */
-  sunlitAlong(ray: Ray): Node<'vec4'> {
-    const light = vec3(0).toVar();
-    const [seen, all] = [float(0).toVar(), float(1e-6).toVar()];
-    this.#march(ray, (t, place, extinction, step, before) => {
-      const { sunThickness } = this.#light.sampleInside(place);
-      const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow);
-      const weight = before.mul(exp(extinction.mul(step).negate()).oneMinus()).mul(exp(sunThickness.add(own).negate())).toVar();
-      light.addAssign(this.#sky.sunlight(place.z).mul(weight));
-      seen.addAssign(t.mul(weight));
-      all.addAssign(weight);
-    });
-    return vec4(light, seen.div(all));
-  }
-
   /** Share of the light that rain and hail let through along a ray. For the comparison with the CPU. */
   throughAlong(ray: Ray): Float {
     return this.#march(ray, () => {});
@@ -301,9 +287,9 @@ export class RainNodes {
 
   /**
    * The rain along a ray before, between and behind the cloud and the tornado that the ray has met. `vortexFirst`: the tornado is
-   * the nearer one. The light is that which arrives at the eye.
+   * the nearer one. The light is that which arrives at the eye. `toSun`: a unit vector, without it there is no rainbow.
    */
-  between(cloud: RayLight, vortex: RayLight, vortexFirst: Node<'bool'>, ray: Ray, phases: Node<'vec2'>): RainBetween {
+  between(cloud: RayLight, vortex: RayLight, vortexFirst: Node<'bool'>, ray: Ray, phases: Node<'vec2'>, toSun?: Vector3Node): RainBetween {
     const isSeen = (layer: RayLight) => layer.through.lessThan(0.999);
     const meanOf = ({ through, seenAt }: RayLight) => {
       const hidden = through.oneMinus().toVar();
@@ -322,14 +308,15 @@ export class RainNodes {
     const shadow = byDay(float(strip.shadow), mix(float(strip.shadow), glow.far.shadow, ray.eye.xy.length().smoothstep(...glow.from).mul(this.#sky.gray)));
     // The storm hides that sky from the rain in front of it. A ray that goes past the storm or away from it has nothing between the two.
     const toStorm = ray.eye.xy.negate().normalize().dot(ray.direction.xy.div(ray.direction.xy.length().max(1e-3))).smoothstep(...strip.toStorm).toVar();
+    const bow = toSun ? this.#rainbow(ray.direction, toSun) : vec3(0);
     const passed = this.#march({ ...ray, last }, (t, place, extinction, step, before) => {
       const lost = exp(extinction.mul(step).negate()).oneMinus().toVar();
       const [isBeforeCloud, isBeforeVortex] = [t.lessThan(cloudAt).toVar(), t.lessThan(vortexAt).toVar()];
       const weight = before.mul(lost).mul(isBeforeCloud.select(1, cloud.through)).mul(isBeforeVortex.select(1, vortex.through)).toVar();
       If(weight.greaterThan(0.002), () => {
         const reached = mix(float(1), t.div(ray.eye.xy.length().max(1)).smoothstep(...strip.from), toStorm);
-        const { once, again, even } = this.lightParts(place, extinction, ray.direction, behind.mul(reached), shadow);
-        light.addAssign(once.mul(phases.x).add(again.mul(phases.y)).add(even).mul(weight));
+        const { once, again, even, onDrops } = this.lightParts(place, extinction, ray.direction, behind.mul(reached), shadow);
+        light.addAssign(once.mul(phases.x).add(again.mul(phases.y)).add(even).add(onDrops.mul(bow)).mul(weight));
       });
       seen.addAssign(t.mul(weight));
       const after = before.mul(lost.oneMinus()).toVar();

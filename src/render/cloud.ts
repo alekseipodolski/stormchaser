@@ -23,7 +23,6 @@ import type { Ray } from './rain-nodes';
 import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
-import { Rainbow } from './rainbow';
 import { reliefAt, sunThroughGaps, undersideLight } from './overcast';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
@@ -113,7 +112,6 @@ export class Cloud {
   readonly #old = texture(this.#pictures[0]?.texture);
   readonly #shown = texture(this.#pictures[1]?.texture);
   readonly #funnelRays: FunnelRays;
-  readonly #rainbow: Rainbow | null;
   readonly #tracing: QuadMesh;
   /** The rays of an overcast day, made when there is one: those up to the layer, and those to the storm above it. */
   #tracingOvercast: { below: QuadMesh; above: QuadMesh } | null = null;
@@ -146,13 +144,6 @@ export class Cloud {
     this.#funnelRays = new FunnelRays(this.funnel, sky, this.light, this.#lightning, this.#small, (pixel) => {
       const ray = this.#rayAt(pixel);
       return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
-    });
-    this.#rainbow = this.rain && new Rainbow(sky, this.rain, {
-      rayAt: (point) => this.#rayTo(this.#direction(point), float(0.5)),
-      metAt: (point) => {
-        const met = vec4(texture(depth, point).level(int(0))).toVar();
-        return { distance: met.x.mul(1000), hidden: vec4(texture(color, point).level(int(0))).w.oneMinus(), rain: met.y };
-      },
     });
     this.#tracing = quad('cloud rays', this.#trace('open'));
     this.#joining = quad('cloud picture', this.#join());
@@ -219,7 +210,6 @@ export class Cloud {
       this.above.share.value = Math.min(Math.max((Math.hypot(place.value.x, place.value.y) - from) / (to - from), 0), 1);
       if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingOvercast.above);
     } else this.#tracing.render(renderer);
-    this.#rainbow?.render(renderer, this.#full.value);
     this.#pictures = this.#pictures.toReversed();
     const [shown, old] = this.#pictures;
     if (shown && old) {
@@ -647,7 +637,7 @@ export class Cloud {
           through.mulAssign(edge.through);
         });
       });
-      const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases);
+      const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases, toSun);
       // The near rim of the wall cloud hides the top of the funnel, also from a ray that goes up.
       const covered = meanAt(vortex).sub(meanAt({ through, seenAt })).smoothstep(...config.beforeVortex).toVar();
       const cloudShare = isFirst.select(mix(first.through, 1, covered), 1).mul(rain?.beforeCloud ?? 1).toVar();
@@ -910,7 +900,7 @@ export class Cloud {
     material.blendDst = OneMinusSrcAlphaFactor;
     material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
     const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
-    material.fragmentNode = vec4(this.#rainbow ? color.rgb.add(this.#rainbow.light()) : color.rgb, color.a.oneMinus());
+    material.fragmentNode = vec4(color.rgb, color.a.oneMinus());
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];
