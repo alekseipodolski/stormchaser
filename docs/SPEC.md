@@ -1524,7 +1524,7 @@ new Cloud(sky, { storm, lightning })            // without the second argument t
 - Rain: N(D) = 8000 e^(−4.1 R^−0.21 D), J. Marshall and W. Palmer (1948), textbook values. So σ = 3.65·10⁻⁴ R^0.63 1/m with R in mm/h: 1.6·10⁻³ at 10 mm/h, 6.6·10⁻³ at 100. The visibility 3.912/σ = 10.7 R^−0.63 km is close to 11.6 R^−0.63 from a thesis (Albany, 1973, known from a summary). Below 1 mm/h σ falls in proportion to R [TUNE].
 - Hail: the distribution behind the reflectivity in section 5, from 5 mm up. It hides little: 1.4·10⁻⁴ 1/m at 10 to 20 mm.
 
-**Curtains.** After the loop of the cloud each ray goes through the box around all wet cells in up to 60 steps (40 before 2.20) with an optical thickness of about 0.45 each. Rain before the cloud covers it, rain behind it is seen through what the cloud lets pass. Its light is that of the cloud: `cloud.light.sample`, the phase functions, and a share of the light of the sky and the ground. The shafts are noise that moves down at 8 m/s, is stretched 9 times along the fall and leans with the wind at 900 m and the rotation of the mesocyclone. They change the rain by a factor that is 1 in the mean of what the eye sees, see `balance`. The radar does not have them. When it rains hard at the camera, the rays of the cloud end where the rain hides everything.
+**Curtains.** After the loop of the cloud each ray goes through the box around all wet cells in up to 80 steps (40 before 2.20, 60 before 2.32) with an optical thickness of about 0.45 each. Rain before the cloud covers it, rain behind it is seen through what the cloud lets pass. Its light is that of the cloud: `cloud.light.sample`, the phase functions, and a share of the light of the sky and the ground. The shafts are noise that moves down at 8 m/s, is stretched 9 times along the fall and leans with the wind at 900 m and the rotation of the mesocyclone. They change the rain by a factor that is 1 in the mean of what the eye sees, see `balance`. The radar does not have them. When it rains hard at the camera, the rays of the cloud end where the rain hides everything.
 
 **Near the camera.** In dense rain the first 100 m are four transparent layers with their own depths, so that blades of grass and later objects fade in the right order. Up to 14,000 streaks and 2600 stones fall in a box around the camera, with the wind there and the fall speeds of section 5. One streak stands for many drops. A stone is a ball whose surface goes in and out by up to a quarter of its radius, turns 0.7 to 3 times a second and is smeared along its way by at most 0.2 of its diameter [TUNE]. After a jump in time they begin anew, so a paused picture is always the same.
 
@@ -1644,6 +1644,51 @@ The column "now" was read with `soft` = 1. So most values are closer but not equ
 | Seed 383, 1360 s, 3 km, 20:10 | 5.32 ms | 5.54 ms | +0.08 ms | +0.04 ms |
 
 In motion, at 30 m/s with a turn of 30° per second, two views of 8 frames: the unevenness from frame to frame is 9% less than before.
+
+### 2.32 A tornado wrapped in rain
+
+**What it is** [TUNE], accepted by Aleksei on 2026-12-26. On some days the rain goes around the tornado in bands that hide it for a while from some sides. Files: `src/storm/rain-bands.ts`, `src/config/precipitation.ts` (`wrappedHook`, `wrappedWeakEcho`, `rainBands`), `src/render/{rain-nodes,cloud,lightning}.ts`.
+
+- **Which days:** `isWrapped(seed)` in `src/game/run.ts` draws it, from 5% on the driest day to 50% on the moistest, a quarter over all. `?rain=wrapped` or `open` and a checkbox in the panel choose it by hand. An open day is calculated as before.
+- **The map** gets a larger hook closer to the mesocyclone and a smaller dry zone. The radar and the rain at the vehicle show it.
+- **The bands** are a factor on the rain, `exp(contrast * wave + balance)`, not a part of the map, whose cells of 600 m are too wide for them. `bandFactor` on the CPU and `withBands` in `storm-nodes.ts` are the same formula. They go around at 0.014 rad/s from 0.4 to 4 km from the mesocyclone. Most of the wave has one arm, so the gap between two bands is wide.
+- **A thin curtain, not a wall.** In the first version the bands reached 5.5 km and hid the tornado completely, also for a viewer inside them. In [photographs](https://commons.wikimedia.org/wiki/File:Tornado_over_the_Kansas_plains_(Nssl0232_-_Flickr_-_NOAA_Photo_Library).jpg) of [Kansas](https://commons.wikimedia.org/wiki/File:2016-05-16_Tornado_north_of_Solomon,_Kansas.jpg) rain hangs from the base in slanting threads, gets lighter downward and has the color of the sky behind it, and the tornado is dark before it.
+- **Glow of near rain.** The light of the open sky behind the rain began at 0.65 of the distance of the mesocyclone, because the storm hides that sky. Now this counts only for rays toward the storm, `openStrip.toStorm`.
+
+How often the tornado is seen from 3.5 km, seed 1, from 1120 to 1700 s, by the extinction that is drawn. Clear: more than 0.7 of its contrast is left, hidden: less than 0.2.
+
+| Seen from | Clear | Half | Hidden |
+| --- | --- | --- | --- |
+| Northeast | 73% | 27% | 0% |
+| East | 97% | 3% | 0% |
+| Southeast | 90% | 10% | 0% |
+| South | 63% | 23% | 13% |
+| Southwest | 43% | 33% | 23% |
+| West | 40% | 60% | 0% |
+
+**Flashes behind the tornado,** a wish of Aleksei. Of the strikes to the ground 60% fall 1.2 to 3.5 km behind the tornado as seen from the side of the inflow, `flashPlaces.behindTornado`. The rain there shines, and the funnel is dark before it. Rain scatters this light forward with an asymmetry of 0.6, and only the part of the channel near the ground is made stronger. Seeds 1 and 17 have the same 667 and 694 flashes inside the cloud in 30 minutes as before, at the same times, and as many strikes.
+
+**The horizon.** Aleksei saw a dark strip there.
+
+- *The share of direct sunlight in the haze,* which a shadow takes away, was one tuned number, 0.6 aside of the sun. `scatteredOnce` in `sky-model.ts` computes it from the tables of the sky at three heights: on the usual day with the sun at 14° it is 0.36 to 0.40 at the ground and 0.65 to 0.79 at 6 km.
+- *The light from all sides.* The light grid knows the upper sky only. The air near the ground also gets the light of the ground and of the strip of sky at the horizon: summed over all directions 200 m above the ground 0.16 to 0.2 is left where the storm hides everything, `airLit`. Near the camera it is left out, so that the storm stays dark, which is a choice for the look.
+- *One black row of pixels,* also before this task. A pixel at the horizon is partly ground, and it lost the light of the whole shaded sky. Now it loses the share of its air. A ray that ends at the ground is changed to the distance of its pixel with what the rain lets through, and not taken if it went five times as far or a fifth.
+- *One white row.* The middle of a pixel can lie above the horizon while a corner of it is ground. There the ground was read endlessly far away. It is interpolated at the covered part of the pixel now (`centroid`).
+
+**Small clouds in the shadow of the anvil** were nearly black. They keep at least 0.55 of the light of the sky instead of 0.25, `cumulusDrawing.beside`, because they see the open strip under the anvil.
+
+**Steps.** In the bands a step of a ray is at most 240 m, `bandStep`, and a ray has up to 80 steps.
+
+**Measured** on an Apple M4 Max in Chromium without a screen, WebGPU, 1920×1080, whole frames of still views, two runs of each version:
+
+| View | Before | Now |
+| --- | --- | --- |
+| Near a tornado on an open day, 15:00 | 5.65 to 5.73 ms | 5.77 to 5.78 ms |
+| Wide tornado on an open day at dusk | 6.19 to 6.22 ms | 6.36 to 6.38 ms |
+| Tornado wrapped in rain, 3.5 km away | 5.66 to 5.67 ms, open day | 6.14 to 6.17 ms |
+| The same from the south, near the bands | 5.83 to 5.84 ms, open day | 6.73 to 6.75 ms |
+
+The engine of Safari accepted all 14 pipelines that the page asked for, with its largest shader. The picture in Safari was not seen, because the screen was locked. Not measured: the RTX 3060 and other Macs.
 
 ### 2.10 Small cumulus
 

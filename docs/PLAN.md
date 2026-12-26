@@ -415,7 +415,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes: the sky was too blue, and every day looked the same. Three kinds are added, one after another; the chase begins after them. Blue sky stays: on clear days, and on the others high up and far from the storm, because it is beautiful there.
 
 - [x] 2.31 Haze of different strength from day to day: it whitens the horizon and hides what is far away. It follows the moisture of the day, which the seed draws: moist days are hazier, with lower clouds and more tornadoes
-- [ ] 2.32 A tornado wrapped in rain: a curtain around the funnel that hides it and opens again
+- [x] 2.32 A tornado wrapped in rain, on a quarter of the days: thin glowing curtains go around the funnel, soften it from the east and hide it for a while from the south and southwest. Some flashes light it from behind
 - [ ] 2.33 An overcast day: closed cloud and dull light without sun
   - Open, Aleksei on 2026-12-26: whether blue sky shows anywhere on such a day. Decide by pictures: closed everywhere, or gaps far from the storm
 - [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast

@@ -286,6 +286,9 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - Rain high up at the side of the cloud is drawn as rain, though it would be ice.
 - The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.
 - One streak stands for many drops and is much more visible than a single one.
+- The bands of rain around a wrapped tornado are a tuned pattern that turns as a whole. They do not come from the wind or from the drops, and the map of the rain does not know that a band has passed. They do not change the wind, the cloud or the tornado. The hail does not have them.
+- More strikes than by chance fall behind the tornado as seen from the inflow side, for the look.
+- The shadow of the storm on the haze is computed for the first 60 km. The light that comes to the shaded air from all sides is one tuned share near the ground, and left out within 8 to 30 km of the camera, so that the storm stays dark.
 - The rate of lightning depends only on the CAPE and the phase of the mesocyclone. There is no charge, no jump of the rate before a tornado, and no lightning in the anvil far from the tower. The light is about 100 times too strong for a picture of 1/60 s.
 - There are never two flashes in half a second, and what is on the screen is limited for people with epilepsy. A real storm flickers more.
 - A branch that comes out of the cloud where its beginning is hidden is not drawn, though one can see such branches in photographs. In rain a line gets paler, but not wider.
