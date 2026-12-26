@@ -153,6 +153,11 @@ export const cloudDrawing = {
   vapor: { extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
   beforeVortex: [60, 250], // TUNE, m, how much nearer than the funnel the cloud has to be to hide it
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
+  /**
+   * On the folds of the rear, see `rearFolds`: by how much farther toward the sun the density is read, the share of the light that passes a fold, and
+   * the cosines between the large shape and the sun over which this begins. A fold 300 m deep has a shadow of 1 km when the sun is 7 degrees high.
+   */
+  folds: { farther: 2.5, passed: 0.3, facing: [-0.3, 0.1] }, // TUNE
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass

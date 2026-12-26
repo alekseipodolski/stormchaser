@@ -469,20 +469,23 @@ export class Cloud {
               }
               // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out. The grid does not know the
               // hollows between the lumps, so in a deep one its values are those inside the cloud, and `crevice` would darken it once more.
-              const { from: deepFrom, outward: farther } = config.hollows;
-              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6).add(shape.distance.negate().sub(deepFrom).max(0).mul(farther))).toVar();
-              const beyond = sunSpans.at(-1)?.to ?? 0;
+              const { from: deepFrom, outward: outOfHollow } = config.hollows;
+              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6).add(shape.distance.negate().sub(deepFrom).max(0).mul(outOfHollow))).toVar();
+              // The folds on the rear of the storm are longer than the lumps elsewhere, and so are their shadows when the sun is low.
+              const folds = shape.pouches.negate().max(0).toVar();
+              const farther = folds.mul(config.folds.farther).add(1).toVar();
+              const beyond = farther.mul(sunSpans.at(-1)?.to ?? 0);
               const thickness = light.sampleInside(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
               const slope = float(0).toVar();
               // Deep in the shadow the lumps on the way to the sun change next to nothing: there the surface is taken as a plane.
               const isShaded = thickness.greaterThan(mix(...config.deepShadow, under)).toVar();
               If(isShaded, () => {
                 const outside = normal.dot(toSun).toVar();
-                for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(ahead)), shape).mul(length * extinction));
+                for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(farther).mul(ahead)), shape).mul(farther).mul(length * extinction));
               }).Else(() => {
                 // A loop and not the same code three times, which makes every ray slower.
                 Loop({ start: int(0), end: int(sunSpans.length), type: 'int', condition: '<' }, ({ i }) => {
-                  const span = spans.element(i).toVar(); // its place and its length
+                  const span = spans.element(i).mul(farther).toVar(); // its place and its length
                   const there = place.add(toSun.mul(span.x)).toVar();
                   const shapeThere = nodes.shapeAt(there);
                   const surfaceThere = nodes.surfaceAt(there, shapeThere, { isRough: true }).toVar();
@@ -496,7 +499,10 @@ export class Cloud {
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
               const open = mix(float(config.crevice), 1, crease).toVar();
-              const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
+              // Light that went through a fold came in over the slope that the fold is on. The low sun hardly lights that one, so the shadow is dark, too.
+              const facing = normal.dot(toSun).toVar();
+              const cameIn = mix(float(deepCosine), facing.clamp(0, deepCosine).mul(config.folds.passed), facing.smoothstep(...config.folds.facing).mul(folds));
+              const cosine = mix(open.mul(cameIn), slope, exp(thickness.div(-10)));
               const { distance: rimsFrom, spread: anvilFrom, toSun: sunFrom, eye: eyeWithin, share: rimShare } = config.farRims;
               const farRim = t.smoothstep(...rimsFrom).mul(shape.spread.smoothstep(...anvilFrom).max(under)).mul(direction.dot(toSun).smoothstep(...sunFrom))
                 .mul(eye.xy.length().smoothstep(...eyeWithin).oneMinus());
