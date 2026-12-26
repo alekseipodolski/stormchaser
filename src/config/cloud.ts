@@ -259,7 +259,7 @@ export const cumulus = {
 /** The fine detail: noise that moves the surface in and out. `lumps` is the furthest it gets, m. */
 export const cloudDetail = {
   towerLumps: 800, // TUNE, m
-  lowLumps: 520, // TUNE, m, on the low body over the rain: a few large calm towers with shallow creases between them
+  lowLumps: 480, // TUNE, m, on the low body over the rain: with those of the tower it was too lively
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 140, // TUNE, m
   flankCalm: [0.1, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
@@ -305,10 +305,10 @@ export const cloudDetail = {
   wallRing: [1.9, 2.4], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
   // Only the picture has these: they are too small for the light and for the CPU.
   /**
-   * Small heads on the low body over the rain, and from outside also on the tower and the flanking line: up to this share of them, only in the
-   * wilder half of the cloud. With all of them the low body was like gravel, and each needs a second read of the noise. With 0 only the large towers are left.
+   * Small heads on the low body over the rain, and from outside also on the tower and the flanking line: up to this share of them, where
+   * the cloud is wild. With all of them everywhere the low body was like gravel, and with none its heads were smooth balls, like cotton wool.
    */
-  smallHeads: 0, // TUNE
+  smallHeads: 0.5, // TUNE
   // Only the picture: from here on, m from the eye, the tower and the flanking line have no more of them than the low body.
   smallHeadsReach: [9000, 16_000], // TUNE, m
   finestTile: 320, // TUNE, m, the same for the smallest scraps

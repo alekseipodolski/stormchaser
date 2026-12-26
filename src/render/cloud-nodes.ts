@@ -258,8 +258,8 @@ export function createCloudNodes() {
     const { slope: slant } = forwardFlank.roof;
     const cone = core.sub(flank.widening.mul(up)).div(sqrt(flank.widening.mul(flank.widening).add(1))).toVar();
     const roof = core.sub(flank.roof).add(up.mul(slant)).div(Math.sqrt(1 + slant * slant)).toVar();
-    const { slope: rises } = forwardFlank.bay;
-    const bay = up.sub(flank.bay).sub(upright.mul(rises)).div(Math.sqrt(1 + rises * rises));
+    const { slope: bayRise } = forwardFlank.bay;
+    const bay = up.sub(flank.bay).sub(upright.mul(bayRise)).div(Math.sqrt(1 + bayRise * bayRise));
     const low = cut(cut(cone, roof.max(bay).toVar(), 1500).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar();
     const sides = join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).max(underside).toVar();
     const rainy = cut(sides, z.sub(flank.top), flank.shoulder).toVar();
@@ -271,8 +271,8 @@ export function createCloudNodes() {
     const smoothRim = join(capsule(downwind, across, anvil.radius, anvil.length, anvilConfig.widening), overRain, anvilConfig.edge).toVar();
     const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
     const inward = smoothRim.div(-anvilConfig.edge).clamp(0, 1).toVar();
-    const flatAt = (toRim: Float, within: Float): Float => toRim.max(z.sub(topHeight)).max(
-      topHeight.sub(z).sub(anvil.thickness.mul(within).mul(within.negate().add(2)).div(downwind.max(0).div(anvilConfig.thinning).add(1))),
+    const flatAt = (toRim: Float, inside: Float): Float => toRim.max(z.sub(topHeight)).max(
+      topHeight.sub(z).sub(anvil.thickness.mul(inside).mul(inside.negate().add(2)).div(downwind.max(0).div(anvilConfig.thinning).add(1))),
     );
     const flat = flatAt(smoothRim, inward).toVar();
     const slack = float(0).toVar();
@@ -574,7 +574,7 @@ export function createCloudNodes() {
     const fewerHeads = beyond.mul(alone.oneMinus()).toVar();
     if (reach) fewerHeads.assign(fewerHeads.max(reach.smoothstep(...smallHeadsReach)));
     const fineShare = mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())
-      .mul(fewerHeads.mul(wild.mul(2).sub(1).max(0).mul(smallHeads).sub(1)).add(1)).toVar();
+      .mul(fewerHeads.mul(wild.mul(smallHeads).sub(1)).add(1)).toVar();
     const heads = large.x.toVar();
     If(fineShare.greaterThan(0), () => {
       heads.assign(mix(heads, read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar()), fineShare));

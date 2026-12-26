@@ -832,7 +832,7 @@ function headsAt(frame: CloudFrame, spread: number, share: number, alone: number
   const inRadii = Math.hypot(x, y) / main.radius;
   const beyond = ease((inRadii - fewer) / (gone - fewer));
   // The older the cloud, the larger its heads.
-  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * Math.max(2 * wild - 1, 0)) * beyond * (1 - alone));
+  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone));
   const heads = large + (small - large) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;
