@@ -3,6 +3,7 @@ import { isBenchmark } from './debug/benchmark-report';
 import { parseCamera } from './debug/camera-pose';
 import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
+import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
 import { skyFields } from './debug/sky-fields';
@@ -46,10 +47,12 @@ const webGLForced = isWebGLForced(location.search);
 async function openScene(container: HTMLElement): Promise<void> {
   try {
     const time = parseTime(location.search);
+    const chosenHaze = parseHaze(location.search);
+    let hazeFor = run.day.qv0;
     const view = await createView(container, {
       time,
       forceWebGL: webGLForced,
-      haze: hazeDays[parseHaze(location.search) ?? 'clear'],
+      haze: chosenHaze ? hazeDays[chosenHaze] : hazeOfDay(hazeFor),
       field: parseFieldOptions(location.search),
       cloud: isCloudDrawn(location.search),
       cumulus: isCumulusDrawn(location.search),
@@ -76,7 +79,12 @@ async function openScene(container: HTMLElement): Promise<void> {
       container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
 
-    const onRunChange = () => storm.start(run, storm.time);
+    const onRunChange = () => {
+      storm.start(run, storm.time);
+      if (chosenHaze || run.day.qv0 === hazeFor) return;
+      hazeFor = run.day.qv0;
+      view.sky.setHaze(hazeOfDay(hazeFor));
+    };
     const panel = new DebugPanel({ run, onRunChange, timer: view.timer, backend: view.backend, webGLForced });
     panel.addSection(elements);
     panel.addSection(skyFields(view.sky, time));

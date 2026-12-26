@@ -82,17 +82,17 @@ describe('timeline', () => {
 
 describe('next seed with a tornado', () => {
   it('skips exactly the seeds without one', () => {
-    const next = nextTornadoSeed(day, 100) ?? NaN;
+    const next = nextTornadoSeed(() => day, 100) ?? NaN;
     expect(buildTimeline(day, next).tornadoes).not.toEqual([]);
     for (let seed = 101; seed < next; seed++) expect(buildTimeline(day, seed).tornadoes).toEqual([]);
   });
 
   it('gives up on a day without an LFC', () => {
-    expect(nextTornadoSeed(dry, 1)).toBeNull();
+    expect(nextTornadoSeed(() => dry, 1)).toBeNull();
   });
 
   it('goes on from 0 after the last seed', () => {
-    expect(nextTornadoSeed(day, 2 ** 32 - 1)).toBeLessThan(config.seedsToSearch);
+    expect(nextTornadoSeed(() => day, 2 ** 32 - 1)).toBeLessThan(config.seedsToSearch);
   });
 });
 

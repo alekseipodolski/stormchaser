@@ -1,10 +1,9 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter } from 'three/webgpu';
 import type { Node, Texture, UniformNode } from 'three/webgpu';
 import {
-  asin, atan, exp, float, Fn, If, int, Loop, max, min, mix, sin, sqrt, step, texture, uv, vec2, vec3, vec4,
+  asin, atan, exp, float, Fn, If, int, Loop, max, min, mix, sin, sqrt, step, texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { air, groundAlbedo, sun, tables } from '../config/sky';
-import type { HazeOfDay } from '../config/sky';
 import type { SkyTables, Table } from './sky-model';
 
 // The formulas of src/render/sky-model.ts for the GPU, and the two tables that depend on the camera and the sun.
@@ -36,9 +35,11 @@ export interface Haze {
 }
 
 /** 16-bit numbers, because WebGL 2 does not have to interpolate 32-bit ones. */
-function toTexture({ width, height, data }: Table): Texture {
-  const halves = Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value));
-  const result = new DataTexture(halves, width, height, undefined, HalfFloatType);
+const toHalves = ({ data }: Table) => Uint16Array.from(data, (value) => DataUtils.toHalfFloat(value));
+
+function toTexture(table: Table): DataTexture {
+  const { width, height } = table;
+  const result = new DataTexture(toHalves(table), width, height, undefined, HalfFloatType);
   result.minFilter = LinearFilter;
   result.magFilter = LinearFilter;
   result.needsUpdate = true;
@@ -69,8 +70,9 @@ const angleCosine = (mu: Float, muSun: Float, cosAzimuth: Float) =>
   mu.mul(muSun).add(sqrt(max(mu.mul(mu).oneMinus().mul(muSun.mul(muSun).oneMinus()), 0)).mul(cosAzimuth));
 
 const rayleighPhase = (nu: Float) => nu.mul(nu).add(1).mul(3 / (16 * PI));
-const hazePhase = (nu: Float, g: number) => {
-  return nu.mul(nu).add(1).mul(3 / (8 * PI) * (1 - g * g) / (2 + g * g)).div(nu.mul(-2 * g).add(1 + g * g).pow(1.5));
+const hazePhase = (nu: Float, g: Float) => {
+  const square = g.mul(g);
+  return nu.mul(nu).add(1).mul(3 / (8 * PI)).mul(square.oneMinus()).div(square.add(2)).div(square.add(1).sub(nu.mul(g).mul(2)).pow(1.5));
 };
 
 /** Coordinates of the tables that depend on the height and the sun, as in the model. */
@@ -105,7 +107,21 @@ export function createSkyReaders(source: SkyTables) {
     const share = muSun.sub(horizonSine(height)).div(2 * sun.angularRadius).add(0.5).saturate();
     return transmittance(height, muSun).mul(share.mul(share).mul(share.mul(-2).add(3)));
   };
-  return { haze: source.haze, transmittance, scattering, ambient, sunlight };
+  const haze = {
+    scattering: uniform(source.haze.scattering), absorption: uniform(source.haze.absorption),
+    scaleHeight: uniform(source.haze.scaleHeight), asymmetry: uniform(source.haze.asymmetry),
+  };
+  /** Changes to the tables of another day. They have the same sizes. */
+  const setTables = (tablesOfDay: SkyTables): void => {
+    for (const name of ['scattering', 'absorption', 'scaleHeight', 'asymmetry'] as const) haze[name].value = tablesOfDay.haze[name];
+    for (const [into, table] of [
+      [transmittanceTable, tablesOfDay.transmittance], [scatteringTable, tablesOfDay.scattering], [ambientTable, tablesOfDay.ambient],
+    ] as const) {
+      into.image.data = toHalves(table);
+      into.needsUpdate = true;
+    }
+  };
+  return { haze, setTables, transmittance, scattering, ambient, sunlight };
 }
 
 export type SkyReaders = ReturnType<typeof createSkyReaders>;
@@ -130,14 +146,14 @@ function march(
 }
 
 /** What the air does to light per meter at a height. */
-function medium(haze: HazeOfDay, h: Float) {
+function medium(haze: SkyReaders['haze'], h: Float) {
   const scatteredR = vector(rayleigh.scattering).mul(exp(h.div(-rayleigh.scaleHeight))).toVar();
-  const hazeDensity = exp(h.div(-haze.scaleHeight)).toVar();
+  const hazeDensity = exp(h.div(haze.scaleHeight).negate()).toVar();
   const ozoneDensity = max(h.sub(ozone.height).abs().div(ozone.halfWidth).oneMinus(), 0);
   return {
     scatteredR,
     scatteredH: hazeDensity.mul(haze.scattering).toVar(),
-    loss: scatteredR.add(hazeDensity.mul(haze.scattering + haze.absorption))
+    loss: scatteredR.add(hazeDensity.mul(haze.scattering.add(haze.absorption)))
       .add(vector(ozone.absorption).mul(ozoneDensity)).toVar(),
   };
 }

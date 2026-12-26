@@ -100,12 +100,12 @@ export function interestingStep({ tornadoes, phases, end }: Timeline): number {
   return tornadoes[0]?.strongest ?? phases.find(({ phase }) => phase === 'rfd')?.end ?? Math.floor(end / 2);
 }
 
-/** The next seed after `seed` whose storm has a tornado on this day, or null if none of the next `seedsToSearch` has. */
-export function nextTornadoSeed(indices: DayIndices, seed: number): number | null {
-  if (indices.lfc === null) return null;
+/** The next seed after `seed` whose storm has a tornado, or null if none of the next `seedsToSearch` has. `dayOf` gives the day of a seed. */
+export function nextTornadoSeed(dayOf: (seed: number) => DayIndices, seed: number): number | null {
   for (let i = 1; i <= config.seedsToSearch; i++) {
     const candidate = (seed + i) % 2 ** 32;
-    if (hasTornado(indices, candidate)) return candidate;
+    const indices = dayOf(candidate);
+    if (indices.lfc !== null && hasTornado(indices, candidate)) return candidate;
   }
   return null;
 }

@@ -685,6 +685,21 @@ The last four are the same on WebGPU and WebGL 2. They check the tables, not the
 | `daylight` | Light of the clear day on level ground, klx, and the part of it that comes straight from the sun |
 | `exposure` | That of a clear day. The view multiplies it by the opening under the cloud |
 | `setTime(time)` | Moves the sun, the lights and the exposure |
+| `setHaze(haze)` | Changes to the air of another day, about 0.25 s |
+
+**Haze of the day, task 2.31** [TUNE]. Before this every day had a visual range of 100 km and a deep blue sky. Aleksei looked at his research of the sky around tornadoes and agreed on three days on 2026-12-26, with blue sky left high up and far from the storm.
+
+| Day | Moisture | Visual range at the ground | Scale height | Asymmetry | Absorbed share |
+| --- | --- | --- | --- | --- | --- |
+| Clear | 12.5 g/kg | 100 km | 2000 m | 0.8 | 10% |
+| Usual | 14 g/kg | 40 km | 1300 m | 0.65 | 2.5% |
+| Thick | 15.5 g/kg | 20 km | 1100 m | 0.65 | 2.5% |
+
+- `hazeOfDay(qv0)` goes evenly between them. `?haze=clear`, `usual` or `thick` puts in the air of another day for pictures.
+- The hazy air is low, so the horizon gets white while the zenith stays blue. With the asymmetry and the absorption of the clear day it was gray away from the sun.
+- `moistureOf(seed)` in `src/game/run.ts` draws the moisture of a run from 12.5 to 15.5 g/kg in steps of 0.5, 14 most often. So a hazy day is also one with lower clouds and more tornadoes. With 400 seeds on the moderate hodograph, a tornado within 30 minutes: 14% of the runs at 12.5 g/kg, 25% at 14, 31% at 15.5, and 24% of all, before 25%.
+- The tables of the thick day differ from the sum of 1000 steps by 3.7% for the sky, 3.8% for the light of the haze and 0.014 for its transmittance, within the limits above.
+- In the shadow of the storm the wheat is olive on hazy days instead of green, because the light of the sky is whiter there.
 
 The haze is `scene.fogNode`, so every material has it unless its `fog` is off. A material that puts the haze in by itself, like the cloud, has to turn it off.
 

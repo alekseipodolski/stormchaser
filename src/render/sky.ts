@@ -35,7 +35,7 @@ export class Sky {
   readonly #direction = uniform(new Vector3(0, 1, 0));
   readonly #heading = uniform(new Vector2(1, 0)); // the horizontal part of `toSun`, a unit vector
   readonly #state = { height: uniform(1), muSun: uniform(1) };
-  readonly #model: SkyTables;
+  #model: SkyTables;
   readonly #read: SkyReaders;
   readonly #view = target(tables.view);
   readonly #haze = target(hazeSize);
@@ -48,10 +48,12 @@ export class Sky {
   readonly mood = new MoodNodes();
   #daylight = { level: 0, sunPart: 0 };
   #isCurrent = false;
+  #time: LocalTime;
 
   constructor(time: LocalTime, haze: HazeOfDay = hazeDays.clear) {
     this.#model = buildSkyTables(haze);
     this.#read = createSkyReaders(this.#model);
+    this.#time = time;
     this.toSun = this.#direction;
     this.#quads = [
       { quad: quad('sky view', drawSkyView(this.#read, this.#state)), target: this.#view },
@@ -76,8 +78,16 @@ export class Sky {
     return this.#daylight;
   }
 
+  /** Changes to the air of another day. Takes about a quarter of a second, so not for every frame. */
+  setHaze(haze: HazeOfDay): void {
+    this.#model = buildSkyTables(haze);
+    this.#read.setTables(this.#model);
+    this.setTime(this.#time);
+  }
+
   /** Puts the sun where it is in Kansas at this time. */
   setTime(time: LocalTime): void {
+    this.#time = time;
     this.#sun = sunPosition(toJulianDay(time), place);
     this.mood.set(this.#sun.apparentElevation);
     const { azimuth, apparentElevation } = this.#sun;

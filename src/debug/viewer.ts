@@ -1,6 +1,8 @@
 import { generateSounding } from '../atmosphere/hodograph';
-import type { Vec2 } from '../atmosphere/types';
+import { dayIndices } from '../atmosphere/indices';
+import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { viewer as config } from '../config/viewer';
+import { moistureWith } from '../game/run';
 import type { RunSettings } from '../game/run';
 import { Replay } from '../storm/replay';
 import type { StormState } from '../storm/types';
@@ -282,7 +284,13 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   }
 
   function findTornado(): void {
-    const seed = nextTornadoSeed(replay.storm.indices, run.seed);
+    const days = new Map<number, DayIndices>();
+    const seed = nextTornadoSeed((candidate) => {
+      const qv0 = moistureWith(run, candidate);
+      const indices = days.get(qv0) ?? dayIndices(generateSounding({ ...run.day, qv0 }));
+      days.set(qv0, indices);
+      return indices;
+    }, run.seed);
     if (seed !== null) seedInput.set(seed);
     else message.textContent = replay.storm.indices.lfc === null ? 'No seed gives a tornado on this day.'
       : `None of the next ${config.seedsToSearch} seeds has a tornado.`;
@@ -344,8 +352,11 @@ export function openViewer(container: HTMLElement, run: RunSettings): void {
   });
   const { storm, mesocyclone, tornado } = config.extents;
 
-  const seedInput = seedField(run, () => changeRun(false));
-  const { moisture, presets, wind } = dayFields(run.day, () => changeRun(true));
+  const { moisture, presets, wind, show: showDay } = dayFields(run.day, () => changeRun(true));
+  const seedInput = seedField(run, () => {
+    showDay();
+    changeRun(false);
+  });
   const message = element('p', { role: 'status', className: 'note' });
   const summary = element('p');
   const tornadoList = element('ol', { className: 'tornadoes' });

@@ -59,7 +59,7 @@ export function threefry4x32(
  */
 export const streams = {
   phases: 0, tornado: 1, precipitation: 2, gusts: 3, wind: 4, land: 5, cloud: 6, lightning: 7, birth: 8, cumulus: 9, cirrus: 10,
-  width: 11, subvortices: 12,
+  width: 11, subvortices: 12, day: 13,
 } as const;
 export type Stream = (typeof streams)[keyof typeof streams];
 

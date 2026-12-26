@@ -140,7 +140,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The whole game area has the sun of one place, 38.5° N, 98.5° W. The present rules of daylight saving time are used for every year.
 - Refraction moves only the position of the sun. Its disc is not flattened, and light goes in straight lines.
 - The air is clear everywhere. The storm shades the haze only in the pass of the cloud, see "Drawing the cloud", and does not reflect light into it. The light from the sky does not know about clouds; whoever draws a surface multiplies it by a share.
-- The haze does not depend on the day. It has one density profile, a visual range of about 100 km at the ground, and no layers, although moist days are hazier. It scatters all colors equally.
+- The haze follows only the moisture at the ground, with tuned visual ranges from 100 to 20 km. Real haze depends more on how much dust, smoke and salt is in the air, and on the relative humidity. It has one density profile without layers, is the same everywhere on the map, and scatters all colors equally.
+- The moisture of a day is drawn from seven values with chosen shares, not from measured days, and the wind is the same on all of them.
 - Light that was scattered more than twice is taken as equal in all directions and as if the surroundings were like the point itself. This is the approximation of the method, and it is least exact in dusk.
 - Light has three colors instead of a spectrum. They were fitted for the sky and the sunlight. Sunlight within a few degrees of the horizon has too much or too little blue.
 - The planet has one ground color. The light that it sends up does not change with the fields, and with the shadow of the cloud only where it falls on the cloud.

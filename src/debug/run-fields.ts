@@ -1,17 +1,18 @@
 import type { GeneratedDay } from '../atmosphere/types';
 import { dayLimits, hodographs } from '../config/day';
-import { parseSeed, withSeed } from '../game/run';
+import { moistureWith, parseSeed, withSeed } from '../game/run';
 import type { RunSettings } from '../game/run';
 import { element } from './element';
 
 // The fields that edit the settings of a run in place. The debug panel and the storm viewer share them.
 
-/** The field for the seed, which it also keeps in the address. `set` puts in a seed that was not typed. */
+/** The field for the seed, which it also keeps in the address. Another seed brings its day, unless the moisture was changed by hand. `set` puts in a seed that was not typed. */
 export function seedField(run: RunSettings, onChange = () => {}) {
   const input = element('input', { type: 'text', inputMode: 'numeric', value: String(run.seed) });
   const set = (seed: number) => {
     input.value = String(seed);
     if (seed === run.seed) return;
+    run.day.qv0 = moistureWith(run, seed);
     run.seed = seed;
     history.replaceState(history.state, '', withSeed(location.href, seed));
     onChange();
@@ -57,6 +58,8 @@ export function dayFields(day: GeneratedDay, onChange = () => {}) {
   show();
 
   return {
+    /** Call it when something else has changed the day. */
+    show,
     moisture: moisture.label,
     presets: element('div', { className: 'presets' }, ...presets.map(({ button }) => button)),
     wind: wind.map(({ label }) => label),

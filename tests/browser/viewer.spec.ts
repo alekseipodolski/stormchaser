@@ -122,7 +122,7 @@ test('reads the values at the pointer', async ({ page }) => {
 test('says when a run has no tornado and finds a seed with one', async ({ page }) => {
   await open(page, 'seed=2');
   const side = page.locator('.viewer-side');
-  await expect(side).toContainText(/No tornado in this run: \d+ mesocyclones?, each with a chance of 24%/);
+  await expect(side).toContainText(/No tornado in this run: \d+ mesocyclones?, each with a chance of 17%/);
   await side.getByRole('button', { name: 'Next seed with a tornado' }).click();
   await finished(page);
   await expect(side).toContainText(/\d+ tornado(es)? from \d+ mesocyclone/);

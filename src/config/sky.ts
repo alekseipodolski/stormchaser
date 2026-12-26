@@ -62,6 +62,9 @@ export const hazeDays = {
 } as const satisfies Record<string, HazeOfDay>;
 export type HazeKind = keyof typeof hazeDays;
 
+/** Moisture at the ground, kg/kg, of the days above. Between them the haze changes evenly, beyond them it stays. */
+export const hazeMoisture = { clear: 0.0125, usual: 0.014, thick: 0.0155 } as const; // TUNE
+
 /**
  * Mean color of the ground from far away. The light that it reflects brightens the sky from below, and beyond the
  * edge of the ground it is drawn as part of the sky. This is the mean color of src/config/field.ts,
