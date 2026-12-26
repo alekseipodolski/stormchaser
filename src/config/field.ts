@@ -90,10 +90,10 @@ export const canopy = {
   wavesInView: { heights: [3, 10], strength: [0.5, 1] }, // TUNE, against a pattern like ripples in sand
   troughs: 1.2, // TUNE, how much darker a trough gets than a crest gets brighter. It nears black slowly, so that even a deep one keeps its stalks
   /** Every blade shows the waves by up to this share more or less than the others, so that a trough close by is no dark spot. */
-  waveSpread: 0.6, // TUNE
+  waveSpread: 0.35, // TUNE
   /** Ears stand upright, so a low sun shines on them from the side with all its strength. Shares of its light: everywhere, and more against it. */
   ears: { lit: 0.06, glow: 0.7 }, // TUNE, the second is for the light that shines through the awns
-  rootShade: 0.32, // TUNE, brightness at the foot of a blade relative to its tip
+  rootShade: 0.5, // TUNE, brightness at the foot of a blade relative to its tip
 } as const;
 
 export const bend = {
@@ -160,19 +160,19 @@ export const grass = {
    * m; `radius` where the last blade ends, m; `segments` along a blade; `width` of a blade, m.
    */
   layers: [
-    { spacing: 0.085, radius: 18, segments: 4, width: 0.009 }, // TUNE
-    { spacing: 0.2, radius: 50, segments: 3, width: 0.014 }, // TUNE
+    { spacing: 0.095, radius: 18, segments: 4, width: 0.012 }, // TUNE
+    { spacing: 0.2, radius: 50, segments: 3, width: 0.017 }, // TUNE
     { spacing: 0.75, radius: 220, segments: 2, width: 0.03 }, // TUNE
   ],
-  blend: [3, 35], // TUNE, m, over this distance the blades lose what tells them apart and get the color of the ground
+  blend: [1, 20], // TUNE, m, over this distance the blades lose what tells them apart and get the color of the ground
   fadeStart: 0.25, // TUNE, share of the radius from which blades of a layer begin to end, each at its own distance
   shrink: 0.7, // TUNE, share of its own distance from which a blade gets shorter
   minPixels: 1.3, // TUNE, blades are never narrower, because a line thinner than a pixel flickers
   heightSpread: 0.35, // TUNE, blades are up to this share taller or shorter
-  colorSpread: 0.16, // TUNE, blades are up to this share brighter or darker
-  normalSpread: 0.5, // TUNE, how much the brightness of a blade depends on how it is turned to the sun
+  colorSpread: 0.08, // TUNE, blades are up to this share brighter or darker
+  normalSpread: 0.25, // TUNE, how much the brightness of a blade depends on how it is turned to the sun
   /** Wheat: this share of the blades are stalks with an ear, the others are leaves, which end below the ears at this share of the height. */
-  ears: { share: 0.6, leaves: 0.8, tint: [1.5, 1.3, 0.85], width: 1.05, stalk: 0.35 }, // TUNE; `tint` relative to the leaves; widths in that of a blade
+  ears: { share: 0.6, leaves: 0.8, tint: [1.35, 1.22, 0.9], width: 1.05, stalk: 0.35 }, // TUNE; `tint` relative to the leaves; widths in that of a blade
   /** Where the corners of a stalk are along its length, for the layers with that many segments: the ear with its awns is at its end. */
   earCorners: { 4: [0, 0.48, 0.82, 0.91], 3: [0, 0.8, 0.9], 2: [0, 0.86] }, // TUNE
 } as const;
