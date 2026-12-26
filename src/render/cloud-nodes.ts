@@ -5,7 +5,7 @@ import type { Node } from 'three/webgpu';
 import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
-  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, mammatus, plates as platesConfig, tailCloud, tiers,
+  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
   tower as towerConfig, wallCloud,
 } from '../config/cloud';
 import { cloudDrawing } from '../config/cloud-drawing';
@@ -294,17 +294,21 @@ export function createCloudNodes() {
     const onSide = ease(upSide.sub(begin).div(full - begin)).mul(ease(upSide.sub(less).div(end - less)).oneMinus()).mul(ofThem);
     const [lowest, whole] = mammatus.underAnvil;
     const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0])).mul(icy.max(ease(upSide.sub(lowest).div(whole - lowest))));
-    const pouches = anvil.pouches.mul(onSide.max(onAnvil)).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
-      .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0])));
+    const hanging = onSide.max(onAnvil).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])));
+    const toRear = ease(downwind.div(anvil.radius.max(1)).sub(rearFolds.from[0]).div(rearFolds.from[1] - rearFolds.from[0])).oneMinus().mul(icy.oneMinus());
+    const folded = toRear.mul(ease(upSide.sub(rearFolds.height[0]).div(rearFolds.height[1] - rearFolds.height[0])));
+    const pouches = hanging.mul(toRear.oneMinus()).sub(folded).mul(anvil.pouches)
+      .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0]))).toVar();
     const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
-      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.oneMinus()).toVar();
+      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.abs().oneMinus()).toVar();
     const streaky = spread.mul(heads.oneMinus()).toVar();
     const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
     const frayed = icy.mul(ease(inward.div(anvilConfig.frayed)).oneMinus()).mul(anvilConfig.frays)
       .mul(ease(topHeight.sub(z).div(anvilConfig.fraysBelow).add(0.5))).mul(farDown);
     const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
-    const sheetLumps = mix(calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps), mammatus.lumps, pouches);
-    const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), mammatus.edge, pouches).toVar();
+    const isRear = pouches.lessThan(0);
+    const sheetLumps = mix(calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps), isRear.select(float(rearFolds.lumps), mammatus.lumps), pouches.abs());
+    const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), isRear.select(float(rearFolds.edge), mammatus.edge), pouches.abs()).toVar();
     const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
     const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
     const lumps = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
@@ -575,6 +579,14 @@ export function createCloudNodes() {
         .mul(ease(area.sub(mammatus.areas[0]).div(mammatus.areas[1] - mammatus.areas[0])).oneMinus());
       const at = vec3(along.add(pouchDrift), across.add(drifts[0].y), z.mul(mammatus.flat)).div(cloudDetail.coarseTile);
       sheet.assign(mix(sheet, read('x', at).mul(patch), pouches));
+    });
+    If(pouches.lessThan(0), () => {
+      const { finer, shares, below, soft, flat } = rearFolds;
+      const at = vec3(vec2(along, across).add(areaDrift), z.mul(flat)).div(areas.tile).toVar();
+      const patch = ease(area.sub(mammatus.areas[0]).div(mammatus.areas[1] - mammatus.areas[0])).oneMinus().mul(ease(topHeight.sub(z).sub(below[0]).div(below[1] - below[0])));
+      const round = read('y', at.mul(finer[1])).toVar();
+      round.assign(round.mul(round).mul(1 + soft).div(round.abs().add(soft)));
+      sheet.assign(mix(sheet, read('y', at.mul(finer[0])).mul(shares.folds).add(round.mul(patch).mul(shares.pouches)).add(wisps.mul(shares.streaks)), pouches.negate()));
     });
     return sheet;
   }).setLayout({ name: 'sheetOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'pouches', type: 'float' }] });

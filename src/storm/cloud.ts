@@ -1,7 +1,7 @@
 import { at, ease, interpolate } from '../atmosphere/numeric';
 import type { DayIndices, Sounding, Vec2, Vec3 } from '../atmosphere/types';
 import {
-  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, mammatus, plates, tailCloud, tiers, tower, wallCloud,
+  anvil, clearSlot, cloudDensity, cloudDetail, cumulus, flankingLine, forwardFlank, mammatus, plates, rearFolds, tailCloud, tiers, tower, wallCloud,
 } from '../config/cloud';
 import { precipitationAmount, precipitationMap } from '../config/precipitation';
 import { tornadoStrength } from '../config/storm';
@@ -555,7 +555,7 @@ export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 
  * - `density`: that density, 0 to 1.
  * - `spread`: 0 where the detail is that of the tower, 1 where it is that of the anvil and the rain cloud.
  * - `tail`: 1 where the detail under the base is that of the tail cloud.
- * - `pouches`: 1 where the detail of the anvil is that of its mammatus.
+ * - `pouches`: 1 where the detail of the anvil is that of its mammatus, -1 where it is that of `rearFolds`.
  */
 export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: number, out: Float64Array): void {
   const { field, pos, bottom, ragged, tower: main, line, flank, anvil: top, slot } = frame;
@@ -631,9 +631,13 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const onSide = ofThem * ease((upSide - begin) / (full - begin)) * (1 - ease((upSide - less) / (end - less)));
   const [lowest, whole] = mammatus.underAnvil;
   const onAnvil = ease((inward - mammatus.rim[0]) / (mammatus.rim[1] - mammatus.rim[0])) * Math.max(icy, ease((upSide - lowest) / (whole - lowest)));
-  const pouches = top.pouches * Math.max(onSide, onAnvil) * ease((field.top - z - mammatus.under[0]) / (mammatus.under[1] - mammatus.under[0]))
-    * ease((upright - mammatus.besides[0]) / (mammatus.besides[1] - mammatus.besides[0]));
-  const heads = billows * (1 - pouches) * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
+  const hanging = Math.max(onSide, onAnvil) * ease((field.top - z - mammatus.under[0]) / (mammatus.under[1] - mammatus.under[0]));
+  // Not on the rim of the anvil itself: it is so thin that the folds would split it.
+  const toRear = (1 - icy) * (1 - ease((downwind / Math.max(top.radius, 1) - rearFolds.from[0]) / (rearFolds.from[1] - rearFolds.from[0])));
+  const folded = toRear * ease((upSide - rearFolds.height[0]) / (rearFolds.height[1] - rearFolds.height[0]));
+  const pouches = top.pouches * (hanging * (1 - toRear) - folded) * ease((upright - mammatus.besides[0]) / (mammatus.besides[1] - mammatus.besides[0]));
+  const [mammatusShare, foldsShare] = [Math.max(pouches, 0), Math.max(-pouches, 0)];
+  const heads = billows * (1 - Math.abs(pouches)) * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
     * ease((field.top - z - billowDepth[0]) / (billowDepth[1] - billowDepth[0]));
   const streaky = spread * (1 - heads);
   const farDown = ease(downwind / anvil.farDown);
@@ -642,9 +646,9 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const frayed = anvil.frays * icy * (1 - ease(inward / anvil.frayed)) * ease((field.top - z) / anvil.fraysBelow + 0.5) * farDown;
   const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth + frayed;
   const billowed = calmLumps + (Math.max(billowLumps, calmLumps) - calmLumps) * heads;
-  const sheetLumps = billowed + (mammatus.lumps - billowed) * pouches;
+  const sheetLumps = billowed + (mammatus.lumps - billowed) * mammatusShare + (rearFolds.lumps - billowed) * foldsShare;
   const calmEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
-  const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * pouches;
+  const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * mammatusShare + (rearFolds.edge - calmEdge) * foldsShare;
   // The towers of the flanking line are hardly wider than the lumps of the main one are high, so with all of those they would be one round head.
   const besideTower = ease((mainTower - upright) / flankingLine.merge - 0.25);
   const heaps = towerLumps * (1 + (flankingLine.lumps - 1) * besideTower);
@@ -851,6 +855,17 @@ function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: numb
       const patch = ease((wisps - mammatus.patches[0]) / (mammatus.patches[1] - mammatus.patches[0]))
         * (1 - ease((area - mammatus.areas[0]) / (mammatus.areas[1] - mammatus.areas[0])));
       sheet += (patch * readCloudNoise(field.noise, noiseChannels.lumps, along * cloudDetail.streaks * texels, across * texels, z * mammatus.flat * texels) - sheet) * pouches;
+    }
+    if (pouches < 0) {
+      const { finer, shares, below, soft, flat } = rearFolds;
+      const smoothAt = (times: number) => {
+        const texels = noiseSize / areas.tile * times;
+        return readCloudNoise(field.noise, noiseChannels.wisps, along * cloudDetail.streaks * texels, across * texels, z * flat * texels);
+      };
+      const patch = (1 - ease((area - mammatus.areas[0]) / (mammatus.areas[1] - mammatus.areas[0]))) * ease((field.top - z - below[0]) / (below[1] - below[0]));
+      const round = smoothAt(finer[1]);
+      const folds = shares.folds * smoothAt(finer[0]) + shares.pouches * patch * round ** 2 * (1 + soft) / (Math.abs(round) + soft) + shares.streaks * wisps;
+      sheet += (folds - sheet) * -pouches;
     }
     detail += spread * sheet;
   }

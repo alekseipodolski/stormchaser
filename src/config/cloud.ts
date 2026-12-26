@@ -307,6 +307,23 @@ export const mammatus = {
   from: [500, 1300], // TUNE, s after the anvil begins to spread, between which they form
 } as const;
 
+/**
+ * The rear of the storm, which one sees face-on and lit by the evening sun: broad shallow folds, round pouches in patches and weak streaks. The heads
+ * of `mammatus` have straight creases between them. From below the pouches hide these, but face-on they were paving stones. So here the
+ * pouches are the smooth noise folded at 0, whose creases are curved and, by `soft`, rounded.
+ */
+export const rearFolds = {
+  from: [-0.6, -0.25], // TUNE, in radii of the anvil downwind of its middle, between which the rear ends
+  height: [0.08, 0.3], // TUNE, shares of the height of the cloud over the rain, between which they begin
+  lumps: 740, // TUNE, m, how far all of it moves the surface, not more than `cloudDetail.towerLumps`
+  edge: 350, // TUNE, m, over which the cloud reaches its density there
+  finer: [2, 4], // TUNE, whole numbers, how many times the folds and the pouches repeat in a tile of `cloudDetail.areas`: they are up to 6 and 3 km wide
+  flat: 0.5, // TUNE, how much slower they change upward, or they stuck out of the outline as thin lobes
+  shares: { folds: 0.47, pouches: 0.43, streaks: 0.1 }, // TUNE, 1 in all
+  soft: 0.2, // TUNE, of that noise, over which a crease is rounded. With 0 they were cut in like the folds of a brain
+  below: [1500, 4000], // TUNE, m under the top of the anvil, between which the pouches begin: at the rim they were knobs
+} as const;
+
 /** How dense the cloud is, 1 for the tower, and over how many meters it gets there from the surface. */
 export const cloudDensity = {
   anvil: 0.3, // TUNE
