@@ -66,7 +66,9 @@ export const forwardFlank = {
   corner: 6000, // TUNE, m, over which its rear end and its sides bend into each other
   // Over the heavy rain it is a low wide body, whose roof goes in and up to a neck: there it is only as wide as `neck`, a share of its width at the LCL, and
   // from there the ice of the anvil flows out. The light rain falls from the anvil.
-  roof: { from: 0.32, slope: 1.6 }, // TUNE, height of its edge; m inward for every m up
+  roof: { from: 0.25, slope: 1.6 }, // TUNE, height of its edge; m inward for every m up
+  // Beside the tower the low body is lower, or it hid the neck: it begins this high over the base, m, and rises by `slope` for every m away from the tower.
+  bay: { height: 1200, slope: 0.4 }, // TUNE
   neck: 0.45, // TUNE
   toTower: 3500, // TUNE, m, over which it and the tower bend into each other
   neckMerge: 3000, // TUNE, m, over which roof and neck bend into each other
@@ -80,15 +82,14 @@ export const forwardFlank = {
 } as const;
 
 /**
- * Three waves over the ground plan of a storm with a neck. They cut into the rim of its anvil, which was as even as that of a plate, and into the roof of the
- * low body, which was a shelf. They only take cloud away, so the smooth shape is a safe bound for a ray.
+ * Three waves over the ground plan of a storm with a neck. They cut into the rim of its anvil, which was as even as that of a plate. They only take cloud away,
+ * so the smooth shape is a safe bound for a ray. They are dear, so they are only computed near the surface of the rim. With a `depth` of 0 there are none.
  */
 export const unevenStorm = {
   lengths: [14_500, 8900, 5300], // TUNE, m
   directions: [35, 118, 160], // TUNE, degrees
   // With 3500 m, most of it in the longest wave, the top was like folded cloth from 45 km: a rim that is nearer looks higher.
   rim: { shares: [0.2, 0.35, 0.45], depth: 1900 }, // TUNE, the shares are 1 in all; m
-  roof: { shares: [-0.15, -0.45, 0.4], depth: 4500 }, // TUNE, the same without their signs; m inward
   period: 2400, // TUNE, s, in which the slowest of them comes back
 } as const;
 
@@ -258,6 +259,7 @@ export const cumulus = {
 /** The fine detail: noise that moves the surface in and out. `lumps` is the furthest it gets, m. */
 export const cloudDetail = {
   towerLumps: 800, // TUNE, m
+  lowLumps: 520, // TUNE, m, on the low body over the rain: a few large calm towers with shallow creases between them
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 140, // TUNE, m
   flankCalm: [0.1, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
@@ -302,6 +304,13 @@ export const cloudDetail = {
   inward: 5, // TUNE, m/s, at which the bands move toward the middle
   wallRing: [1.9, 2.4], // TUNE, in radii of the wall cloud, over which its turning gives way to that of the tower
   // Only the picture has these: they are too small for the light and for the CPU.
+  /**
+   * Small heads on the low body over the rain, and from outside also on the tower and the flanking line: up to this share of them, only in the
+   * wilder half of the cloud. With all of them the low body was like gravel, and each needs a second read of the noise. With 0 only the large towers are left.
+   */
+  smallHeads: 0, // TUNE
+  // Only the picture: from here on, m from the eye, the tower and the flanking line have no more of them than the low body.
+  smallHeadsReach: [9000, 16_000], // TUNE, m
   finestTile: 320, // TUNE, m, the same for the smallest scraps
   finestShare: 0.12, // TUNE, in lumps of the base, how far they are cut into the surface
   finestCalm: 0.9, // TUNE, share of it where the base is not torn

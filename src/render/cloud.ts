@@ -386,6 +386,7 @@ export class Cloud {
       // The thin ice around the anvil: its optical thickness so far, this times the distance, and its density and the distance at the last place.
       const ice = vec4(0, 0, 0, start).toVar();
       const [shortest, longest] = config.surfaceShare;
+      const [back, lastStep] = [float(0).toVar(), float(0).toVar()];
       const tired = float(0).toVar(); // steps after which the shortest one grows
       const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       if (kind !== 'above') this.rain?.limit(end, ray);
@@ -393,7 +394,7 @@ export class Cloud {
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
         const place = eye.add(direction.mul(t)).toVar();
-        const shape = nodes.shapeAt(place, climb);
+        const shape = nodes.shapeAt(place, climb, isOvercast ? undefined : float(anvilVeil.reach[1] * anvilVeil.parts[1])); // the veil needs the most
         if (isOvercast) this.#joinLayer(place, shape, climb);
         If(taken.greaterThanEqual(config.farPatience), () => {
           tired.addAssign(taken.greaterThanEqual(config.patience).select(float(1), t.smoothstep(...config.farFrom).mul(shape.spread.oneMinus())));
@@ -415,7 +416,15 @@ export class Cloud {
           // Steps of the same length would show their ends as lines on the relief of the base.
           step.assign(surface.mul(ofDistance).max(least));
           If(surface.mul(ofDistance).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
+          const isTooDeep = t.greaterThan(config.goBack.from).and(through.equal(1)).and(back.lessThan(config.goBack.times)).and(taken.greaterThan(int(0)))
+            .and(surface.lessThan(shape.edge.negate())).toVar();
+          if (!isOvercast) shape.edge.assign(shape.edge.max(t.mul(config.softest)));
           const density = nodes.densityFrom(surface, shape).toVar();
+          if (!isOvercast) If(isTooDeep, () => {
+            density.assign(0);
+            step.assign(surface.mul(config.goBack.share).max(lastStep.mul(-0.9)));
+            back.addAssign(1);
+          });
           if (isOvercast) density.mulAssign(place.xy.length().smoothstep(...overcast.body.until).oneMinus());
           if (kind === 'open') {
           const over = place.z.sub(nodes.bottom).toVar();
@@ -543,6 +552,7 @@ export class Cloud {
           });
         });
         t.addAssign(step);
+        lastStep.assign(step);
       });
       If(through.mul(edge.through).lessThan(config.opaque), () => {
         gathered.divAssign(through.oneMinus());
@@ -674,7 +684,7 @@ export class Cloud {
           const { sunThickness, sky: open } = light.sample(place);
           const { share: lit, below, far: away } = config.airLit;
           const fromBelow = place.z.smoothstep(...below).oneMinus().mul(middle.smoothstep(...away)).mul(lit);
-          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), directShare(place.z));
+          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
           result.subAssign(lost.mul(seen(middle)));

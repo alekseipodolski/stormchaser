@@ -146,6 +146,12 @@ export const cloudDrawing = {
   // A step in front of the surface as a share of the distance to it, which the lumps make inexact. It changes with every frame, or the
   // ends of the steps would be seen as thin lines on the relief. Another one for every ray would do that too, but takes 1 to 3 ms.
   surfaceShare: [0.42, 0.7], // TUNE
+  /**
+   * The surface of the heads is so steep that a step sometimes ends far behind it, in a whole patch of rays at once, which trembled from frame to frame. A ray
+   * that comes to its first cloud farther from the eye than `from`, m, and there is deeper than the edge of the cloud, goes back this share of the depth, so often.
+   */
+  goBack: { from: 8000, share: 0.6, times: 2 }, // TUNE
+  softest: 0.009, // TUNE, m of the edge of the cloud for every m of the distance, about three rays: a narrower one is met by some frames and missed by others
   depthPerStep: 0.6, // TUNE, optical thickness
   deeper: 1, // TUNE, the longest step inside, as a share of the way to the surface; with 2 the rim of the anvil is grainy
   sunSteps: [30, 110, 300], // TUNE, m toward the sun, where the density close to a point of the cloud is read
@@ -194,6 +200,13 @@ export const cloudDrawing = {
    * against the sky: it begins between the distances `far`, m.
    */
   airLit: { share: 0.2, below: [300, 1800], far: [8000, 30_000] }, // TUNE
+  /**
+   * Under the anvil the air also misses the light that the sky and lit air around it would send. The grid only knows the sun and the open sky, so this is the
+   * share of its light that is left where less than the first of `open` of the sky is open; from the second on it has all. Without it the low sun, which
+   * comes in under the anvil, made a white wall of the air behind the tornado. Before the storm it is the first of `shares`, behind it the second, and it
+   * changes between the distances `far`, m.
+   */
+  underAnvil: { shares: [0.6, 0.02], far: [3000, 11_000], open: [0.35, 0.95] }, // TUNE
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it

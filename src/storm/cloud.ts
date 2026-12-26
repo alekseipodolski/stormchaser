@@ -51,7 +51,8 @@ export interface CloudField {
   readonly groundWind: Vec2;        // at the EL relative to the ground, m/s: carries the detail of the anvil
   readonly rain: readonly RainArea[];   // for each of `forwardFlank.mesoSpeeds`; empty without an LFC
   readonly neck: number;            // how much the storm narrows to a neck under its anvil on this day, 0 to 1
-  readonly steepness: number;       // the large shape changes by at most this many m for every m of the way
+  readonly steepness: number;       // the lowerings of the base change by at most this many m for every m of the way
+  readonly slope: number;           // the same for the storm without them
   readonly noise: CloudNoise;
 }
 
@@ -78,6 +79,7 @@ export interface CloudFrame {
     readonly radius: number;        // at the LCL
     readonly widening: number;      // outward for every m up
     readonly roof: number;          // how much wider than at the LCL its roof would be there: it goes in by `forwardFlank.roof.slope` for every m up
+    readonly bay: number;           // height of its roof at the side of the tower over the LCL: from there it goes up by `forwardFlank.bay.slope`
     readonly neck: number;          // how much narrower than at the LCL it is above the roof
     readonly behind: number;        // how far it reaches from its upwind end against `along`: behind the heavy rain there is only the anvil
     readonly heavyX: number; readonly heavyY: number;   // the heaviest rain, over which the underside is lowest
@@ -98,7 +100,7 @@ export interface CloudFrame {
     readonly folds: number;         // how much of the side of the cloud over the rain has `rearFolds` and mammatus, 0 to 1: with a neck it has heads
   };
   /** The waves of `unevenStorm`: how many radians each turns for every m east and north, and where it begins. How deep they cut into rim and roof, m. */
-  readonly waves: { readonly each: readonly [Vec3, Vec3, Vec3]; readonly rim: number; readonly roof: number };
+  readonly waves: { readonly each: readonly [Vec3, Vec3, Vec3]; readonly rim: number };
   /** The funnel belongs inside `radius` of this one, or of the collar once it has left it. */
   readonly wall: Lowering;
   readonly wallLumps: number;       // how far the noise moves the rim of `wall`
@@ -252,6 +254,7 @@ export function createCloudField(sounding: Sounding, indices: DayIndices, precip
   const thickness = Math.min(anvil.thickness, anvil.thicknessShare * (top - lcl));
   const leaning = Math.hypot(lean * towerU, lean * towerV);
   const rain = develops ? forwardFlank.mesoSpeeds.map((mesoV) => rainArea(precipitation, mesoV)) : [];
+  const stretched = (leaning + Math.sqrt(leaning ** 2 + 4)) / 2; // by a shear
   const undersides = rain.map(({ reach }) => Math.hypot(1, 2 * forwardFlank.rise * (top - lcl) / reach));
   return {
     seed, develops,
@@ -270,8 +273,9 @@ export function createCloudField(sounding: Sounding, indices: DayIndices, precip
     groundWind: [topU, topV],
     rain,
     neck: neckOf(top - lcl, rain.at(-1), unit(anvilU, anvilV, [1, 0])),
-    // The largest stretching of a shear by `leaning`, or the slope of an underside, whichever is more.
-    steepness: Math.max(leastSteepness, (leaning + Math.sqrt(leaning ** 2 + 4)) / 2, 1 + 2 * thickness / anvil.edge, ...undersides),
+    steepness: Math.max(leastSteepness, stretched),
+    // The way to the rim is level and that to the underside upright, so their slopes add up like the sides of a right triangle.
+    slope: Math.max(stretched, Math.hypot(1, 2 * thickness / anvil.edge + thickness / anvil.thinning), ...undersides),
     noise: createCloudNoise(seed),
   };
 }
@@ -407,7 +411,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     flank: {
       x: wet.x, y: wet.y, length: Math.hypot(wet.endX - wet.x, wet.endY - wet.y), along: unit(wet.endX - wet.x, wet.endY - wet.y, [1, 0]),
       radius: narrowest, widening, behind: wet.heavyBehind + forwardFlank.youngBehind * (1 - necked),
-      roof: (widening + forwardFlank.roof.slope) * (1 - (1 - forwardFlank.roof.from) * necked) * flankDepth, neck: (1 - forwardFlank.neck) * Math.max(narrowest, 0),
+      roof: (widening + forwardFlank.roof.slope) * (1 - (1 - forwardFlank.roof.from) * necked) * flankDepth,
+      bay: forwardFlank.bay.height * field.scale * necked + flankDepth * (1 - necked), neck: (1 - forwardFlank.neck) * Math.max(narrowest, 0),
       heavyX: wet.heavyX, heavyY: wet.heavyY, reach: wet.reach,
       rise: forwardFlank.rise * flankDepth ** 2 / Math.max(field.top - field.anvilThickness / 2 - base, 1),
       top: flankTop,
@@ -430,7 +435,7 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     },
     waves: {
       each: [waveOf(field.seed, 0, time), waveOf(field.seed, 1, time), waveOf(field.seed, 2, time)],
-      rim: unevenStorm.rim.depth * necked, roof: unevenStorm.roof.depth * necked,
+      rim: unevenStorm.rim.depth * necked,
     },
     wall: { east: pos[0], north: pos[1], radius: wallRadius, bottom: lowering(lowered) },
     wallLumps,
@@ -629,7 +634,7 @@ export const cloudShape = { distance: 0, lumps: 1, edge: 2, density: 3, spread: 
  * - `tail`: 1 where the detail under the base is that of the tail cloud.
  * - `pouches`: 1 where the detail of the anvil is that of its mammatus, -1 where it is that of `rearFolds`.
  *
- * Returns how much nearer than `distance` a cloud without the cuts of `unevenStorm` could be, m. `steepness` holds for that one.
+ * Returns how much nearer than `distance` a cloud without the cuts of `unevenStorm` and without `anvil.rainFlare` could be, m. `slope` holds for that one.
  */
 export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: number, out: Float64Array): number {
   const { field, pos, bottom, ragged, tower: main, line, flank, anvil: top, slot, waves } = frame;
@@ -659,10 +664,10 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const underside = flank.rise * away + cloudDetail.flankLumps * field.scale - up;
   const { slope: slant } = forwardFlank.roof;
   const cone = (core - widening * up) / Math.sqrt(1 + widening * widening);
-  const [first, second, third] = wavesAt(waves, x, y);
-  const smoothRoof = (core - flank.roof + slant * up) / Math.sqrt(1 + slant * slant);
-  const roof = smoothRoof + waves.roof * cutBy(unevenStorm.roof.shares, first, second, third) / Math.sqrt(1 + slant * slant);
-  const low = cut(cut(cone, roof, 1500), -alongFlank - flank.behind, forwardFlank.corner);
+  const roof = (core - flank.roof + slant * up) / Math.sqrt(1 + slant * slant);
+  const { slope: rises } = forwardFlank.bay;
+  const bay = (up - flank.bay - rises * upright) / Math.sqrt(1 + rises * rises);
+  const low = cut(cut(cone, Math.max(roof, bay), 1500), -alongFlank - flank.behind, forwardFlank.corner);
   const sides = Math.max(join(low, core + flank.neck, forwardFlank.neckMerge), underside);
   const rainy = cut(sides, z - flank.top, flank.shoulder);
 
@@ -675,15 +680,19 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const overRain = cut(core - top.overRain, -alongFlank - top.behind, anvil.corner);
   const smoothRim = join(capsule(downwind, anvilY * wx - anvilX * wy, top.radius, top.length, anvil.widening), overRain, anvil.edge);
   const farDown = ease(downwind / anvil.farDown);
-  const rim = smoothRim + waves.rim * (1 - farDown) * cutBy(unevenStorm.rim.shares, first, second, third);
   const most = top.thickness / (1 + Math.max(downwind, 0) / anvil.thinning);
   const flatAt = (toRim: number) => {
     const within = clamp(-toRim / anvil.edge, 0, 1);
     return Math.max(toRim, z - field.top, field.top - most * within * (2 - within) - z);
   };
+  // Far from the anvil its rounding toward the body does not reach the surface, and deep inside the rim the anvil is as thick as it gets: there the waves
+  // would change nothing.
+  const smoothFlat = flatAt(smoothRim);
+  const isAtRim = waves.rim > 0 && smoothFlat < top.neck + cloudDetail.towerLumps && smoothRim > -anvil.edge - waves.rim;
+  const rim = isAtRim ? smoothRim + waves.rim * (1 - farDown) * cutBy(unevenStorm.rim.shares, ...wavesAt(waves, x, y)) : smoothRim;
   const inward = clamp(-rim / anvil.edge, 0, 1);
-  const flat = flatAt(rim);
-  const slack = flat - flatAt(smoothRim) + Math.max(cone, roof) - Math.max(cone, smoothRoof);
+  const flat = isAtRim ? flatAt(rim) : smoothFlat;
+  const slack = flat - smoothFlat;
 
   // The clear slot is cut out of everything but the anvil and the lowerings. Arc: iquilezles.org/articles/distfunctions2d/.
   const [mx, my] = slot.middle;
@@ -709,12 +718,13 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
 
   // The heads of the tower go on until it is inside the cloud over the rain, and fade out along the surface of that one.
   const flare = anvil.flare * field.scale;
-  const joined = join(body, flat, flare + (top.neck - flare) * ease((field.top - z) / anvil.neckFrom));
+  const rounding = flare + (top.neck - flare) * ease((field.top - z) / anvil.neckFrom);
+  const joined = join(body, flat, rounding);
   const soft = ease((Math.min(body, flat) - joined) / anvil.neckSoft) * (1 - top.folds);
   const spread = Math.max(clamp(0.5 + (upright - Math.min(rainy + cloudDetail.mix, flat)) / (2 * cloudDetail.mix), 0, 1), soft);
   const icy = clamp(0.5 + (rainy - flat) / (2 * cloudDetail.mix), 0, 1);
   const sheet = cloudDensity.flank + (top.density - cloudDensity.flank) * icy;
-  const { towerLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth } = cloudDetail;
+  const { towerLumps, lowLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth } = cloudDetail;
   // Next to the tower the anvil still billows. Farther out it is smooth and drawn out to streaks.
   const [rough, calmed] = cloudDetail.flankCalm;
   const smooth = Math.max(icy, ease((up / Math.max(flank.top - field.base, 1) - rough) / (calmed - rough)));
@@ -740,7 +750,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   // upper face stays level.
   const frayed = anvil.frays * icy * (1 - ease(inward / anvil.frayed)) * ease((field.top - z) / anvil.fraysBelow + 0.5) * farDown;
   const calmLumps = flankLumps + (anvilLumps - flankLumps) * smooth + frayed;
-  const billowed = calmLumps + (Math.max(billowLumps + (towerLumps - billowLumps) * onLow, calmLumps) - calmLumps) * heads;
+  const billowed = calmLumps + (Math.max(billowLumps + (lowLumps - billowLumps) * onLow, calmLumps) - calmLumps) * heads;
   const sheetLumps = billowed + (mammatus.lumps - billowed) * mammatusShare + (rearFolds.lumps - billowed) * foldsShare;
   const calmEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
   const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * mammatusShare + (rearFolds.edge - calmEdge) * foldsShare;
@@ -774,7 +784,8 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   out[cloudShape.spread] = streaky;
   out[cloudShape.tail] = inTail;
   out[cloudShape.pouches] = pouches;
-  return slack;
+  // The cuts count as much as the anvil does in the rounding toward the body.
+  return slack * clamp(0.5 + (body - smoothFlat) / (2 * rounding), 0, 1) - filled;
 }
 
 /** Large and small lumps together, -1 to 1. The place is in m in the coordinates of the pattern. */
@@ -817,14 +828,16 @@ function headsAt(frame: CloudFrame, spread: number, share: number, alone: number
     noise, noiseChannels.lumps, (x + warp * smooth) * fine, (y + warp * large) * fine, (z - rise + warp * smooth) * fine,
   );
   const byWildness = calm + (most - calm) * wild;
-  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread); // the older the cloud, the larger its heads
+  const [fewer, gone] = plates.within;
+  const inRadii = Math.hypot(x, y) / main.radius;
+  const beyond = ease((inRadii - fewer) / (gone - fewer));
+  // The older the cloud, the larger its heads.
+  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * Math.max(2 * wild - 1, 0)) * beyond * (1 - alone));
   const heads = large + (small - large) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;
   const [inner, outer] = plates.outside;
-  const inRadii = Math.hypot(x, y) / main.radius;
-  const [fewer, gone] = plates.within;
-  const outside = ease((inRadii - inner) / (outer - inner)) * (1 - ease((inRadii - fewer) / (gone - fewer)));
+  const outside = ease((inRadii - inner) / (outer - inner)) * (1 - beyond);
   const layered = outside * (1 - alone) * frame.plates * (1 - ease((z - bottom - full) / (none - full))) * (plates.share + (plates.wild - plates.share) * wild);
   if (layered <= 0) return heads;
   const turns = Math.atan2(y, x) / (2 * Math.PI);
@@ -998,7 +1011,7 @@ export function cloudAt(frame: CloudFrame, [east, north, z]: Vec3): number {
 export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, z: number, climb = 1): number {
   const slack = cloudShapeAt(frame, east, north, z, shape);
   const distance = at(shape, cloudShape.distance);
-  const { steepness } = frame.field;
+  const { steepness, slope, scale, anvilWind: [wx, wy] } = frame.field;
   // Under the base the lumps are small. `distance` is less than the way to the base where a rounding lowers the surface.
   const below = Math.min(frame.bottom - z, distance);
   // Those of the tiers are larger, but only near the middle.
@@ -1007,7 +1020,11 @@ export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, 
   const toWall = (wallDistance(frame, east, north, z) - Math.max(frame.ragged, frame.wallLumps) - wallCloud.merge / 2) / steepness;
   const toCollar = (collarDistance(frame, east, north, z) - frame.ragged - wallCloud.merge / 2) / steepness;
   const toTail = (tailDistance(frame, east, north, z) - Math.max(frame.wallLumps, frame.tail.lumps) - tailCloud.merge / 2) / steepness;
-  return Math.max((distance - slack - cloudDetail.towerLumps) / steepness, Math.min(toBase, toWall, toCollar, toTail));
+  // The storm without its lowerings. `rainFlare` adds cloud to it, but only downwind of the middle of the anvil.
+  const free = distance - slack - cloudDetail.towerLumps;
+  const upwind = (frame.anvil.x - east + frame.pos[0]) * wx + (frame.anvil.y - north + frame.pos[1]) * wy;
+  const toStorm = Math.max(free - anvil.rainFlare * scale / 4, Math.min(free, upwind * slope)) / slope;
+  return Math.min(Math.max(toStorm, toBase), toWall, toCollar, toTail);
 }
 
 /** A box relative to the ground, m, outside of which there is no cloud. */

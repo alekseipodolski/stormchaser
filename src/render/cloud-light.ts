@@ -2,6 +2,7 @@ import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget, Vect
 import type { Node, WebGPURenderer } from 'three/webgpu';
 import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
+import { cloudDetail } from '../config/cloud';
 import { overcast } from '../config/overcast';
 import { cloudDrawing, cloudLight as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
@@ -270,7 +271,7 @@ export class CloudLight {
               const [p, q] = [float(i).div(float(steps)), float(i).add(1).div(float(steps))];
               const stride = q.mul(q).sub(p.mul(p)).mul(length).toVar();
               const at = from.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
-              const shape = cloud.shapeAt(at);
+              const shape = cloud.shapeAt(at, float(1), stride.mul(0.5).add(detailed ? cloudDetail.towerLumps : 0));
               const surface = detailed ? cloud.surfaceAt(at, shape, { isRough: true }) : shape.distance;
               sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
             });
