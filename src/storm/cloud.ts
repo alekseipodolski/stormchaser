@@ -821,7 +821,7 @@ function aloneAt({ field: { line: [lx, ly] }, tower: main, bottom }: CloudFrame,
 /** The heads of the tower, and lower down its plates, which the flanking line has not, `alone`. The place is in the coordinates of the pattern, without its climbing. */
 function headsAt(frame: CloudFrame, spread: number, share: number, alone: number, x: number, y: number, z: number): number {
   const { field: { noise, base }, bottom, rise, tower: main } = frame;
-  const { coarseTile, fineTile, fineShares: [calm, most], warp } = cloudDetail;
+  const { coarseTile, fineTile, fineShares: [least, most], warp } = cloudDetail;
   const [coarse, fine] = [noiseSize / coarseTile, noiseSize / fineTile];
   const large = readCloudNoise(noise, noiseChannels.lumps, x * coarse, y * coarse, (z - rise) * coarse);
   const smooth = readCloudNoise(noise, noiseChannels.wisps, x * coarse, y * coarse, (z - rise) * coarse);
@@ -829,13 +829,17 @@ function headsAt(frame: CloudFrame, spread: number, share: number, alone: number
   const small = readCloudNoise(
     noise, noiseChannels.lumps, (x + warp * smooth) * fine, (y + warp * large) * fine, (z - rise + warp * smooth) * fine,
   );
-  const byWildness = calm + (most - calm) * wild;
+  const byWildness = least + (most - least) * wild;
   const [fewer, gone] = plates.within;
   const inRadii = Math.hypot(x, y) / main.radius;
   const beyond = ease((inRadii - fewer) / (gone - fewer));
   // The older the cloud, the larger its heads.
-  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone));
-  const swelling = large / (1 + cloudDetail.lowEven * beyond * (1 - alone) * (1 - frame.anvil.folds) * Math.abs(large));
+  const { height: [quiet, lively], round } = cloudDetail.lowCalm;
+  const low = beyond * (1 - alone) * (1 - frame.anvil.folds);
+  const calm = low * (1 - ease((z - bottom - quiet) / (lively - quiet)));
+  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone)) * (1 - calm);
+  const mixed = large + (smooth - large) * (low * round + calm * (1 - round));
+  const swelling = mixed / (1 + cloudDetail.lowEven * low * Math.abs(mixed));
   const heads = swelling + (small - swelling) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;

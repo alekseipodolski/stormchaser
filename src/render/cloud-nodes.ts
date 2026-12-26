@@ -577,8 +577,13 @@ export function createCloudNodes() {
     if (reach) fewerHeads.assign(fewerHeads.max(reach.smoothstep(...smallHeadsReach)));
     const fineShare = mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())
       .mul(fewerHeads.mul(wild.mul(smallHeads).sub(1)).add(1)).toVar();
-    const heads = large.x.div(large.x.abs().mul(beyond).mul(alone.oneMinus()).mul(anvil.folds.oneMinus()).mul(cloudDetail.lowEven).add(1)).toVar();
-    If(fineShare.greaterThan(0), () => {
+    const { height: [quiet, lively], round } = cloudDetail.lowCalm;
+    const low = beyond.mul(alone.oneMinus()).mul(anvil.folds.oneMinus()).toVar();
+    const lowest = low.mul(ease(z.sub(bottom).sub(quiet).div(lively - quiet)).oneMinus()).toVar();
+    fineShare.mulAssign(lowest.oneMinus());
+    const heads = mix(large.x, large.y, low.mul(round).add(lowest.mul(1 - round))).toVar();
+    heads.divAssign(heads.abs().mul(low).mul(cloudDetail.lowEven).add(1));
+    If(fineShare.greaterThan(0.004), () => {
       heads.assign(mix(heads, read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar()), fineShare));
     });
     wildness?.addAssign(wild.mul(share));

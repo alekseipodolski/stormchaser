@@ -264,6 +264,11 @@ export const cloudDetail = {
   lowLumps: 650, // TUNE, m, on the low body over the rain, together with:
   /** There the largest size, `x`, is only x / (1 + this * |x|), or single heads stood out as balls 1 km wide, like bubbles before the cloud. */
   lowEven: 1.8, // TUNE
+  /**
+   * The detail of the low body fades downward: between these heights above the base, m, the small heads and the round large ones give way to
+   * smooth swellings, as on photos, where the shaded lower part is quiet. `round`: share of the smooth ones above, or the border of a head is a circle.
+   */
+  lowCalm: { height: [600, 3400], round: 0.3 }, // TUNE
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 140, // TUNE, m
   flankCalm: [0.1, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
@@ -312,7 +317,7 @@ export const cloudDetail = {
    * Small heads on the low body over the rain, and from outside also on the tower and the flanking line: up to this share of them, where
    * the cloud is wild. With all of them everywhere the low body was like gravel, and with none its heads were smooth balls, like cotton wool.
    */
-  smallHeads: 0.5, // TUNE
+  smallHeads: 0.4, // TUNE
   // Only the picture: from here on, m from the eye, the tower and the flanking line have no more of them than the low body.
   smallHeadsReach: [9000, 16_000], // TUNE, m
   finestTile: 320, // TUNE, m, the same for the smallest scraps
