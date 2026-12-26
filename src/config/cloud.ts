@@ -226,7 +226,7 @@ export const cloudDetail = {
   towerLumps: 800, // TUNE, m
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 140, // TUNE, m
-  flankCalm: [0.45, 0.85], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
+  flankCalm: [0.1, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil
   fullDepth: 8000, // TUNE, m, height of a storm from which the lumps have their full size
   baseLumps: 75, // TUNE, m, on the flat base and the middle of the wall cloud
   endLumps: 800, // TUNE, m, on the underside while the cloud dissolves from below
@@ -275,9 +275,10 @@ export const cloudDetail = {
   streaks: 4.5, // TUNE, how much longer the detail of the anvil is along the wind
   /**
    * The anvil is not the same everywhere: in large areas its streaks are nearly smooth, and there it can have mammatus. With streaks of one
-   * strength its side toward the evening sun was as even as corrugated iron.
+   * strength its side toward the evening sun was as even as corrugated iron. For the same reason the noise of the areas pushes the streaks
+   * aside by `bend`, m along them and across: they turn a little and are longer here and shorter there. With twice as much they were swirls.
    */
-  areas: { tile: 51_200, streaks: [0.22, 1], from: [-0.3, 0.35] }, // TUNE, m, after which they repeat, the largest are an eighth of it; the share of the streaks, and the noise between
+  areas: { tile: 51_200, streaks: [0.12, 1], from: [-0.2, 0.6], bend: [400, 700] }, // TUNE, m, after which they repeat, the largest are an eighth of it; the share of the streaks, and the noise between
   rise: 8, // TUNE, m/s, at which the lumps climb the tower
   towerTurn: 0.004, // TUNE, rad/s, counterclockwise
   wallTurn: 0.015, // TUNE, rad/s: 25 m/s in 2.5 km give 0.018 at the center
@@ -296,8 +297,11 @@ export const mammatus = {
   under: [700, 1500], // TUNE, m under the top of the anvil, between which they begin: its upper face has none
   rim: [0.06, 0.25], // TUNE, shares of `anvil.edge` from the rim inward, between which they begin: at the rim the anvil is too thin
   besides: [1500, 5000], // TUNE, m from the side of the tower, between which they begin
-  overRain: [0.3, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its side begins to have them
-  patches: [-0.5, 0], // TUNE, of the smooth noise, between which a part of the underside gets them
+  // The side of the cloud over the rain, which is all that one sees from the rear, has them between these shares of its height: they begin, are complete,
+  // begin to end and end. At its upper rim they were stones that stuck out. They are only this share of those of the anvil, so they are lower and softer.
+  overRain: { height: [0.08, 0.25, 0.55, 0.8], share: 0.6 }, // TUNE
+  underAnvil: [0.45, 0.85], // TUNE, the same shares, between which that side begins to have those of the anvil where the anvil is over it
+  patches: [-0.5, 0.1], // TUNE, of the smooth noise, between which a part of the underside gets them
   areas: [-0.15, 0.3], // TUNE, of the noise of `cloudDetail.areas`, between which they end: they hang where the streaks are weak
   flat: 0.35, // TUNE, how much slower their pattern changes upward: they are pouches and not balls
   from: [500, 1300], // TUNE, s after the anvil begins to spread, between which they form

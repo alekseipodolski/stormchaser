@@ -625,11 +625,13 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   // Next to the tower the anvil still billows. Farther out it is smooth and drawn out to streaks.
   const [rough, calmed] = cloudDetail.flankCalm;
   const smooth = Math.max(icy, ease((up / Math.max(flank.top - field.base, 1) - rough) / (calmed - rough)));
-  // The anvil has them where it is thick enough, and the side of the cloud over the rain, which reaches farther to the rear, high up.
-  const [low, high] = mammatus.overRain;
-  const onSide = ease((up / Math.max(flank.top - field.base, 1) - low) / (high - low));
-  const onAnvil = ease((inward - mammatus.rim[0]) / (mammatus.rim[1] - mammatus.rim[0]));
-  const pouches = top.pouches * (onSide + (onAnvil - onSide) * icy) * ease((field.top - z - mammatus.under[0]) / (mammatus.under[1] - mammatus.under[0]))
+  // The anvil has mammatus where it is thick enough, and the side of the cloud over the rain, which reaches farther to the rear, has lower ones below its rim.
+  const { height: [begin, full, less, end], share: ofThem } = mammatus.overRain;
+  const upSide = up / Math.max(flank.top - field.base, 1);
+  const onSide = ofThem * ease((upSide - begin) / (full - begin)) * (1 - ease((upSide - less) / (end - less)));
+  const [lowest, whole] = mammatus.underAnvil;
+  const onAnvil = ease((inward - mammatus.rim[0]) / (mammatus.rim[1] - mammatus.rim[0])) * Math.max(icy, ease((upSide - lowest) / (whole - lowest)));
+  const pouches = top.pouches * Math.max(onSide, onAnvil) * ease((field.top - z - mammatus.under[0]) / (mammatus.under[1] - mammatus.under[0]))
     * ease((upright - mammatus.besides[0]) / (mammatus.besides[1] - mammatus.besides[0]));
   const heads = billows * (1 - pouches) * (1 - ease((upright - billowReach[0]) / (billowReach[1] - billowReach[0])))
     * ease((field.top - z - billowDepth[0]) / (billowDepth[1] - billowDepth[0]));
@@ -842,7 +844,7 @@ function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: numb
     const { areas } = cloudDetail;
     const area = readCloudNoise(field.noise, noiseChannels.wisps, along * cloudDetail.streaks * noiseSize / areas.tile, across * noiseSize / areas.tile, 0);
     const strength = areas.streaks[0] + (areas.streaks[1] - areas.streaks[0]) * ease((area - areas.from[0]) / (areas.from[1] - areas.from[0]));
-    const wisps = lumpsAt(field, noiseChannels.wisps, cloudDetail.fineWisps, along, across, z);
+    const wisps = lumpsAt(field, noiseChannels.wisps, cloudDetail.fineWisps, along + area * areas.bend[0], across + area * areas.bend[1], z);
     let sheet = wisps * strength;
     if (pouches > 0) {
       const texels = noiseSize / cloudDetail.coarseTile;

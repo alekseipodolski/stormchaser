@@ -289,10 +289,12 @@ export function createCloudNodes() {
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
     const [rough, calmed] = cloudDetail.flankCalm;
     const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
-    const [low, high] = mammatus.overRain;
-    const onSide = ease(up.div(flank.top.sub(base).max(1)).sub(low).div(high - low));
-    const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0]));
-    const pouches = anvil.pouches.mul(mix(onSide, onAnvil, icy)).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
+    const { height: [begin, full, less, end], share: ofThem } = mammatus.overRain;
+    const upSide = up.div(flank.top.sub(base).max(1));
+    const onSide = ease(upSide.sub(begin).div(full - begin)).mul(ease(upSide.sub(less).div(end - less)).oneMinus()).mul(ofThem);
+    const [lowest, whole] = mammatus.underAnvil;
+    const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0])).mul(icy.max(ease(upSide.sub(lowest).div(whole - lowest))));
+    const pouches = anvil.pouches.mul(onSide.max(onAnvil)).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
       .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0])));
     const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
       .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.oneMinus()).toVar();
@@ -563,9 +565,10 @@ export function createCloudNodes() {
     const { areas } = cloudDetail;
     const { x, y, z } = place;
     const [along, across] = [vec2(x, y).dot(anvilWind).toVar(), y.mul(anvilWind.x).sub(x.mul(anvilWind.y)).toVar()];
-    const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along.div(cloudDetail.streaks), across).add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
-      .reduce((sum, part) => sum.add(part)).toVar();
     const area = read('y', vec3(vec2(along, across).add(areaDrift).div(areas.tile), 0)).toVar();
+    const bent = vec2(along.div(cloudDetail.streaks), across).add(vec2(...areas.bend).mul(area)).toVar();
+    const wisps = tiles.map((tile, i) => read('y', vec3(bent.add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
+      .reduce((sum, part) => sum.add(part)).toVar();
     const sheet = wisps.mul(mix(float(areas.streaks[0]), areas.streaks[1], ease(area.sub(areas.from[0]).div(areas.from[1] - areas.from[0])))).toVar();
     If(pouches.greaterThan(0), () => {
       const patch = ease(wisps.sub(mammatus.patches[0]).div(mammatus.patches[1] - mammatus.patches[0]))
