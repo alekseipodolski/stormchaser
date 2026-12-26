@@ -2,6 +2,7 @@ import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget, Vect
 import type { Node, WebGPURenderer } from 'three/webgpu';
 import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
+import { overcast } from '../config/overcast';
 import { cloudDrawing, cloudLight as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
 import type { CloudNodes } from './cloud-nodes';
@@ -95,7 +96,7 @@ export class CloudLight {
     const angle = cloudDrawing.horizon * Math.PI / 180;
     const { x: openX, y: openY } = cloud.toOpen;
     const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
-    this.#strip = varying(sky.radiance(middle).mul(2 * angle));
+    this.#strip = varying(sky.radiance(middle, { light: float(overcast.glow.near.light), clear: float(overcast.glow.near.clear) }).mul(2 * angle));
     this.lowLight = varying(sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low));
     const material = new NodeMaterial();
     material.name = 'light of the cloud';

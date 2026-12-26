@@ -1691,6 +1691,30 @@ How often the tornado is seen from 3.5 km, seed 1, from 1120 to 1700 s, by the e
 
 The engine of Safari accepted all 14 pipelines that the page asked for, with its largest shader. The picture in Safari was not seen, because the screen was locked. Not measured: the RTX 3060 and other Macs.
 
+### 2.33 An overcast day
+
+**What it is** [TUNE], the look accepted by Aleksei on 2026-12-26. Low cloud covers the sky around the storm. Files: `src/config/overcast.ts`, `src/render/{overcast,by-day,cloud,sky,exposure}.ts`.
+
+- **Which days:** `isOvercast(seed)` in `src/game/run.ts` draws it, from 2% on the driest day to 28% on the moistest, an eighth over all. `?sky=overcast` or `open` and a checkbox in the panel choose it by hand. The storm, the wind and the rain are calculated as on any other day.
+- **One cloud with the storm.** Near the storm the layer is part of the shape that the rays go through, joined to the base with a smooth union. Drawn one over the other they looked like two things. From 15 to 21 km it passes into a drawn layer, the background of the scene.
+- **Away from the storm** gaps open from 13 to 27 km, and from 24 to 42 km the layer breaks up and ends. Behind it the sky is clear, the sun shines on the field, and there are the cumulus and cirrus of the day. Low above the horizon the gaps are closed, because there one sees the sides of the clouds.
+- **The top of the storm over the edge of the layer** has rays of its own, from 11 to 14 km on, without the frames before.
+- **Scraps at the torn edge** were nearly black under the anvil (29 of 255). The clear sky beside them and the field in the sun light them too, `scraps`.
+- **Rain before the bright strip at the horizon.** Single photons followed through a curtain 3 km deep give a total brightness of 0.82, 0.68, 0.48, 0.26, 0.12 and 0.06 of the strip for an optical thickness of 0.25, 0.5, 1, 2, 4 and 8: even, without an edge, and never brighter than the strip. From far away the game follows this shape with about twice the light, near the storm with more, see `docs/SIMPLIFICATIONS.md`.
+
+**Private memory.** The rays of a clear day fill 8140 of the 8192 bytes that WGSL allows, and Safari refuses more. The overcast day has shaders of its own. `byDay(clear, any)` picks a formula while a shader is built, so nothing of the layer is in the shader of a clear day: it has the same formulas as before this task. A plain flag does not work, because three.js makes the nodes inside `If` and `Loop` later. `shader-limits.spec.ts` checks both days.
+
+**Measured** on an Apple M4 Max in Chromium without a screen, WebGPU, 1920×1080, whole frames of still views, medians of 4 bursts of 12 frames:
+
+| View | Clear day before | Clear day now | Overcast day |
+| --- | --- | --- | --- |
+| 3.5 km from the tornado | 5.62 ms | 5.73 ms | 5.93 ms |
+| 25 km, under the edge of the layer | not measured | not measured | 5.73 ms |
+| 45 km from the east | 3.67 ms | 3.68 ms | 4.11 ms |
+| 44 km from the north | 4.19 ms | not measured | 4.89 ms |
+
+On a way from 3.5 km outward in steps of 100 m no jump of the light was found where the layers pass into one another. Not measured: the RTX 3060, other Macs, and the speed in Safari.
+
 ### 2.10 Small cumulus
 
 Files: `src/config/cumulus.ts`, `src/storm/cumulus.ts`, `src/render/cumulus-nodes.ts`, a few lines in `src/render/cloud.ts`. `cumulus=0` leaves them out, to compare the pictures.

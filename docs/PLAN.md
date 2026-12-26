@@ -416,8 +416,10 @@ Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes
 
 - [x] 2.31 Haze of different strength from day to day: it whitens the horizon and hides what is far away. It follows the moisture of the day, which the seed draws: moist days are hazier, with lower clouds and more tornadoes
 - [x] 2.32 A tornado wrapped in rain, on a quarter of the days: thin glowing curtains go around the funnel, soften it from the east and hide it for a while from the south and southwest. Some flashes light it from behind
-- [ ] 2.33 An overcast day: closed cloud and dull light without sun
-  - Open, Aleksei on 2026-12-26: whether blue sky shows anywhere on such a day. Decide by pictures: closed everywhere, or gaps far from the storm
+- [x] 2.33 An overcast day, on an eighth of the days: closed cloud and dull light around the storm
+  - Decided by Aleksei on 2026-12-26 by pictures: gaps with pale blue sky far from the storm, closed near it. He likes the lumpy underside seen from the west
+  - The look accepted by Aleksei on 2026-12-26, and his addition: farther toward the horizon the cloud passes into blue sky. It breaks up between 24 and 42 km from the mesocyclone
+  - Accepted by Aleksei on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
 - [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 

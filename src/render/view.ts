@@ -1,3 +1,5 @@
+import { positionLocal } from 'three/tsl';
+import { overcastBackground } from './overcast';
 import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
@@ -79,6 +81,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   const storm = createStormNodes();
   const lightning = new LightningLight();
   const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning });
+  if (cloud) scene.backgroundNode = overcastBackground(sky, cloud, sky.background(), positionLocal.normalize());
   if (cloud && options.cumulus === false) cloud.cumulus.amount.value = 0;
   if (cloud && options.cirrus === false) cloud.cirrus.amount.value = 0;
   const weather = cloud && new Weather(sky, cloud, lightning);

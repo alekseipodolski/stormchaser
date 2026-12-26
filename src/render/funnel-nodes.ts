@@ -593,7 +593,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               const fromHorizon = horizonLight(out).add(horizonLight(out.mul(vec3(-1, -1, 1))).mul(dustConfig.lucid));
               const sunny = out.dot(along).add(billows.mul(0.3)).smoothstep(dustEdge, config.key.edge[1]).toVar();
               const inKey = mix(dustColor, vec3(brightness(dustColor)), evenly.mul(sunny).mul(highSun.dust.paler));
-              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun, around.sky).add(fromHorizon).mul(mix(float(dustConfig.dark), 1, sunny))
+              source.addAssign(dustColor.mul(sky.irradiance(facing, height, dustSun.mul(sky.gray.oneMinus()), around.sky).add(fromHorizon).mul(mix(float(dustConfig.dark), 1, sunny))
                 .add(flash.mul(PI))).add(inKey.mul(dustKey).mul(PI).mul(mix(dustDarkKey, 1, sunny)))
                 .mul(shade).mul(dustLoss).div(PI));
             });

@@ -8,12 +8,14 @@ import { sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
 import { directLight, exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
+import { overcast } from '../config/overcast';
 import { MoodNodes } from './mood';
 import { toScene } from './coordinates';
 import { ambientLight, buildSkyTables, luminance, scatteredOnce, sunlight } from './sky-model';
 import type { Rgb, SkyTables } from './sky-model';
 import { createSkyReaders, drawHaze, drawSkyView, hazeSize, readHaze, readSkyView, skyAngles, solarLight, sunDisc } from './sky-nodes';
 import type { Haze, SkyReaders } from './sky-nodes';
+import { byDay } from './by-day';
 
 const { cos, max, PI, sin } = Math;
 
@@ -37,6 +39,14 @@ export class Sky {
   readonly #state = { height: uniform(1), muSun: uniform(1) };
   readonly #once = directLight.heights.map(() => uniform(new Vector2())); // `scatteredOnce` at these heights
   readonly #asymmetry = uniform(0);
+  /** 1 on a day with a layer of low cloud, see overcast.ts, and how much of it is over the camera, 0..1: the layer ends far from the storm. */
+  readonly gray = uniform(0);
+  readonly #covered = uniform(0);
+  /** Height above which the sun shines on such a day, m. */
+  readonly layerTop = uniform(0);
+  #onGround = { fromSun: 0, fromSky: 0 };
+  /** Light under the layer on level ground, klx. */
+  readonly grayLight = uniform(new Vector3());
   #model: SkyTables;
   readonly #read: SkyReaders;
   readonly #view = target(tables.view);
@@ -87,6 +97,18 @@ export class Sky {
     this.setTime(this.#time);
   }
 
+  /** Whether a layer of low cloud covers the sky around the storm. */
+  setOvercast(isOvercast: boolean): void {
+    this.gray.value = isOvercast ? 1 : 0;
+    this.cover(this.gray.value);
+  }
+
+  /** How much of the layer is over the camera, 0..1. */
+  cover(share: number): void {
+    this.#covered.value = share * this.gray.value;
+    this.#expose();
+  }
+
   /** Puts the sun where it is in Kansas at this time. */
   setTime(time: LocalTime): void {
     this.#time = time;
@@ -112,12 +134,22 @@ export class Sky {
     setLight(this.#skyLight, above);
     this.#skyLight.groundColor.setRGB(...below).multiplyScalar(1 / this.#skyLight.intensity);
 
-    const { reference, white, adaptation, darkest } = exposureConfig;
-    const fromSun = luminance(direct) * max(muSun, 0);
-    const level = fromSun + luminance(above);
-    this.#daylight = { level, sunPart: level > 0 ? fromSun / level : 0 };
-    this.#exposure = white * PI / reference * (reference / max(level, darkest)) ** adaptation;
+    this.#onGround = { fromSun: luminance(direct) * max(muSun, 0), fromSky: luminance(above) };
+    this.#expose();
     this.#isCurrent = false;
+  }
+
+  /** The exposure for the light on the ground around the camera. */
+  #expose(): void {
+    const { reference, white, adaptation, darkest } = exposureConfig;
+    const { fromSun, fromSky } = this.#onGround;
+    const clearLevel = fromSun + fromSky;
+    const { value: gray } = this.#covered;
+    const under = clearLevel * overcast.through;
+    this.grayLight.value.set(...overcast.tint).multiplyScalar(under);
+    const level = clearLevel + (under - clearLevel) * gray;
+    this.#daylight = { level, sunPart: level > 0 ? fromSun * (1 - gray) / level : 0 };
+    this.#exposure = white * PI / reference * (reference / max(level, darkest)) ** adaptation;
   }
 
   /** Whether the tables have to be drawn again for a camera at this height, m. */
@@ -141,17 +173,40 @@ export class Sky {
   /** The background of the scene: the sky and the disc of the sun. */
   background(): Node<'vec4'> {
     const direction = positionLocal.normalize(); // of the sphere that three.js draws around the camera
-    return vec4(this.radiance(direction).add(sunDisc(this.#read, this.#state.height, direction, this.toSun)), 1);
+    return vec4(this.#clear(direction).add(sunDisc(this.#read, this.#state.height, direction, this.toSun)), 1);
   }
 
   /** Light of the clear sky from a direction, kcd/m², without the disc of the sun. Below the horizon, that of the ground. */
-  radiance(direction: Color3): Color3 {
+  radiance(direction: Color3, { light, clear }: { readonly light: Float; readonly clear: Float } = { light: float(overcast.strip.light), clear: float(overcast.strip.clear) }): Color3 {
+    // Under an overcast layer, that of the pale strip. Without variables: the rays of the cloud have no room for them.
+    const replaced = this.gray.mul(clear.oneMinus());
+    const sky = this.#clear(direction);
+    return byDay(sky, mix(sky, this.grayLight.mul(light).div(PI), replaced));
+  }
+
+  #clear(direction: Color3): Color3 {
     const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
     return readSkyView(this.#view.texture, this.#state.height, elevation, cosAzimuth);
   }
 
   /** Sunlight on a surface that faces the sun at a height in m, klx: its color and how much the air has left of it. */
   sunlight(height: Float): Color3 {
+    const sun = this.clearSunlight(height);
+    return byDay(sun, sun.mul(this.#under(height).oneMinus()));
+  }
+
+  /** 1 under an overcast layer, 0 above it and without one. */
+  #under(height: Float): Float {
+    return height.sub(this.layerTop).div(overcast.top.soft).saturate().oneMinus().mul(this.gray);
+  }
+
+  /** A height for the light of clouds that are only drawn where there is no overcast layer, although they are not higher than it. */
+  besideLayer(height: Float): Float {
+    return byDay(height, height.add(this.layerTop.add(overcast.top.soft).mul(this.gray)));
+  }
+
+  /** The same above an overcast layer. */
+  clearSunlight(height: Float): Color3 {
     return this.#read.sunlight(max0(height), this.#state.muSun).mul(solarLight);
   }
 
@@ -160,8 +215,10 @@ export class Sky {
    * the air under it on one facing down. Divided by π it is the mean radiance of that half of the sphere, kcd/m².
    */
   ambient(height: Float): { above: Color3; below: Color3 } {
-    const side = (name: 'above' | 'below') =>
-      this.#read.ambient(max0(height), this.#state.muSun, name).mul(solarLight);
+    const side = (name: 'above' | 'below') => {
+      const clear = this.#read.ambient(max0(height), this.#state.muSun, name).mul(solarLight);
+      return byDay(clear, mix(clear, this.grayLight.mul(name === 'above' ? 1 : 0.2), this.#under(height)));
+    };
     return { above: side('above'), below: side('below') };
   }
 
@@ -171,7 +228,7 @@ export class Sky {
    */
   irradiance(normal: Color3, height: Float, sunShare: Float = float(1), skyShare: Float = float(1)): Color3 {
     const { above, below } = this.ambient(height);
-    const direct = this.sunlight(height).mul(normal.dot(this.toSun).max(0)).mul(sunShare);
+    const direct = this.clearSunlight(height).mul(normal.dot(this.toSun).max(0)).mul(sunShare);
     const upward = normal.y.mul(0.5).add(0.5);
     return below.mul(upward.oneMinus()).add(above.mul(upward)).mul(skyShare).add(direct);
   }
@@ -179,7 +236,20 @@ export class Sky {
   /** Air between the camera and a point `distance` m away in a direction, a unit vector. */
   hazeAlong(direction: Color3, distance: Float): Haze {
     const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
-    return readHaze(this.#haze.texture, this.#state.height, elevation, cosAzimuth, distance);
+    const { light, transmittance } = readHaze(this.#haze.texture, this.#state.height, elevation, cosAzimuth, distance);
+    return { light: byDay(light, mix(light, this.#grayAir().mul(transmittance.oneMinus()), this.#covered)), transmittance };
+  }
+
+  /** How much less light the air sends out along a way under the overcast layer than on a clear day, kcd/m², negative. */
+  dullAir(direction: Color3, distance: Float): Color3 {
+    const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
+    const { light, transmittance } = readHaze(this.#haze.texture, this.#state.height, elevation, cosAzimuth, distance);
+    return this.#grayAir().mul(transmittance.oneMinus()).sub(light).mul(this.#covered);
+  }
+
+  /** Radiance of endless air that is lit evenly from above and by the ground, kcd/m². */
+  #grayAir(): Color3 {
+    return this.grayLight.mul(overcast.air / PI);
   }
 
   /**
@@ -197,7 +267,8 @@ export class Sky {
     return (height) => {
       const once = directLight.heights.slice(1).reduce<Float>((below, top, i) =>
         mix(below, parts[i + 1] ?? below, height.sub(directLight.heights[i] ?? 0).div(top - (directLight.heights[i] ?? 0)).saturate()), parts[0] ?? float(0));
-      return once.div(once.add(1));
+      const share = once.div(once.add(1));
+      return byDay(share, share.mul(this.gray.oneMinus()));
     };
   }
 

@@ -38,29 +38,40 @@ export function isWrapped(seed: number): boolean {
   return randomAt(seed, streams.day, 1, 0, 1, 0) < chance;
 }
 
+/** Whether low cloud covers the sky around the storm of a run. */
+export function isOvercast(seed: number): boolean {
+  const qv0 = moistureOf(seed);
+  const chance = moistureOfDays.find((day) => day.qv0 === qv0)?.overcast ?? 0;
+  // Chosen for the seeds 1 and 17 like the others.
+  return randomAt(seed, streams.day, 2, 0, 1, 0) < chance;
+}
+
 /** The day that this run gets with another seed. What was changed by hand stays. */
 export function dayWith({ seed, day }: RunSettings, another: number): GeneratedDay {
   return {
     ...day,
     qv0: day.qv0 === moistureOf(seed) ? moistureOf(another) : day.qv0,
     wrapped: day.wrapped === isWrapped(seed) ? isWrapped(another) : day.wrapped ?? false,
+    overcast: day.overcast === isOvercast(seed) ? isOvercast(another) : day.overcast ?? false,
   };
 }
 
 /**
  * Settings of a new run. The seed comes from `?seed=`; a missing or wrong one gives the default. `?rain=wrapped` hides the tornado
- * in rain and `?rain=open` does not, whatever the seed says.
+ * in rain and `?rain=open` does not, whatever the seed says. `?sky=overcast` and `?sky=open` do the same for the low cloud.
  */
 export function createRun(search: string): RunSettings {
   const parameters = new URLSearchParams(search);
   const seed = parseSeed(parameters.get('seed') ?? '') ?? defaultSeed;
   const rain = parameters.get('rain');
+  const sky = parameters.get('sky');
   return {
     seed,
     day: {
       qv0: moistureOf(seed),
       hodograph: { ...startDay.hodograph },
       wrapped: rain === 'wrapped' || (rain !== 'open' && isWrapped(seed)),
+      overcast: sky === 'overcast' || (sky !== 'open' && isOvercast(seed)),
     },
   };
 }

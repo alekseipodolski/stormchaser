@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import golden from '../reference/golden.json';
 import { hodographs, moistureOfDays, startDay } from '../src/config/day';
-import { createRun, dayWith, isWrapped, moistureOf, defaultSeed, parseSeed, withSeed } from '../src/game/run';
+import { createRun, dayWith, isOvercast, isWrapped, moistureOf, defaultSeed, parseSeed, withSeed } from '../src/game/run';
 
 describe('seed', () => {
   it.each([['0', 0], ['42', 42], ['007', 7], ['4294967295', 4294967295]])('reads %s', (text, seed) => {
@@ -63,6 +63,26 @@ describe('a tornado wrapped in rain', () => {
     const wrapped = Array.from({ length: 50 }, (_, seed) => seed).find(isWrapped);
     expect(createRun(`?seed=${wrapped}`).day.wrapped).toBe(true);
     expect(createRun(`?seed=${wrapped}&rain=open`).day.wrapped).toBe(false);
+  });
+});
+
+const shareOf = (from: readonly number[]) => from.filter(isOvercast).length / from.length;
+
+describe('an overcast day', () => {
+  it('is one in eight, more often a moist one', () => {
+    const seeds = Array.from({ length: 4000 }, (_, seed) => seed);
+    expect(Math.abs(shareOf(seeds) - 1 / 8)).toBeLessThan(0.02);
+    expect(shareOf(seeds.filter((seed) => moistureOf(seed) > 0.0145))).toBeGreaterThan(2 * shareOf(seeds.filter((seed) => moistureOf(seed) < 0.0135)));
+    expect([1, 17].some(isOvercast)).toBe(false);
+  });
+
+  it('can be chosen in the address and by hand', () => {
+    expect(createRun('?sky=overcast').day.overcast).toBe(true);
+    const seed = Array.from({ length: 100 }, (_, i) => i).find(isOvercast) ?? NaN;
+    expect(createRun(`?seed=${seed}`).day.overcast).toBe(true);
+    const open = createRun(`?seed=${seed}&sky=open`);
+    expect(open.day.overcast).toBe(false);
+    expect(dayWith(open, seed + 1).overcast).toBe(false);
   });
 });
 

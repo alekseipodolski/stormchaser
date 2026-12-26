@@ -29,5 +29,6 @@ export interface Hodograph {
 export interface GeneratedDay {
   qv0: number;                  // moisture at the ground, kg/kg
   hodograph: Hodograph;
+  overcast?: boolean;           // low cloud covers the sky around the storm; it is only drawn and does not change the storm. false without it
   wrapped?: boolean;            // rain hides the tornado from most sides (an HP supercell); false without it
 }

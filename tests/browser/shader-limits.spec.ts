@@ -36,7 +36,11 @@ function privateBytes(code: string): number {
   return [...code.matchAll(/var<private>\s*\w+\s*:\s*([^;=]+)/g)].reduce((sum, [, type = '']) => sum + layoutOf(type, structs).size, 0);
 }
 
-test('keeps every shader within the private memory that WGSL allows', { tag: '@critical' }, async ({ page }) => {
+// The second camera is far from the storm, where an overcast day has all of its shaders.
+for (const { day, query, rays } of [
+  { day: 'a clear day', query: 'camera=13433,5420,2,315,12', rays: /light of the cloud|cloud rays/ },
+  { day: 'an overcast day', query: 'camera=34000,-6000,2,300,12&sky=overcast', rays: /overcast rays|rays above the overcast/ },
+]) test(`keeps every shader of ${day} within the private memory that WGSL allows`, { tag: '@critical' }, async ({ page }) => {
   await page.addInitScript(() => {
     const shaders: { label: string; code: string }[] = [];
     Object.assign(globalThis, { shaders });
@@ -47,12 +51,12 @@ test('keeps every shader within the private memory that WGSL allows', { tag: '@c
     };
   });
   await page.setViewportSize({ width: 320, height: 180 });
-  await page.goto('./?panel=off&storm=1230&pause&camera=13433,5420,2,315,12');
+  await page.goto(`./?panel=off&storm=1230&pause&${query}`);
   await page.locator('#app[data-backend=webgpu][data-storm]').waitFor();
   const shaders = await page.evaluate(() => (globalThis as unknown as { shaders: { label: string; code: string }[] }).shaders);
   const bytes = new Map(shaders.map(({ label, code }) => [label, privateBytes(code)]));
   // The largest two, so that the test does not pass because it found nothing.
-  expect([...bytes.keys()].filter((label) => /light of the cloud|cloud rays/.test(label)).length).toBeGreaterThanOrEqual(2);
+  expect([...bytes.keys()].filter((label) => rays.test(label)).length).toBeGreaterThanOrEqual(2);
   expect(Math.max(...bytes.values())).toBeGreaterThan(2000);
   for (const [label, size] of bytes) expect(size, label).toBeLessThanOrEqual(limit);
 });

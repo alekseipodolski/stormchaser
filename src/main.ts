@@ -59,6 +59,7 @@ async function openScene(container: HTMLElement): Promise<void> {
       cirrus: isCirrusDrawn(location.search),
       onProblem: showProblem,
     });
+    view.sky.setOvercast(run.day.overcast ?? false);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
     const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));
@@ -81,6 +82,7 @@ async function openScene(container: HTMLElement): Promise<void> {
 
     const onRunChange = () => {
       storm.start(run, storm.time);
+      view.sky.setOvercast(run.day.overcast ?? false);
       if (chosenHaze || run.day.qv0 === hazeFor) return;
       hazeFor = run.day.qv0;
       view.sky.setHaze(hazeOfDay(hazeFor));

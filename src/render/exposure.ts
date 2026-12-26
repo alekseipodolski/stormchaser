@@ -3,6 +3,7 @@ import { at, ease } from '../atmosphere/numeric';
 import type { SunPosition } from '../atmosphere/sun';
 import type { Vec3 } from '../atmosphere/types';
 import { cloudOptics } from '../config/cloud-drawing';
+import { overcast } from '../config/overcast';
 import { exposure as clearDay, opening as config } from '../config/sky';
 import { cloudBox, cloudShape, cloudShapeAt } from '../storm/cloud';
 import type { CloudFrame } from '../storm/cloud';
@@ -126,12 +127,14 @@ export class Exposure {
 
   /** What the light is multiplied by before the tone mapping. Call it once a frame with the time since the previous one, s. */
   follow(camera: Vector3, seconds: number): number {
-    const { exposure, daylight: { level, sunPart }, sun } = this.#sky;
     const shown = this.#cloud?.shown;
-    if (!shown) return exposure;
+    if (!shown) return this.#sky.exposure;
     const { moment: { run, state: { time } }, frame, origin } = shown;
     const [east, north, up] = fromScene(camera);
     const place: Vec3 = [east + origin[0], north + origin[1], up];
+    const [from, to] = overcast.edge.from;
+    this.#sky.cover(1 - ease((hypot(place[0] - frame.pos[0], place[1] - frame.pos[1]) - from) / (to - from)));
+    const { exposure, daylight: { level, sunPart }, sun } = this.#sky;
     const target = openingFor(lightShare(frame, place, sun, sunPart), level);
     return exposure * this.#adaptation.follow(target, { run, time, place, sun }, seconds);
   }

@@ -48,9 +48,15 @@ export function dayFields(day: GeneratedDay, onChange = () => {}) {
     day.wrapped = rain.checked;
     onChange();
   });
+  const cloud = element('input', { type: 'checkbox' });
+  cloud.addEventListener('change', () => {
+    day.overcast = cloud.checked;
+    onChange();
+  });
   const show = () => {
     for (const { update } of [moisture, ...wind]) update();
     rain.checked = day.wrapped ?? false;
+    cloud.checked = day.overcast ?? false;
     for (const { button, preset } of presets) {
       button.ariaPressed = String(windKeys.every((key) => day.hodograph[key] === preset[key]));
     }
@@ -68,6 +74,7 @@ export function dayFields(day: GeneratedDay, onChange = () => {}) {
     show,
     moisture: moisture.label,
     rain: element('label', {}, 'Tornado wrapped in rain', rain),
+    overcast: element('label', {}, 'Overcast sky', cloud),
     presets: element('div', { className: 'presets' }, ...presets.map(({ button }) => button)),
     wind: wind.map(({ label }) => label),
   };

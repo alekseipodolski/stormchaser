@@ -13,20 +13,22 @@ export const startDay = {
   qv0: 0.014, // TUNE, kg/kg
   hodograph: hodographs.moderate, // TUNE
   wrapped: false,
+  overcast: false,
 } as const;
 
 /**
  * Moisture of the days of the runs, kg/kg, and how often each comes. A moist day has more energy, lower clouds, more tornadoes and more
- * haze, a dry one the opposite. `wrapped` is the chance that rain hides the tornado, a quarter over all days: such storms need moist air. No statistics stand behind the shares. In steps, so that the usual day is exactly `startDay`.
+ * haze, a dry one the opposite. `wrapped` is the chance that rain hides the tornado, a quarter over all days: such storms need moist air.
+ * `overcast` is that of a day with low cloud around the storm, an eighth over all days. No statistics stand behind the shares. In steps, so that the usual day is exactly `startDay`.
  */
 export const moistureOfDays = [
-  { qv0: 0.0125, share: 1, wrapped: 0.05 }, // TUNE, all of them
-  { qv0: 0.013, share: 2, wrapped: 0.1 },
-  { qv0: 0.0135, share: 3, wrapped: 0.2 },
-  { qv0: 0.014, share: 4, wrapped: 0.25 },
-  { qv0: 0.0145, share: 3, wrapped: 0.3 },
-  { qv0: 0.015, share: 2, wrapped: 0.4 },
-  { qv0: 0.0155, share: 1, wrapped: 0.5 },
+  { qv0: 0.0125, share: 1, wrapped: 0.05, overcast: 0.02 }, // TUNE, all of them
+  { qv0: 0.013, share: 2, wrapped: 0.1, overcast: 0.04 },
+  { qv0: 0.0135, share: 3, wrapped: 0.2, overcast: 0.06 },
+  { qv0: 0.014, share: 4, wrapped: 0.25, overcast: 0.12 },
+  { qv0: 0.0145, share: 3, wrapped: 0.3, overcast: 0.17 },
+  { qv0: 0.015, share: 2, wrapped: 0.4, overcast: 0.22 },
+  { qv0: 0.0155, share: 1, wrapped: 0.5, overcast: 0.28 },
 ] as const;
 
 /** Limits of the sliders in the debug panel. */

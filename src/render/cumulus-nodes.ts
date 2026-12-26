@@ -1,6 +1,6 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { Break, exp, float, If, int, Loop, mix, renderGroup, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { Break, If, Loop, exp, float, int, mix, renderGroup, texture, uniform, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing } from '../config/cloud-drawing';
 import { cumulusDrawing as config, cumulusField, cumulusNearStorm, cumulusOptics } from '../config/cumulus';
@@ -260,10 +260,10 @@ export class CumulusNodes {
             // The sun on the surface, and what of it comes through the cloud to here.
             const fresh = exp(thickness.div(-10)).toVar();
             const passed = passing(column.add(around.sunThickness)).pow(config.passedPower).mul(sunClimb).mul(fresh.oneMinus()).mul(config.passed / Math.PI);
-            const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases.mul(rims), thickness, slope.mul(fresh)).add(passed));
+            const sunlit = sky.sunlight(sky.besideLayer(place.z)).mul(scatteredSun(phases.mul(rims), thickness, slope.mul(fresh)).add(passed));
             // The ground below is partly in the shadow of the cloud itself.
             const below = passing(map.smooth.sub(column).max(0)).mul(mix(passing(map.smooth), 1, config.openGround));
-            const ambient = sky.ambient(place.z);
+            const ambient = sky.ambient(sky.besideLayer(place.z));
             const brightness = vec3(0.2126, 0.7152, 0.0722);
             const fromGround = mix(ambient.below, ambient.above.mul(ambient.below.dot(brightness).div(ambient.above.dot(brightness).max(1e-6))), config.neutral);
             const everywhere = this.#light.shade(
