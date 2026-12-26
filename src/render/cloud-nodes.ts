@@ -144,7 +144,7 @@ export function createCloudNodes() {
   const lineAlong = pair();
   const flank = {
     place: pair(), along: pair(), length: number(1), radius: number(), widening: number(), heavy: pair(), reach: number(1),
-    rise: number(), top: number(), shoulder: number(1), edge: number(1), behind: number(), roof: number(), bay: number(), neck: number(),
+    rise: number(), top: number(), shoulder: number(1), edge: number(1), behind: number(), roof: number(), lid: number(1), beyond: number(), steep: number(1), column: uniform(new Vector2()), columnRadius: number(), rounded: number(), bay: number(), neck: number(),
   };
   const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number(), pouches: number(), behind: number(), neck: number(1), folds: number(1), merge: number(1) };
   /** `CloudFrame.waves`: `x`, `y` and `z` are the three waves. */
@@ -255,15 +255,13 @@ export function createCloudNodes() {
     const core = capsule(alongFlank, fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(), flank.radius, flank.length, 0);
     const fromHeavy = vec2(x, y).sub(flank.heavy).div(flank.reach).toVar();
     const underside = flank.rise.mul(fromHeavy.dot(fromHeavy).min(1)).add(scale.mul(cloudDetail.flankLumps)).sub(up);
-    const { slope: slant } = forwardFlank.roof;
-    const cone = core.sub(flank.widening.mul(up)).div(sqrt(flank.widening.mul(flank.widening).add(1))).toVar();
-    const roof = core.sub(flank.roof).add(up.mul(slant)).div(Math.sqrt(1 + slant * slant)).toVar();
-    const { slope: bayRise } = forwardFlank.bay;
-    const bay = up.sub(flank.bay).sub(upright.mul(bayRise)).div(Math.sqrt(1 + bayRise * bayRise));
-    const low = cut(cut(cone, roof.max(bay).toVar(), 1500).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar();
-    const [edgeFrom, edgeAll] = forwardFlank.lowerEdgeFrom;
-    const sides = cut(join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).toVar(), underside.toVar(),
-      ease(upright.sub(edgeFrom).div(edgeAll - edgeFrom)).mul(anvil.folds.oneMinus()).mul(forwardFlank.lowerEdge).max(1)).toVar();
+    const { bumps, ragged: rugged } = forwardFlank.sheet;
+    const column = mix(core, vec2(x, y).sub(flank.column).length().sub(flank.columnRadius), flank.rounded).sub(flank.widening.mul(up)).div(flank.steep).toVar();
+    const long = sin(x.div(2300).add(y.div(3100))).toVar();
+    const uneven = long.mul(0.6).add(sin(y.div(900).sub(x.div(1300))).mul(0.4));
+    const sheetOnly = cut(core.sub(flank.beyond).sub(long.mul(rugged)).div(1.5).toVar(), up.sub(flank.lid).sub(uneven.mul(bumps)).toVar(), 700).toVar();
+    const sides = cut(cut(join(column, sheetOnly, forwardFlank.toTower).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar(),
+      underside.toVar(), anvil.folds.oneMinus().mul(700).max(1)).toVar();
     const rainy = cut(sides, z.sub(flank.top), flank.shoulder).toVar();
 
     const fromAnvil = vec2(x, y).sub(anvil.place).toVar();
@@ -350,6 +348,8 @@ export function createCloudNodes() {
       const isRear = hung.lessThan(0);
       const sheetLumps = mix(calmLumps.max(mix(float(billowLumps), lowLumps, onLow)).sub(calmLumps).mul(heads).add(calmLumps), isRear.select(float(rearFolds.lumps), mammatus.lumps), hung.abs());
       const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), isRear.select(float(rearFolds.edge), mammatus.edge), hung.abs()).toVar();
+      const fromLid = up.div(flank.lid.max(1)).toVar();
+      sheetEdge.addAssign(onLow.mul(forwardFlank.sheet.soft).mul(ease(fromLid.sub(0.3).div(0.6)).mul(ease(fromLid.sub(1.1).div(0.6)).oneMinus()).max(ease(core.div(forwardFlank.sheet.wide)))));
       const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
       const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
       const sized = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
@@ -815,10 +815,11 @@ export function createCloudNodes() {
       edge.value = frame.edge;
       tower.value.set(frame.tower.x, frame.tower.y, frame.tower.radius, frame.tower.top);
       for (const [i, value] of lineValues.entries()) value.fromArray(frame.line, 4 * i);
-      const { x, y, along, heavyX, heavyY, ...flankNumbers } = frame.flank;
+      const { x, y, along, heavyX, heavyY, columnX, columnY, ...flankNumbers } = frame.flank;
       flank.place.value.set(x, y);
       flank.along.value.set(...along);
       flank.heavy.value.set(heavyX, heavyY);
+      flank.column.value.set(columnX, columnY);
       for (const [name, value] of Object.entries(flankNumbers)) flank[name as keyof typeof flankNumbers].value = value;
       const { each: [first, second, third] } = frame.waves;
       rimWaves.east.value.set(first[0], second[0], third[0]);

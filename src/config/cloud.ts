@@ -72,6 +72,16 @@ export const forwardFlank = {
   // Beside the tower the low body is lower, or it hid the neck: it begins this high over the base, m, and rises by `slope` for every m away from the tower.
   bay: { height: 1200, slope: 0.4 }, // TUNE
   neck: 0.45, // TUNE
+  /**
+   * Under the anvil the tower and the core of the heavy rain are one round column: its middle lies `toRain` m from that of the tower toward the heaviest
+   * rain, its radius is `radius` m at the base and grows by `widening` for every m up. That gives 13 km at a height of 6 km, an estimate of the research.
+   */
+  column: { toRain: 3000, radius: 4700, widening: 0.32 }, // TUNE
+  /**
+   * The cloud over the rain is a flat sheet: it reaches `wide` m farther than the narrow part of the rain, and its top is at `height`, m above the base.
+   * Long waves make its top uneven by `bumps` m and its rim by `ragged` m. It frays over `soft` m. `even`: share of `rise` that is left of its underside.
+   */
+  sheet: { wide: 3500, height: 2100, bumps: 600, ragged: 1300, soft: 1300, even: 0.15 }, // TUNE
   toTower: 3500, // TUNE, m, over which it and the tower bend into each other
   neckMerge: 3000, // TUNE, m, over which roof and neck bend into each other
   // Without an anvil that is thick enough to rain, it covers all of the rain itself, as a cone up to its top: before the anvil has opened and when the storm ends.
@@ -317,7 +327,7 @@ export const cloudDetail = {
    * Small heads on the low body over the rain, and from outside also on the tower and the flanking line: up to this share of them, where
    * the cloud is wild. With all of them everywhere the low body was like gravel, and with none its heads were smooth balls, like cotton wool.
    */
-  smallHeads: 0.4, // TUNE
+  smallHeads: 0.2, // TUNE
   // Only the picture: from here on, m from the eye, the tower and the flanking line have no more of them than the low body.
   smallHeadsReach: [9000, 16_000], // TUNE, m
   finestTile: 320, // TUNE, m, the same for the smallest scraps

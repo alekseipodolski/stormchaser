@@ -79,6 +79,7 @@ export interface CloudFrame {
     readonly radius: number;        // at the LCL
     readonly widening: number;      // outward for every m up
     readonly roof: number;          // how much wider than at the LCL its roof would be there: it goes in by `forwardFlank.roof.slope` for every m up
+    readonly lid: number; readonly beyond: number; readonly steep: number; readonly columnX: number; readonly columnY: number; readonly columnRadius: number; readonly rounded: number;
     readonly bay: number;           // height of its roof at the side of the tower over the LCL: from there it goes up by `forwardFlank.bay.slope`
     readonly neck: number;          // how much narrower than at the LCL it is above the roof
     readonly behind: number;        // how far it reaches from its upwind end against `along`: behind the heavy rain there is only the anvil
@@ -367,6 +368,11 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const [begins, complete] = forwardFlank.neckSpeeds;
   const necked = field.neck * opened * ease(age / forwardFlank.neckTime) * ease((mesoV - begins) / (complete - begins));
 
+  const { column } = forwardFlank;
+  const toHeavy = unit(wet.heavyX - middle[0], wet.heavyY - middle[1], [1, 0]);
+  const mixed = (cone: number, own: number) => cone + (own - cone) * necked;
+  const rounded = necked ** 3; // the column gets short last, when the anvil already covers the rain
+  const columnWidening = mixed(widening, column.widening);
   const besideRain = anvil.overRain * (wet.radius - wet.heavyRadius);
   const anvilOverRain = besideRain + (wet.radius - narrowest + anvil.overhang - besideRain) * necked;
 
@@ -410,11 +416,14 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     line: flankingTowers(field, middle, mesoR, develops ? ease(mesoV / flankingLine.fullMesoSpeed) : 0, time),
     flank: {
       x: wet.x, y: wet.y, length: Math.hypot(wet.endX - wet.x, wet.endY - wet.y), along: unit(wet.endX - wet.x, wet.endY - wet.y, [1, 0]),
-      radius: narrowest, widening, behind: wet.heavyBehind + forwardFlank.youngBehind * (1 - necked),
+      radius: narrowest, widening: columnWidening, steep: Math.hypot(1, columnWidening),
+      columnX: middle[0] + column.toRain * toHeavy[0], columnY: middle[1] + column.toRain * toHeavy[1],
+      columnRadius: column.radius * field.scale, rounded,
+      lid: forwardFlank.sheet.height * field.scale, beyond: forwardFlank.sheet.wide * necked, behind: wet.heavyBehind + forwardFlank.youngBehind * (1 - necked),
       roof: (widening + forwardFlank.roof.slope) * (1 - (1 - forwardFlank.roof.from) * necked) * flankDepth,
       bay: forwardFlank.bay.height * field.scale * necked + flankDepth * (1 - necked), neck: (1 - forwardFlank.neck) * Math.max(narrowest, 0),
       heavyX: wet.heavyX, heavyY: wet.heavyY, reach: wet.reach,
-      rise: forwardFlank.rise * flankDepth ** 2 / Math.max(field.top - field.anvilThickness / 2 - base, 1),
+      rise: (1 - (1 - forwardFlank.sheet.even) * necked) * forwardFlank.rise * flankDepth ** 2 / Math.max(field.top - field.anvilThickness / 2 - base, 1),
       top: flankTop,
       shoulder: forwardFlank.shoulder * flankDepth,
       edge: clamp(cloudDensity.thinEdge * flankDepth, towerEdge, flankEdge),
@@ -655,22 +664,21 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   }
 
   // The cloud over the rain, a cone that opens upward. Its underside is lowest over the heaviest rain.
-  const { along: [fx, fy], heavyX, heavyY, reach, widening } = flank;
+  const { along: [fx, fy], heavyX, heavyY, reach } = flank;
   const flankX = x - flank.x;
   const flankY = y - flank.y;
   const alongFlank = flankX * fx + flankY * fy;
   const core = capsule(alongFlank, flankY * fx - flankX * fy, flank.radius, flank.length, 0);
   const away = Math.min(((x - heavyX) ** 2 + (y - heavyY) ** 2) / reach ** 2, 1);
   const underside = flank.rise * away + cloudDetail.flankLumps * field.scale - up;
-  const { slope: slant } = forwardFlank.roof;
-  const cone = (core - widening * up) / Math.sqrt(1 + widening * widening);
-  const roof = (core - flank.roof + slant * up) / Math.sqrt(1 + slant * slant);
-  const { slope: rises } = forwardFlank.bay;
-  const bay = (up - flank.bay - rises * upright) / Math.sqrt(1 + rises * rises);
-  const low = cut(cut(cone, Math.max(roof, bay), 1500), -alongFlank - flank.behind, forwardFlank.corner);
-  const [edgeFrom, edgeAll] = forwardFlank.lowerEdgeFrom;
-  const sides = cut(join(low, core + flank.neck, forwardFlank.neckMerge), underside,
-    Math.max(forwardFlank.lowerEdge * (1 - top.folds) * ease((upright - edgeFrom) / (edgeAll - edgeFrom)), 1));
+  const { bumps, ragged: rugged } = forwardFlank.sheet;
+  const round = Math.hypot(x - flank.columnX, y - flank.columnY) - flank.columnRadius;
+  const column = (core + (round - core) * flank.rounded - flank.widening * up) / flank.steep;
+  const long = Math.sin(x / 2300 + y / 3100);
+  const uneven = 0.6 * long + 0.4 * Math.sin(y / 900 - x / 1300);
+  const sheetOnly = cut((core - flank.beyond - rugged * long) / 1.5, up - flank.lid - bumps * uneven, 700);
+  const sides = cut(cut(join(column, sheetOnly, forwardFlank.toTower), -alongFlank - flank.behind, forwardFlank.corner), underside,
+    Math.max(700 * (1 - top.folds), 1));
   const rainy = cut(sides, z - flank.top, flank.shoulder);
 
   // The anvil. It is flat above and gets thinner from below toward the rim and downwind.
@@ -755,7 +763,9 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const billowed = calmLumps + (Math.max(billowLumps + (lowLumps - billowLumps) * onLow, calmLumps) - calmLumps) * heads;
   const sheetLumps = billowed + (mammatus.lumps - billowed) * mammatusShare + (rearFolds.lumps - billowed) * foldsShare;
   const calmEdge = flank.edge + (Math.max(cloudDensity.anvilEdge * field.scale, frame.edge) - flank.edge) * icy;
-  const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * mammatusShare + (rearFolds.edge - calmEdge) * foldsShare;
+  const fromLid = up / Math.max(flank.lid, 1);
+  const fraying = forwardFlank.sheet.soft * onLow * Math.max(ease((fromLid - 0.3) / 0.6) * (1 - ease((fromLid - 1.1) / 0.6)), ease(core / forwardFlank.sheet.wide));
+  const sheetEdge = calmEdge + (mammatus.edge - calmEdge) * mammatusShare + (rearFolds.edge - calmEdge) * foldsShare + fraying;
   // The towers of the flanking line are hardly wider than the lumps of the main one are high, so with all of those they would be one round head.
   const besideTower = ease((mainTower - upright) / flankingLine.merge - 0.25);
   const heaps = towerLumps * (1 + (flankingLine.lumps - 1) * besideTower);

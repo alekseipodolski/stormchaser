@@ -58,6 +58,7 @@ export const rainDrawing = {
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
+  highShadow: 3, // TUNE, times `ownShadow` above the base: there the sun comes to it only from the side, through more of it
   ownShadow: 1800, // TUNE
   fieldShadow: 300, // TUNE, m, the way through the rain at the camera that weakens the light from the horizon on the field
   ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions
