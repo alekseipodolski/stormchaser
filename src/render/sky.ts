@@ -3,14 +3,14 @@ import {
   RenderTarget, Vector2, Vector3,
 } from 'three/webgpu';
 import type { Node, NodeMaterial as Material, WebGPURenderer } from 'three/webgpu';
-import { cameraPosition, float, output, positionLocal, positionWorld, uniform, vec4 } from 'three/tsl';
+import { cameraPosition, float, mix, output, positionLocal, positionWorld, uniform, vec2, vec4 } from 'three/tsl';
 import { sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
-import { exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
+import { directLight, exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { MoodNodes } from './mood';
 import { toScene } from './coordinates';
-import { ambientLight, buildSkyTables, luminance, sunlight } from './sky-model';
+import { ambientLight, buildSkyTables, luminance, scatteredOnce, sunlight } from './sky-model';
 import type { Rgb, SkyTables } from './sky-model';
 import { createSkyReaders, drawHaze, drawSkyView, hazeSize, readHaze, readSkyView, skyAngles, solarLight, sunDisc } from './sky-nodes';
 import type { Haze, SkyReaders } from './sky-nodes';
@@ -35,6 +35,8 @@ export class Sky {
   readonly #direction = uniform(new Vector3(0, 1, 0));
   readonly #heading = uniform(new Vector2(1, 0)); // the horizontal part of `toSun`, a unit vector
   readonly #state = { height: uniform(1), muSun: uniform(1) };
+  readonly #once = directLight.heights.map(() => uniform(new Vector2())); // `scatteredOnce` at these heights
+  readonly #asymmetry = uniform(0);
   #model: SkyTables;
   readonly #read: SkyReaders;
   readonly #view = target(tables.view);
@@ -96,6 +98,12 @@ export class Sky {
     toScene([sin(azimuth) * flat, cos(azimuth) * flat, muSun], this.#direction.value);
     this.#heading.value.set(this.#direction.value.x, this.#direction.value.z).normalize();
     this.#state.muSun.value = muSun;
+
+    for (const [i, height] of directLight.heights.entries()) {
+      const { clear, hazy } = scatteredOnce(this.#model, height, muSun);
+      this.#once[i]?.value.set(clear, hazy);
+    }
+    this.#asymmetry.value = this.#model.haze.asymmetry;
 
     const direct = sunlight(this.#model, 0, muSun);
     const { above, below } = ambientLight(this.#model, 0, muSun);
@@ -172,6 +180,25 @@ export class Sky {
   hazeAlong(direction: Color3, distance: Float): Haze {
     const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
     return readHaze(this.#haze.texture, this.#state.height, elevation, cosAzimuth, distance);
+  }
+
+  /**
+   * How much of the light of the air comes from the sun directly, 0 to 1, for a view whose angle to the sun has this cosine: what a
+   * shadow takes away. Returns it for a height, m. Has to be called inside `Fn`.
+   */
+  directShare(cosine: Float): (height: Float) => Float {
+    const g = this.#asymmetry;
+    const round = cosine.mul(cosine).add(1).toVar();
+    const wide = g.mul(g).add(1);
+    // `rayleighPhase` and `hazePhase` of sky-model.ts.
+    const phases = vec2(round.mul(3 / (16 * PI)), round.mul(3 / (8 * PI)).mul(g.mul(g).oneMinus()).div(g.mul(g).add(2))
+      .div(wide.sub(g.mul(cosine).mul(2)).pow(1.5))).toVar();
+    const parts = this.#once.map((once) => once.dot(phases).toVar());
+    return (height) => {
+      const once = directLight.heights.slice(1).reduce<Float>((below, top, i) =>
+        mix(below, parts[i + 1] ?? below, height.sub(directLight.heights[i] ?? 0).div(top - (directLight.heights[i] ?? 0)).saturate()), parts[0] ?? float(0));
+      return once.div(once.add(1));
+    };
   }
 
   /** Air between the camera and a point in scene axes. */

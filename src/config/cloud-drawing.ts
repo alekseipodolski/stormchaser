@@ -151,9 +151,14 @@ export const cloudDrawing = {
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass
   hazeSteps: 8, // TUNE, places along a ray where the shadow on the haze is read
+  /**
+   * Share of the light that comes to the air from all sides, not from the sun, which is left near the ground where the storm hides the whole
+   * upper sky. `open` of the grid does not know the ground and the strip of sky at the horizon. Summed over all directions it is 0.16 to 0.2 at
+   * 200 m and nothing at the base of the storm, so it ends between the heights `below`, m. Near the camera it is left out, to keep the storm dark
+   * against the sky: it begins between the distances `far`, m.
+   */
+  airLit: { share: 0.2, below: [300, 1800], far: [8000, 30_000] }, // TUNE
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
-  hazeSunShare: [0.6, 0.97], // TUNE, how much of the light of the haze is sunlight that was scattered once: aside and toward the sun
-  hazeForward: 6, // TUNE, power of the cosine from the sun with which the first becomes the second
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it
   /**

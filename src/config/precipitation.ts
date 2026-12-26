@@ -81,8 +81,8 @@ export const rainBands = {
   outer: [3500, 5500], // TUNE, m, over which they end
   winding: 1.3, // TUNE, how far they turn from one distance to another 2.7 times as large, radians
   arms: [0.6, 0.3, 0.1], // TUNE, shares of one, two and three arms. Mostly one, so that the gap is wide and the tornado keeps its contrast there
-  contrast: 4.5, // TUNE, natural logarithm of how much more it rains in the middle of a band than on the map
-  balance: -2.2, // TUNE, the same added everywhere in the bands
+  contrast: 3.2, // TUNE, natural logarithm of how much more it rains in the middle of a band than on the map
+  balance: -2.4, // TUNE, the same added everywhere in the bands
 } as const;
 
 /** The updraft lets nothing fall here. */

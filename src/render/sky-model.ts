@@ -336,6 +336,23 @@ export function skyLight(sky: SkyTables, ray: Ray, steps: number): Rgb {
     + groundAlbedo[c] / PI * (direct[c] * max(muSunThere, 0) + above[c]) * transmittance[c]) as Rgb;
 }
 
+/**
+ * How much sunlight the air at a height scatters once, for one unit of light that was scattered before: `clear` by the molecules and `hazy`
+ * by the haze, both still without their phase functions, in luminance. s = clear * rayleighPhase + hazy * hazePhase gives the share
+ * s / (1 + s) of the light of this air that a shadow takes away.
+ */
+export function scatteredOnce({ haze, transmittance, scattering }: SkyTables, height: number, muSun: number): { clear: number; hazy: number } {
+  const direct = readTransmittance(transmittance, height, muSun, [0, 0, 0]);
+  const diffuse = read(scattering, sunX(muSun), heightY(height), [0, 0, 0]);
+  const sh = haze.scattering * exp(-height / haze.scaleHeight);
+  const sr = channels.map((c) => airDensity(height) * rayleigh.scattering[c]) as Rgb;
+  const sum = (part: (c: 0 | 1 | 2) => number) => luminance(inKilolux(channels.map(part) as Rgb));
+  const before = sum((c) => diffuse[c] * (sr[c] + sh));
+  if (before <= 0) return { clear: 0, hazy: 0 };
+  const share = sunShare(height, muSun) / before;
+  return { clear: share * sum((c) => direct[c] * sr[c]), hazy: share * sum((c) => direct[c] * sh) };
+}
+
 /** Cosine of the angle between two directions given by the sines of their elevations and their difference in azimuth. */
 export const angleCosine = (mu: number, muSun: number, azimuth: number) =>
   mu * muSun + sqrt((1 - mu * mu) * (1 - muSun * muSun)) * cos(azimuth);

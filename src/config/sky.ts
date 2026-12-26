@@ -105,6 +105,9 @@ export const tables = {
   heightStep: 0.002, // TUNE
 } as const;
 
+/** m, where the share of direct sunlight in the light of the air is computed, see `scatteredOnce` in sky-model.ts. Linear between them. */
+export const directLight = { heights: [0, 1500, 6000] } as const;
+
 /**
  * One exposure for the whole picture. It follows the light of a clear day on the ground and, under a cloud, `opening`. It
  * never follows the picture itself, so the base of a storm stays dark. An `adaptation` of 1 would make noon and dusk

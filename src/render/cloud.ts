@@ -534,8 +534,8 @@ export class Cloud {
 
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
-      const [aside, toward] = config.hazeSunShare;
-      const sunShare = mix(float(aside), toward, direction.dot(toSun).max(0).pow(config.hazeForward)).toVar();
+      const directShare = sky.directShare(direction.dot(toSun));
+      const missing = vec3(0).toVar(); // of the light of the air as far as `reach`, with nothing before it
       const dimmed = (from: Float, to: Float, steps: number, seen: Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
         Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
@@ -543,9 +543,13 @@ export class Cloud {
           const middle = mix(from, to, mix(p.mul(p), q.mul(q), random)).toVar();
           const place = eye.add(direction.mul(middle)).toVar();
           const { sunThickness, sky: open } = light.sample(place);
-          const share = mix(open, passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), sunShare);
+          const { share: lit, below, far: away } = config.airLit;
+          const fromBelow = place.z.smoothstep(...below).oneMinus().mul(middle.smoothstep(...away)).mul(lit);
+          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
-          result.subAssign(until.sub(before).mul(share.oneMinus()).mul(seen));
+          const lost = until.sub(before).mul(share.oneMinus()).toVar();
+          result.subAssign(lost.mul(seen));
+          missing.addAssign(lost);
           before.assign(until);
         });
       };
@@ -562,9 +566,12 @@ export class Cloud {
       const counts = float(1).toVar();
       If(iceHidden.greaterThan(1e-4), () => {
         const airBefore = sky.hazeAlong(inScene, ice.distance);
-        const added = ice.light.mul(airBefore.transmittance).add(airBefore.light.mul(iceHidden)).toVar();
         const others = through.oneMinus().toVar();
-        const isBefore = ice.distance.lessThan(distance);
+        const isBefore = ice.distance.lessThan(distance).toVar();
+        // The air before the ice is in the same shadow. Without this the ice would bring back its whole light, and only the air below the ice,
+        // at the horizon, would stay dark. Behind the other clouds nothing of `result` is hidden by the ice, so nothing comes back.
+        const shaded = isBefore.select(missing.mul(ice.distance.div(reach).min(1)), vec3(0));
+        const added = ice.light.mul(airBefore.transmittance).add(airBefore.light.sub(shaded).max(0).mul(iceHidden)).toVar();
         const [othersShare, iceShare] = [isBefore.select(ice.through, 1).toVar(), isBefore.select(float(1), through).toVar()];
         result.assign(result.mul(othersShare).add(added.mul(iceShare)));
         const [ofOthers, ofIce] = [others.mul(othersShare).toVar(), iceHidden.mul(iceShare).toVar()];
@@ -602,6 +609,15 @@ export class Cloud {
       // pixels would let the bright sky shine through the rain above. A pixel that is partly sky takes the rays above too.
       const horizon = vec2(right.z, down.z).mul(2).div(this.#full).toVar();
       const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5)).toVar();
+      // The rays above end in the sky, but a part of such a pixel is ground with less air before it. The shadow takes only this share of
+      // what it takes there, or the row would be black.
+      const airPart = float(1).toVar();
+      If(isSky.and(seenBy.z.lessThan(pixelSlope.mul(0.5))), () => {
+        const groundPart = seenBy.z.div(pixelSlope).sub(0.5).negate();
+        const toGround = eye.z.div(seenBy.z.negate().max(pixelSlope.mul(0.25))).min(config.hazeReach);
+        const { transmittance } = this.#sky.hazeAlong(vec3(seenBy.x, seenBy.z, seenBy.y.negate()).normalize(), toGround);
+        airPart.assign(groundPart.mul(transmittance.g).oneMinus());
+      });
       // And below it: from row to row the ground is several times as far away, with as much more rain and air before it. What a
       // ray has met is changed to the distance of the pixel. From high up nothing changes so fast.
       const isNear = seenBy.z.abs().lessThan(pixelSlope.mul(config.horizonRows)).toVar();
@@ -630,6 +646,7 @@ export class Cloud {
             if (near) {
               const climb = seenBy.z.sub(horizon.dot(toRay)).toVar(); // of the ray
               weight.mulAssign(isSky.select(climb, climb.negate()).greaterThan(0).select(float(1), 1e-6));
+              If(isSky, () => { value.assign(vec4(value.xyz.max(0).add(value.xyz.min(0).mul(airPart)), value.w)); });
               If(isSteep.and(climb.lessThan(0)), () => {
                 const longer = groundAt(seenBy.z.negate()).div(groundAt(climb.negate())).clamp(0.2, 5).toVar();
                 const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];

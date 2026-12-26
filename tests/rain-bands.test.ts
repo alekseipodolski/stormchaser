@@ -33,7 +33,7 @@ it('turns the bands counterclockwise, as the mesocyclone', () => {
   }
 });
 
-it('hides the tornado from every side for a while and opens again', () => {
+it('dims the tornado from every side for a while, hides it from the west and opens again', () => {
   const [open, wrapped] = [false, true].map((isWrapped) => {
     const storm = createStorm(generateSounding(startDay), 1, isWrapped);
     const passed: number[][] = Array.from({ length: 8 }, () => []);
@@ -55,10 +55,11 @@ it('hides the tornado from every side for a while and opens again', () => {
   });
   // From the east and the southeast, where the inflow comes from, a usual storm always shows its tornado.
   for (const side of [2, 3]) expect(Math.min(...open?.[side] ?? [])).toBeGreaterThan(0.3);
-  for (const side of wrapped ?? []) {
-    expect(Math.min(...side)).toBeLessThan(0.1);
-    expect(Math.max(...side)).toBeGreaterThan(4 * Math.min(...side));
+  for (const side of wrapped ?? []) expect(Math.max(...side)).toBeGreaterThan(1.3 * Math.min(...side));
+  for (const side of [5, 6]) expect(Math.min(...wrapped?.[side] ?? [])).toBeLessThan(0.1);
+  // There a band is a veil through which the tornado is still seen, and in a gap it keeps its contrast.
+  for (const side of [2, 3]) {
+    expect(Math.min(...wrapped?.[side] ?? [])).toBeGreaterThan(0.2);
+    expect(Math.max(...wrapped?.[side] ?? [])).toBeGreaterThan(0.8);
   }
-  // In a gap the tornado keeps its contrast there.
-  for (const side of [2, 3]) expect(Math.max(...wrapped?.[side] ?? [])).toBeGreaterThan(0.8);
 });
