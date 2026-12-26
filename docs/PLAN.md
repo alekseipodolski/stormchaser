@@ -424,6 +424,10 @@ Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes
   - First part done, its look accepted by Aleksei on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
+- [ ] 2.36 Sharpness and format of the picture, agreed with Aleksei on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
+  - The switch to a pixel ratio of 1.5 in the panel, listed in stage 6
+  - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
+  - Try the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`: half the data per pixel. Compare the smooth sky for bands, and measure
 
 Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: night, dust, smoke. The first drafts are on the branch `draft/sky-kinds`.
 
@@ -431,6 +435,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 - [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
 - [ ] Vehicle on Rapier: traction, crosswind, rollover
+  - Try Rapier in a worker of its own, and measure what it saves and how much later the vehicle answers
 - [ ] Radar with delay and signal loss
 - [ ] The storm from stage 1 as simple shapes
 - [ ] Relief of the ground without more triangles (bump mapping) for bare soil, stubble, rows, roads and ditches, when these come with the map. For wheat, walls of stalks in the material of the ground were tried on the branch `draft/ground-relief`: they are only for the look, save no time, and move more at 15 to 50 m
@@ -467,6 +472,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Forecast before departure and debrief afterward
 - [ ] Sound: wind, thunder, hail, engine, two-way radio
 - [ ] Stage 4 models: pickup, buildings, poles, signs, trees, Credits screen
+  - Shadows of the sun for them: 2 to 3 cascades, the far ones not in every frame. At most 300 to 500 separate objects in a frame, a rule of thumb from Aleksei's notes, not measured by us
   - Models that repeat are drawn together from the start (`InstancedMesh`, `BatchedMesh`): houses, poles, signs, trees. KTX2 textures only if measurements show that memory is short, see `docs/ASSETS.md`. Agreed with Aleksei on 2026-12-26
 
 **Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
@@ -490,6 +496,9 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
   - Measure at 2 and at 1.5 on the MacBook Air
 - [ ] Optional, not needed for now (Aleksei, 2026-12-26): the sharpness changes by itself. 2 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
 - [ ] Measure what the layers of transparency cost on Apple GPUs. The scene already goes into one pass
+- [ ] Try numbers of 16 bits (`f16`) in the shaders of the cloud. First a small test: does three.js offer it from TSL, is the precision enough over kilometers, and what does it save
+- [ ] Optional, for weak computers: draw the far storm into a panorama and renew a part of it in each frame. A large change
+- [ ] Optional: temporal upscaling of the whole frame (`TAAUNode`). Not now, because wheat in the wind may leave trails or tremble
 - [ ] Shorter preparation of a run. Measured on 2026-12-26 on the M4 Max in Node 24, other work running: about 1 s, of it 0.4 s for the cloud and 0.5 s for the small cumulus, while one second of the storm takes about 1 ms. First two threads and a cleaner inner loop, Rust only if that is not enough. A trial with the noise of the cloud gave the same bytes: 115 to 119 ms now, 90 to 92 ms in cleaner TypeScript, 31 to 32 ms in Rust. Rust ran natively, so WASM in a browser is not measured and is probably slower than that
 - [ ] A known fault of the cloud, left by Aleksei on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
 - [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
