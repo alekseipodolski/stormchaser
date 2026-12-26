@@ -417,6 +417,7 @@ Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes
 - [ ] 2.31 Haze of different strength from day to day: it whitens the horizon and hides what is far away
 - [ ] 2.32 A tornado wrapped in rain: a curtain around the funnel that hides it and opens again
 - [ ] 2.33 An overcast day: closed cloud and dull light without sun
+  - Open, Aleksei on 2026-12-26: whether blue sky shows anywhere on such a day. Decide by pictures: closed everywhere, or gaps far from the storm
 
 Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: night, dust, smoke, mammatus. The first drafts are on the branch `draft/sky-kinds`.
 
