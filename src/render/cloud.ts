@@ -606,6 +606,18 @@ export class Cloud {
       gathered.assign(gathered.mul(cloudShare).add(first.gathered.mul(firstShare)).add(rain?.light ?? 0));
       seenAt.assign(seenAt.mul(cloudShare).add(first.seenAt.mul(firstShare)).add(rain?.seen ?? 0));
       through.mulAssign(first.through.mul(rain?.passed ?? 1));
+      if (rain && this.rain) {
+        // The veil of the rain is there for the sky behind the storm. The ground has all of the rain before it, or the field would be sharp as
+        // far as a horizon in the rain. What is missing is drawn behind everything else, so the tornado keeps its contrast.
+        const { passed, light: rainLight, seen: rainSeen } = rain;
+        const rest = this.rain.beforeGround(passed);
+        If(direction.z.lessThan(0).and(passed.lessThan(0.999)), () => {
+          const more = rest.oneMinus().div(passed.oneMinus()).mul(through);
+          gathered.addAssign(rainLight.mul(more));
+          seenAt.addAssign(rainSeen.mul(more));
+          through.mulAssign(rest);
+        });
+      }
       // Before another cloud the vapor would be a flat piece with a sharp border.
       gathered.addAssign(veilLight.mul(through));
       seenAt.addAssign(veilAt.mul(through));

@@ -44,6 +44,11 @@ export const rainDrawing = {
   coarse: 450, // TUNE
   share: 1 / 48, // TUNE
   least: 60, // TUNE, m, the shortest step
+  /**
+   * The longest step of a ray that ends at the ground, as a share of its way. The ground has three times as much rain before it as the sky, see
+   * `beforeGround`, so an error of a step counts three times: with `coarse` alone the row at the horizon had dashes.
+   */
+  toGround: 1 / 24, // TUNE
   depthPerStep: 0.45, // TUNE, optical thickness
   /**
    * A ray ends when less than this share of the light would pass, and the rest is left out. The sky behind can be 20 times as bright as

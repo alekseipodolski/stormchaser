@@ -143,6 +143,11 @@ export class RainNodes {
     return mix(this.veil, 1, isHigh.max(extinction.smoothstep(...config.veilCore)));
   }
 
+  /** What the rain that the veil leaves out lets through, where the drawn rain lets `passed` through. In the core, where nothing is left out, too little. */
+  beforeGround(passed: Float): Float {
+    return passed.pow(this.veil.reciprocal().sub(1));
+  }
+
   /** What is drawn of an extinction at the camera, 1/m. */
   drawnNear(extinction: number): number {
     const [from, to] = config.veilCore;
@@ -221,6 +226,7 @@ export class RainNodes {
     const isWet = this.#to.x.greaterThan(this.#from.x);
     If(isWet.and(end.greaterThan(t)), () => {
       const coarse = max(end.sub(t).mul(config.share), float(config.coarse)).toVar();
+      If(direction.z.lessThan(0), () => { coarse.assign(coarse.min(end.sub(t).mul(config.toGround).max(config.least))); });
       const longest = coarse.toVar();
       if (stop) {
         // Shorter steps find more of a narrow shaft. So the more `stop` hides, the more rays take them on the way to it, or one
