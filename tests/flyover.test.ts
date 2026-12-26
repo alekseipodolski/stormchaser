@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { flyover as config } from '../src/config/benchmark';
 import { flyover, parseFlyover } from '../src/debug/flyover';
 import { placeCamera } from '../src/render/coordinates';

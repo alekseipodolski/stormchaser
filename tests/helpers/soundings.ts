@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect } from 'bun:test';
 import type { Sounding } from '../../src/atmosphere/types';
 
 /** Tolerance as a share of the expected value. */

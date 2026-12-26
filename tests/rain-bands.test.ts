@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { generateSounding } from '../src/atmosphere/hodograph';
 import { startDay } from '../src/config/day';
 import { rainBands } from '../src/config/precipitation';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { lintFiles, sourceFolders } from './helpers/lint.mjs';
 
 // The module table from docs/PLAN.md. `.oxlintrc.json` has to agree with it for every pair.
@@ -18,11 +18,11 @@ const mayImport: Record<string, { modules: string[]; packages: string[] }> = {
   },
   debug: {
     modules: ['config', 'atmosphere', 'storm', 'world', 'vehicle', 'radar', 'render', 'audio', 'game', 'main'],
-    packages: ['three', 'three/webgpu', 'three/tsl', rapier, 'vitest'],
+    packages: ['three', 'three/webgpu', 'three/tsl', rapier, 'bun:test'],
   },
 };
 const modules = Object.keys(mayImport);
-const packages = ['three', 'three/webgpu', 'three/tsl', rapier, 'vitest'];
+const packages = ['three', 'three/webgpu', 'three/tsl', rapier, 'bun:test'];
 
 // Modules whose result may depend only on their inputs and the seed.
 const simulation = ['config', 'atmosphere', 'storm', 'world', 'vehicle', 'radar'];

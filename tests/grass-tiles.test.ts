@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { splitCoordinate } from '../src/render/anchor';
 import { placeCamera } from '../src/render/coordinates';
 import { grassLayers } from '../src/render/grass';

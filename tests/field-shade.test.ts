@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { canopy, crops } from '../src/config/field';
 
 describe('the ground between the stalks', () => {

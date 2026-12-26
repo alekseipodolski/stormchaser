@@ -1,0 +1,5 @@
+# Settings of `bun test`. The time limit of a test is not possible here, it is in package.json.
+[test]
+root = "tests"
+# These belong to Playwright. A pattern on the command line replaces this one, so `test:critical` names them again.
+pathIgnorePatterns = ["tests/browser/**"]

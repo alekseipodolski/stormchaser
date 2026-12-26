@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { createCloudNoise, noiseChannels, noiseSize, readCloudNoise } from '../src/storm/cloud-noise';
 
 const noise = createCloudNoise(1);

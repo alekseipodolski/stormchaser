@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import golden from '../reference/golden.json';
 import { hodographs, moistureOfDays, startDay } from '../src/config/day';
 import { createRun, dayWith, isOvercast, isWrapped, moistureOf, defaultSeed, parseSeed, withSeed } from '../src/game/run';

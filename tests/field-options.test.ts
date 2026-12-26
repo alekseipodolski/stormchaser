@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { playback } from '../src/config/playback';
 import { isCloudDrawn, parseFieldOptions } from '../src/debug/field-options';
 import { parseStorm } from '../src/debug/storm-fields';

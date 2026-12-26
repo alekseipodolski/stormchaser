@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { hoursToUtc, julianDay, sunPosition, toJulianDay } from '../src/atmosphere/sun';
 import type { LocalTime } from '../src/atmosphere/sun';
 

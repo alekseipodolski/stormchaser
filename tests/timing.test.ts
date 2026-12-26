@@ -1,5 +1,5 @@
 import type { WebGPURenderer } from 'three/webgpu';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, mock } from 'bun:test';
 import { FrameTimer } from '../src/render/timing';
 import type { FrameTiming } from '../src/render/timing';
 
@@ -8,7 +8,7 @@ function fakeRenderer(results: (number | null)[], { webgpu = true, supported = t
   let pass = 0;
   const backend = {
     ...(webgpu ? { isWebGPUBackend: true } : {}),
-    beginTimer: vi.fn(() => results[pass++]),
+    beginTimer: mock(() => results[pass++]),
     endTimer: async (delta: number | null) => delta === null ? null : { start: null, end: null, delta },
   };
   return { backend, renderer: { backend, hasFeature: () => supported } as unknown as WebGPURenderer };
@@ -47,7 +47,7 @@ describe('frame timer', () => {
   it('does not measure while nobody listens, but still draws', () => {
     const { renderer, backend } = fakeRenderer([1]);
     const timer = new FrameTimer(renderer);
-    const draw = vi.fn();
+    const draw = mock();
     timer.frame(0, null, () => timer.pass('scene', draw));
     expect(draw).toHaveBeenCalledOnce();
     expect(backend.beginTimer).not.toHaveBeenCalled();

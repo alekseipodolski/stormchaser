@@ -1,5 +1,5 @@
 import { Color } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { crops, division, land, ripeness, surface } from '../src/config/field';
 import { groundAlbedo } from '../src/config/sky';
 import { cellSize, createDetailNoise, createGroundMap, cropNames, fieldColors, mapCell, mapSize, pick } from '../src/render/ground-map';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { rainbow } from '../src/config/rainbow';
 import { dropLight, rainbowTable, waterIndex } from '../src/render/rainbow-model';
 

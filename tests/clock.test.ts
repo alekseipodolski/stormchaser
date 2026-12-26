@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { startTime } from '../src/config/sky';
 import { parseCamera } from '../src/debug/camera-pose';
 import { formatHour, parseTime, withHour } from '../src/game/clock';
