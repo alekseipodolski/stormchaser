@@ -153,6 +153,11 @@ export const cloudDrawing = {
    * that comes to its first cloud farther from the eye than `from`, m, and there is deeper than the edge of the cloud, goes back this share of the depth, so often.
    */
   goBack: { from: 8000, share: 0.6, times: 2 }, // TUNE
+  /**
+   * Close to a low sun the outline of the far cloud was ragged before the bright sky. Between these cosines of the angle to the sun and m from the eye the
+   * lumps get flatter, down to `lumps` of them, and the edge as many times softer as `edge` says.
+   */
+  towardSun: { cosines: [0.9, 0.97], from: [8000, 16_000], lumps: 0.3, edge: 3 }, // TUNE
   softest: 0.009, // TUNE, m of the edge of the cloud for every m of the distance, about three rays: a narrower one is met by some frames and missed by others
   depthPerStep: 0.6, // TUNE, optical thickness
   deeper: 1, // TUNE, the longest step inside, as a share of the way to the surface; with 2 the rim of the anvil is grainy
@@ -202,11 +207,6 @@ export const cloudDrawing = {
    * 200 m and nothing at the base of the storm, so it ends between the heights `below`, m. Near the camera it is left out, to keep the storm dark
    * against the sky: it begins between the distances `far`, m.
    */
-  /**
-   * Ice sends most of the light on nearly in its direction. So close to the sun the air behind `ice` keeps this share of its glow, between these cosines;
-   * not behind a cloud, which is thicker than the last of `thickness` (as `sunThickness`). Without it the storm had a hard ragged border before the sun.
-   */
-  iceGlow: { share: 0.4, cosines: [0.87, 0.99], thickness: [200, 500] }, // TUNE
   airLit: { share: 0.2, below: [300, 1800], far: [8000, 30_000] }, // TUNE
   /**
    * Under the anvil the air also misses the light that the sky and lit air around it would send. The grid only knows the sun and the open sky, so this is the

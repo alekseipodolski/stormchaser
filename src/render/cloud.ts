@@ -380,6 +380,7 @@ export class Cloud {
       const source = vec3(0).toVar();
       // The vapor in the gaps, up to four parts, the farthest one first: how much there is, m of the densest, and this times the distance.
       const { vapor } = config;
+      const isTowardSun = isOvercast ? float(0) : direction.dot(toSun).smoothstep(...config.towardSun.cosines).toVar();
       const veilSeen = eye.xy.length().smoothstep(...anvilVeil.seenFrom).toVar();
       const [amounts, places, lastVapor] = [vec4(0).toVar(), vec4(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
@@ -413,13 +414,15 @@ export class Cloud {
         const step = shape.clear.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
           rising.assign(0);
+          const outline = isTowardSun.mul(t.smoothstep(...config.towardSun.from)).toVar();
+          if (!isOvercast) shape.lumps.mulAssign(mix(float(1), config.towardSun.lumps, outline));
           const surface = nodes.surfaceAt(place, shape, { reach: t, rising });
           // Steps of the same length would show their ends as lines on the relief of the base.
           step.assign(surface.mul(ofDistance).max(least));
           If(surface.mul(ofDistance).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
           const isTooDeep = t.greaterThan(config.goBack.from).and(through.equal(1)).and(back.lessThan(config.goBack.times)).and(taken.greaterThan(int(0)))
             .and(surface.lessThan(shape.edge.negate())).toVar();
-          if (!isOvercast) shape.edge.assign(shape.edge.max(t.mul(config.softest)));
+          if (!isOvercast) shape.edge.assign(shape.edge.max(t.mul(config.softest).mul(mix(float(1), config.towardSun.edge, outline))));
           const density = nodes.densityFrom(surface, shape).toVar();
           if (!isOvercast) If(isTooDeep, () => {
             density.assign(0);
@@ -680,9 +683,6 @@ export class Cloud {
       // The air in the shadow of the cloud sends less light. This takes it away from the air before the cloud, and from the air
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
       const directShare = sky.directShare(direction.dot(toSun));
-      const { share: forward, cosines, thickness: [thin, thick] } = config.iceGlow;
-      const [icy, noIce] = config.ice.sun.map((degrees) => Math.sin(degrees * Math.PI / 180)) as [number, number];
-      const glow = direction.dot(toSun).smoothstep(...cosines).mul(toSun.z.smoothstep(icy, noIce).oneMinus()).mul(forward).toVar();
       const missing = vec3(0).toVar(); // of the light of the air as far as `reach`, with nothing before it
       const dimmed = (from: Float, to: Float, steps: number, seen: (at: Float) => Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
@@ -693,7 +693,7 @@ export class Cloud {
           const { sunThickness, sky: open } = light.sample(place);
           const { share: lit, below, far: away } = config.airLit;
           const fromBelow = place.z.smoothstep(...below).oneMinus().mul(middle.smoothstep(...away)).mul(lit);
-          const share = mix(mix(fromBelow, 1, open), mix(passing(sunThickness), 1, glow.mul(sunThickness.smoothstep(thin, thick).oneMinus())).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
+          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
           result.subAssign(lost.mul(seen(middle)));
