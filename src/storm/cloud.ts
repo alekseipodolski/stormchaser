@@ -668,7 +668,9 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const { slope: rises } = forwardFlank.bay;
   const bay = (up - flank.bay - rises * upright) / Math.sqrt(1 + rises * rises);
   const low = cut(cut(cone, Math.max(roof, bay), 1500), -alongFlank - flank.behind, forwardFlank.corner);
-  const sides = cut(join(low, core + flank.neck, forwardFlank.neckMerge), underside, Math.max(forwardFlank.lowerEdge * (1 - top.folds), 1));
+  const [edgeFrom, edgeAll] = forwardFlank.lowerEdgeFrom;
+  const sides = cut(join(low, core + flank.neck, forwardFlank.neckMerge), underside,
+    Math.max(forwardFlank.lowerEdge * (1 - top.folds) * ease((upright - edgeFrom) / (edgeAll - edgeFrom)), 1));
   const rainy = cut(sides, z - flank.top, flank.shoulder);
 
   // The anvil. It is flat above and gets thinner from below toward the rim and downwind.

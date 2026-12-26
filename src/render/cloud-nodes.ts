@@ -261,7 +261,9 @@ export function createCloudNodes() {
     const { slope: bayRise } = forwardFlank.bay;
     const bay = up.sub(flank.bay).sub(upright.mul(bayRise)).div(Math.sqrt(1 + bayRise * bayRise));
     const low = cut(cut(cone, roof.max(bay).toVar(), 1500).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar();
-    const sides = cut(join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).toVar(), underside.toVar(), anvil.folds.oneMinus().mul(forwardFlank.lowerEdge).max(1)).toVar();
+    const [edgeFrom, edgeAll] = forwardFlank.lowerEdgeFrom;
+    const sides = cut(join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).toVar(), underside.toVar(),
+      ease(upright.sub(edgeFrom).div(edgeAll - edgeFrom)).mul(anvil.folds.oneMinus()).mul(forwardFlank.lowerEdge).max(1)).toVar();
     const rainy = cut(sides, z.sub(flank.top), flank.shoulder).toVar();
 
     const fromAnvil = vec2(x, y).sub(anvil.place).toVar();

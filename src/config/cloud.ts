@@ -68,6 +68,7 @@ export const forwardFlank = {
   // from there the ice of the anvil flows out. The light rain falls from the anvil.
   roof: { from: 0.25, slope: 1.6 }, // TUNE, height of its edge; m inward for every m up
   lowerEdge: 1800, // TUNE, m, rounding of the edge between its side and its underside where the storm has a neck; without it that was a straight hard line
+  lowerEdgeFrom: [2000, 8000], // TUNE, m from the side of the tower, between which this rounding begins: the thin end of the body beside the tower got a hole
   // Beside the tower the low body is lower, or it hid the neck: it begins this high over the base, m, and rises by `slope` for every m away from the tower.
   bay: { height: 1200, slope: 0.4 }, // TUNE
   neck: 0.45, // TUNE
