@@ -153,7 +153,7 @@ export function createCloudNodes() {
   const wallSide = pair();
   const tail = {
     along: pair(), length: number(1), radius: number(), full: number(), height: number(), bend: number(), sway: number(), rise: number(), arch: number(),
-    root: number(1),
+    root: number(1), lumps: number(),
     comesIn: number(),
   };
   const plates = number();
@@ -274,7 +274,7 @@ export function createCloudNodes() {
     const rimLumps = wallLumps.max(ragged).sub(ragged).toVar();
     const beside = ragged.add(rimLumps.mul(torn).max(tierLumps.sub(ragged).mul(nearAt(vec2(x, y).length()))));
     const onTail = tailSize.max(0).mul(tailCloud.lumpsOfSize).add(mix(float(tailCloud.scraps[0]), tailCloud.scraps[1], alongIt));
-    const least = mix(beside, ragged.add(rimLumps.mul(tailCloud.lumps)).min(onTail), inTail).toVar();
+    const least = mix(beside, tail.lumps.min(onTail), inTail).toVar();
     body.assign(join(body, join(toWall, toCollar, wallCloud.merge).toVar(), wallCloud.merge));
     body.assign(join(body, toTail, tailCloud.merge));
 
@@ -312,7 +312,7 @@ export function createCloudNodes() {
     const toTiers = below.sub(tierLumps).div(climb).max(vec2(x, y).length().sub(wall.z.mul(tiers.reach[1])));
     const toBase = below.sub(ragged).div(climb).min(toTiers);
     const toLowerings = toWall.sub(ragged.max(wallLumps)).min(toCollar.sub(ragged)).sub(wallCloud.merge / 2)
-      .min(toTail.sub(ragged.max(wallLumps)).sub(tailCloud.merge / 2)).div(steepness);
+      .min(toTail.sub(wallLumps.max(tail.lumps)).sub(tailCloud.merge / 2)).div(steepness);
     return {
       distance,
       lumps: least.add(lumps.max(least).sub(least).mul(above).mul(calm.oneMinus())).toVar(),
@@ -523,16 +523,17 @@ export function createCloudNodes() {
 
   /** `tailLumps`. With `isRough` only the large ones, and with `reach` the finest ones too, as in `baseLumps`. */
   function tailLumps({ x, y, z }: Vector3Node, share: Float, { isRough, reach, rising, wildness }: DetailUse): Float {
-    const { longer, finer, shares: [large, small] } = tailCloud.detail;
+    const { longer, finer, large, small: [nearest, farthest] } = tailCloud.detail;
     const at = alongTail(x, y);
     const place = vec3(at.x.add(tail.comesIn).div(longer), at.y, z.sub(baseRises[0])).div(baseTiles[0]).toVar();
     const first = sample(place).toVar();
     wildness?.addAssign(wildAt(first.y).mul(share).mul(cloudDensity.baseWild));
     if (isRough) return first.x.mul(-large);
+    const small = mix(float(nearest), farthest, at.x.div(tail.length).clamp(0, 1)).toVar();
     const second = sample(place.mul(vec3(finer[0], finer[1], finer[1]))).toVar();
     if (rising) {
       const side = vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
-      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small * cloudDrawing.fineRelief)).dot(side).mul(steepest * noiseSize).mul(share));
+      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small.mul(cloudDrawing.fineRelief))).dot(side).mul(steepest * noiseSize).mul(share));
     }
     const lumps = first.x.mul(-large).sub(second.x.mul(small)).toVar();
     if (reach) {

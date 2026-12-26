@@ -110,19 +110,22 @@ export const tailCloud = {
   // Its root is a wedge: air rises fast where it meets the wall cloud, so there it is cloud up to `above`, m over the base, and its upper side comes down
   // from there over the share `reach` of its length. It is also wider there, by the share `wider`. Without it a gap of sky was between it and the base.
   root: { above: 120, reach: 0.65, wider: 0.6 }, // TUNE
-  // How far the noise moves its surface: at most this share of the lumps of the rim of the wall cloud, and at most `lumpsOfSize` of half
-  // of its height there and `scraps`, m, which grows from the wall cloud to the end. With more the noise cuts it through.
-  lumps: 0.8, // TUNE
+  // How far the noise moves its surface: at most this share of the lumps that the rim of the wall cloud has without a wide tornado, and at most
+  // `lumpsOfSize` of half of its height there and `scraps`, m, which grows from the wall cloud to the end. With more the noise cuts it through. With the
+  // small lumps around a wide tornado it was a blade with straight edges.
+  lumps: 0.65, // TUNE
   lumpsOfSize: 0.85, // TUNE
   scraps: [20, 190], // TUNE
   // Share of the width of the edge of the base that is left at its end, whose shreds are thin: with all of it they would be a mist. It begins at `from` of the way.
   edge: { share: 0.45, from: 0.25 }, // TUNE
   // Its lumps are drawn out along it, like the air that flows in. The bands of the base go around the wall cloud, so they would cross
   // it, one after the other, like beads. How many times longer than wide the large ones are, how many times smaller the small ones are along it and
-  // across it, whole numbers, the shares of both, not more than 1 in all, and how fast they move toward the wall cloud, m/s.
-  detail: { longer: 3, finer: [4, 2], shares: [0.58, 0.3], speed: 10 }, // TUNE
+  // across it, whole numbers, the share of the large ones, that of the small ones at the wall cloud and at the end, not more than 1 in all, and how fast
+  // they move toward the wall cloud, m/s. The large ones are as wide as the smallest of the wall cloud. Longer and stronger they cut the end off as a dark
+  // lump, and with more of the small ones near the wall cloud the tail was a speckled patch beside it.
+  detail: { longer: 2, finer: [3, 2], large: 0.5, small: [0.12, 0.35], speed: 10 }, // TUNE
   // Only the picture has these scraps: the same whole numbers, and their share.
-  finest: { finer: [9, 5], share: 0.12 }, // TUNE
+  finest: { finer: [6, 5], share: 0.12 }, // TUNE
   merge: 160, // TUNE, m
   blend: 200, // TUNE, m, over which the lumps of the base and the wall cloud give way to its own
   hidden: 400, // TUNE, m, how much smaller than nothing its height is before it appears

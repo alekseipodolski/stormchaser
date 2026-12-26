@@ -106,6 +106,7 @@ export interface CloudFrame {
     readonly rise: number;          // how much higher its tip is, m
     readonly arch: number;          // the same for its middle, on top of that
     readonly root: number;          // how many times farther it reaches up than down at the wall cloud
+    readonly lumps: number;         // how far the noise moves its surface at most, m
   };
   readonly wallTop: number;         // height up to which both reach into the cloud
   readonly slot: {
@@ -342,7 +343,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const lowering = (share: number) => bottom + wallCloud.merge * (1 - share) - drop * share;
   const ragged = cloudDetail.baseLumps + (cloudDetail.endLumps * field.scale - cloudDetail.baseLumps) * (bottom - base) / depth;
   const uneven = unevenWall(tornado?.rm ?? 0);
-  const wallLumps = Math.max(Math.min(wallCloud.lumps, wallCloud.lumpsShare * drop) * uneven, cloudDetail.baseLumps);
+  const rimLumps = Math.min(wallCloud.lumps, wallCloud.lumpsShare * drop);
+  const wallLumps = Math.max(rimLumps * uneven, cloudDetail.baseLumps);
   const top = tornado ? tornado.topOffset : ([0, 0] as const);
 
   const tailDepth = Math.min(drop, tailCloud.depth);
@@ -410,6 +412,8 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
       arch: own.arch * tailDepth,
       root: Math.max((bottom + tailCloud.root.above - tailHeight) / tailFull, 1),
       depth: tailDepth,
+      // Of the rim as it is without a wide tornado: that one calms the wall cloud around it, and the tail is beside it.
+      lumps: ragged + Math.max(rimLumps - ragged, 0) * tailCloud.lumps,
     },
     plates: develops ? field.plates * ease((mesoV - plates.mesoSpeeds[0]) / (plates.mesoSpeeds[1] - plates.mesoSpeeds[0])) : 0,
     wallTop: develops ? Math.min(bottom + wallCloud.above, towerTop) : base - tower.radius * mesoR, // far below: none
@@ -517,9 +521,9 @@ function tailSize({ radius, full }: CloudFrame['tail'], share: number): number {
 }
 
 /** How far the lumps move the surface of the tail cloud at a share of its way, m. */
-function lumpsOnTail({ tail, ragged, wallLumps }: CloudFrame, share: number): number {
-  const { lumps, lumpsOfSize, scraps: [fewest, most] } = tailCloud;
-  return Math.min(ragged + Math.max(wallLumps - ragged, 0) * lumps, Math.max(tailSize(tail, share), 0) * lumpsOfSize + fewest + (most - fewest) * share);
+function lumpsOnTail({ tail }: CloudFrame, share: number): number {
+  const { lumpsOfSize, scraps: [fewest, most] } = tailCloud;
+  return Math.min(tail.lumps, Math.max(tailSize(tail, share), 0) * lumpsOfSize + fewest + (most - fewest) * share);
 }
 
 /** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
@@ -768,11 +772,12 @@ const nearAt = (away: number) => 1 - ease((away - tiers.reach[0]) / (tiers.reach
 
 /** The lumps of the tail cloud, in two sizes, drawn out along it. They move toward the wall cloud. */
 function tailLumps(frame: CloudFrame, share: number, east: number, north: number, z: number): number {
-  const { field: { noise }, rise } = frame;
-  const { longer, finer, shares: [large, small], speed } = tailCloud.detail;
+  const { field: { noise }, rise, tail } = frame;
+  const { longer, finer, large, small: [first, last], speed } = tailCloud.detail;
   const texels = noiseSize / cloudDetail.baseTile;
   const time = rise / cloudDetail.rise;
   const [way, across] = alongTail(frame, east, north);
+  const small = first + (last - first) * clamp(way / tail.length, 0, 1);
   const place = [(way + speed * time) / longer * texels, across * texels, (z - cloudDetail.baseRise * time) * texels] as const;
   wildness += share * wildAt(readCloudNoise(noise, noiseChannels.wisps, ...place)) * cloudDensity.baseWild;
   // Turned inside out like those of the torn part of the base.
@@ -862,7 +867,7 @@ export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, 
   const toBase = Math.min((below - frame.ragged) / climb, toTiers);
   const toWall = (wallDistance(frame, east, north, z) - Math.max(frame.ragged, frame.wallLumps) - wallCloud.merge / 2) / steepness;
   const toCollar = (collarDistance(frame, east, north, z) - frame.ragged - wallCloud.merge / 2) / steepness;
-  const toTail = (tailDistance(frame, east, north, z) - Math.max(frame.ragged, frame.wallLumps) - tailCloud.merge / 2) / steepness;
+  const toTail = (tailDistance(frame, east, north, z) - Math.max(frame.wallLumps, frame.tail.lumps) - tailCloud.merge / 2) / steepness;
   return Math.max((distance - cloudDetail.towerLumps) / steepness, Math.min(toBase, toWall, toCollar, toTail));
 }
 
