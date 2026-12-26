@@ -23,7 +23,7 @@ const awayFromSun = (elevation: number) => skyLight(tables, {
 }, 200);
 
 /** Blue against red opposite the sun, which is 32° high as at 18:00. */
-const blueness = (day: SkyTables, elevation: number) => {
+const bluenessAt = (day: SkyTables, elevation: number) => {
   const [red, , blue] = skyLight(day, {
     height: 2, mu: sine(elevation), muSun: sine(32), nu: angleCosine(sine(elevation), sine(32), PI),
   }, 200);
@@ -119,10 +119,10 @@ describe('haze', () => {
   });
 
   it('whitens the horizon on a hazy day and leaves the sky blue high up', () => {
-    expect(blueness(thick, 5)).toBeLessThan(blueness(usual, 5));
-    expect(blueness(usual, 5)).toBeLessThan(blueness(tables, 5));
-    expect(blueness(thick, 5)).toBeLessThan(1.6); // white as in the test of the clear air above
-    expect(blueness(thick, 70)).toBeGreaterThan(1.5);
+    expect(bluenessAt(thick, 5)).toBeLessThan(bluenessAt(usual, 5));
+    expect(bluenessAt(usual, 5)).toBeLessThan(bluenessAt(tables, 5));
+    expect(bluenessAt(thick, 5)).toBeLessThan(1.6); // white as in the test of the clear air above
+    expect(bluenessAt(thick, 70)).toBeGreaterThan(1.5);
   });
 });
 
