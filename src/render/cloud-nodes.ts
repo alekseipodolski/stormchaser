@@ -168,6 +168,7 @@ export function createCloudNodes() {
   const wispShares = [1 - cloudDetail.fineWisps, cloudDetail.fineWisps] as const;
   const rises = [number(), number()] as const;
   const drifts = [pair(), pair()] as const; // along the wind of the anvil and across it
+  const areaDrift = pair(); // the same for the large areas
   const pouchDrift = number(); // the same along it for the mammatus, which are not drawn out
   const baseTiles = [cloudDetail.baseTile, cloudDetail.finestTile] as const;
   const baseRises = [number(), number()] as const;
@@ -288,8 +289,11 @@ export function createCloudNodes() {
     const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
     const [rough, calmed] = cloudDetail.flankCalm;
     const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
-    const pouches = anvil.pouches.mul(smooth).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
-      .mul(ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0]))).mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0])));
+    const [low, high] = mammatus.overRain;
+    const onSide = ease(up.div(flank.top.sub(base).max(1)).sub(low).div(high - low));
+    const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0]));
+    const pouches = anvil.pouches.mul(mix(onSide, onAnvil, icy)).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])))
+      .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0])));
     const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
       .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.oneMinus()).toVar();
     const streaky = spread.mul(heads.oneMinus()).toVar();
@@ -554,6 +558,24 @@ export function createCloudNodes() {
     return lumps;
   }
 
+  /** The streaks and the mammatus of the anvil, -1 to 1. A function of its own in the shader: its variables do not add to the memory that all of it shares. */
+  const sheetAt = Fn(([place, pouches]: [Vector3Node, Float]) => {
+    const { areas } = cloudDetail;
+    const { x, y, z } = place;
+    const [along, across] = [vec2(x, y).dot(anvilWind).toVar(), y.mul(anvilWind.x).sub(x.mul(anvilWind.y)).toVar()];
+    const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along.div(cloudDetail.streaks), across).add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
+      .reduce((sum, part) => sum.add(part)).toVar();
+    const area = read('y', vec3(vec2(along, across).add(areaDrift).div(areas.tile), 0)).toVar();
+    const sheet = wisps.mul(mix(float(areas.streaks[0]), areas.streaks[1], ease(area.sub(areas.from[0]).div(areas.from[1] - areas.from[0])))).toVar();
+    If(pouches.greaterThan(0), () => {
+      const patch = ease(wisps.sub(mammatus.patches[0]).div(mammatus.patches[1] - mammatus.patches[0]))
+        .mul(ease(area.sub(mammatus.areas[0]).div(mammatus.areas[1] - mammatus.areas[0])).oneMinus());
+      const at = vec3(along.add(pouchDrift), across.add(drifts[0].y), z.mul(mammatus.flat)).div(cloudDetail.coarseTile);
+      sheet.assign(mix(sheet, read('x', at).mul(patch), pouches));
+    });
+    return sheet;
+  }).setLayout({ name: 'sheetOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'pouches', type: 'float' }] });
+
   /** `detailAt`. Has to be called inside `Fn`. */
   function detailAt(place: Vector3Node, spread: Float, use: DetailUse = {}): Float {
     const { isRough, wildness, tail: inTail, pouches } = use;
@@ -595,23 +617,7 @@ export function createCloudNodes() {
       });
       detail.addAssign(lumps.mul(spread.oneMinus()));
     });
-    If(spread.greaterThan(0), () => {
-      const along = vec2(x, y).dot(anvilWind).div(cloudDetail.streaks).toVar();
-      const across = y.mul(anvilWind.x).sub(x.mul(anvilWind.y)).toVar();
-      const wisps = tiles.map((tile, i) => read('y', vec3(vec2(along, across).add(drifts[i as 0 | 1]), z).div(tile)).mul(wispShares[i as 0 | 1]))
-        .reduce((sum, part) => sum.add(part));
-      if (!pouches) {
-        detail.addAssign(wisps.mul(spread));
-        return;
-      }
-      const sheet = wisps.toVar();
-      If(pouches.greaterThan(0), () => {
-        const patch = ease(sheet.sub(mammatus.patches[0]).div(mammatus.patches[1] - mammatus.patches[0]));
-        const at = vec3(x.mul(anvilWind.x).add(y.mul(anvilWind.y)).add(pouchDrift), across.add(drifts[0].y), z.mul(mammatus.flat)).div(cloudDetail.coarseTile);
-        sheet.assign(mix(sheet, read('x', at).mul(patch), pouches));
-      });
-      detail.addAssign(sheet.mul(spread));
-    });
+    If(spread.greaterThan(0), () => { detail.addAssign(sheetAt(place, pouches ?? float(0)).mul(spread)); });
     return detail;
   }
 
@@ -736,6 +742,7 @@ export function createCloudNodes() {
           wrap((moved[0] * wx + moved[1] * wy) / cloudDetail.streaks, tile), wrap(moved[1] * wx - moved[0] * wy, tile),
         );
       }
+      areaDrift.value.set(wrap(moved[0] * wx + moved[1] * wy, cloudDetail.areas.tile), wrap(moved[1] * wx - moved[0] * wy, cloudDetail.areas.tile));
       pouchDrift.value = wrap(moved[0] * wx + moved[1] * wy, cloudDetail.coarseTile);
       for (const [i, tile] of baseTiles.entries()) baseRises[i as 0 | 1].value = wrap(frame.rise * cloudDetail.baseRise / cloudDetail.rise, tile);
       const inward = frame.rise * cloudDetail.inward / cloudDetail.rise;

@@ -80,7 +80,7 @@ const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float =
 /** What a ray has met: its light with the air before it, what passes, and the distance, m. Variables. */
 interface RaySoFar { readonly result: Vector3Node; readonly through: Float; readonly distance: Float }
 
-interface SmallBefore { readonly leftOf: (near: Float, far: Float) => Float; readonly finish: () => void }
+interface SmallBefore { readonly nearest: Float; readonly through: Float; readonly finish: () => void }
 
 export class Cloud {
   /** Has to be in the scene. Draws the cloud and the shadow in the air over everything behind it. */
@@ -617,7 +617,7 @@ export class Cloud {
       // behind it as far as the cloud lets one see, also where the ground and the sky are drawn with clear air.
       const directShare = sky.directShare(direction.dot(toSun));
       const missing = vec3(0).toVar(); // of the light of the air as far as `reach`, with nothing before it
-      const dimmed = (from: Float, to: Float, steps: number, seen: Float) => {
+      const dimmed = (from: Float, to: Float, steps: number, seen: (at: Float) => Float) => {
         const before = sky.hazeAlong(inScene, from).light.toVar();
         Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }) => {
           const [p, q] = [float(i).div(steps), float(i).add(1).div(steps)];
@@ -629,16 +629,18 @@ export class Cloud {
           const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
-          // Behind a small cloud only what shines through it is taken away, or its rim would be black.
-          result.subAssign(lost.mul(seen).mul(small?.leftOf(mix(from, to, p.mul(p)), mix(from, to, q.mul(q))) ?? 1));
+          result.subAssign(lost.mul(seen(middle)));
           missing.addAssign(lost);
           before.assign(until);
         });
       };
       const reach = last.min(config.hazeReach).toVar();
-      dimmed(float(0), distance.min(reach).toVar(), config.hazeSteps, float(1));
-      If(through.greaterThan(0).and(distance.lessThan(reach.mul(0.99))), () => {
-        dimmed(distance, reach, config.hazeSteps, through);
+      // The first part ends at what is nearest, also at a small cloud. Otherwise the border of the storm would be seen through that cloud.
+      const nearest = (small?.nearest ?? distance).min(reach).toVar();
+      dimmed(float(0), nearest, config.hazeSteps, () => float(1));
+      const left = small?.through ?? through;
+      If(left.greaterThan(0).and(nearest.lessThan(reach.mul(0.99))), () => {
+        dimmed(nearest, reach, config.hazeSteps, (at) => at.lessThan(distance).select(left, through));
       });
       small?.finish();
       // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
@@ -654,7 +656,7 @@ export class Cloud {
 
   /**
    * Adds the small clouds to a ray. They are before the storm or behind it, never both: near it there are none. `distance` stays that of the
-   * storm until `finish`. `leftOf`: what they let through of the light from a piece of the way, between two distances, m.
+   * storm until `finish`. `nearest`: distance of the first thing that the ray meets, m. `through`: what passes that one.
    */
   #addSmall({ result, through, distance, hidden }: RaySoFar & { readonly hidden: Float }, ray: VortexRay & Ray, inScene: Vector3Node, last: Float): SmallBefore {
     const small = this.cumulus.along(ray, through.greaterThan(0).select(last, distance));
@@ -670,7 +672,8 @@ export class Cloud {
       through.mulAssign(small.through);
     });
     return {
-      leftOf: (near, far) => isBefore.select(mix(float(1), small.through, far.sub(small.distance).div(far.sub(near).max(1)).clamp(0, 1)), 1),
+      nearest: isBefore.and(smallHidden.greaterThan(1e-3)).select(small.distance, distance),
+      through: isBefore.select(small.through, through),
       finish: () => {
         If(parts.y.greaterThan(0), () => { distance.assign(distance.mul(parts.x).add(small.distance.mul(parts.y)).div(parts.x.add(parts.y).max(1e-4))); });
       },

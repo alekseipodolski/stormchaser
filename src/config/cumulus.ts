@@ -163,8 +163,8 @@ export const cumulusDrawing = {
   rims: { toSun: [0.55, 0.9], share: 0.3 }, // TUNE
   neutral: 0.9, // TUNE, how much of the color of the ground the light from below loses, or the bases would be green
   besides: 0.6, // TUNE, how much more light of the sky the highest parts get, because it also comes from the sides. In the shadow of the anvil nothing else shapes them
-  /** In the shadow of the anvil they still see the strip of sky under it: at least this share of the light of the sky, and of its color. */
-  beside: { light: 0.55, color: 0.7 }, // TUNE
+  /** Where the storm covers the sky they get this share of its light from the strip of sky under the anvil and from the storm itself, without the blue. */
+  beside: 0.55, // TUNE
   crevice: 0.55, // TUNE, share of the light from everywhere that reaches the creases between the heads
   sunSteps: [60, 230, 600], // TUNE, m toward the sun, where the density is read, and from the second on the thickness of the column there. Without the
   // third a low sun lit places at the shaded side through the creases between two heads

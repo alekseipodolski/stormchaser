@@ -233,7 +233,7 @@ export class CumulusNodes {
             If(around.sunThickness.lessThan(0), () => {
               const storm = this.#light.sample(place);
               around.sunThickness.assign(storm.sunThickness);
-              around.sky.assign(mix(float(config.beside.light), 1, storm.sky));
+              around.sky.assign(storm.sky);
               around.ground.assign(storm.ground);
             });
             // Toward the sun: close by from the shape, the rest from the column over the place.
@@ -256,7 +256,6 @@ export class CumulusNodes {
               .add(rest).add(around.sunThickness).toVar();
             const slope = firstSurface.sub(surface).div(near * 1.2).clamp(0, 1);
             const open = mix(float(config.crevice), 1, heads.mul(0.8).add(0.5).mul(2).clamp(0, 1)).toVar();
-            const above = passing(column).mul(share.mul(config.besides).add(1)).toVar();
             // The sun on the surface, and what of it comes through the cloud to here.
             const fresh = exp(thickness.div(-10)).toVar();
             const passed = passing(column.add(around.sunThickness)).pow(config.passedPower).mul(sunClimb).mul(fresh.oneMinus()).mul(config.passed / Math.PI);
@@ -264,11 +263,13 @@ export class CumulusNodes {
             // The ground below is partly in the shadow of the cloud itself.
             const below = passing(map.smooth.sub(column).max(0)).mul(mix(passing(map.smooth), 1, config.openGround));
             const ambient = sky.ambient(sky.besideLayer(place.z));
+            // Only the open sky over them is blue. The horizon, the lit storm and the ground between them send light that is nearly white:
+            // the warm sunlight and the blue skylight together make a level gray surface white, also when the sun is low.
             const brightness = vec3(0.2126, 0.7152, 0.0722);
-            const fromGround = mix(ambient.below, ambient.above.mul(ambient.below.dot(brightness).div(ambient.above.dot(brightness).max(1e-6))), config.neutral);
-            const everywhere = this.#light.shade(
-              ambient.above.mul(above).mul(around.sky).add(fromGround.mul(below).mul(around.ground)), around.sky.max(config.beside.color),
-            );
+            const besides = around.sky.oneMinus().mul(config.beside).add(share.mul(config.besides));
+            const fromSky = ambient.above.mul(around.sky).add(ambient.above.dot(brightness).mul(besides)).mul(passing(column));
+            const fromGround = mix(ambient.below, vec3(ambient.below.dot(brightness)), config.neutral);
+            const everywhere = fromSky.add(fromGround.mul(below).mul(around.ground));
             const left = exp(loss.mul(step).negate()).toVar();
             const weight = through.mul(left.oneMinus()).toVar();
             light.addAssign(sunlit.add(everywhere.div(Math.PI)).mul(open).mul(weight));

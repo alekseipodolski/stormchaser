@@ -273,6 +273,11 @@ export const cloudDetail = {
   finestReach: [3500, 9000], // TUNE, m from the eye, over which they fade out before they are smaller than the rays
   smallestReach: [14_000, 30_000], // TUNE, m, the same for the lumps of `baseTile`
   streaks: 4.5, // TUNE, how much longer the detail of the anvil is along the wind
+  /**
+   * The anvil is not the same everywhere: in large areas its streaks are nearly smooth, and there it can have mammatus. With streaks of one
+   * strength its side toward the evening sun was as even as corrugated iron.
+   */
+  areas: { tile: 51_200, streaks: [0.22, 1], from: [-0.3, 0.35] }, // TUNE, m, after which they repeat, the largest are an eighth of it; the share of the streaks, and the noise between
   rise: 8, // TUNE, m/s, at which the lumps climb the tower
   towerTurn: 0.004, // TUNE, rad/s, counterclockwise
   wallTurn: 0.015, // TUNE, rad/s: 25 m/s in 2.5 km give 0.018 at the center
@@ -289,9 +294,11 @@ export const mammatus = {
   lumps: 520, // TUNE, m, how far they hang down and the creases between them go up
   edge: 130, // TUNE, m, over which they reach their density: they look firm, unlike the rest of the anvil
   under: [700, 1500], // TUNE, m under the top of the anvil, between which they begin: its upper face has none
-  rim: [0.12, 0.4], // TUNE, shares of `anvil.edge` from the rim inward, between which they begin: at the rim the anvil is too thin
+  rim: [0.06, 0.25], // TUNE, shares of `anvil.edge` from the rim inward, between which they begin: at the rim the anvil is too thin
   besides: [1500, 5000], // TUNE, m from the side of the tower, between which they begin
+  overRain: [0.3, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its side begins to have them
   patches: [-0.5, 0], // TUNE, of the smooth noise, between which a part of the underside gets them
+  areas: [-0.15, 0.3], // TUNE, of the noise of `cloudDetail.areas`, between which they end: they hang where the streaks are weak
   flat: 0.35, // TUNE, how much slower their pattern changes upward: they are pouches and not balls
   from: [500, 1300], // TUNE, s after the anvil begins to spread, between which they form
 } as const;
