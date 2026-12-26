@@ -410,6 +410,16 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 **Done when** a frame fits into 16.7 ms on the M4 Max and Aleksei accepts the look of the storm. The speed on the other computers and the judgment of people who know storms are checks outside the stages, see below.
 
+### Weather before stage 3
+
+Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes: the sky was too blue, and every day looked the same. Three kinds are added, one after another; the chase begins after them. Blue sky stays: on clear days, and on the others high up and far from the storm, because it is beautiful there.
+
+- [ ] 2.31 Haze of different strength from day to day: it whitens the horizon and hides what is far away
+- [ ] 2.32 A tornado wrapped in rain: a curtain around the funnel that hides it and opens again
+- [ ] 2.33 An overcast day: closed cloud and dull light without sun
+
+Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: night, dust, smoke, mammatus. The first drafts are on the branch `draft/sky-kinds`.
+
 ### Stage 3. Chase prototype
 
 - [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
