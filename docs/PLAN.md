@@ -464,6 +464,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Forecast before departure and debrief afterward
 - [ ] Sound: wind, thunder, hail, engine, two-way radio
 - [ ] Stage 4 models: pickup, buildings, poles, signs, trees, Credits screen
+  - Models that repeat are drawn together from the start (`InstancedMesh`, `BatchedMesh`): houses, poles, signs, trees. KTX2 textures only if measurements show that memory is short, see `docs/ASSETS.md`. Agreed with Aleksei on 2026-12-26
 
 **Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
 
@@ -481,6 +482,11 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 - [ ] Tutorial and "Mentor" mode
 - [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
+- [ ] Sharpness of the picture on Retina screens (`maxPixelRatio`, now 2), agreed with Aleksei on 2026-12-26:
+  - A switch to 1.5, which he asked for. It has 44% fewer pixels than 2. Check the thin blades far away for trembling
+  - Automatic: 2 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
+  - Measure at 2 and at 1.5 on the MacBook Air
+- [ ] Measure what the layers of transparency cost on Apple GPUs. The scene already goes into one pass
 - [ ] Shorter preparation of a run. Measured on 2026-12-26 on the M4 Max in Node 24, other work running: about 1 s, of it 0.4 s for the cloud and 0.5 s for the small cumulus, while one second of the storm takes about 1 ms. First two threads and a cleaner inner loop, Rust only if that is not enough. A trial with the noise of the cloud gave the same bytes: 115 to 119 ms now, 90 to 92 ms in cleaner TypeScript, 31 to 32 ms in Rust. Rust ran natively, so WASM in a browser is not measured and is probably slower than that
 - [ ] A known fault of the cloud, left by Aleksei on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
 - [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
