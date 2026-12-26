@@ -220,8 +220,10 @@ export const cloudDrawing = {
    * and the more humid air that flows in. Optical thickness straight up from the base, and m over which it falls to a third. It counts by 1 / sine of the
    * height of the sun. The strength was chosen by look, for a low body darker than the neck in the evening: the clouds alone, which cover 0.12 of the sky and
    * are 500 m thick, would be about 0.08. So it is only there with a low sun, all of it below the first of `sun`, degrees, and none above the second.
+   * With all of it the side of the low cloud over the rain was too gray. So this air is thinner by `share` between the heights `from` and `to` over the
+   * base, m. That leaves the lower edge dark and the tower as it was, and the top of that cloud gets no bright rim seen from the side.
    */
-  lowAir: { thickness: 0.5, height: 2500, sun: [12, 25] }, // TUNE
+  lowAir: { thickness: 0.5, height: 2500, sun: [12, 25], thinner: { share: 0.4, from: [100, 700], to: [900, 2000] } }, // TUNE
   /**
    * What this air takes from the sun it sends on from all sides. So where it takes all of it, heads and hollows get the same share of the light of the sky.
    * With all of `crevice` the heads there, which had lost the warm sun, were pale blue bubbles.

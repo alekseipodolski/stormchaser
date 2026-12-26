@@ -512,9 +512,11 @@ export class Cloud {
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
-              const { thickness: lowAir, height: lowHeight, sun: [allBelow, noneAbove] } = config.lowAir;
+              const { thickness: lowAir, height: lowHeight, sun: [allBelow, noneAbove], thinner } = config.lowAir;
+              const overBase = place.z.sub(nodes.bottom);
+              const kept = overBase.smoothstep(...thinner.from).mul(overBase.smoothstep(...thinner.to).oneMinus()).mul(thinner.share).oneMinus();
               const isLow = toSun.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
-              const arrives = exp(exp(place.z.sub(nodes.bottom).max(0).div(-lowHeight)).mul(-lowAir).mul(isLow).div(toSun.z.max(0.05))).toVar();
+              const arrives = exp(exp(overBase.max(0).div(-lowHeight)).mul(kept).mul(-lowAir).mul(isLow).div(toSun.z.max(0.05))).toVar();
               const open = mix(mix(float(config.crevice), config.folds.crevice, folds), 1, crease).toVar();
               open.assign(mix(open, config.lowEven, arrives.oneMinus().mul(under.oneMinus())));
               // Light that went through a fold came in over the slope that the fold is on. The low sun hardly lights that one, so the shadow is dark, too.
