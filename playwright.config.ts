@@ -28,7 +28,7 @@ export default defineConfig({
   },
   webServer: {
     // Without --bypass-lock the tests would not start while another preview of the project is open.
-    command: `vite preview --port ${port} --strictPort --bypass-lock`,
+    command: `bun --bun vite preview --port ${port} --strictPort --bypass-lock`,
     port,
     reuseExistingServer: false,
   },

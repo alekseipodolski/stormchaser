@@ -13,10 +13,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # Vite runs on Node even when Bun starts it.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
+      # Bun is also the runtime: the scripts in package.json start every tool with `bun --bun`.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
@@ -35,10 +32,6 @@ jobs:
   #   timeout-minutes: 10
   #   steps:
   #     - uses: actions/checkout@v7
-  #     # Vite and vitest run on Node even when Bun starts them.
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
   #     - uses: oven-sh/setup-bun@v2
   #       with:
   #         bun-version: 1.5.0
@@ -57,15 +50,12 @@ jobs:
   #       part: [1, 2, 3, 4, 5, 6, 7, 8]
   #   steps:
   #     - uses: actions/checkout@v7
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
   #     - uses: oven-sh/setup-bun@v2
   #       with:
   #         bun-version: 1.5.0
   #     - run: bun install --frozen-lockfile
   #     # Chromium runs without the packages of `--with-deps`: they are fonts, and the mirror once took 15 minutes for them.
-  #     - run: bunx playwright install --only-shell chromium
+  #     - run: bunx --bun playwright install --only-shell chromium
   #       timeout-minutes: 5
   #     # One test at a time: a single one already uses all cores.
   #     - run: bun run test:browser --workers=1 --shard=${{ matrix.part }}/8

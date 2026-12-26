@@ -5,14 +5,14 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "lint": "oxlint --deny-warnings",
-    "test": "vitest run",
-    "test:browser": "vite build && playwright test",
-    "critical": "bun run typecheck && bun run lint && vitest run --mode critical && vite build && playwright test --grep @critical",
+    "typecheck": "bun --bun tsc -p tsconfig.json && bun --bun tsc -p tsconfig.sim.json",
+    "dev": "bun --bun vite",
+    "build": "bun --bun vite build",
+    "preview": "bun --bun vite preview",
+    "lint": "bun --bun oxlint --deny-warnings",
+    "test": "bun --bun vitest run",
+    "test:browser": "bun run build && bun --bun playwright test",
+    "critical": "bun run typecheck && bun run lint && bun run test --mode critical && bun run test:browser --grep @critical",
     "check": "bun run typecheck && bun run lint && bun run test && bun run test:browser"
   },
   "dependencies": {
