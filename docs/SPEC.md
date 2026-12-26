@@ -1735,14 +1735,15 @@ On a way from 3.5 km outward in steps of 100 m no jump of the light was found wh
 
 - *The colors* come from the rays of Descartes: 6000 rays into one drop, bent by the law of Snell, weakened by the formulas of Fresnel, and reflected inside once or twice. This is done every 5 nm from 390 to 700 nm. The refractive index of water is from IAPWS (1997), the colors of the wavelengths from Wyman, Sloan and Shirley (2013). Both formulas were written down from memory, the texts were not read again; the index was compared with 1.3330 of handbooks at 589 nm and is 1.3333.
 - *The result* is blurred by the disc of the sun, 0.53°, and by 0.22° [TUNE] for the waves of light and for drops that are not round. The first bow is brightest at 41.9° in red, 41.5° in green and 40.8° in blue, the second one at 51.0°, 51.7° and 52.9°. Between them it is dark. Inside the first bow the sky is a little brighter than outside the second.
-- *Where it is seen:* a picture of a quarter of the size has the sunlight that falls on the drawn rain in each direction, with the shadow of the storm and the air. The table of colors is read in every pixel and multiplied by it. So there is a bow only where the sun shines on rain, only as far as a cloud or the tornado leaves the rain free, and with the sun higher than 42° the first bow is below the horizon. It has no tuned place.
+- *Where it is seen:* a small picture, a quarter as wide and as high, has the sunlight that falls on the drawn rain in each direction, with the shadow of the storm and the air. The table of colors is read in every pixel and multiplied by it. So there is a bow only where the sun shines on rain, only as far as a cloud or the tornado leaves the rain free, and with the sun higher than 42° the first bow is below the horizon. It has no tuned place.
 - *The strength* is 1.7 times that of the formula [TUNE], a choice for the look: the rain of the game sends out more light of its own than real rain, and the bow would be pale before it.
 
-**Small clouds near the storm.** Three errors made them white, or gave them a black rim.
+**Small clouds near the storm.** Errors in their light made them white, or gave them a black rim.
 
 - *No black rim.* What the storm lets through was read after the small cloud had been added. So a small cloud behind rain or behind a thin anvil had air before it as if in the sun. Now the air is dimmed as far as the nearest thing on the ray and then behind it, with what each lets through (`#addSmall`).
 - *Neutral light.* Only the open sky above them is blue. The light from the horizon, the storm and the ground is nearly white. `cumulusDrawing.beside`, 0.55, is the share of the light of the hidden sky that they get from there, without the blue.
 - *In the shadow of the storm* they got the light of the whole sky and of the whole ground added up, 3.4 times that of the anvil behind them, and hung white before it. Now their sides and bases get half of each, `inShadow`, because an upright side faces half of the sky and half of the ground. Toward the top the share of the sky grows to all of it. With 0.3 at every height the clouds before the open sky were slate gray. The color of the shadow acts only where less than 0.65 of the sky is open.
+- *None at the anvil,* a wish of Aleksei of 2026-12-26: before its dark underside a small cloud looked as if it were pasted on. The distances are in 2.10, "Near the storm".
 
 **Shadows of small clouds on the field.**
 
@@ -1760,7 +1761,20 @@ On a way from 3.5 km outward in steps of 100 m no jump of the light was found wh
 
 **Checks without a GPU.** `tests/rainbow-model.test.ts`: the angles and the order of the colors of both bows, the dark band, no more light than falls on the drop. `tests/cloud.test.ts`: where the mammatus and the folds are, that the detail stays between -1 and 1, that they form late, and that the streaks are weak in some areas. `tests/field-shade.test.ts` compares only the two shares in the config; that the shader uses them like this was seen in pictures.
 
-**Motion.** 30 s of the storm of seed 1 from 1400 s on, a picture every half second, from near the tornado and from the rear, and a camera that moves 200 m at the rainbow, a picture every 4 frames. The only jumps are flashes of lightning, at the same moments as before this task. Over 45 frames in a row the sky at the rear changes less from frame to frame than before, 0.017 instead of 0.029 of 255 on average, and at the rainbow as much as before, 0.023. A person has not looked at it moving on a screen yet.
+**Measured** on an Apple M4 Max in Chromium without a screen, WebGPU, 1920×1080, whole frames of still views, seed 1 at 1410 s. Bursts of 20 frames, main (94c6564) and this version in turn, 3 runs of 6 bursts each: the median of all bursts, and in brackets the middle half of them.
+
+| View | Before | Now | More |
+| --- | --- | --- | --- |
+| Near the tornado, 18:00 | 5.66 ms (5.64 to 5.71) | 6.14 ms (6.12 to 6.25) | 0.48 ms |
+| 45 km from the east | 3.66 ms (3.61 to 3.70) | 3.76 ms (3.73 to 3.84) | 0.10 ms |
+| 44 km from the north | 4.19 ms (4.13 to 4.22) | 4.29 ms (4.26 to 4.31) | 0.10 ms |
+| The same on an overcast day | 4.79 ms (4.77 to 4.81) | 4.95 ms (4.92 to 4.97) | 0.16 ms |
+| The rear of the storm, 20:00 | 5.65 ms (5.64 to 5.66) | 6.00 ms (5.98 to 6.02) | 0.35 ms |
+| The rainbow, 20:00 | 6.88 ms (6.85 to 6.90) | 7.16 ms (7.14 to 7.19) | 0.28 ms |
+
+Where it goes near the tornado, from one run of each commit in between, so only roughly: 0.3 ms for the mammatus, the rainbow and the areas together, 0.05 ms for all of the rain before the ground, 0.15 ms for the light on small clouds and the field. No part was made faster. Not measured: the RTX 3060, other Macs, and the speed in Safari.
+
+**Motion.** 30 s of the storm of seed 1 from 1400 s on, a picture every half second, from near the tornado and from the rear, and a camera that moves 200 m at the rainbow, a picture every 4 frames. The only jumps are flashes of lightning, at the same moments as before this task. Over 45 frames in a row the sky at the rear changes less from frame to frame than before, 0.017 instead of 0.029 of 255 on average, and at the rainbow 0.018 instead of 0.023. A person has not looked at it moving on a screen yet.
 
 **Safari.** The engine of Safari, WebKit in a window of an own small program, opened a view near the tornado, the rainbow and an overcast day without an error. Not checked: Safari itself and the frame time in it.
 
@@ -1808,7 +1822,7 @@ All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they 
 
 **Light.** Two streams through the optical thickness of the column, which is spread sideways ([Marshak et al. 1998](https://ntrs.nasa.gov/api/citations/19980237538/downloads/19980237538.pdf)). So the base is dark under the thickest part and light at the rim. Toward the sun the density is read once near by, and the column twice farther on. The light near the storm and the soft edge of the shadows are in 2.34.
 
-**Near the storm** there are none up to 6 km from the mesocyclone and all of them from 15 km on, and none under the anvil and in its shadow. The sources are in `cumulusNearStorm`. Without a storm nothing holds them down.
+**Near the storm** there are none up to 6 km from the mesocyclone and all of them from 15 km on. Since 2.34 there are none under the anvil and up to 1.8 km outside its rim, and all of them from 7.5 km outside on; in between they shrink one after another (`cumulusNearStorm.anvil`). At the rim of its shadow, which a low sun moves far away, the older range holds: none from 4 km inside, all from 1.5 km outside (`shadow`). The sources are in `cumulusNearStorm`. `cumulusHeldAt` and `cumulusLife` on the CPU are the same rule as in the shader. Without a storm nothing holds them down.
 
 **Far away** thin ones fade from 8 km on, and all between 10 and 28 km [TUNE], so the horizon is a soft band. Rays end there.
 

@@ -225,7 +225,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The cover follows only the height of the LCL, with a tuned line. The time of day, the inversion and the moisture above the ground do not change it.
 - They do not live: each keeps its age, size and shape for the whole run and only drifts. All of them move with one wind, and the lumps climb at a constant rate. The field repeats after 41 km.
 - Every cloud has one flat base at the same height and one surface over each place from above, so nothing hangs over. Dissolving ones are thin and torn by tuned numbers.
-- The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. They get thinner there. The air that sinks is not computed.
+- The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. Near the anvil there are none, which is a choice for the look. They get thinner there. The air that sinks is not computed.
 - In the shadow of the storm they get tuned shares of the light of the sky, of the ground and of the horizon, `beside` and `inShadow`. The shadow of a small cloud on the field under the storm gets half of the light of the strip of sky at the horizon, also a tuned share.
 - They do not act on the storm, the wind or the rain, and no thermals belong to them.
 - Lightning does not light them.
