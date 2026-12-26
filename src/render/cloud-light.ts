@@ -227,8 +227,8 @@ export class CloudLight {
     return { sunThickness: thicknessOf(here.x).toVar(), sky: here.y, ground: here.z, side: here.w };
   }
 
-  /** The stored values at a place in the axes of the box. */
-  #read(at: Vector3Node): Node<'vec4'> {
+  /** The stored values at a place in the axes of the box. A function of its own in the shader, so that its variables do not count for each call. */
+  readonly #read = Fn(([at]: [Vector3Node]) => {
     const scaled = at.xy.div(config.fine).toVar();
     const angle = scaled.abs().add(sqrt(scaled.mul(scaled).add(1))).log().mul(scaled.sign());
     const cell = angle.sub(vec2(lowU, lowV)).div(vec2(highU - lowU, highV - lowV)).mul(vec2(across, along))
@@ -240,7 +240,7 @@ export class CloudLight {
       return vec4(this.#shown.sample(corner.add(cell).div(vec2(size.width, size.height))).level(int(0)));
     };
     return mix(read(level), read(level.add(1)), height.sub(level));
-  }
+  }).setLayout({ name: 'lightInCloud', type: 'vec4', inputs: [{ name: 'at', type: 'vec3' }] });
 
   #draw(sky: Sky): Node<'vec4'> {
     const cloud = this.#cloud;

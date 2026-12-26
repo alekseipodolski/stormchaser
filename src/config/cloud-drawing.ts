@@ -90,6 +90,30 @@ export const lowSun = {
   straw: { color: [1.3, 0.97, 0.42], share: 0.7 }, // TUNE
 } as const;
 
+/**
+ * Thin ice around the anvil, only drawn. Without it the anvil ends within 0.6 km, by its optical thickness from 0.3 to 5, and looks like a rock before
+ * the sky. Real ones have a translucent rim of fibers, for example https://www.spotterguides.us/advanced/advanced05.htm, Carnegie, Oklahoma.
+ */
+export const anvilVeil = {
+  extinction: 5e-4, // TUNE, 1/m, at the surface of the large shape
+  // TUNE, m from the surface where the fibers are longest, toward the wind and downwind. The side of the cloud is so flat that this is up to 2.2 times as
+  // far seen from above. The box of the cloud ends 2.7 km outside.
+  reach: [650, 1300],
+  parts: [0.45, 1.25], // TUNE, times that, in parts of the rim some km long
+  // TUNE, m under the top of the anvil, over which it ends downward. Lower down it was a bright wedge behind the dark underside.
+  heights: [500, 2400],
+  above: 500, // TUNE, m over the top, where it ends
+  beforeBox: 1500, // TUNE, m before the sides of the box of the cloud, over which it ends
+  within: 2000, // TUNE, m inside the rim of the anvil, where it ends: under the anvil it would hide the mammatus
+  /**
+   * Of the noise: its tiles, m, whose strands are an eighth as wide, and how many times longer they are along the wind. Together these are parts of
+   * `cloudDetail.areas.tile`. `upwind`: how much of the strands the rim toward the wind has, where they would stand out like flames.
+   */
+  fibers: { tiles: [6400, 3200], longer: [8, 4], bent: 0.25, fine: 0.4, contrast: 1.4, least: 0.4, between: 0.35, upwind: 0.35 }, // TUNE
+  cosine: 0.3, // TUNE, as if it were a surface with this cosine to the sun, so that it has the light of the cloud next to it
+  toSun: 0.15, // TUNE, share of the glow toward the sun, or it would be a bright line there
+} as const;
+
 export const cloudDrawing = {
   /**
    * Toward the sun a thin rim of cloud shines. From afar the rim of the anvil and that of the base are so narrow that they would
@@ -154,10 +178,11 @@ export const cloudDrawing = {
   beforeVortex: [60, 250], // TUNE, m, how much nearer than the funnel the cloud has to be to hide it
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
   /**
-   * On the folds of the rear, see `rearFolds`: by how much farther toward the sun the density is read, the share of the light that passes a fold, and
-   * the cosines between the large shape and the sun over which this begins. A fold 300 m deep has a shadow of 1 km when the sun is 7 degrees high.
+   * On the folds of the rear, see `rearFolds`: by how much farther toward the sun the density is read, the share of the light that passes a fold,
+   * the cosines between the large shape and the sun over which this begins, and `crevice` there: thick ice sends light into its hollows, and with less
+   * of it they were dark pits like craters. A fold 300 m deep has a shadow of 1 km when the sun is 7 degrees high.
    */
-  folds: { farther: 2.5, passed: 0.3, facing: [-0.3, 0.1] }, // TUNE
+  folds: { farther: 2.5, passed: 0.35, facing: [-0.3, 0.1], crevice: 0.5 }, // TUNE
   slopeStep: 1, // index of the one of them that also tells how the surface is turned to the sun
   lastLight: 0.15, // TUNE, the light is computed while more than this share of it would pass
   opaque: 0.01, // TUNE, a ray ends when less than this share of the light would pass

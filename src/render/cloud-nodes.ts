@@ -8,7 +8,7 @@ import {
   anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
   tower as towerConfig, wallCloud,
 } from '../config/cloud';
-import { cloudDrawing } from '../config/cloud-drawing';
+import { anvilVeil, cloudDrawing } from '../config/cloud-drawing';
 import { cloudBox, cloudFrame } from '../storm/cloud';
 import type { CloudField, CloudFrame, Lowering } from '../storm/cloud';
 import { noiseSize } from '../storm/cloud-noise';
@@ -591,6 +591,29 @@ export function createCloudNodes() {
     return sheet;
   }).setLayout({ name: 'sheetOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'pouches', type: 'float' }] });
 
+  /**
+   * How much light the thin ice around the anvil takes, 1/m, at a place this far outside the large shape, m. It is only drawn: `cloudAt` does not have
+   * it. Its fibers are drawn out along the wind and drift with it. A function of its own, as `sheetAt`.
+   */
+  const veilAt = Fn(([place, distance]: [Vector3Node, Float]) => {
+    const { extinction, reach: [upwind, downwind], parts, heights: [begin, full], above, within, beforeBox, fibers } = anvilVeil;
+    const [along, across] = [place.xy.dot(anvilWind).toVar(), place.y.mul(anvilWind.x).sub(place.x.mul(anvilWind.y)).toVar()];
+    const at = vec2(along, across).add(areaDrift).toVar();
+    const coarse = read('y', vec3(at.div(vec2(fibers.tiles[0] * fibers.longer[0], fibers.tiles[0])), 0.3)).toVar();
+    const fine = read('y', vec3(at.div(vec2(fibers.tiles[1] * fibers.longer[1], fibers.tiles[1])).add(vec2(0, coarse.mul(fibers.bent))), 0.7));
+    const down = ease(along.sub(anvil.place.dot(anvilWind)).div(anvilConfig.farDown).add(0.5)).toVar();
+    const strands = coarse.mul(1 - fibers.fine).add(fine.mul(fibers.fine)).mul(fibers.contrast).mul(mix(float(fibers.upwind), 1, down)).add(0.5).clamp(0, 1).toVar();
+    // In some parts it is wide and in others the cloud ends crisply, or it would be an even fur around all of the anvil.
+    const part = mix(float(parts[0]), parts[1], ease(read('y', vec3(at.div(cloudDetail.areas.tile), 0.5)).mul(0.9).add(0.5)));
+    const reach = mix(float(upwind), downwind, down).mul(part).mul(mix(float(fibers.least), 1, strands));
+    const left = distance.max(0).div(reach).oneMinus().max(0).toVar();
+    const below = topHeight.sub(place.z).toVar();
+    // The rays begin at the box of the cloud, and a side of it would be seen as a line in the sky.
+    const toSide = place.xy.sub(from.xy).min(to.xy.sub(place.xy)).toVar();
+    return left.mul(left).mul(mix(float(fibers.between), 1, strands)).mul(ease(below.sub(begin).div(full - begin)).oneMinus()).mul(ease(below.div(above).add(1)))
+      .mul(ease(anvilRimAt(place.xy).div(within).add(1))).mul(ease(toSide.x.min(toSide.y).div(beforeBox))).mul(extinction);
+  }).setLayout({ name: 'veilOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'distance', type: 'float' }] });
+
   /** `detailAt`. Has to be called inside `Fn`. */
   function detailAt(place: Vector3Node, spread: Float, use: DetailUse = {}): Float {
     const { isRough, wildness, tail: inTail, pouches } = use;
@@ -701,6 +724,7 @@ export function createCloudNodes() {
     densityFrom,
     reliefAt,
     detailAt,
+    veilAt,
     /** The noise of the run, -1 to 1, at a place given in tiles: round heads in `x`, smooth in `y`. For the funnel too. */
     noiseAt: read,
 

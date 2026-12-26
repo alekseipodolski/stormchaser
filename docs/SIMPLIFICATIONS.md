@@ -253,6 +253,8 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
 - The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
+- The thin ice around the rim of the anvil (`anvilVeil`) is only drawn too. It throws no shadow, the light of the cloud does not know it, and its light is found once for a ray, at its mean distance. An overcast day does not have it.
+- On the folds at the rear of the storm the light that passes a fold is weakened by one tuned share (`folds`), not computed.
 - Contrast and saturation of the whole picture are changed after the tone mapping, and shadows and lights are tinted, all of it by the height of the sun. The brightness on the screen does not follow from the light alone.
 
 ## Funnel, dust and debris

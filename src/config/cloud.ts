@@ -316,7 +316,7 @@ export const rearFolds = {
   from: [-0.6, -0.25], // TUNE, in radii of the anvil downwind of its middle, between which the rear ends
   height: [0.08, 0.3], // TUNE, shares of the height of the cloud over the rain, between which they begin
   lumps: 740, // TUNE, m, how far all of it moves the surface, not more than `cloudDetail.towerLumps`
-  edge: 350, // TUNE, m, over which the cloud reaches its density there
+  edge: 800, // TUNE, m, over which the cloud reaches its density there. With 350 it had the hard skin of a rock
   finer: [2, 4], // TUNE, whole numbers, how many times the folds and the pouches repeat in a tile of `cloudDetail.areas`: they are up to 6 and 3 km wide
   flat: 0.5, // TUNE, how much slower they change upward, or they stuck out of the outline as thin lobes
   shares: { folds: 0.47, pouches: 0.43, streaks: 0.1 }, // TUNE, 1 in all

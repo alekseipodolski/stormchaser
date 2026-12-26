@@ -7,7 +7,7 @@ import {
   Break, Fn, If, Loop, cameraProjectionMatrix, exp, float, fract, int, interleavedGradientNoise, mix, outputStruct, positionGeometry, property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
-import { cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
+import { anvilVeil, cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import { cirrusDrawing } from '../config/cirrus';
 import type { CloudFrame } from '../storm/cloud';
 import type { FunnelFrame } from '../storm/funnel';
@@ -383,6 +383,8 @@ export class Cloud {
       const [amounts, places, lastVapor] = [vec4(0).toVar(), vec4(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
+      // The thin ice around the anvil: its optical thickness so far, this times the distance, and its density and the distance at the last place.
+      const ice = vec4(0, 0, 0, start).toVar();
       const [shortest, longest] = config.surfaceShare;
       const tired = float(0).toVar(); // steps after which the shortest one grows
       const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
@@ -396,6 +398,14 @@ export class Cloud {
         If(taken.greaterThanEqual(config.farPatience), () => {
           tired.addAssign(taken.greaterThanEqual(config.patience).select(float(1), t.smoothstep(...config.farFrom).mul(shape.spread.oneMinus())));
         });
+        if (kind === 'open') {
+          // It changes slowly from step to step, so it takes none of its own. Behind the cloud it is not seen.
+          If(shape.distance.lessThan(anvilVeil.reach[1] * anvilVeil.parts[1]).and(shape.spread.greaterThan(0)), () => {
+            const here = nodes.veilAt(place, shape.distance).mul(shape.spread).toVar();
+            const amount = here.add(ice.z).mul(0.5).mul(t.sub(ice.w)).mul(through).toVar();
+            ice.assign(vec4(ice.x.add(amount), ice.y.add(amount.mul(t)), here, t));
+          }).Else(() => { ice.z.assign(0); ice.w.assign(t); });
+        }
         const late = tired.div(config.haste).toVar();
         const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
         const step = shape.clear.max(least).toVar();
@@ -498,7 +508,7 @@ export class Cloud {
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
-              const open = mix(float(config.crevice), 1, crease).toVar();
+              const open = mix(mix(float(config.crevice), config.folds.crevice, folds), 1, crease).toVar();
               // Light that went through a fold came in over the slope that the fold is on. The low sun hardly lights that one, so the shadow is dark, too.
               const facing = normal.dot(toSun).toVar();
               const cameIn = mix(float(deepCosine), facing.clamp(0, deepCosine).mul(config.folds.passed), facing.smoothstep(...config.folds.facing).mul(folds));
@@ -552,6 +562,20 @@ export class Cloud {
         this.#addIce({ result, through, distance }, ray, inScene, () => vec3(0));
         return vec4(result, through);
       }
+
+      if (kind === 'open') If(ice.x.greaterThan(1e-3), () => {
+        const at = ice.y.div(ice.x).toVar();
+        const place = eye.add(direction.mul(at)).toVar();
+        const around = light.sampleInside(place);
+        const { above, below } = sky.ambient(place.z);
+        const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+        const lit = sky.sunlight(place.z).mul(scatteredSun(phases.mul(anvilVeil.toSun), around.sunThickness, float(anvilVeil.cosine))).add(everywhere.div(PI));
+        const passed = exp(ice.x.negate()).toVar();
+        // The part before the cloud and the part beside it are one.
+        gathered.assign(gathered.mul(passed).add(lit.mul(passed.oneMinus())));
+        seenAt.assign(seenAt.mul(passed).add(at.mul(passed.oneMinus())));
+        through.mulAssign(passed);
+      });
 
       // The vapor only covers the sky that is still seen, so for most rays it is not needed. What it lets through, its light and its distance:
       const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
@@ -630,6 +654,8 @@ export class Cloud {
       through.mulAssign(veil);
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
+      // Where the thin ice begins the distance goes over from that of the sky, or the light of the air would change there in a line.
+      if (kind === 'open') If(ice.x.greaterThan(0), () => { distance.assign(mix(last, distance, hidden.smoothstep(0, 0.4))); });
       const air = sky.hazeAlong(inScene, distance);
       const result = gathered.mul(air.transmittance).add(air.light.mul(hidden)).toVar();
 
