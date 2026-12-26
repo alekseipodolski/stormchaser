@@ -177,7 +177,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 - The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
 - The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no tail cloud, mammatus, shelf cloud, or scud.
-- Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, and what follows from the state.
+- Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, the size and the bend of the tail cloud, and what follows from the state.
 - The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
 - The rain falls from the cloud of the same moment. On days with a low EL the particles start above the top of the cloud.
@@ -193,7 +193,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The tiers around the tornado and the grooves of the tower are tuned spirals. They do not come from layers of the air or from the flow.
 - The bands and lumps of the underside are noise that is turned as a whole. They do not follow the wind of the inflow. Pieces that come off the wall cloud are peaks of this noise, not scud that forms and is drawn in.
 - Calm and wild places of the cloud, the plates around the lower tower and the bands under the base come from noise and tuned rules, not from the updraft or from layers of moist and dry air. The plates have one spacing on all days. Only their strength follows `mesoV` and the storm-relative helicity.
-- The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its size, its slope and the pattern of its lumps, which moves toward the wall cloud at one speed, are tuned and not computed.
+- The tail cloud is a bent band from the wall cloud toward the heaviest rain, on every day with a wall cloud. It does not come from moist air that rises beside the rain, and it does not change the rain or the wind. Its size, its slope and the pattern of its lumps, which moves toward the wall cloud at one speed, are tuned and not computed. How they differ from storm to storm and change with the time is drawn from the seed and does not follow from the wind or the rain.
 
 ## Drawing the cloud
 

@@ -151,7 +151,10 @@ export function createCloudNodes() {
   const tierLumps = number();
   const wallTilt = number();
   const wallSide = pair();
-  const tail = { along: pair(), length: number(1), radius: number(), height: number(), depth: number(1), comesIn: number() };
+  const tail = {
+    along: pair(), length: number(1), radius: number(), full: number(), height: number(), bend: number(), sway: number(), rise: number(), arch: number(),
+    comesIn: number(),
+  };
   const plates = number();
   const slot = { radius: number(), halfWidth: number(1), top: number(), middle: pair(), end: pair() };
   const towerTurn = pair();
@@ -193,18 +196,20 @@ export function createCloudNodes() {
     const away = vec2(x, y).sub(wall.xy).toVar();
     const way = away.dot(tail.along).sub(wall.z).toVar();
     const share = way.div(tail.length).clamp(0, 1).toVar();
-    return vec2(way, away.y.mul(tail.along.x).sub(away.x.mul(tail.along.y)).add(tail.length.mul(tailCloud.bend).mul(share).mul(share))).toVar();
+    const right = tail.bend.mul(share).add(tail.sway.mul(4).mul(share.oneMinus())).mul(share);
+    return vec2(way, away.y.mul(tail.along.x).sub(away.x.mul(tail.along.y)).add(right)).toVar();
   }
 
-  /** `tailDistance`, and `tailSize` there. */
-  function tailAt(x: Float, y: Float, z: Float): { toTail: Float; size: Float } {
-    const { halfWidth, halfHeight, tip, rise, into, climb } = tailCloud;
+  /** `tailDistance`, and there `tailSize` and the share of the way. */
+  function tailAt(x: Float, y: Float, z: Float): { toTail: Float; size: Float; share: Float } {
+    const { halfWidth, halfHeight, into, climb, thinner: { evenly, from: tornFrom, torn } } = tailCloud;
     const at = alongTail(x, y);
     const within = at.x.clamp(wall.z.mul(-into), tail.length).toVar();
     const share = within.max(0).div(tail.length).toVar();
-    const up = z.sub(tail.height).sub(tail.depth.mul(rise).mul(share)).add(within.min(0).mul(climb));
-    const size = tail.radius.sub(tail.depth.mul(halfHeight * (1 - tip)).mul(share)).toVar();
-    return { toTail: vec3(vec2(at.y, at.x.sub(within)).mul(halfHeight / halfWidth), up).length().sub(size).toVar(), size };
+    const higher = tail.rise.add(tail.arch.mul(4).mul(share.oneMinus())).mul(share);
+    const up = z.sub(tail.height).sub(higher).add(within.min(0).mul(climb));
+    const size = tail.radius.sub(tail.full.mul(share.mul(evenly).add(ease(share.sub(tornFrom).div(1 - tornFrom)).mul(torn)))).toVar();
+    return { toTail: vec3(vec2(at.y, at.x.sub(within)).mul(halfHeight / halfWidth), up).length().sub(size).toVar(), size, share };
   }
 
   /** How much of the tiers there is at a distance from the middle. */
@@ -257,12 +262,13 @@ export function createCloudNodes() {
     body.assign(cut(body, bottom.sub(z).toVar(), 100));
     body.assign(cut(body, gap.negate(), clearSlot.edge));
     const [middle, outer] = wallCloud.lumpsFrom;
-    const { toTail, size: tailSize } = tailAt(x, y, z);
+    const { toTail, size: tailSize, share: alongIt } = tailAt(x, y, z);
     const torn = ease(body.sub(toWall).div(wallCloud.merge)).mul(ease(vec2(x, y).length().div(wall.z.max(1)).sub(middle).div(outer - middle)));
     const inTail = ease(body.min(toWall).sub(toTail).div(tailCloud.blend)).toVar();
     const rimLumps = wallLumps.max(ragged).sub(ragged).toVar();
     const beside = ragged.add(rimLumps.mul(torn).max(tierLumps.sub(ragged).mul(nearAt(vec2(x, y).length()))));
-    const least = mix(beside, ragged.add(rimLumps.mul(tailCloud.lumps)).min(tailSize.max(0).mul(tailCloud.lumpsOfSize).add(tailCloud.scraps)), inTail).toVar();
+    const onTail = tailSize.max(0).mul(tailCloud.lumpsOfSize).add(mix(float(tailCloud.scraps[0]), tailCloud.scraps[1], alongIt));
+    const least = mix(beside, ragged.add(rimLumps.mul(tailCloud.lumps)).min(onTail), inTail).toVar();
     body.assign(join(body, join(toWall, toCollar, wallCloud.merge).toVar(), wallCloud.merge));
     body.assign(join(body, toTail, tailCloud.merge));
 
@@ -287,7 +293,8 @@ export function createCloudNodes() {
     const above = ease(z.sub(bottom).div(spread.mul(flankDepth - baseDepth).add(baseDepth))).toVar();
     const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
     const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
-    const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge)).toVar();
+    const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge))
+      .mul(ease(alongIt.sub(tailCloud.edge.from).div(1 - tailCloud.edge.from)).mul(inTail).mul(tailCloud.edge.share - 1).add(1)).toVar();
     const [thin, thick] = anvilConfig.rainFlareTo;
     const wide = scale.mul(anvilConfig.rainFlare).toVar();
     const close = wide.sub(sides.sub(flat).abs()).max(0).toVar();
@@ -507,20 +514,29 @@ export function createCloudNodes() {
     return heads;
   }
 
-  /** `tailLumps`. With `isRough` only the large ones. */
-  function tailLumps({ x, y, z }: Vector3Node, share: Float, { isRough, rising, wildness }: DetailUse): Float {
+  /** `tailLumps`. With `isRough` only the large ones, and with `reach` the finest ones too, as in `baseLumps`. */
+  function tailLumps({ x, y, z }: Vector3Node, share: Float, { isRough, reach, rising, wildness }: DetailUse): Float {
     const { longer, finer, shares: [large, small] } = tailCloud.detail;
     const at = alongTail(x, y);
     const place = vec3(at.x.add(tail.comesIn).div(longer), at.y, z.sub(baseRises[0])).div(baseTiles[0]).toVar();
     const first = sample(place).toVar();
     wildness?.addAssign(wildAt(first.y).mul(share).mul(cloudDensity.baseWild));
     if (isRough) return first.x.mul(-large);
-    const second = sample(place.mul(finer)).toVar();
+    const second = sample(place.mul(vec3(finer[0], finer[1], finer[1]))).toVar();
     if (rising) {
       const side = vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
-      rising.subAssign(first.zw.mul(large).add(second.zw.mul(small * finer * cloudDrawing.fineRelief)).dot(side).mul(steepest * noiseSize).mul(share));
+      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small * cloudDrawing.fineRelief)).dot(side).mul(steepest * noiseSize).mul(share));
     }
-    return first.x.mul(-large).sub(second.x.mul(small));
+    const lumps = first.x.mul(-large).sub(second.x.mul(small)).toVar();
+    if (reach) {
+      const { finestReach } = cloudDetail;
+      If(reach.lessThan(finestReach[1]), () => {
+        const { finer: times, share: finest } = tailCloud.finest;
+        // Only inward, so that nothing gets out of the bound.
+        lumps.subAssign(read('x', place.mul(vec3(times[0], times[1], times[1]))).add(1).mul(reach.smoothstep(...finestReach).oneMinus()).mul(finest / 2));
+      });
+    }
+    return lumps;
   }
 
   /** `detailAt`. Has to be called inside `Fn`. */
@@ -671,11 +687,9 @@ export function createCloudNodes() {
       const lower = (lowering: Lowering, out: Vector4) => out.set(lowering.east - east, lowering.north - north, lowering.radius, lowering.bottom);
       lower(frame.wall, wall.value);
       lower(frame.collar, collar.value);
-      tail.along.value.set(...frame.tail.along);
-      tail.length.value = frame.tail.length;
-      tail.radius.value = frame.tail.radius;
-      tail.height.value = frame.tail.height;
-      tail.depth.value = frame.tail.depth;
+      const { along: tailAlong, depth: _, ...tailNumbers } = frame.tail;
+      tail.along.value.set(...tailAlong);
+      for (const [name, value] of Object.entries(tailNumbers)) tail[name as keyof typeof tailNumbers].value = value;
       plates.value = frame.plates;
       wallTop.value = frame.wallTop;
       wallLumps.value = frame.wallLumps;

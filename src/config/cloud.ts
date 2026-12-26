@@ -83,31 +83,43 @@ export const wallCloud = {
 } as const;
 
 /**
- * The tail cloud: a low, flat band from the side of the rain into the wall cloud, which tapers outward. It comes and goes with
- * the wall cloud.
+ * The tail cloud: a low, flat band of scud from the side of the rain into the wall cloud, which gets thinner outward and ends in shreds.
+ * It comes and goes with the wall cloud.
  */
 export const tailCloud = {
   depth: 330, // TUNE, m, at most this much of the depth of the wall cloud under the base counts for the sizes below
   length: 1.9, // TUNE, in mesoR, from the rim of the wall cloud to its tip
   halfWidth: 1.2, // TUNE, at the wall cloud, as a share of that depth
   halfHeight: 0.6, // TUNE, the same upward
-  tip: 0, // TUNE, the share of both that is left at the tip
+  // How much of its half height it loses on the way to its end: evenly, and from the share `from` of the way on by `torn` more. In all this is more than
+  // all of it, so only the lumps are left there as shreds. Without the second part it was a needle.
+  thinner: { evenly: 0.3, from: 0.45, torn: 1.15 }, // TUNE
   height: 0.35, // TUNE, of its middle above the bottom of the wall cloud, as a share of that depth
   rise: -0.25, // TUNE, how much higher its tip is, as a share of that depth
   bend: 0.3, // TUNE, how far its tip bends to the right, seen from the wall cloud, as a share of its length: air that spirals in
+  // Every storm has a tail of its own. These are the most by which it differs from the values above, up and down: `length` and `thickness` as shares of
+  // them, the others in the same units. `arch` and `sway`: how far its middle is higher than its ends, a share of that depth, and more to the right, a share
+  // of its length. A part of each, `moves`, comes and goes with the time, once in one of `periods`, s.
+  varies: { length: 0.3, thickness: 0.25, height: 0.2, rise: 0.3, bend: 0.2, arch: 0.25, sway: 0.06 }, // TUNE
+  moves: 0.4, // TUNE
+  periods: [700, 1100], // TUNE
   // It goes on into the wall cloud, whose rim is uneven, and up: this far, in radii of that one, and m up for every m. With an end at
   // the rim it was a ball beside it.
   into: 0.7, // TUNE
   climb: 0.35, // TUNE
   // How far the noise moves its surface: at most this share of the lumps of the rim of the wall cloud, and at most `lumpsOfSize` of half
-  // of its height there and `scraps`, m. With more the noise cuts it through, and with nothing for the tip that would be a needle.
+  // of its height there and `scraps`, m, which grows from the wall cloud to the end. With more the noise cuts it through.
   lumps: 0.8, // TUNE
-  lumpsOfSize: 0.7, // TUNE
-  scraps: 20, // TUNE
+  lumpsOfSize: 0.85, // TUNE
+  scraps: [20, 190], // TUNE
+  // Share of the width of the edge of the base that is left at its end, whose shreds are thin: with all of it they would be a mist. It begins at `from` of the way.
+  edge: { share: 0.45, from: 0.25 }, // TUNE
   // Its lumps are drawn out along it, like the air that flows in. The bands of the base go around the wall cloud, so they would cross
-  // it, one after the other, like beads. How many times longer than wide, how many times smaller the small ones are, a whole number, the
-  // shares of both, not more than 1 in all, and how fast they move toward the wall cloud, m/s.
-  detail: { longer: 3, finer: 2, shares: [0.6, 0.25], speed: 10 }, // TUNE
+  // it, one after the other, like beads. How many times longer than wide the large ones are, how many times smaller the small ones are along it and
+  // across it, whole numbers, the shares of both, not more than 1 in all, and how fast they move toward the wall cloud, m/s.
+  detail: { longer: 3, finer: [4, 2], shares: [0.58, 0.3], speed: 10 }, // TUNE
+  // Only the picture has these scraps: the same whole numbers, and their share.
+  finest: { finer: [9, 5], share: 0.12 }, // TUNE
   merge: 80, // TUNE, m
   blend: 200, // TUNE, m, over which the lumps of the base and the wall cloud give way to its own
   hidden: 400, // TUNE, m, how much smaller than nothing its height is before it appears

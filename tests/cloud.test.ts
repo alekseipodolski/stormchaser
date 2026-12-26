@@ -465,8 +465,8 @@ describe('the relief of the underside', () => {
 });
 
 /** Places along the tail, `way` from the rim of the wall cloud, 1 at the tip, `aside` in m to the left. */
-const alongTail = ({ wall, tail: { along: [ax, ay], length } }: CloudFrame, way: number, aside = 0): [number, number] => {
-  const [forward, left] = [wall.radius + way * length, aside - tailCloud.bend * length * way * way];
+const alongTail = ({ wall, tail: { along: [ax, ay], length, bend, sway } }: CloudFrame, way: number, aside = 0): [number, number] => {
+  const [forward, left] = [wall.radius + way * length, aside - bend * way * way - 4 * sway * way * (1 - way)];
   return [forward * ax - left * ay, forward * ay + left * ax];
 };
 /** Depth of the lowest cloud under the base, m. */
@@ -507,6 +507,34 @@ describe('the tail cloud', () => {
         expect(one).toBeGreaterThan(12);
         expect(one).toBeGreaterThan(0.2 * Math.max(...along.slice(i))); // no neck
       }
+    }
+  });
+
+  it('ends in shreds with gaps between them, not in a needle', () => {
+    let [torn, looked, alone] = [0, 0, 0];
+    for (const time of range(1200, 4800, 300)) {
+      const frame = cloudFrame(strong.field, stateOf(strong, { time, rfd: 0 }));
+      const cloudy = [...range(0.7, 1, 40 / frame.tail.length)].map((way) => [...range(-200, 200, 50)].some((aside) =>
+        column(frame, ...alongTail(frame, way, aside), 0, strong.indices.lcl - 100, 10).amount > 5));
+      looked += cloudy.length;
+      torn += cloudy.filter((is) => !is).length;
+      if (cloudy.some((is, i) => is && cloudy[i - 1] === false)) alone++;
+    }
+    expect(torn / looked).toBeGreaterThan(0.2);
+    expect(torn / looked).toBeLessThan(0.9);
+    expect(alone).toBeGreaterThan(2); // a piece on its own beyond a gap
+  });
+
+  it('is another one in every storm and changes slowly', () => {
+    const tails = [...range(1, 40, 1)].map((seed) => {
+      const field = { ...strong.field, seed };
+      return [3000, 3001, 3300].map((time) => cloudFrame(field, stateOf(strong, { time, rfd: 0 })).tail) as [CloudFrame['tail'], CloudFrame['tail'], CloudFrame['tail']];
+    });
+    for (const name of ['length', 'radius', 'bend'] as const) {
+      const values = tails.map(([now]) => now[name]);
+      expect(Math.max(...values) / Math.min(...values)).toBeGreaterThan(1.3);
+      for (const [now, next] of tails) expect(Math.abs(next[name] / now[name] - 1)).toBeLessThan(0.01);
+      expect(median(tails.map(([now, , later]) => Math.abs(later[name] / now[name] - 1)))).toBeGreaterThan(0.02);
     }
   });
 

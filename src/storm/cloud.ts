@@ -98,8 +98,13 @@ export interface CloudFrame {
     readonly along: Vec2;           // unit vector to the tip
     readonly length: number;
     readonly radius: number;        // half of its height at the wall cloud
+    readonly full: number;          // the same once it is complete
     readonly height: number;        // of its middle there
     readonly depth: number;         // on which its sizes depend
+    readonly bend: number;          // how far its tip is to the right, m
+    readonly sway: number;          // the same for its middle, on top of that
+    readonly rise: number;          // how much higher its tip is, m
+    readonly arch: number;          // the same for its middle, on top of that
   };
   readonly wallTop: number;         // height up to which both reach into the cloud
   readonly slot: {
@@ -340,6 +345,9 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const top = tornado ? tornado.topOffset : ([0, 0] as const);
 
   const tailDepth = Math.min(drop, tailCloud.depth);
+  const own = tailOfStorm(field.seed, time);
+  const tailLength = tailCloud.length * (1 + own.length) * mesoR;
+  const tailFull = tailCloud.halfHeight * (1 + own.thickness) * tailDepth;
 
   const { from, to } = clearSlot;
   const degree = Math.PI / 180;
@@ -389,10 +397,15 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     },
     tail: {
       along: unit(wet.heavyX, wet.heavyY, [-rear[0], -rear[1]]),
-      length: tailCloud.length * mesoR,
+      length: tailLength,
       // While it is hidden in the cloud it has to be smaller than nothing, or it would show where the slot opens.
-      radius: develops ? tailCloud.halfHeight * tailDepth * lowered - tailCloud.hidden * (1 - lowered) : hidden,
-      height: lowering(lowered) + tailCloud.height * tailDepth,
+      radius: develops ? tailFull * lowered - tailCloud.hidden * (1 - lowered) : hidden,
+      full: tailFull,
+      height: lowering(lowered) + (tailCloud.height + own.height) * tailDepth,
+      bend: (tailCloud.bend + own.bend) * tailLength,
+      sway: own.sway * tailLength,
+      rise: (tailCloud.rise + own.rise) * tailDepth,
+      arch: own.arch * tailDepth,
       depth: tailDepth,
     },
     plates: develops ? field.plates * ease((mesoV - plates.mesoSpeeds[0]) / (plates.mesoSpeeds[1] - plates.mesoSpeeds[0])) : 0,
@@ -409,6 +422,18 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
     rise: cloudDetail.rise * time,
     drift: [field.groundWind[0] * time, field.groundWind[1] * time],
   };
+}
+
+type TailOfStorm = Readonly<Record<keyof typeof tailCloud.varies, number>>;
+
+/** How the tail cloud of this storm differs from that of `tailCloud` now, at most by `varies` in both directions. */
+function tailOfStorm(seed: number, time: number): TailOfStorm {
+  const { varies, moves, periods: [shortest, longest] } = tailCloud;
+  const drawn = (i: number, which: number) => randomAt(seed, streams.cloud, i, which, 0, 3);
+  return Object.fromEntries(Object.entries(varies).map(([name, most], i) => {
+    const period = shortest + (longest - shortest) * drawn(i, 1);
+    return [name, most * ((1 - moves) * (2 * drawn(i, 0) - 1) + moves * Math.sin(2 * Math.PI * (time / period + drawn(i, 2))))];
+  })) as TailOfStorm;
 }
 
 /** How tilted and torn the wall cloud is around a tornado with this `rm`, m, as a share of what it is around a thin one. */
@@ -475,22 +500,35 @@ function alongTail({ wall, tail }: CloudFrame, east: number, north: number): Vec
   const y = north - wall.north;
   const [ax, ay] = tail.along;
   const way = x * ax + y * ay - wall.radius;
-  return [way, y * ax - x * ay + tailCloud.bend * tail.length * clamp(way / tail.length, 0, 1) ** 2];
+  const share = clamp(way / tail.length, 0, 1);
+  return [way, y * ax - x * ay + tail.bend * share * share + 4 * tail.sway * share * (1 - share)];
 }
 
-/** Half the height of the tail cloud so far from the rim of the wall cloud, m. Less than 0 while it is hidden. */
-const tailSize = ({ radius, length, depth }: CloudFrame['tail'], way: number) =>
-  radius - tailCloud.halfHeight * depth * (1 - tailCloud.tip) * clamp(way / length, 0, 1);
+/** Height of the middle of the tail cloud at a share of its way, m. */
+const tailMiddle = ({ height, rise, arch }: CloudFrame['tail'], share: number) => height + rise * share + 4 * arch * share * (1 - share);
+
+/** Half the height of the tail cloud at a share of its way, m. Less than 0 at its end, where only its lumps are left, and while it is hidden. */
+function tailSize({ radius, full }: CloudFrame['tail'], share: number): number {
+  const { evenly, from, torn } = tailCloud.thinner;
+  return radius - full * (evenly * share + torn * ease((share - from) / (1 - from)));
+}
+
+/** How far the lumps move the surface of the tail cloud at a share of its way, m. */
+function lumpsOnTail({ tail, ragged, wallLumps }: CloudFrame, share: number): number {
+  const { lumps, lumpsOfSize, scraps: [fewest, most] } = tailCloud;
+  return Math.min(ragged + Math.max(wallLumps - ragged, 0) * lumps, Math.max(tailSize(tail, share), 0) * lumpsOfSize + fewest + (most - fewest) * share);
+}
 
 /** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
 function tailDistance(frame: CloudFrame, east: number, north: number, z: number): number {
-  const { halfWidth, halfHeight, rise, into, climb } = tailCloud;
+  const { halfWidth, halfHeight, into, climb } = tailCloud;
   const { wall, tail } = frame;
   const flatness = halfHeight / halfWidth;
   const [way, across] = alongTail(frame, east, north);
   const within = clamp(way, -into * wall.radius, tail.length);
-  const up = z - tail.height - rise * tail.depth * Math.max(within, 0) / tail.length + climb * Math.min(within, 0);
-  return Math.hypot(across * flatness, (way - within) * flatness, up) - tailSize(tail, way);
+  const share = Math.max(within, 0) / tail.length;
+  const up = z - tailMiddle(tail, share) + climb * Math.min(within, 0);
+  return Math.hypot(across * flatness, (way - within) * flatness, up) - tailSize(tail, share);
 }
 
 /** Positions in the output of `cloudShapeAt`. */
@@ -599,13 +637,11 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const beside = Math.max(
     ragged + rimLumps * torn, ragged + (frame.tierLumps - ragged) * nearAt(Math.hypot(x, y) / frame.wall.radius),
   );
-  const onTail = Math.min(
-    ragged + rimLumps * tailCloud.lumps,
-    Math.max(tailSize(frame.tail, alongTail(frame, east, north)[0]), 0) * tailCloud.lumpsOfSize + tailCloud.scraps,
-  );
+  const alongIt = clamp(alongTail(frame, east, north)[0] / frame.tail.length, 0, 1);
+  const onTail = lumpsOnTail(frame, alongIt);
   const least = beside + (onTail - beside) * inTail;
   const above = ease((z - bottom) / (baseDepth + (cloudDetail.flankDepth - baseDepth) * spread));
-  const uprightEdge = frame.edge * (cloudDensity.baseEdge + (1 - cloudDensity.baseEdge) * above);
+  const uprightEdge = frame.edge * (cloudDensity.baseEdge + (1 - cloudDensity.baseEdge) * above) * (1 + (tailCloud.edge.share - 1) * inTail * ease((alongIt - tailCloud.edge.from) / (1 - tailCloud.edge.from)));
   // While the slot opens, its sides become calm.
   const opened = clamp((slot.top - bottom + clearSlot.edge) / (2 * clearSlot.edge), 0, 1);
   const calm = clearSlot.calm * opened * ease(1 - gap / clearSlot.calmWithin) * ease(1 - (z - bottom) / clearSlot.calmDepth);
@@ -734,7 +770,7 @@ function tailLumps(frame: CloudFrame, share: number, east: number, north: number
   wildness += share * wildAt(readCloudNoise(noise, noiseChannels.wisps, ...place)) * cloudDensity.baseWild;
   // Turned inside out like those of the torn part of the base.
   return -large * readCloudNoise(noise, noiseChannels.lumps, ...place)
-    - small * readCloudNoise(noise, noiseChannels.lumps, place[0] * finer, place[1] * finer, place[2] * finer);
+    - small * readCloudNoise(noise, noiseChannels.lumps, place[0] * finer[0], place[1] * finer[1], place[2] * finer[1]);
 }
 
 /** The lumps of the wall cloud, the tower, the flanking line and the upwind side of the anvil. All of them climb. */
@@ -824,7 +860,8 @@ export function cloudDistanceAt(frame: CloudFrame, east: number, north: number, 
 }
 
 /** A box relative to the ground, m, outside of which there is no cloud. */
-export function cloudBox({ field, pos, ragged, tower: main, line, flank, anvil: top, wall, wallLumps, wallTilt, collar, tail }: CloudFrame): { from: Vec3; to: Vec3 } {
+export function cloudBox(frame: CloudFrame): { from: Vec3; to: Vec3 } {
+  const { field, pos, ragged, tower: main, line, flank, anvil: top, wall, wallLumps, wallTilt, collar, tail } = frame;
   let [west, east, south, north] = [Infinity, -Infinity, Infinity, -Infinity];
   const include = (x: number, y: number, radius: number) => {
     const reach = Math.max(radius, 0) + cloudDetail.towerLumps + anvil.edge / 4;
@@ -834,17 +871,24 @@ export function cloudBox({ field, pos, ragged, tower: main, line, flank, anvil: 
     north = Math.max(north, y + reach);
   };
   const height = main.top - field.base;
+  // Place by place and not from the thickest and the lowest place together: the box sets the cells of the light. The noise never moves the tail by all of its lumps.
+  let lowestTail = Infinity;
+  for (let share = 0; share <= 1; share += 0.125) {
+    lowestTail = Math.min(lowestTail, tailMiddle(tail, share) - Math.max(tailSize(tail, share), 0) - lumpsOnTail(frame, share) / 2);
+  }
   include(main.x, main.y, main.radius);
   include(main.x + field.lean[0] * height, main.y + field.lean[1] * height, main.radius);
   for (let i = 0; i < line.length; i += 4) include(at(line, i), at(line, i + 1), at(line, i + 2));
   const wide = flank.radius + flank.widening * Math.max(flank.top - field.base, 0);
-  include(tail.along[0] * (wall.radius + tail.length), tail.along[1] * (wall.radius + tail.length), tailCloud.bend * tail.length);
+  include(tail.along[0] * (wall.radius + tail.length), tail.along[1] * (wall.radius + tail.length), tail.bend + Math.abs(tail.sway));
   include(flank.x, flank.y, wide + Math.max(top.overRain, 0));
   include(flank.x + flank.along[0] * flank.length, flank.y + flank.along[1] * flank.length, wide + Math.max(top.overRain, 0));
   include(top.x, top.y, top.radius);
   include(top.x + field.anvilWind[0] * top.length, top.y + field.anvilWind[1] * top.length, top.radius + anvil.widening * top.length);
   return {
-    from: [pos[0] + west, pos[1] + south, Math.min(Math.min(field.base, collar.bottom) - ragged, wall.bottom - wallTilt - Math.max(wallLumps, ragged)) - wallCloud.merge / 2],
+    from: [pos[0] + west, pos[1] + south, Math.min(
+      Math.min(field.base, collar.bottom) - ragged, wall.bottom - wallTilt - Math.max(wallLumps, ragged), lowestTail,
+    ) - wallCloud.merge / 2],
     to: [pos[0] + east, pos[1] + north, Math.max(main.top, field.top) + cloudDetail.towerLumps + anvil.flare / 4],
   };
 }
