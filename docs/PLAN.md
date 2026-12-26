@@ -389,13 +389,6 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
   - [x] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km between the strongest winds; now 12.5%, before there were none)
-- [ ] A VHS mode that the player switches on, agreed with Aleksei on 2026-12-25; the clean picture stays the usual one. It is also offered as a graphics setting for a weak computer: 480 lines of picture, and the softness, the noise and the date on the tape make the low resolution look intended. He took the soft version of the draft (branch `draft/vhs`, `?vhs`), where the clouds near a tornado take 3.7 ms instead of 5.6 on the M4 Max. To solve: text and road signs have to stay readable, the date and time come from the game, the effect becomes a pass in TSL
-  - Aleksei's research came on 2026-12-26, and he took the second draft made after it as the basis (branch `draft/vhs-camera`, `?vhs=wide`): the look comes from the camera and the format, not from faults of the tape. Brightness soft only across, color much softer and late, an exposure that follows the scene and lets the bright sky go white, grain mostly in the shadows, a thin torn strip at the bottom, the date written on the tape. No shift of red against blue, no lines of a tube, no dark corners
-  - The picture is 16:9 as usual, 4:3 is a setting. A little less noise than in the draft, so that the dark cloud keeps its detail
-  - Two settings, not one: the size of the picture and the look, because some players need the speed without the noise
-  - The limit of three flashes in a second has to hold with the stronger contrast of this mode too
-  - The year on the tape is always 1998, by Aleksei's wish. Day, month and time come from the game
-  - Shake, focus and the sound of the tape come with the camera and the sound of the game
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
@@ -449,6 +442,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 - [ ] Tutorial and "Mentor" mode
 - [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
+- [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
 - [ ] Settings for quality, controls, subtitles, and camera shake
 - [ ] "Storm of the day" and a leaderboard
 - [ ] Attribution of data and model authors
