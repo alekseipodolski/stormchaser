@@ -123,7 +123,7 @@ export const cloudDrawing = {
    * counts as anvil. `toSun`: cosines of the angle to the sun. `eye`: m from the mesocyclone, up to where one
    * is under the storm, and from where one sees the whole anvil and its bright rim is wide. The rims of the tower keep it all.
    */
-  farRims: { distance: [3500, 7000], spread: [0.3, 0.6], toSun: [0.6, 0.85], eye: [8000, 14_000], share: 0.15 }, // TUNE
+  farRims: { distance: [3500, 7000], spread: [0.3, 0.6], toSun: [0.6, 0.85], eye: [8000, 14_000], share: 0 }, // TUNE
   /**
    * A ray for a square of this many pixels along each side, another pixel of it in every frame: on a usual screen and on one with
    * `denseFrom` pixels or more for each of the page along a side (Retina), where the pixels are half as large. 3 or powers of 2.
