@@ -16,13 +16,31 @@ Checked on 2026-12-24: they install together, and `tsc`, `vite build`, and `vite
 | @dimforge/rapier3d | 0.21.0 |
 | typescript | 7.1.2 |
 | vite | 8.4.6 |
-| vitest | 5.1.2 |
 | @playwright/test | 1.66.1 |
 | oxlint | 1.99.0 |
 
 For the Python reference: numpy, matplotlib, metpy 1.7.1.
 
 Decided by Aleksei on 2026-12-24: Bun is the package manager and script runner (`bun.lock`, no npm lockfile), oxlint is the linter, GitHub Pages hosts the scene. `typescript-eslint` was ruled out: 8.77.0 requires TypeScript below 6.1.
+
+Decided by Aleksei on 2026-12-26: the build and all tests run on Bun, and Vitest is removed.
+
+- The unit tests run with `bun test`. Its settings are in `bunfig.toml`, the time limit of a test and the slow files that `critical` leaves out are in `package.json`. `--parallel` gives every file a fresh global object, spread over several processes. `tests/bun-test.d.ts` declares the types of the part of `bun:test` that the tests use, so no package is needed for them.
+- Vite stays and runs on Bun. Bun's own bundler leaves the worker of the storm out: `bun build ./index.html` (Bun 1.5.0, tried on 2026-12-26) keeps the address `./storm-worker.ts` in the script as it is and makes no file for it. The build has the same files, byte for byte, on Bun and on Node.
+- The runner of the browser tests, Playwright, also runs on Bun. `vite` and `playwright` ask for Node in their first line, so the scripts in `package.json` start them with `bun --bun`. Without it, as in a plain `bunx playwright`, they run on Node wherever it is installed.
+
+Measured on 2026-12-26 on the M4 Max with 4 processes, other work running; the 1325 unit tests pass in all three:
+
+| | All unit tests | Without the slow files |
+| --- | --- | --- |
+| Vitest on Node 24 | 82 s | 9 to 13 s |
+| Vitest on Bun | 40 to 42 s | 3 to 5 s |
+| `bun test` | 30 s | 3 s |
+
+What this changes for the tests: Bun has the engine of Safari, JavaScriptCore, and Node has V8, the engine of Chrome. The tolerances are the same as before. From now on V8 runs only what the browser tests run in Chromium:
+
+- covered: the storm on the page. Its worker gives exactly the values of `createStorm`, both in V8; wind, pressure, precipitation, cloud and funnel agree with the GPU within the tolerances; the random numbers are the expected ones; the pages and the pictures work;
+- not covered: `golden.json` (parcel, indices, vortex), the statistics over many storms, and every other unit test. No test compares the numbers of the storm in V8 with fixed ones or with those of JavaScriptCore. Only a large difference would show, in the pictures or in which seeds have a tornado (`viewer`). `sky` and `grass` compute the values that they expect of the GPU in the runner, so now in JavaScriptCore.
 
 ## 2. Structure
 
@@ -419,17 +437,17 @@ A real vehicle is more vulnerable because of lift and gusts.
 
 Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (Aleksei's decisions of 2026-12-24 and 2026-12-25).
 
-The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
+The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
 
 **Which tests to run,** agreed with Aleksei on 2026-12-25:
 
 | Set | When | What |
 | --- | --- | --- |
-| Critical, `bun run critical`, about half a minute | Every task, and before every push | Types, lint, the unit tests without the slow files (`slow` in `vite.config.ts`), with `golden.json` and the rules of the storm among them, and the browser tests with the tag `@critical`: the scene on WebGPU and on WebGL 2, the cloud and the tornado in a picture, the same wind and funnel on the CPU and the GPU, the storm in the worker |
+| Critical, `bun run critical`, about half a minute | Every task, and before every push | Types, lint, the unit tests without the slow files (the list in `test:critical` in `package.json`), with `golden.json` and the rules of the storm among them, and the browser tests with the tag `@critical`: the scene on WebGPU and on WebGL 2, the cloud and the tornado in a picture, the same wind and funnel on the CPU and the GPU, the storm in the worker |
 | By topic | When the task touches it, on top of the critical ones | Sky and clouds: `cloud`, `cumulus`, `cirrus`, `exposure` and the browser files `cloud`, `sky`, `storm-nodes`. Storm and tornado: `phases`, `playback`, `precipitation`, `lightning`, `rope`, `benchmark-storm` and the browser file `storm-nodes`. Field: `waves` and the browser files `grass`, `scene`. Viewer, panel and benchmark: the browser files with these names |
-| All, `bun run check`, about 10 minutes one after the other, 3 to 4 minutes with the unit tests and the browser tests at the same time | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
+| All, `bun run check`, 5 to 6 minutes with 4 processes: half a minute for the unit tests and the rest for the browser tests | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
 
-One file: `bunx vitest run tests/rope.test.ts`, `bunx vite build && bunx playwright test cloud`. A change of documents alone needs no tests. The price: an error in WebGL 2 or in rare weather is found later and among more changes.
+One file: `bun run test rope`, which runs every file with this in its path, `bun run test:browser cloud`, which also builds. A change of documents alone needs no tests. The price: an error in WebGL 2 or in rare weather is found later and among more changes.
 
 Address parameters, which can be combined:
 
@@ -464,7 +482,7 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 
 | No. | Task | Done when |
 | --- | --- | --- |
-| 1.1 | Seeded random number generator, integer-based | The first 1000 values match in Node and the browser |
+| 1.1 | Seeded random number generator, integer-based | The first 1000 values match in the unit tests and the browser |
 | 1.2 | Profile, moisture, parcel ascent | The `thermo` block from `golden.json` is within tolerance |
 | 1.3 | Hodograph, Bunkers, SRH, STP | The `wind` block is within tolerance |
 | 1.4 | Vortex, pressure, funnel radius | The `vortex`, `funnel`, `funnelShape` blocks are within tolerance |
@@ -583,7 +601,7 @@ Only the third step can meet the criterion of the plan, 8 cases out of 10. Since
 
 | File | What it does |
 | --- | --- |
-| `src/storm/playback.ts` | Plays `createStorm` in slices for requests of the page. Needs no browser, so it is tested in Node |
+| `src/storm/playback.ts` | Plays `createStorm` in slices for requests of the page. Needs no browser, so the unit tests cover it |
 | `src/storm/moment.ts` | `StormMoment`, what the page knows about the storm, and the state between two steps |
 | `src/game/storm-worker.ts`, `storm-client.ts` | The worker and its client. They are in `game`, because the simulation may not use the clock of the browser, and because the sound and the vehicle need the storm as well as the picture |
 | `src/render/storm-nodes.ts`, `wind-nodes.ts` | Wind, pressure and precipitation for shaders |
