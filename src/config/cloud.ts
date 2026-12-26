@@ -93,7 +93,7 @@ export const tailCloud = {
   halfHeight: 0.6, // TUNE, the same upward
   // How much of its half height it loses on the way to its end: evenly, and from the share `from` of the way on by `torn` more. In all this is more than
   // all of it, so only the lumps are left there as shreds. Without the second part it was a needle.
-  thinner: { evenly: 0.3, from: 0.45, torn: 1.15 }, // TUNE
+  thinner: { evenly: 0.4, from: 0.45, torn: 1.05 }, // TUNE
   height: 0.35, // TUNE, of its middle above the bottom of the wall cloud, as a share of that depth
   rise: -0.25, // TUNE, how much higher its tip is, as a share of that depth
   bend: 0.3, // TUNE, how far its tip bends to the right, seen from the wall cloud, as a share of its length: air that spirals in
@@ -107,6 +107,9 @@ export const tailCloud = {
   // the rim it was a ball beside it.
   into: 0.7, // TUNE
   climb: 0.35, // TUNE
+  // Its root is a wedge: air rises fast where it meets the wall cloud, so there it is cloud up to `above`, m over the base, and its upper side comes down
+  // from there over the share `reach` of its length. It is also wider there, by the share `wider`. Without it a gap of sky was between it and the base.
+  root: { above: 120, reach: 0.65, wider: 0.6 }, // TUNE
   // How far the noise moves its surface: at most this share of the lumps of the rim of the wall cloud, and at most `lumpsOfSize` of half
   // of its height there and `scraps`, m, which grows from the wall cloud to the end. With more the noise cuts it through.
   lumps: 0.8, // TUNE
@@ -120,7 +123,7 @@ export const tailCloud = {
   detail: { longer: 3, finer: [4, 2], shares: [0.58, 0.3], speed: 10 }, // TUNE
   // Only the picture has these scraps: the same whole numbers, and their share.
   finest: { finer: [9, 5], share: 0.12 }, // TUNE
-  merge: 80, // TUNE, m
+  merge: 160, // TUNE, m
   blend: 200, // TUNE, m, over which the lumps of the base and the wall cloud give way to its own
   hidden: 400, // TUNE, m, how much smaller than nothing its height is before it appears
 } as const;

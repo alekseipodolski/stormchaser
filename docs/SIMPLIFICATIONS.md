@@ -176,7 +176,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/storm/cloud.ts`, `src/storm/cloud-noise.ts`
 
 - The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
-- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no tail cloud, mammatus, shelf cloud, or scud.
+- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no mammatus, shelf cloud, or scud apart from the shreds of the tail cloud.
 - Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, the size and the bend of the tail cloud, and what follows from the state.
 - The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.

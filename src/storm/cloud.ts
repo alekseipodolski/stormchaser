@@ -105,6 +105,7 @@ export interface CloudFrame {
     readonly sway: number;          // the same for its middle, on top of that
     readonly rise: number;          // how much higher its tip is, m
     readonly arch: number;          // the same for its middle, on top of that
+    readonly root: number;          // how many times farther it reaches up than down at the wall cloud
   };
   readonly wallTop: number;         // height up to which both reach into the cloud
   readonly slot: {
@@ -348,6 +349,7 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
   const own = tailOfStorm(field.seed, time);
   const tailLength = tailCloud.length * (1 + own.length) * mesoR;
   const tailFull = tailCloud.halfHeight * (1 + own.thickness) * tailDepth;
+  const tailHeight = lowering(lowered) + (tailCloud.height + own.height) * tailDepth;
 
   const { from, to } = clearSlot;
   const degree = Math.PI / 180;
@@ -401,11 +403,12 @@ export function cloudFrame(field: CloudField, state: StormState): CloudFrame {
       // While it is hidden in the cloud it has to be smaller than nothing, or it would show where the slot opens.
       radius: develops ? tailFull * lowered - tailCloud.hidden * (1 - lowered) : hidden,
       full: tailFull,
-      height: lowering(lowered) + (tailCloud.height + own.height) * tailDepth,
+      height: tailHeight,
       bend: (tailCloud.bend + own.bend) * tailLength,
       sway: own.sway * tailLength,
       rise: (tailCloud.rise + own.rise) * tailDepth,
       arch: own.arch * tailDepth,
+      root: Math.max((bottom + tailCloud.root.above - tailHeight) / tailFull, 1),
       depth: tailDepth,
     },
     plates: develops ? field.plates * ease((mesoV - plates.mesoSpeeds[0]) / (plates.mesoSpeeds[1] - plates.mesoSpeeds[0])) : 0,
@@ -521,14 +524,17 @@ function lumpsOnTail({ tail, ragged, wallLumps }: CloudFrame, share: number): nu
 
 /** Distance to the tail cloud. It is flat: sideways the distance counts less, so there it is shorter than it could be. */
 function tailDistance(frame: CloudFrame, east: number, north: number, z: number): number {
-  const { halfWidth, halfHeight, into, climb } = tailCloud;
+  const { halfWidth, halfHeight, into, climb, root } = tailCloud;
   const { wall, tail } = frame;
   const flatness = halfHeight / halfWidth;
   const [way, across] = alongTail(frame, east, north);
   const within = clamp(way, -into * wall.radius, tail.length);
   const share = Math.max(within, 0) / tail.length;
   const up = z - tailMiddle(tail, share) + climb * Math.min(within, 0);
-  return Math.hypot(across * flatness, (way - within) * flatness, up) - tailSize(tail, share);
+  const atRoot = Math.max(1 - share / root.reach, 0);
+  return Math.hypot(
+    across * flatness / (1 + root.wider * atRoot), (way - within) * flatness, up > 0 ? up / (1 + (tail.root - 1) * atRoot) : up,
+  ) - tailSize(tail, share);
 }
 
 /** Positions in the output of `cloudShapeAt`. */

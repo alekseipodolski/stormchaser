@@ -153,6 +153,7 @@ export function createCloudNodes() {
   const wallSide = pair();
   const tail = {
     along: pair(), length: number(1), radius: number(), full: number(), height: number(), bend: number(), sway: number(), rise: number(), arch: number(),
+    root: number(1),
     comesIn: number(),
   };
   const plates = number();
@@ -202,14 +203,17 @@ export function createCloudNodes() {
 
   /** `tailDistance`, and there `tailSize` and the share of the way. */
   function tailAt(x: Float, y: Float, z: Float): { toTail: Float; size: Float; share: Float } {
-    const { halfWidth, halfHeight, into, climb, thinner: { evenly, from: tornFrom, torn } } = tailCloud;
+    const { halfWidth, halfHeight, into, climb, root, thinner: { evenly, from: tornFrom, torn } } = tailCloud;
     const at = alongTail(x, y);
     const within = at.x.clamp(wall.z.mul(-into), tail.length).toVar();
     const share = within.max(0).div(tail.length).toVar();
     const higher = tail.rise.add(tail.arch.mul(4).mul(share.oneMinus())).mul(share);
-    const up = z.sub(tail.height).sub(higher).add(within.min(0).mul(climb));
+    const up = z.sub(tail.height).sub(higher).add(within.min(0).mul(climb)).toVar();
+    const atRoot = share.div(root.reach).oneMinus().max(0).toVar();
+    const flat = vec2(at.y.div(atRoot.mul(root.wider).add(1)), at.x.sub(within)).mul(halfHeight / halfWidth);
+    up.divAssign(up.greaterThan(0).select(tail.root.sub(1).mul(atRoot).add(1), 1));
     const size = tail.radius.sub(tail.full.mul(share.mul(evenly).add(ease(share.sub(tornFrom).div(1 - tornFrom)).mul(torn)))).toVar();
-    return { toTail: vec3(vec2(at.y, at.x.sub(within)).mul(halfHeight / halfWidth), up).length().sub(size).toVar(), size, share };
+    return { toTail: vec3(flat, up).length().sub(size).toVar(), size, share };
   }
 
   /** How much of the tiers there is at a distance from the middle. */

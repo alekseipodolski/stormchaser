@@ -497,6 +497,19 @@ describe('the tail cloud', () => {
     }
   });
 
+  it('grows out of the base and the wall cloud as a wedge, without a gap of sky at its root', () => {
+    // Open air between the tail and the base over its middle line, m, median of 13 moments.
+    const { lcl } = strong.indices;
+    const [root, middle] = [0.1, 0.45].map((way) => median([...range(1200, 4800, 300)].map((time) => {
+      const frame = cloudFrame(strong.field, stateOf(strong, { time, rfd: 0 }));
+      const [x, y] = alongTail(frame, way);
+      const { lowest } = column(frame, x, y, 0, lcl + 300, 10, 0);
+      return [...range(lowest, lcl, 10)].filter((z) => cloudAt(frame, [frame.pos[0] + x, frame.pos[1] + y, z]) === 0).length * 10;
+    })));
+    expect(root).toBeLessThan(20); // 170 m before the wedge
+    expect(middle).toBeGreaterThan(50); // farther out it is a tail of its own
+  });
+
   it('is one piece that gets thinner, not a row of beads', () => {
     for (const time of range(1200, 4800, 300)) {
       const frame = cloudFrame(strong.field, stateOf(strong, { time, rfd: 0 }));
