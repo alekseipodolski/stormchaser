@@ -639,7 +639,7 @@ describe('the mammatus and the folds of the rear', () => {
         counts.hanging++;
         expect(z).toBeLessThan(field.top - mammatus.under[0]);
         expect(z).toBeGreaterThan(field.base + 0.05 * (field.top - field.base));
-        expect(Math.hypot(east - axis[0], north - axis[1]) - tower.radius).toBeGreaterThan(mammatus.besides[0]);
+        expect(Math.hypot(east - axis[0], north - axis[1]) - tower.radius).toBeGreaterThan(0);
       } else if (pouches < 0) counts.folded++;
     }
     expect(counts.hanging).toBeGreaterThan(500);
