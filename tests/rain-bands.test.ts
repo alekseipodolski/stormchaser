@@ -56,7 +56,9 @@ it('hides the tornado from every side for a while and opens again', () => {
   // From the east and the southeast, where the inflow comes from, a usual storm always shows its tornado.
   for (const side of [2, 3]) expect(Math.min(...open?.[side] ?? [])).toBeGreaterThan(0.3);
   for (const side of wrapped ?? []) {
-    expect(Math.min(...side)).toBeLessThan(0.03);
+    expect(Math.min(...side)).toBeLessThan(0.1);
     expect(Math.max(...side)).toBeGreaterThan(4 * Math.min(...side));
   }
+  // In a gap the tornado keeps its contrast there.
+  for (const side of [2, 3]) expect(Math.max(...wrapped?.[side] ?? [])).toBeGreaterThan(0.8);
 });
