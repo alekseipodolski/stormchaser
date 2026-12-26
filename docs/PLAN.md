@@ -11,7 +11,7 @@ The main principle: everything visible in the sky, on radar, and in the behavior
 **Decisions made**
 
 - **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
-- **Location:** a 40×40 km area in the spirit of central Kansas. The atmosphere matters more than a true copy (Aleksei, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The base is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn. How it looks and sounds there: `docs/KANSAS_REFERENCE.md`, supplied by Aleksei on 2026-12-25. It describes the real place, and the atmosphere still comes first.
+- **Location:** a 64×64 km area, 40 by 40 miles, in the spirit of central Kansas, generated from a seed and new for every run (Aleksei, 2026-12-26). The atmosphere matters more than a true copy (Aleksei, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The source of its proportions is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn. How it looks and sounds there: `docs/KANSAS_REFERENCE.md`, supplied by Aleksei on 2026-12-25. It describes the real place, and the atmosphere still comes first.
 - **Wheat and pasture come first** (Aleksei, 2026-12-25): the land is mostly wheat fields, over which the wind runs in waves, and pastures on hills. When time or the frame budget is short, the fields get it, not the buildings.
 - **Buildings stand far off in the fields** (Aleksei, 2026-12-25): farms, barns, elevators, water towers and small towns are 200 to 400 m or more from the roads. A road passes a town, it does not run through it. The way there is closed by real things and not by invisible walls: fence, ditch, locked gate, soft ground, creek. The player can leave the road, but gets stuck easily. So buildings need only a medium level of detail, with a clean outline and believable walls, because the player films them through a long lens. No streets, shop fronts or interiors.
 - **Near the road** there are poles, fences, ditches, signs, grass, sometimes a mailbox, and one kind of building: a simple fuel stop, a canopy with two pumps and no shop, which also gives shelter from hail.
@@ -174,7 +174,14 @@ In "Mentor" mode a partner points out what matters in words: "rotation has start
 
 ## Map and data
 
-We build the map in advance from open US data and serve it as our own files. The [Google Map Tiles](https://developers.google.com/maps/documentation/tile/policies) terms forbid caching the content, tracing objects from the imagery, and building terrain from it. So Google Maps remains only a tool for looking over the area.
+**Decided by Aleksei on 2026-12-26: the map is generated, 64×64 km, and new for every run.** The same number gives the same map, so one that was liked can be played again. It is made in layers, each from the ones before it: relief, creeks, roads, towns, fields, trees. Stage 3 needs only roads and fields.
+
+- **Why this size.** In 30 minutes a storm travels about 20 km on the usual day and 36 km on the strongest one (computed from the motion of the generated days). That leaves about 19 km on each side of the path in any weather. On 40×40 km it would be about 8 km on a strong day, and a map of 10×10 km is crossed within a quarter of an hour.
+- **Beyond the edge** the same fields go on to the horizon. There is no invisible wall: whoever drives far out ends the run.
+
+The rest of this section, up to "Models", is the earlier plan to build the map from real data. It is kept as a source of proportions; nothing of it is downloaded for the generated map.
+
+The first plan was to build the map in advance from open US data and serve it as our own files. The [Google Map Tiles](https://developers.google.com/maps/documentation/tile/policies) terms forbid caching the content, tracing objects from the imagery, and building terrain from it. So Google Maps remains only a tool for looking over the area.
 
 | Layer | Source | Terms | Use |
 | --- | --- | --- | --- |
@@ -321,10 +328,10 @@ flowchart LR
   E2 --> G1{"Beautiful and fun?"}
   E3 --> G1
   G1 -->|no| X["Change the concept"]
-  G1 -->|yes| E4["4. Complete run 10×10 km"]
+  G1 -->|yes| E4["4. Complete run"]
   E4 --> G2{"Holds 60 FPS?"}
   G2 -->|no| Y["Simplify the sky"] --> E4
-  G2 -->|yes| E5["5. Full game 40×40 km"]
+  G2 -->|yes| E5["5. Full game"]
   E5 --> E6["6. Release"]
 ```
 
@@ -333,9 +340,9 @@ flowchart LR
 2\. Storm · sky and tornado\
 3\. Chase · vehicle and radar\
 Beautiful and · fun? · no: change the concept · yes\
-4\. Complete run · 10×10 km map\
+4\. Complete run · relief, creeks, towns on the map\
 Holds · 60 FPS? · no: simplify the sky · yes\
-5\. Full game · 40×40 km map\
+5\. Full game · several storms, days\
 6\. Release · tutorial, quality
 
 ### Stage 0. Skeleton
@@ -403,7 +410,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 ### Stage 3. Chase prototype
 
-- [ ] Flat map with a one-mile road grid, three surface types
+- [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
 - [ ] Vehicle on Rapier: traction, crosswind, rollover
 - [ ] Radar with delay and signal loss
 - [ ] The storm from stage 1 as simple shapes
@@ -421,7 +428,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 ### Stage 4. Complete run
 
-- [ ] Building a 10×10 km area, based on the land around the town of Wilson (center 38.79° N, 98.45° W) and changed freely for the look
+- [ ] The other layers of the generated map: relief, creeks, towns, trees
 - [ ] Water towers as landmarks, placed where they are seen well: a ball on a thin stem and an old "tin can" for a village (chosen by Aleksei on 2026-12-25). Put off: a wide flat tank on legs and on a column
 - [ ] From `docs/KANSAS_REFERENCE.md`, accepted by Aleksei on 2026-12-25:
   - Wheat fields differ from one another: green, green-gold and a few nearly golden, each field of one color. Done in task 2.17.
@@ -444,7 +451,6 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 ### Stage 5. Full game
 
-- [ ] 40×40 km map with tile streaming
 - [ ] Multiple storms, busts, repeat tornadoes
 - [ ] Probes, building destruction, debris on roads
 - [ ] Money, equipment, journal of phenomena
