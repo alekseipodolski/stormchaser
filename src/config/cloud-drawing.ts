@@ -122,6 +122,11 @@ export const cloudDrawing = {
   deepShadow: [50, 20], // TUNE, optical thickness of the cloud toward the sun from which these are not read; and on the underside, which a low sun hardly reaches
   uneven: 8000, // TUNE, m, up to which the shortest steps have random lengths, or their ends are seen as lines on the relief
   crevice: 0.35, // TUNE, share of the light of the sky and the ground that reaches the deepest creases of the surface
+  /**
+   * In a hollow between the lumps, inside the large shape: the outside is looked for this many times as far before the place as it is deep, and the light
+   * of the grid is read `outward` m farther out for every m that it is deeper than `from`, m.
+   */
+  hollows: { before: 1.5, from: 250, outward: 2 }, // TUNE
   creaseContrast: 1.2, // TUNE, 0.5 would keep that share for the lowest value of the noise, which hardly ever occurs
   /**
    * The strip of sky at the horizon that is open under the base on the side without rain. It comes from the side, so it shows the

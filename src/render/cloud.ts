@@ -369,10 +369,11 @@ export class Cloud {
             // Behind most of the cloud that a ray sees its light may be that of the last place.
             If(through.greaterThan(config.lastLight), () => {
               const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus().toVar();
-              // The large shape says where the outside is. Once for a ray is enough. Under the base it is read as far before the place
-              // as the lumps reach: in a hollow deep inside the shape another side may be the nearest, and the light would change in patches.
+              // The large shape says where the outside is. Once for a ray is enough. It is read before the place, under the base as far as the
+              // lumps reach and elsewhere as far as the place is inside the shape: in a hollow deep in it another side may be the nearest, and the
+              // light would change in patches.
               If(normal.dot(normal).equal(0), () => {
-                const before = place.sub(direction.mul(shape.lumps.mul(under))).toVar();
+                const before = place.sub(direction.mul(shape.lumps.mul(under).max(shape.distance.mul(-config.hollows.before).min(shape.lumps)))).toVar();
                 Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }) => {
                   const axis = vec3(i.equal(0).select(float(1), 0), i.equal(1).select(float(1), 0), i.equal(2).select(float(1), 0)).toVar();
                   const { distance } = nodes.shapeAt(before.add(axis.mul(300)).toVar()); // m
@@ -382,8 +383,10 @@ export class Cloud {
                 normal.divAssign(normal.length());
               });
 
-              // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out.
-              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6)).toVar();
+              // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out. The grid does not know the
+              // hollows between the lumps, so in a deep one its values are those inside the cloud, and `crevice` would darken it once more.
+              const { from: deepFrom, outward: farther } = config.hollows;
+              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6).add(shape.distance.negate().sub(deepFrom).max(0).mul(farther))).toVar();
               const beyond = sunSpans.at(-1)?.to ?? 0;
               const thickness = light.sampleInside(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
               const slope = float(0).toVar();
