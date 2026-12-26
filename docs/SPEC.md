@@ -546,6 +546,19 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 - The cloud takes the most: without cloud and rain the median of that flight is 0.7 and 2.2 ms. The pass times of the report overlap and must not be added up.
 - Not checked: a real display, a person looking, 120 Hz, battery, long load, other browsers and Macs.
 
+**The same after tasks 2.26 to 2.28, 2026-12-26,** commit 97ec0bb against b0fca32, in turn, measured in the same way, GPU busy with nothing else. Tail cloud, dust and wheat on every field cost nothing that can be told from the noise:
+
+| Benchmark flight, 30 s, whole frame on the GPU | Median | 95% | Worst |
+| --- | --- | --- | --- |
+| 1920×1080, before, one flight | 8.3 ms | 12.3 ms | 21.3 ms |
+| 1920×1080, now, two flights | 8.1 and 8.3 ms | 11.9 and 12.3 ms | 19.8 and 14.8 ms |
+| 3456×2234, before, one flight | 9.1 ms | 12.6 ms | 14.8 ms |
+| 3456×2234, now, two flights | 8.9 and 8.9 ms | 12.5 and 12.9 ms | 15.3 and 17.3 ms |
+
+- Over 16.7 ms now: 2 of 7204 frames, each the first of its flight. No interval between two frames was over 20 ms.
+- Still views, 20 frames in a row, 1920×1080, before and now: 5.71 and 5.66 ms near the tornado, 6.80 and 6.75 ms from 1.5 km, 5.40 and 5.46 ms at a wide one, 6.21 and 6.18 ms at dusk.
+- Not checked: as above.
+
 **Speed on each Mac [TUNE]:** All Macs are measured with the only level there is, the full one. Since 2026-12-26 this is a check outside the stages, no stage waits for it. The goals for the simple one wait for stage 6: the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
 
 The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
@@ -1314,7 +1327,7 @@ waves.over(offset, blowing, share, footprint)       // { wind that the crop feel
 
 **Other crops:** alfalfa takes part with 0.6 and pasture with 0.35 of the strength [TUNE]. They are not on the map now, see the next paragraph.
 
-**Wheat everywhere, up to the waist, task 2.28.** Aleksei's wish of 2026-12-26: every field is wheat until the map is made in stage 3. `land.onlyWheat` in `src/config/field.ts` does this, without circles of pivots and without pastures; with `false` the mixture of 2.5 is back. The borders of the fields, the paths along the section lines and the three stages of ripeness stay, and the fields that were wheat before look as they did. The wheat is 0.9 m high instead of 0.8, and single stalks differ by up to 35% as before. In the [trials of Kansas State University of 2019](https://www.ksre.k-state.edu/historicpublications/pubs/SRP1151.pdf) the varieties were 27 to 38 inches high at Beloit, 32 (0.81 m) on average, and 29 to 36 at Hutchinson, so 0.9 m is a tall one. `groundAlbedo` follows: the land is a quarter brighter in red and green, which brightens the sky a little from below. The wind and the danger do not change. The GPU time was not measured.
+**Wheat everywhere, up to the waist, task 2.28.** Aleksei's wish of 2026-12-26: every field is wheat until the map is made in stage 3. `land.onlyWheat` in `src/config/field.ts` does this, without circles of pivots and without pastures; with `false` the mixture of 2.5 is back. The borders of the fields, the paths along the section lines and the three stages of ripeness stay, and the fields that were wheat before look as they did. The wheat is 0.9 m high instead of 0.8, and single stalks differ by up to 35% as before. In the [trials of Kansas State University of 2019](https://www.ksre.k-state.edu/historicpublications/pubs/SRP1151.pdf) the varieties were 27 to 38 inches high at Beloit, 32 (0.81 m) on average, and 29 to 36 at Hutchinson, so 0.9 m is a tall one. `groundAlbedo` follows: the land is a quarter brighter in red and green, which brightens the sky a little from below. The wind and the danger do not change. The time of the whole frame stayed the same, see "The same after tasks 2.26 to 2.28".
 
 **Checked:**
 
