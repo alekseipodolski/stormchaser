@@ -442,6 +442,7 @@ The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
 - [ ] Tutorial and "Mentor" mode
 - [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
+- [ ] A known fault of the cloud, left by Aleksei on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
 - [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
 - [ ] Settings for quality, controls, subtitles, and camera shake
 - [ ] "Storm of the day" and a leaderboard
