@@ -214,6 +214,11 @@ export const cloudDrawing = {
    * are 500 m thick, would be about 0.08. So it is only there with a low sun, all of it below the first of `sun`, degrees, and none above the second.
    */
   lowAir: { thickness: 0.5, height: 2500, sun: [12, 25] }, // TUNE
+  /**
+   * What this air takes from the sun it sends on from all sides. So where it takes all of it, heads and hollows get the same share of the light of the sky.
+   * With all of `crevice` the heads there, which had lost the warm sun, were pale blue bubbles.
+   */
+  lowEven: 0.7, // TUNE
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it

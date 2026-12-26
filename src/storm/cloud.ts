@@ -668,7 +668,7 @@ export function cloudShapeAt(frame: CloudFrame, east: number, north: number, z: 
   const { slope: rises } = forwardFlank.bay;
   const bay = (up - flank.bay - rises * upright) / Math.sqrt(1 + rises * rises);
   const low = cut(cut(cone, Math.max(roof, bay), 1500), -alongFlank - flank.behind, forwardFlank.corner);
-  const sides = Math.max(join(low, core + flank.neck, forwardFlank.neckMerge), underside);
+  const sides = cut(join(low, core + flank.neck, forwardFlank.neckMerge), underside, Math.max(forwardFlank.lowerEdge * (1 - top.folds), 1));
   const rainy = cut(sides, z - flank.top, flank.shoulder);
 
   // The anvil. It is flat above and gets thinner from below toward the rim and downwind.
@@ -833,7 +833,8 @@ function headsAt(frame: CloudFrame, spread: number, share: number, alone: number
   const beyond = ease((inRadii - fewer) / (gone - fewer));
   // The older the cloud, the larger its heads.
   const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone));
-  const heads = large + (small - large) * fineShare;
+  const swelling = large / (1 + cloudDetail.lowEven * beyond * (1 - alone) * (1 - frame.anvil.folds) * Math.abs(large));
+  const heads = swelling + (small - swelling) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;
   const [inner, outer] = plates.outside;

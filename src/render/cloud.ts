@@ -517,7 +517,11 @@ export class Cloud {
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
+              const { thickness: lowAir, height: lowHeight, sun: [allBelow, noneAbove] } = config.lowAir;
+              const isLow = toSun.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
+              const arrives = exp(exp(place.z.sub(nodes.bottom).max(0).div(-lowHeight)).mul(-lowAir).mul(isLow).div(toSun.z.max(0.05))).toVar();
               const open = mix(mix(float(config.crevice), config.folds.crevice, folds), 1, crease).toVar();
+              open.assign(mix(open, config.lowEven, arrives.oneMinus().mul(under.oneMinus())));
               // Light that went through a fold came in over the slope that the fold is on. The low sun hardly lights that one, so the shadow is dark, too.
               const facing = normal.dot(toSun).toVar();
               const cameIn = mix(float(deepCosine), facing.clamp(0, deepCosine).mul(config.folds.passed), facing.smoothstep(...config.folds.facing).mul(folds));
@@ -539,9 +543,6 @@ export class Cloud {
                 const sunny = isBelow.max(normal.z.negate().div(lowSun.facesDown)).clamp(0, 1);
                 everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low, sunny));
               });
-              const { thickness: lowAir, height: lowHeight, sun: [allBelow, noneAbove] } = config.lowAir;
-              const isLow = toSun.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
-              const arrives = exp(exp(place.z.sub(nodes.bottom).max(0).div(-lowHeight)).mul(-lowAir).mul(isLow).div(toSun.z.max(0.05)));
               source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under)).mul(arrives)).add(everywhere.mul(open).div(PI)));
               if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
             });

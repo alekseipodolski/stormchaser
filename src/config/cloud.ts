@@ -67,6 +67,7 @@ export const forwardFlank = {
   // Over the heavy rain it is a low wide body, whose roof goes in and up to a neck: there it is only as wide as `neck`, a share of its width at the LCL, and
   // from there the ice of the anvil flows out. The light rain falls from the anvil.
   roof: { from: 0.25, slope: 1.6 }, // TUNE, height of its edge; m inward for every m up
+  lowerEdge: 1800, // TUNE, m, rounding of the edge between its side and its underside where the storm has a neck; without it that was a straight hard line
   // Beside the tower the low body is lower, or it hid the neck: it begins this high over the base, m, and rises by `slope` for every m away from the tower.
   bay: { height: 1200, slope: 0.4 }, // TUNE
   neck: 0.45, // TUNE
@@ -259,7 +260,9 @@ export const cumulus = {
 /** The fine detail: noise that moves the surface in and out. `lumps` is the furthest it gets, m. */
 export const cloudDetail = {
   towerLumps: 800, // TUNE, m
-  lowLumps: 480, // TUNE, m, on the low body over the rain: with those of the tower it was too lively
+  lowLumps: 650, // TUNE, m, on the low body over the rain, together with:
+  /** There the largest size, `x`, is only x / (1 + this * |x|), or single heads stood out as balls 1 km wide, like bubbles before the cloud. */
+  lowEven: 1.8, // TUNE
   flankLumps: 600, // TUNE, m, on the cloud over the rain, whose underside is ragged
   anvilLumps: 140, // TUNE, m
   flankCalm: [0.1, 0.55], // TUNE, shares of the height of the cloud over the rain, between which its lumps become those of the anvil

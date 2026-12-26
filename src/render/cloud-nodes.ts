@@ -261,7 +261,7 @@ export function createCloudNodes() {
     const { slope: bayRise } = forwardFlank.bay;
     const bay = up.sub(flank.bay).sub(upright.mul(bayRise)).div(Math.sqrt(1 + bayRise * bayRise));
     const low = cut(cut(cone, roof.max(bay).toVar(), 1500).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar();
-    const sides = join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).max(underside).toVar();
+    const sides = cut(join(low, core.add(flank.neck).toVar(), forwardFlank.neckMerge).toVar(), underside.toVar(), anvil.folds.oneMinus().mul(forwardFlank.lowerEdge).max(1)).toVar();
     const rainy = cut(sides, z.sub(flank.top), flank.shoulder).toVar();
 
     const fromAnvil = vec2(x, y).sub(anvil.place).toVar();
@@ -575,7 +575,7 @@ export function createCloudNodes() {
     if (reach) fewerHeads.assign(fewerHeads.max(reach.smoothstep(...smallHeadsReach)));
     const fineShare = mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())
       .mul(fewerHeads.mul(wild.mul(smallHeads).sub(1)).add(1)).toVar();
-    const heads = large.x.toVar();
+    const heads = large.x.div(large.x.abs().mul(beyond).mul(alone.oneMinus()).mul(anvil.folds.oneMinus()).mul(cloudDetail.lowEven).add(1)).toVar();
     If(fineShare.greaterThan(0), () => {
       heads.assign(mix(heads, read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar()), fineShare));
     });
