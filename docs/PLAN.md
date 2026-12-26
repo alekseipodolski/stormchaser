@@ -385,6 +385,10 @@ Holds · 60 FPS? · no: simplify the sky · yes\
   - [x] Small cumulus: the amount follows the moisture of the day, most of them stand in a few banks with wide empty sky between. On 2026-12-25 Aleksei chose this version ("fewer and in groups") and a base of 1300 m on the usual day, higher than the LCL. He accepted the look on the same day and asked for two last corrections: small clouds looked like two balls stuck together, and the rim of a near bank had little teeth
   - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by Aleksei on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
 - [x] Wheat of late May with waves of the wind (his wish of 2026-12-25): short crests run over the field with the wind of the storm, by measurements of real wheat; ears that catch a low sun; neighboring fields green, green-gold or nearly golden. Only the picture, the danger for the player is the same. Accepted by Aleksei on 2026-12-25 on two conditions, both worked in: no pattern like ripples in sand from above, no dark round spot close to the camera. The cost is still to be measured
+- [ ] Last corrections of the look, wished by Aleksei on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
+  - [ ] 05 (seed 2, 1150 s): the tail cloud is a finely speckled patch beside the smooth cloud, with a loose dark piece at its end
+  - [ ] 02 (seed 383, 1360 s): the tail cloud is a smooth pointed blade
+  - [ ] 09 (seed 1, 1400 s, 15:30): the dust is orange on the left and almost black on the right under an evenly gray sky
 - [ ] Later, after the work on speed, from the same research
   - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
   - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`

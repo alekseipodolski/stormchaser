@@ -536,6 +536,16 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 **The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
 
+**The whole frame, 2026-12-26,** commit b0fca32, M4 Max (40 GPU cores, on the charger), headless Chromium 161, WebGPU. GPU time from the start of the first pass to the end of the last, page at 60 Hz, median / 95% / worst:
+
+- Benchmark flight, 3 times 30 s: 7.9 / 11.7 / 24.2 ms at 1920×1080, 9.3 / 12.8 / 18.4 ms at 3456×2234, which is the full built-in display.
+- Over 16.7 ms: 1 of 5403 frames at 1920×1080, the first after the warm-up; 5 of 5403 at 3456×2234, all in one flight.
+- Still views, seed 1 from 3 and 1.5 km, seed 383 by day and at dusk: medians 7.3 to 7.5 ms and 9.4 to 10.7 ms, worst 13.6 and 15.3 ms.
+- Without the limit of the refresh rate, still views, 20 frames in a row: medians 5.4 to 6.8 ms and 7.7 to 9.6 ms.
+- The same flight without that limit: median 3.5 to 3.6 ms and 6.8 to 8.9 ms between frames; the slowest second had a mean of 7.8 ms and 12.8 to 16.1 ms. Single gaps reached 33 and 51 ms, cause not found.
+- The cloud takes the most: without cloud and rain the median of that flight is 0.7 and 2.2 ms. The pass times of the report overlap and must not be added up.
+- Not checked: a real display, a person looking, 120 Hz, battery, long load, other browsers and Macs.
+
 **Speed on each Mac [TUNE]:** All Macs are measured with the only level there is, the full one. Since 2026-12-26 this is a check outside the stages, no stage waits for it. The goals for the simple one wait for stage 6: the M4 Max draws the full quality in 16.7 ms per frame, the MacBook Air M2 the simple one in 33 ms. The MacBook Air M5 is measured with both, to see which one suits it. The Air has no fan and slows down when it gets hot, so in task 2.9 it is also measured after several minutes of load, not only in the 30 s of the benchmark.
 
 The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
