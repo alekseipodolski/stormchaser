@@ -83,8 +83,8 @@ export function createGround({ anchor, surface, wind, waves, light, grid: withGr
     const eye = offset.y.negate();
     const waving = waves.over(onCrop(place, eye, float(0)), wind.at(place).toVar(), ground.waves, footprintOnCrop(footprint, eye));
     const stand = standNode(waving.wind, ground.bendSpeed);
-    // Between the blades close by one sees the ground in their shadow, never brighter than their feet, and between the rows the soil. The wind does
-    // not brighten it: the feet do not get brighter either, and the stalks would stand out from the ground.
+    // Between the blades close by one sees the ground in their shadow, not brighter than their feet, and between the rows the soil. The wind does
+    // not brighten it: the feet do not get brighter either, and the stalks would stand out from the ground. Low plants shade it less.
     const [together, alike] = grass.blend;
     const close = offset.length().smoothstep(together, alike).oneMinus().toVar();
     const between = close.mul(ground.height.div(0.3).saturate()).mul(1 - canopy.floorShade);

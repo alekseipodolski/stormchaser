@@ -4,10 +4,10 @@ import { dayIndices } from '../src/atmosphere/indices';
 import { interpolate } from '../src/atmosphere/numeric';
 import { parseSounding } from '../src/atmosphere/raob';
 import type { Vec3 } from '../src/atmosphere/types';
-import { cloudDetail, flankingLine, tailCloud, wallCloud } from '../src/config/cloud';
+import { cloudDetail, flankingLine, mammatus, tailCloud, wallCloud } from '../src/config/cloud';
 import { hodographs } from '../src/config/day';
 import {
-  cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField,
+  cloudAt, cloudBox, cloudDistanceAt, cloudFrame, cloudShape, cloudShapeAt, createCloudField, detailAt,
 } from '../src/storm/cloud';
 import type { CloudFrame } from '../src/storm/cloud';
 import { createPhases } from '../src/storm/phases';
@@ -610,6 +610,65 @@ describe('the variety of the billows', () => {
     const [wx, wy] = strong.field.anvilWind;
     cloudShapeAt(frame, frame.pos[0] + x + wx * length, frame.pos[1] + y + wy * length, strong.field.top - 500, out);
     expect(out[cloudShape.edge]).toBeGreaterThan(3 * frame.edge);
+  });
+});
+
+describe('the mammatus and the folds of the rear', () => {
+  const { field } = strong;
+  const frame = cloudFrame(field, stateOf(strong));
+  const out = new Float64Array(7);
+  /** The shape at places in and near the cloud, around the mesocyclone. */
+  function* shapes(of: CloudFrame, step = 2000) {
+    for (const [x, y] of places(60_000, step)) {
+      for (const z of range(field.base, field.top + 1500, 250)) {
+        const place = [of.pos[0] + x, of.pos[1] + y, z] as const;
+        cloudShapeAt(of, ...place, out);
+        const [distance = NaN, lumps = NaN, , , , , pouches = NaN] = out;
+        if (distance < lumps) yield { place, z, pouches };
+      }
+    }
+  }
+
+  it('hang under the anvil and on the high side of the cloud over the rain, not at the upper face or beside the tower', () => {
+    const counts = { hanging: 0, folded: 0 };
+    const { tower } = frame;
+    for (const { place: [east, north], z, pouches } of shapes(frame)) {
+      const axis = [frame.pos[0] + tower.x + field.lean[0] * (z - field.base), frame.pos[1] + tower.y + field.lean[1] * (z - field.base)] as const;
+      expect(Math.abs(pouches)).toBeLessThanOrEqual(1);
+      if (pouches > 0) {
+        counts.hanging++;
+        expect(z).toBeLessThan(field.top - mammatus.under[0]);
+        expect(z).toBeGreaterThan(field.base + 0.05 * (field.top - field.base));
+        expect(Math.hypot(east - axis[0], north - axis[1]) - tower.radius).toBeGreaterThan(mammatus.besides[0]);
+      } else if (pouches < 0) counts.folded++;
+    }
+    expect(counts.hanging).toBeGreaterThan(500);
+    expect(counts.folded).toBeGreaterThan(100);
+  });
+
+  it('move the surface by no more than its lumps, or a ray would miss them', () => {
+    let most = 0;
+    for (const pouches of [-1, -0.5, 0, 0.5, 1]) {
+      for (const { place } of shapes(frame, 4000)) most = Math.max(most, Math.abs(detailAt(frame, 1, 0, pouches, ...place)));
+    }
+    expect(most).toBeLessThanOrEqual(1);
+    expect(most).toBeGreaterThan(0.5);
+  });
+
+  it('form only some time after the anvil begins to spread', () => {
+    const young = cloudFrame(field, stateOf(strong, { time: 600 }));
+    expect(young.anvil.pouches).toBe(0);
+    expect(frame.anvil.pouches).toBe(1);
+    for (const { pouches } of shapes(young, 4000)) expect(Math.abs(pouches)).toBe(0);
+  });
+
+  it('leaves the streaks weak in some areas and strong in others', () => {
+    // Relief along 6 km across the wind, in areas far apart on the anvil.
+    const [wx, wy] = field.anvilWind;
+    const relief = [...places(48_000, 8000)].map(([x, y]) => deviation([...range(-3000, 3000, 250)].map((across) =>
+      detailAt(frame, 1, 0, 0, frame.pos[0] + x - wy * across, frame.pos[1] + y + wx * across, field.top - 300)))).toSorted((a, b) => a - b);
+    const at = (share: number) => relief[Math.floor(share * relief.length)] ?? NaN;
+    expect(at(0.9) / at(0.1)).toBeGreaterThan(3);
   });
 });
 

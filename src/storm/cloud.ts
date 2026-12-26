@@ -834,8 +834,8 @@ function uprightLumps(frame: CloudFrame, spread: number, tail: number, east: num
 
 const still: Vec2 = [1, 0];
 
-/** The noise that moves the surface at this place, -1 to 1, and `wildness`. */
-function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: number, east: number, north: number, z: number): number {
+/** The noise that moves the surface at this place, -1 to 1, and `wildness`. `spread`, `tail` and `pouches` as in `cloudShape`. */
+export function detailAt(frame: CloudFrame, spread: number, tail: number, pouches: number, east: number, north: number, z: number): number {
   const { field, drift } = frame;
   let detail = 0;
   wildness = 0;
