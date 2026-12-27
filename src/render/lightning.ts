@@ -26,7 +26,7 @@ export interface LightningNodes {
   readonly shown: readonly unknown[];
   /** Light that a place deep in the cloud sends out in every direction, kcd/m². */
   inCloud(place: Vector3Node): Vector3Node;
-  /** The same for a drop of rain or a bit of haze in the open air. */
+  /** The same for a drop of rain near the eye, from all sides. */
   inAir(place: Vector3Node): Vector3Node;
   /** The same for rain that is seen along a unit vector: bright before a flash. */
   inRain(place: Vector3Node, direction: Vector3Node): Vector3Node;
@@ -89,8 +89,19 @@ export class LightningLight implements LightningNodes {
       .add(this.#sum(this.#insideNode, 2, free(shareInside), place).mul(config.throughBase));
   }
 
+  /** The light in the cloud that comes to a drop at this place, for `#around`: what goes through the base, and what the rain itself passes on, see `inRain` of the config. */
+  #fromCloud(place: Vector3Node): (toLight: Vector3Node, rSquared: Float) => Float {
+    const { spread, low, heights } = config.inRain;
+    const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
+    const share = place.z.smoothstep(...heights).mul(1 - low).add(low).mul(3 * s / config.throughBase);
+    return (_, rSquared) => {
+      const r = rSquared.add(spread ** 2 - config.spread.open ** 2).sqrt();
+      return rSquared.div(r).mul(exp(r.div(-config.reach))).mul(share).add(1);
+    };
+  }
+
   inAir(place: Vector3Node): Vector3Node {
-    return this.#around(place, () => float(1)).div(4 * Math.PI).mul(tint);
+    return this.#around(place, () => float(1), this.#fromCloud(place)).div(4 * Math.PI).mul(tint);
   }
 
   inRain(place: Vector3Node, direction: Vector3Node): Vector3Node {
@@ -98,7 +109,7 @@ export class LightningLight implements LightningNodes {
     // The phase function of Henyey and Greenstein, 1 in the mean.
     const phase = (to: Vector3Node, rSquared: Float) =>
       float(1 + g * g).sub(to.dot(direction).div(rSquared.sqrt()).mul(2 * g)).pow(-1.5).mul(exp(rSquared.sqrt().div(-reach))).mul((1 - g * g) * strength);
-    return this.#around(place, phase, () => float(1)).div(4 * Math.PI).mul(tint);
+    return this.#around(place, phase, this.#fromCloud(place)).div(4 * Math.PI).mul(tint);
   }
 
   onBody(place: Vector3Node, direction: Vector3Node): Vector3Node {

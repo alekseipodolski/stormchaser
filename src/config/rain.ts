@@ -231,6 +231,12 @@ export const lightningDrawing = {
    */
   curtain: { strength: 150, asymmetry: 0.6, reach: 1100 }, // TUNE, `strength` in units of light spread evenly; `reach` in m, the rain takes the light
   throughBase: 0.12, // TUNE, share of the light in the cloud that comes out below
+  /**
+   * The light in the cloud goes on into the rain and the snow that fall out of it, because drops scatter it and hardly take any. It spreads there as in
+   * the cloud, but is weaker: `spread` in m as above, which also keeps this light below that of the surface of the cloud, see `glowLimit`. Farther
+   * down the cloud fills less of the sky of a drop: a share of `low` is left below the lower one of the `heights`, m, and all above the higher one.
+   */
+  inRain: { spread: 3800, low: 0.4, heights: [1500, 6000] }, // TUNE
   color: [0.86, 0.95, 1.25], // TUNE, bluish white
   /**
    * The highest light in the cloud, right at the flash, in units of the light that the exposure shows as white. The surface that

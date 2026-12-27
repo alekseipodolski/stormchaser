@@ -4,6 +4,7 @@ import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
 import { flashLight, flashRate } from '../src/config/lightning';
+import { lightningDrawing } from '../src/config/rain';
 import { cloudAt, cloudFrame, createCloudField } from '../src/storm/cloud';
 import { channelOf, createLightning, lightOf, longestFlash, rateFor } from '../src/storm/lightning';
 import type { Flash } from '../src/storm/lightning';
@@ -156,4 +157,24 @@ describe('lightning', () => {
       expect(pieces.length).toBeLessThan(2500);
     }
   });
+});
+
+it('gives the rain no more light of a flash than the surface of the cloud may get, and less the lower it falls', () => {
+  // The formulas of `inCloud` and `#fromCloud` in src/render/lightning.ts, in shares of the light right at the flash.
+  const { spread: { inCloud }, reach, inRain: { spread, low, heights } } = lightningDrawing;
+  const spreadLight = (away: number, least: number) => {
+    const r = Math.hypot(away, least);
+    return Math.exp(-r / reach) / r;
+  };
+  const inCloudAt = (away: number) => spreadLight(away, inCloud) / spreadLight(0, inCloud);
+  const inRainAt = (away: number) => spreadLight(away, spread) / spreadLight(0, inCloud);
+  // The third of `glowLimit`, for which footage.test.ts looks at the changes between two strokes.
+  expect(inRainAt(0)).toBeLessThan(1 / 3);
+  for (let away = 0; away < 20_000; away += 250) {
+    expect(inRainAt(away)).toBeLessThan(inCloudAt(away));
+    // From 2.5 km on, where the cloud ends, the rain has about half of its light and more: no edge between them.
+    if (away >= 2500) expect(inRainAt(away) / inCloudAt(away)).toBeGreaterThan(0.4);
+  }
+  expect(low).toBeLessThan(1);
+  expect(heights[0]).toBeLessThan(heights[1]);
 });
