@@ -95,7 +95,7 @@ export const openStrip = {
  */
 export const rainCurtain = {
   /**
-   * A trial: 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one, 3 is 2 with the snow of `rainSnow`.
+   * A trial: 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one, 3 is 2 with the snow of `rainSnow`, 4 with that of `rainStreaks`.
    * `?curtain=1` in the address chooses it too.
    * It never replaces the rain of the map: thinner rain high in the core laid bare the bright far rim of the anvil, a line across the picture.
    */
@@ -112,7 +112,7 @@ export const rainCurtain = {
   strands: 0.8, // TUNE, how much more contrast they have there
 } as const;
 
-export type CurtainKind = 0 | 1 | 2 | 3;
+export type CurtainKind = 0 | 1 | 2 | 3 | 4;
 
 /** The curtain of `rainCurtain.kind` 3: snow that goes into the cloud without an edge, in uneven strands that lean with the wind. `from` and the rest are those of `rainCurtain`. */
 export const rainSnow = {
@@ -139,6 +139,26 @@ export const rainSnow = {
   pale: 0.9, // TUNE
   tint: [1.02, 1.03, 1.08], // TUNE
   whitens: [6000, 14_000], // TUNE, m from the mesocyclone between which this begins: the rain at the tower keeps its color
+} as const;
+
+/**
+ * The same for `rainCurtain.kind` 4. The bands far from the core fall from cells in the anvil that drift with its wind. Below it the wind is weaker, so their
+ * lower ends lag behind, toward the tower: as the fallstreaks of cirrus, R. M. Worthington (2002),
+ * Ann. Geophys. 20, 711 (only an excerpt was read). They bend, the lower the more.
+ */
+export const rainStreaks = {
+  ...rainSnow,
+  behind: [2500, 9000], // TUNE, m, see `rainCurtain.behind`: nearer the curtain brightened the dark corner under the anvil at the tower
+  melted: [-500, 0], // TUNE, m over the height with 0 °C: there the snow begins to melt, and some hundred meters below it is rain
+  apart: [0.05, 1], // TUNE, for `uneven` too: near the core an even veil, in which no lean is seen
+  over: [11_000, 24_000], // TUNE
+  /** m over the ground: the cells, and the two places below them where the wind is read. */
+  heights: [9500, 6500, 4000], // TUNE
+  /** m sideways for every m of the fall, at most, at the cells and at the last height. By wind and fall it would be 0.8 to 2 and 3 to 5. */
+  leansMost: [0.75, 1.75], // TUNE
+  /** m under the smooth underside of the anvil, over which the snow comes out of its shade, and how much of the sunlight it has right under it: with all of it the tops of the strands were a light row of teeth. */
+  shade: 3500, // TUNE
+  lit: 0.25, // TUNE
 } as const;
 
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */

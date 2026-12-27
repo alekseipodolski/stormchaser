@@ -44,5 +44,5 @@ export function parseHaze(search: string): HazeKind | null {
 /** `?curtain=1`: how the upper end of the rain is drawn, `rainCurtain` in src/config/rain.ts, to compare the pictures. Without it, as there. */
 export function parseCurtain(search: string): CurtainKind {
   const chosen = new URLSearchParams(search).get('curtain');
-  return ([0, 1, 2, 3] as const).find((kind) => String(kind) === chosen) ?? rainCurtain.kind;
+  return ([0, 1, 2, 3, 4] as const).find((kind) => String(kind) === chosen) ?? rainCurtain.kind;
 }
