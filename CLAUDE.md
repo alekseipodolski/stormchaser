@@ -20,6 +20,25 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 - The advisers (meteorologist, geographer, storm chaser) know nothing about the code. Their opinion goes to the author first and becomes work only when the author decides so.
 - Look and form are chosen step by step: a sheet, the author's decision, the next step. Parallel work does not run ahead of these decisions.
 
+## Servers and browsers
+
+- Stop every dev, preview or build server and every headless browser as soon as it is no longer needed, also after an error. This holds for subagents too: each gets its own port and confirms in its report that nothing of it still runs.
+- Stop only processes you started, by process id. After a subagent reports and at the end of the work, the main thread checks with `lsof -nP -iTCP -sTCP:LISTEN`.
+- For the author to look at a build, keep one server at most, name its port, and stop it after the answer.
+
+## Tests and pushes
+
+- Every task: `bun run critical` and the test files of the part it touches. All tests, `bun run check`, only at a milestone. A change of documents alone needs no tests.
+- Push seldom, several tasks together, and do not wait for CI.
+- Never post anything on forums or social networks. Prepare a draft, the author posts it.
+
+## Agreeing on the look
+
+- Show pairs of pictures "now / will be" of the same view with labels, and ask one plain question. No tables of test limits.
+- Keep the difference of light and dark that gives volume, even where the light would physically be even. Correct the hue instead.
+- Rain around a tornado is thin glowing curtains behind a dark funnel, never a flat dark wall.
+- Look in all directions and in motion, not only at the tornado.
+
 ## Stop and ask if
 
 - a calculation disagrees with `reference/golden.json` and the cause has not been found. Do not change the reference or widen the tolerance to make a test pass;
