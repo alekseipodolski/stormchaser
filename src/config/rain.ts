@@ -95,11 +95,11 @@ export const openStrip = {
  */
 export const rainCurtain = {
   /**
-   * A trial: 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one, 3 is 2 with the snow of `rainSnow`, 4 with that of `rainStreaks`.
+   * 4 since 2026-12-28, when the author accepted it in motion. 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one, 3 is 2 with the snow of `rainSnow`, 4 with that of `rainStreaks`.
    * `?curtain=1` in the address chooses it too.
    * It never replaces the rain of the map: thinner rain high in the core laid bare the bright far rim of the anvil, a line across the picture.
    */
-  kind: 0 as CurtainKind, // TUNE
+  kind: 4 as CurtainKind, // TUNE
   from: 3000, // TUNE, m over the ground, below it the map is drawn as it is
   lifted: 0.2, // TUNE, above that the map is read only so much higher for every m
   thinnest: { 1: 2e-5, 2: 5e-5 }, // TUNE, 1/m, the most extinction that the curtain has at the underside of the anvil
