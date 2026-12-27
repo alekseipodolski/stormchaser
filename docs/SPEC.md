@@ -450,6 +450,7 @@ Address parameters, which can be combined:
 | `look=clean` | The clean picture. Without it, or with `look=footage`, the picture as from a video camera, see "Look footage" in section 10 |
 | `lines=720`, `480`, `full` | Rows of the whole scene, which the browser enlarges to the window. Without it, 720, and with `look=clean` `full`, as many as `ratio` allows |
 | `noise=0` to `2`, `lens=0` to `2`, `evening=0` | Not with `look=clean`: times the chosen noise, times the chosen softness of the lens, no exposure of the evening. The debug panel changes these, `look` and `lines` without a reload |
+| `eveningrain=lighter` | Not with `look=clean`, a trial: the rain in the evening gets less of the exposure |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
@@ -1854,6 +1855,7 @@ The scene is drawn into a texture with 720 rows, then come three passes, in this
 
 - **Noise.** Standard deviation 1.3% in the shadows, 0.4% in the lights, 0.15% in the color, times 0.7 by day and in the evening and 0.4 by night, smooth between a sun of 1° and -3° (the author, 2026-12-27). It is drawn once, 1024 points wide, and every frame shows another random place of it. It comes after everything that joins earlier frames.
 - **Exposure of the evening.** A fixed curve for the height of the sun, not for the picture: a brightness `v` below 0.95 becomes `0.95 (v / 0.95)^(1 + 0.4 a)` and its color `1 + 0.28 a` times as rich. `a` is the product of: the sun, 0 above 16° and 1 from 9° to 1°, 0 again below -3°; the brightness, 0.5 up to 0.12 and 1 from 0.5 on, so that a dark tower keeps its volume; the height over the horizon, 0.2 at the horizon and 1 from a slope of 0.23 on, 0 on the ground.
+- **Trial: a lighter rain in the evening,** `?eveningrain=lighter`, off until the author has decided. The rain under the tower is warm, the hollow and the shaded tower are cold. The exposure works in full from a slope of 0.45 on, and warm middle tones get only 0.4 of the darkening: smooth between 0 and 0.3 of (red - blue) / brightness, and fading out between a brightness of 0.6 and 0.78. The richer color stays.
 - **Flashes.** The number of flashes does not change. The gain and the curves would make the changes between the strokes of one flash larger than the 10% that WCAG 2.3.1 begins to count, so the look lowers `glowLimit` to 0.75 of its value (`footage.flashes`); `tests/footage.test.ts` compares this with the clean picture for all heights of the sun.
 - With the clean picture none of the textures and passes are made, and its pixels are the same as before. The tests that compare pictures ask for it with `look=clean`.
 - The benchmark flight still draws the clean picture.

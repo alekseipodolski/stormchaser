@@ -34,6 +34,10 @@ for (const { name, renderer } of [{ name: 'WebGPU', renderer: '' }, { name: 'Web
     await expect(page).toHaveURL(/noise=0$/);
     const still = await picture(page);
     expect((await picture(page)).data).toBe(still.data);
+    await group('Rain in the evening').getByLabel('lighter').check();
+    await expect(page).toHaveURL(/eveningrain=lighter$/);
+    await group('Rain in the evening').getByLabel('as before').check();
+    expect((await picture(page)).data).toBe(still.data);
     await group('Evening light').getByLabel('off').check();
     expect((await picture(page)).data).not.toBe(still.data);
 
