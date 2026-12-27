@@ -7,8 +7,8 @@ import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
 import { parsePixelRatio, pixelFields } from './debug/pixel-fields';
+import { lineFields, parseLines } from './debug/line-fields';
 import { parseCalm, rayFields } from './debug/ray-fields';
-import { parseLines, parseSoftness, softFields } from './debug/soft-fields';
 import { skyFields } from './debug/sky-fields';
 import { parseStorm, stormFields } from './debug/storm-fields';
 import { isViewer, openViewer } from './debug/viewer';
@@ -67,8 +67,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
-    const [softness, lines] = [parseSoftness(location.search), parseLines(location.search)];
-    if (cloud) cloud.softness = softness;
+    const lines = parseLines(location.search);
     view.limitLines(lines);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
@@ -102,7 +101,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     panel.addSection(skyFields(view.sky, time));
     panel.addSection(pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)));
     if (cloud) panel.addSection(rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; }));
-    panel.addSection(softFields({ softness, lines }, (chosen) => { if (cloud) cloud.softness = chosen; }, (chosen) => view.limitLines(chosen)));
+    panel.addSection(lineFields(lines, (most) => view.limitLines(most)));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);
     // Set after the first frame: the browser tests wait for it.
