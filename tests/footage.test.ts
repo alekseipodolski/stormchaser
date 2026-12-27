@@ -7,7 +7,7 @@ import { toneMapping } from '../src/config/sky';
 import { linesOf, parseFootage } from '../src/debug/footage-fields';
 import { withValue } from '../src/debug/soft-fields';
 import { eveningBrightness, eveningShare, shareOverHorizon } from '../src/render/evening-exposure';
-import { filmedBrightness, lensWeights } from '../src/render/footage';
+import { filmedBrightness, lensWeights, noiseStrength } from '../src/render/footage';
 
 const steps = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
 /** The largest change between two neighbors. */
@@ -48,11 +48,11 @@ describe('the exposure of the evening', () => {
     expect(jump(steps(-10, 60, 350).map((sun) => eveningShare(sun)))).toBeLessThan(0.1);
   });
 
-  it('leaves the darkest and the brightest places and never turns the order of two of them', () => {
+  it('leaves the brightest places, makes nothing brighter and never turns the order of two places', () => {
     for (const share of steps(0, 1, 5)) {
       const curve = steps(0, 1, 1000).map((value) => eveningBrightness(value, share));
       for (const [i, value] of curve.entries()) {
-        if (i <= 120 || i >= 950) expect(value).toBeCloseTo(i / 1000, 6);
+        if (i >= 950) expect(value).toBeCloseTo(i / 1000, 6);
         expect(value).toBeLessThanOrEqual(i / 1000 + 1e-9);
         if (i > 0) expect(value).toBeGreaterThan(curve[i - 1] ?? NaN);
       }
@@ -61,7 +61,11 @@ describe('the exposure of the evening', () => {
     expect(eveningBrightness(0.5, 0)).toBeCloseTo(0.5, 9);
     // The middle gets darker, but the drawing of a dark base stays far from black.
     expect(eveningBrightness(0.6, 1)).toBeLessThan(0.52);
-    expect(eveningBrightness(0.3, 1)).toBeGreaterThan(0.24);
+    expect(eveningBrightness(0.3, 1)).toBeGreaterThan(0.2);
+    expect(eveningBrightness(0.1, 1)).toBeGreaterThan(0.06);
+    // Half of the strength in the dark: more than none and less than all of it.
+    expect(eveningBrightness(0.1, 1)).toBeCloseTo(0.95 * (0.1 / 0.95) ** 1.2, 9);
+    expect(eveningBrightness(0.5, 1)).toBeCloseTo(0.95 * (0.5 / 0.95) ** 1.4, 9);
   });
 
   it('does not touch the ground and is weak low over the horizon', () => {
@@ -74,13 +78,20 @@ describe('the exposure of the evening', () => {
 });
 
 describe('the camera', () => {
-  it('bends the lights without a corner and keeps the darkest places over black', () => {
+  it('leaves dark places as dark as they are and bends the lights without a corner', () => {
     const curve = steps(0, 1, 1000).map(filmedBrightness);
-    expect(curve[0]).toBeCloseTo(footage.black, 9);
+    for (const [i, value] of curve.slice(0, 331).entries()) expect(value).toBeCloseTo(i / 1000, 9);
+    expect(filmedBrightness(0.65)).toBeCloseTo(0.65 * 1.05, 9);
     expect(curve.at(-1)).toBeLessThan(0.95);
     const slopes = curve.slice(1).map((value, i) => 1000 * (value - (curve[i] ?? NaN)));
     expect(Math.min(...slopes)).toBeGreaterThan(0);
     expect(jump(slopes)).toBeLessThan(0.01);
+  });
+
+  it('has less noise by night, without a jump', () => {
+    expect([71.4, 30.4, 7.6].map(noiseStrength)).toEqual([0.7, 0.7, 0.7]);
+    expect(noiseStrength(-3.1)).toBeCloseTo(0.4, 9);
+    expect(jump(steps(-10, 60, 350).map(noiseStrength))).toBeLessThan(0.03);
   });
 
   it('has a lens that keeps the brightness', () => {
@@ -118,10 +129,10 @@ it('does not make the light between two strokes of a flash change by more than t
   for (const [elevation, { picture: { contrast } }] of moods) {
     const clean = (value: number) => shownLuminance(value, contrast);
     const usual = largestRipple(light, clean);
-    for (const share of [0, 0.5, eveningShare(elevation)]) {
+    for (const share of steps(0, 1, 10)) {
       const filmed = (value: number) => fromScreen(filmedBrightness(eveningBrightness(toScreen(clean(value)), share)));
       expect(largestRipple(light * footage.flashes, filmed), `sun at ${elevation}`).toBeLessThan(usual);
-      if (elevation < 45) expect(largestRipple(light * footage.flashes, filmed)).toBeLessThan(0.1); // what WCAG 2.3.1 begins to count
+      expect(largestRipple(light * footage.flashes, filmed)).toBeLessThan(0.1); // what WCAG 2.3.1 begins to count
     }
   }
 });

@@ -151,7 +151,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The exposure follows the light by a formula and not the picture: that of a clear day, and under the cloud a part of what the cloud leaves around the camera, from 7 places and without the detail of the cloud. An eye would also react to where it looks, for example to the bright strip at the horizon.
 - The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white, and at dusk the field there stays nearly black.
 - How far and how fast the exposure opens is tuned. While the storm is paused it changes at once.
-- The look `footage` is style. Its exposure of the evening is a curve for the height of the sun. A real camera measures the picture: it would change when the bright cloud leaves it, and would not leave the field alone. The noise is laid over the finished picture and does not depend on the light that the scene really has. In this look flashes are a fifth weaker.
+- The look `footage` is style. Its exposure of the evening is a curve for the height of the sun. A real camera measures the picture: it would change when the bright cloud leaves it, and would not leave the field alone. The noise is laid over the finished picture and does not depend on the light that the scene really has. In this look flashes are a quarter weaker.
 
 ## Ground and grass
 

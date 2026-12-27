@@ -21,16 +21,16 @@ export function shareOverHorizon(slope: number): number {
 
 /** The brightness that a brightness of 0..1 gets with this share of the exposure. The same as in `exposeForLights`, for the tests. */
 export function eveningBrightness(value: number, share: number): number {
-  const { dark: [least, most], power, white } = config;
-  const strength = share * ease((value - least) / (most - least));
+  const { dark: { from: [least, most], share: ofDark }, power, white } = config;
+  const strength = share * (ofDark + (1 - ofDark) * ease((value - least) / (most - least)));
   return value < white ? white * (value / white) ** (1 + power * strength) : value;
 }
 
-/** Darkens a color of 0..1 as the screen gets it by its brightness and makes it richer. The brightest and the darkest places stay. */
+/** Darkens a color of 0..1 as the screen gets it by its brightness and makes it richer. The brightest places stay, and dark ones change less. */
 export function exposeForLights(color: Node<'vec3'>, share: Float): Node<'vec3'> {
   const { dark, power, white, color: richer } = config;
   const value = color.dot(vec3(0.2126, 0.7152, 0.0722)).toVar();
-  const strength = share.mul(smoothstep(...dark, value)).toVar();
+  const strength = share.mul(mix(dark.share, 1, smoothstep(...dark.from, value))).toVar();
   const to = value.lessThan(white).select(value.div(white).max(1e-4).pow(strength.mul(power).add(1)).mul(white), value).toVar();
   return mix(vec3(to), color.mul(to.div(value.max(1e-3))), strength.mul(richer).add(1));
 }

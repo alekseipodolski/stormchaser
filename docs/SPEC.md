@@ -1850,11 +1850,11 @@ The scene is drawn into a texture with 720 rows, then come three passes, in this
 
 1. The tone mapping of the game, then the exposure of the evening; brightness and color are parted (YIQ).
 2. The lens across: a Gaussian of 0.65 for the brightness, one 2.6 times as wide for the halo, 1.6 for the color.
-3. The lens down (0.65, color 0.8), 0.25 of the difference to the halo is added, gain 1.05, the lights bend from 0.75, black at 0.018, and last the noise. The browser enlarges the canvas.
+3. The lens down (0.65, color 0.8), 0.25 of the difference to the halo is added, a gain of 1.05 for light places (none below a brightness of 0.33, all of it from 0.63 on), the lights bend from 0.75, and last the noise. Dark places stay as dark as in the clean picture. The browser enlarges the canvas.
 
-- **Noise.** Standard deviation 1.3% in the shadows, 0.4% in the lights, 0.15% in the color. It is drawn once, 1024 points wide, and every frame shows another random place of it. It comes after everything that joins earlier frames.
-- **Exposure of the evening.** A fixed curve for the height of the sun, not for the picture: a brightness `v` below 0.95 becomes `0.95 (v / 0.95)^(1 + 0.4 a)` and its color `1 + 0.28 a` times as rich. `a` is the product of: the sun, 0 above 16° and 1 from 9° to 1°, 0 again below -3°; the brightness, 0 up to 0.12 and 1 from 0.5 on; the height over the horizon, 0.2 at the horizon and 1 from a slope of 0.23 on, 0 on the ground.
-- **Flashes.** The number of flashes does not change. The gain and the curves would make the changes between the strokes of one flash larger than the 10% that WCAG 2.3.1 begins to count, so the look lowers `glowLimit` to 0.8 of its value (`footage.flashes`); `tests/footage.test.ts` compares this with the clean picture for all heights of the sun.
+- **Noise.** Standard deviation 1.3% in the shadows, 0.4% in the lights, 0.15% in the color, times 0.7 by day and in the evening and 0.4 by night, smooth between a sun of 1° and -3° (the author, 2026-12-27). It is drawn once, 1024 points wide, and every frame shows another random place of it. It comes after everything that joins earlier frames.
+- **Exposure of the evening.** A fixed curve for the height of the sun, not for the picture: a brightness `v` below 0.95 becomes `0.95 (v / 0.95)^(1 + 0.4 a)` and its color `1 + 0.28 a` times as rich. `a` is the product of: the sun, 0 above 16° and 1 from 9° to 1°, 0 again below -3°; the brightness, 0.5 up to 0.12 and 1 from 0.5 on, so that a dark tower keeps its volume; the height over the horizon, 0.2 at the horizon and 1 from a slope of 0.23 on, 0 on the ground.
+- **Flashes.** The number of flashes does not change. The gain and the curves would make the changes between the strokes of one flash larger than the 10% that WCAG 2.3.1 begins to count, so the look lowers `glowLimit` to 0.75 of its value (`footage.flashes`); `tests/footage.test.ts` compares this with the clean picture for all heights of the sun.
 - While the look is off, none of the textures and passes exist.
 
 ### 2.9 Pictures for the acceptance

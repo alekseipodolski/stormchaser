@@ -13,14 +13,17 @@ export const footage = {
     halo: 2.6, // TUNE
     reach: 5, // points on each side that are read. 3 times the widest of the above
   },
-  gain: 1.05, // TUNE
+  /** Only light places get brighter: between these two brightnesses the gain comes in. A dark storm stays as dark as in the clean picture. */
+  gain: { most: 1.05, from: [0.33, 0.63] }, // TUNE
   /** The lights bend from here on and would reach 1.05 far beyond white. The slope has no jump, so there is no line in a smooth sky. */
   lights: { from: 0.75, room: 0.3 }, // TUNE
   /** The brightest lights keep only this share of their color. */
   pale: { from: [0.86, 0.98], keeps: 0.5 }, // TUNE
-  black: 0.018, // TUNE
   /** Noise of the chip of the camera, standard deviations. */
   noise: {
+    /** Times the values below. By night most of the picture is dark, and there the noise would hide the drawing of the cloud. */
+    strength: { day: 0.7, night: 0.4 }, // TUNE
+    sun: [1, -3], // TUNE, degrees between which day becomes night
     dark: 0.013, // TUNE
     bright: 0.004, // TUNE
     between: [0.1, 0.75], // TUNE, the brightness where the one becomes the other
@@ -40,16 +43,18 @@ export const footage = {
     sun: { in: [16, 9], out: [1, -3] }, // TUNE
     power: 0.4, // TUNE, the brightness is raised to 1 + this. 1.4 at the most
     white: 0.95, // TUNE, this brightness and more stay
-    dark: [0.12, 0.5], // TUNE, what is darker than the first one stays, from the second one on it works in full
+    /** From the second brightness on it works in full, below the first one with this share of the strength, so that a dark tower keeps its volume. */
+    dark: { from: [0.12, 0.5], share: 0.5 }, // TUNE
     color: 0.28, // TUNE, so much richer the color gets
     /** Slope of the view over the horizon from which it works in full, and its share right at the horizon: the bright band and the far rain are there. */
     horizon: { until: 0.23, share: 0.2 }, // TUNE
   },
   /**
    * Share of `glowLimit` in rain.ts. The gain and the curves make contrasts stronger: with all of it the light between two strokes of a flash
-   * would change by up to 11% of white and count as another flash for WCAG 2.3.1, see `flashLight.ripple` in lightning.ts.
+   * would change by up to 12% of white and count as another flash for WCAG 2.3.1, see `flashLight.ripple` in lightning.ts. At noon
+   * 0.76 would be the most. Nearly all of this comes from `gain`: without it 0.95 would do.
    */
-  flashes: 0.8, // TUNE
+  flashes: 0.75, // TUNE
   /** Sliders of the debug panel: from 0 to this many times the values above. */
   most: 2, // TUNE
 } as const;

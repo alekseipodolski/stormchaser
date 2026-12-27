@@ -5,6 +5,7 @@ import type { Node, PerspectiveCamera, Texture, WebGPURenderer } from 'three/web
 import {
   clamp, exp, Fn, int, interleavedGradientNoise, ivec2, mix, renderOutput, screenCoordinate, screenUV, smoothstep, texture, uint, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
+import { ease } from '../atmosphere/numeric';
 import { footage as config } from '../config/footage';
 import { land } from '../config/field';
 import { eveningShare, exposeForLights, overHorizon } from './evening-exposure';
@@ -23,11 +24,17 @@ const toParts = (color: Color3) => vec3(
 const toColor = (y: Float, i: Float, q: Float) => vec3(
   y.add(i.mul(0.956)).add(q.mul(0.621)), y.sub(i.mul(0.272)).sub(q.mul(0.647)), y.sub(i.mul(1.106)).add(q.mul(1.703)));
 
-/** What the lights and the darkest places of a brightness get, 0..1, before the noise. The same as in the last pass, for the tests. */
+/** The brightness that the camera makes of one of 0..1, before the noise. The same as in the last pass, for the tests. */
 export function filmedBrightness(value: number): number {
-  const { gain, lights: { from, room }, black } = config;
-  const over = Math.max(value * gain - from, 0);
-  return black + (1 - black) * (Math.min(value * gain, from) + room * (1 - Math.exp(-over / room)));
+  const { gain: { most, from: [low, high] }, lights: { from, room } } = config;
+  const raised = value * (1 + (most - 1) * ease((value - low) / (high - low)));
+  return Math.min(raised, from) + room * (1 - Math.exp(-Math.max(raised - from, 0) / room));
+}
+
+/** Times the values of the noise in the config, for a height of the sun in degrees. */
+export function noiseStrength(elevation: number): number {
+  const { strength: { day, night }, sun: [from, to] } = config.noise;
+  return day + (night - day) * ease((from - elevation) / (from - to));
 }
 
 /** Weights of the points `-reach..reach` for a Gaussian of this width, which add up to 1. */
@@ -52,6 +59,8 @@ export class Footage {
   isOn = false;
   hasEvening = true;
   /** Times the chosen strength. 0: no noise. */
+  noise = 1;
+  /** The same with the strength of the time of day. */
   readonly #noise = uniform(1);
   /** Times the chosen softness. 0: a sharp picture. */
   readonly #softness = uniform(1);
@@ -84,14 +93,6 @@ export class Footage {
     this.#output.outputColorTransform = false; // the first pass has done it
   }
 
-  get noise(): number {
-    return this.#noise.value;
-  }
-
-  set noise(times: number) {
-    this.#noise.value = times;
-  }
-
   get softness(): number {
     return this.#softness.value;
   }
@@ -106,7 +107,9 @@ export class Footage {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.#size.value);
     for (const target of [this.#developed, this.#across]) target.setSize(width, height);
     this.#frame.value++;
-    this.#evening.value = this.hasEvening ? eveningShare(this.#sky.sun.apparentElevation * 180 / Math.PI) : 0;
+    const elevation = this.#sky.sun.apparentElevation * 180 / Math.PI;
+    this.#evening.value = this.hasEvening ? eveningShare(elevation) : 0;
+    this.#noise.value = this.noise * noiseStrength(elevation);
     const tangent = Math.tan(camera.fov * Math.PI / 360);
     camera.matrixWorld.extractBasis(this.#right.value, this.#up.value, this.#ahead.value);
     this.#right.value.multiplyScalar(tangent * camera.aspect);
@@ -165,10 +168,11 @@ export class Footage {
   }
 
   #recorded(): Node<'vec4'> {
-    const { lens, gain, lights, pale, black, noise } = config;
+    const { lens, gain, lights, pale, noise } = config;
     return Fn(() => {
       const soft = this.#soft(this.#across.texture, 'down').toVar();
-      const sharp = soft.x.add(soft.x.sub(soft.y).mul(lens.sharpening)).mul(gain).toVar();
+      const sharp = soft.x.add(soft.x.sub(soft.y).mul(lens.sharpening)).toVar();
+      sharp.mulAssign(mix(1, gain.most, smoothstep(...gain.from, sharp)));
       const over = sharp.sub(lights.from).max(0).toVar();
       const bright = sharp.min(lights.from).add(exp(over.div(-lights.room)).oneMinus().mul(lights.room)).toVar();
       const color = soft.zw.mul(mix(1, pale.keeps, smoothstep(...pale.from, bright))).toVar();
@@ -178,7 +182,7 @@ export class Footage {
       const grain = vec4(texture(this.#grain.texture, point).level(int(0)) as Node<'vec4'>).mul(this.#noise).toVar();
       const [low, high] = noise.between;
       const strength = mix(noise.dark, noise.bright, bright.sub(low).div(high - low).saturate());
-      const y = bright.mul(1 - black).add(black).add(grain.x.mul(strength));
+      const y = bright.add(grain.x.mul(strength));
       const result = toColor(y, color.x.add(grain.y.mul(noise.color)), color.y.sub(grain.y.mul(noise.color * 0.7)));
       // The blur has taken the dithering of the tone mapping with it, and without noise a smooth sky would show steps.
       return vec4(clamp(result.add(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255)), 0, 1), 1);
