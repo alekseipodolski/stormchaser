@@ -75,7 +75,9 @@ const bowFrom = [rainExtinction(rainbow.least[0], 0), rainExtinction(rainbow.lea
 type Widened<T> = T extends number ? number : T extends readonly [number, number, number] ? readonly [number, number, number] : readonly [number, number];
 /** `rainSnow` or `rainStreaks`. */
 type Snow = { readonly [K in keyof typeof rainSnow]: Widened<(typeof rainSnow)[K]> };
-type Visit = (t: Float, place: Vector3Node, extinction: Float, step: Float, before: Float) => void;
+type Visit = (t: Float, place: Vector3Node, extinction: Float, step: Float, before: Float, density: Float) => void;
+/** Of the rain at a place: its extinction as it is drawn, 1/m, and how dense the strand there is, 1 where most of the light of all strands comes from. */
+type RainAt = (place: Vector3Node) => Node<'vec2'>;
 
 export class RainNodes {
   /** Distance from the camera at which the curtains begin, m. Closer to it near-rain.ts draws the rain. */
@@ -115,8 +117,8 @@ export class RainNodes {
     this.#storm = storm;
     this.#lightning = lightning;
     this.#snow = kind === 3 ? rainSnow : kind === 4 ? streaks : null;
-    if (this.#snow) this.extinctionAt = this.#snowfall(this.#snow);
-    else if (kind === 1 || kind === 2) this.extinctionAt = this.#curtain(kind);
+    if (this.#snow) this.#rainAt = this.#snowfall(this.#snow);
+    else if (kind === 1 || kind === 2) this.#rainAt = this.#curtain(kind);
   }
 
   /** Shows this moment from the next picture on. */
@@ -203,15 +205,20 @@ export class RainNodes {
   }
 
   /** Extinction of rain and hail at a place as it is drawn, 1/m. Has to be called inside `Fn`. */
-  extinctionAt = (place: Vector3Node): Float => {
+  extinctionAt(place: Vector3Node): Float {
+    return this.#rainAt(place).x;
+  }
+
+  #rainAt: RainAt = (place) => {
     const smooth = extinctionOf(this.#storm.smoothRainAround(place)).toVar();
     smooth.mulAssign(this.#veilAt(place.z, smooth));
-    If(smooth.greaterThan(1e-6), () => { smooth.mulAssign(this.#shaft(place)); });
-    return smooth;
+    const shaft = float(1).toVar();
+    If(smooth.greaterThan(1e-6), () => { shaft.assign(this.#shaft(place)); });
+    return vec2(smooth.mul(shaft), shaft.div(shafts.densest));
   };
 
   /** The same with the upper end of `rainCurtain`. A function of its own in the shader: its variables do not add to the memory that all of it shares. */
-  #curtain(kind: 1 | 2): (place: Vector3Node) => Float {
+  #curtain(kind: 1 | 2): RainAt {
     const { from, lifted, thinnest, behind, power, rim, into } = curtain;
     return Fn(([place]: [Vector3Node]) => {
       const { x: underside, y: toRim, z: along } = this.#cloud.anvilOver(place.xy).toVar();
@@ -225,13 +232,14 @@ export class RainNodes {
       const covered = toRim.div(-rim).smoothstep(0, 1).mul(underside.add(into).sub(place.z).div(into).smoothstep(0, 1));
       water.mulAssign(mix(float(1), covered, high.mul(5).smoothstep(0, 1).mul(share.mul(4).min(1))));
       water.mulAssign(this.#veilAt(place.z, water));
-      If(water.greaterThan(1e-6), () => { water.mulAssign(this.#shaft(place, high.mul(share))); });
-      return water;
-    }).setLayout({ name: `rainWithCurtain${kind}`, type: 'float', inputs: [{ name: 'place', type: 'vec3' }] }) as (place: Vector3Node) => Float;
+      const shaft = float(1).toVar();
+      If(water.greaterThan(1e-6), () => { shaft.assign(this.#shaft(place, high.mul(share))); });
+      return vec2(water.mul(shaft), shaft.div(shafts.densest));
+    }).setLayout({ name: `rainWithCurtain${kind}`, type: 'vec2', inputs: [{ name: 'place', type: 'vec3' }] }) as RainAt;
   }
 
   /** `#curtain` with the strands of `rainSnow` or `rainStreaks`, which take the place of the shafts in it. */
-  #snowfall(snow: Snow): (place: Vector3Node) => Float {
+  #snowfall(snow: Snow): RainAt {
     const { from, lifted, rim, into } = curtain;
     const isDrifting = snow === streaks;
     const behind: readonly [number, number] = isDrifting ? streaks.behind : curtain.behind;
@@ -242,6 +250,7 @@ export class RainNodes {
       const map = extinctionOf(this.#storm.smoothRainAround(place)).toVar();
       const water = map.toVar();
       const isSnow = float(0).toVar();
+      const density = float(1).toVar();
       If(falls.greaterThan(0), () => {
         // Where the strand through this place would meet the ground, as in `#shaft`, or where the cell is that it comes from.
         const fall = isDrifting ? place.z.negate().add(streaks.heights[0]).max(0).toVar() : place.z.negate();
@@ -263,11 +272,16 @@ export class RainNodes {
         // Where the curtain begins `cover` cuts off little, but heavy rain fills it at once: over the cloud there would be snow.
         water.assign(isDrifting ? max(map.mul(cover), added.mul(covered)) : max(map, added).mul(cover));
         water.mulAssign(mix(float(1), strand, apart.mul(isSnow)).mul(this.shaftShare).add(this.shaftShare.oneMinus()));
+        density.assign(mix(float(1), strand.div(snow.densest), apart.mul(isSnow)));
       });
       water.mulAssign(this.#veilAt(place.z, water));
-      If(water.greaterThan(1e-6), () => { water.mulAssign(mix(this.#shaft(place), 1, isSnow)); });
-      return water;
-    }).setLayout({ name: isDrifting ? 'rainWithStreaks' : 'rainWithSnow', type: 'float', inputs: [{ name: 'place', type: 'vec3' }] }) as (place: Vector3Node) => Float;
+      If(water.greaterThan(1e-6), () => {
+        const shaft = this.#shaft(place).toVar();
+        water.mulAssign(mix(shaft, 1, isSnow));
+        density.mulAssign(mix(shaft.div(shafts.densest), 1, isSnow));
+      });
+      return vec2(water, density);
+    }).setLayout({ name: isDrifting ? 'rainWithStreaks' : 'rainWithSnow', type: 'vec2', inputs: [{ name: 'place', type: 'vec3' }] }) as RainAt;
   }
 
   /** Light of rain at a place, whiter where snow falls: that of the sun, and the rest. Also a function of its own. */
@@ -285,9 +299,9 @@ export class RainNodes {
    * Light that rain with this extinction sends out, kcd/m², where nothing shines through it: `once * x + again * y + even`,
    * where x and y are the two phase functions of the cloud for the direction from the sun. `direction`: that of the view, for flashes. Rain has nearly the same mean
    * cosine: large drops have 0.88. `behind`: light from behind the storm, see
-   * `#behind`, for the rain of a ray. `onDrops`: the sunlight for the rainbow on liquid drops, klx. The light that is taken away from the low sun, see `lowSun`, is left in it.
+   * `#behind`, for the rain of a ray. `density`: that of the strand, see `RainAt`. `onDrops`: the sunlight for the rainbow on liquid drops, klx. The light that is taken away from the low sun, see `lowSun`, is left in it.
    */
-  lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow)): { once: Vector3Node; again: Vector3Node; even: Vector3Node; onDrops: Vector3Node } {
+  lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow), density: Float = float(1)): { once: Vector3Node; again: Vector3Node; even: Vector3Node; onDrops: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
     const { sunThickness, sky, ground, side } = this.#light.sampleInside(place);
     const falling = extinction.div(this.#veilAt(place.z, extinction)).toVar();
@@ -305,7 +319,7 @@ export class RainNodes {
       again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
         .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))
-        .add(direction ? this.#lightning.inRain(place, direction) : this.#lightning.inAir(place)).add(behind.mul(exp(own.mul(shadow).negate()))),
+        .add(direction ? this.#lightning.inRain(place, direction, density) : this.#lightning.inAir(place)).add(behind.mul(exp(own.mul(shadow).negate()))),
     };
   }
 
@@ -370,13 +384,13 @@ export class RainNodes {
         const middle = t.add(length.mul(share)).toVar();
         share.assign(share.add(0.618034).fract());
         const place = eye.add(direction.mul(middle)).toVar();
-        const extinction = this.extinctionAt(place).toVar();
+        const { x: extinction, y: density } = this.#rainAt(place).toVar();
         const most = place.xy.length().lessThan(rainBands.outer[1]).select(longest.min(this.#bandStep), longest);
         const wanted = float(config.depthPerStep).div(extinction.max(1e-7)).clamp(config.least, most).toVar();
         // Too long for so much rain: the same way again in shorter steps.
         If(wanted.lessThan(length.mul(0.6)), () => { step.assign(wanted); }).Else(() => {
           If(extinction.greaterThan(1e-7), () => {
-            visit(middle, place, extinction, length, passed);
+            visit(middle, place, extinction, length, passed, density);
             passed.mulAssign(exp(extinction.mul(length).negate()));
           });
           t.addAssign(length);
@@ -428,13 +442,13 @@ export class RainNodes {
     const toStorm = ray.eye.xy.negate().normalize().dot(ray.direction.xy.div(ray.direction.xy.length().max(1e-3))).smoothstep(...strip.toStorm).toVar();
     const bow = toSun ? this.#rainbow(ray.direction, toSun) : vec3(0);
     const whitened = this.#snow && this.#whitened(this.#snow);
-    const passed = this.#march({ ...ray, last }, (t, place, extinction, step, before) => {
+    const passed = this.#march({ ...ray, last }, (t, place, extinction, step, before, density) => {
       const lost = exp(extinction.mul(step).negate()).oneMinus().toVar();
       const [isBeforeCloud, isBeforeVortex] = [t.lessThan(cloudAt).toVar(), t.lessThan(vortexAt).toVar()];
       const weight = before.mul(lost).mul(isBeforeCloud.select(1, cloud.through)).mul(isBeforeVortex.select(1, vortex.through)).toVar();
       If(weight.greaterThan(0.002), () => {
         const reached = mix(float(1), t.div(ray.eye.xy.length().max(1)).smoothstep(...strip.from), toStorm);
-        const { once, again, even, onDrops } = this.lightParts(place, extinction, ray.direction, behind.mul(reached), shadow);
+        const { once, again, even, onDrops } = this.lightParts(place, extinction, ray.direction, behind.mul(reached), shadow, density);
         const fromSun = once.mul(phases.x).add(again.mul(phases.y));
         light.addAssign((whitened ? whitened(fromSun, even, place) : fromSun.add(even)).add(onDrops.mul(bow)).mul(weight));
       });

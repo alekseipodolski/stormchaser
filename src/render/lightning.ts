@@ -28,12 +28,23 @@ export interface LightningNodes {
   inCloud(place: Vector3Node): Vector3Node;
   /** The same for a drop of rain near the eye, from all sides. */
   inAir(place: Vector3Node): Vector3Node;
-  /** The same for rain that is seen along a unit vector: bright before a flash. */
-  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node;
+  /** The same for rain that is seen along a unit vector: bright before a flash. `density`: that of the strand there, 1 is the mean. */
+  inRain(place: Vector3Node, direction: Vector3Node, density: Float): Vector3Node;
   /** The same for a matte body, seen along a unit vector: bright if the light is on this side of it, dark if it is behind it. */
   onBody(place: Vector3Node, direction: Vector3Node): Vector3Node;
   /** Light on the level ground, klx, without its color. */
   onGround(place: Vector3Node): Float;
+}
+
+/**
+ * How much more or less of the light in the cloud a strand of this density sends on, 1 in the mean. `behind`: 1 if the flash is far behind it as seen
+ * from the eye, 0 and less if it is beside it or before it. The same as in `LightningLight.#ofStrand`, for the tests.
+ */
+export function shareOfStrand(density: number, behind: number, height: number): number {
+  const { behind: darker, most, heights: [low, high] } = config.strands;
+  const over = Math.min(Math.max((height - low) / (high - low), 0), 1);
+  const away = Math.min(Math.max(density - 1, -most), most);
+  return 1 - away * Math.max(behind, 0) * darker * over * over * (3 - 2 * over);
 }
 
 type Lights = ReturnType<typeof uniformArray<'vec4'>>;
@@ -55,6 +66,18 @@ export class LightningLight implements LightningNodes {
 
   /** `glowLimit` of the config, or less for a look of the picture that makes contrasts stronger. */
   glowLimit: number = config.glowLimit;
+
+  /** 1 with the trial of strands that differ in the light of a flash. */
+  readonly #strands = uniform(0).setGroup(renderGroup);
+
+  /** Whether dense strands of the rain before a flash get less of its light, `strands` of the config: a trial until the author has decided. */
+  get hasStrands(): boolean {
+    return this.#strands.value === 1;
+  }
+
+  set hasStrands(isOn: boolean) {
+    this.#strands.value = isOn ? 1 : 0;
+  }
 
   /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
   #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
@@ -90,26 +113,34 @@ export class LightningLight implements LightningNodes {
   }
 
   /** The light in the cloud that comes to a drop at this place, for `#around`: what goes through the base, and what the rain itself passes on, see `inRain` of the config. */
-  #fromCloud(place: Vector3Node): (toLight: Vector3Node, rSquared: Float) => Float {
+  #fromCloud(place: Vector3Node, ofStrand: (toLight: Vector3Node, r: Float) => Float = () => float(1)): (toLight: Vector3Node, rSquared: Float) => Float {
     const { strength, spread, low, heights } = config.inRain;
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
     const share = place.z.smoothstep(...heights).mul(1 - low).add(low).mul(strength * 3 * s / config.throughBase);
-    return (_, rSquared) => {
+    return (to, rSquared) => {
       const r = rSquared.add(spread ** 2 - config.spread.open ** 2).sqrt();
-      return rSquared.div(r).mul(exp(r.div(-config.reach))).mul(share).add(1);
+      return rSquared.div(r).mul(exp(r.div(-config.reach))).mul(share).mul(ofStrand(to, r)).add(1);
     };
+  }
+
+  /** `shareOfStrand` for a strand that is seen along a unit vector. */
+  #ofStrand(place: Vector3Node, direction: Vector3Node, density: Float): (toLight: Vector3Node, r: Float) => Float {
+    const { behind, most, heights } = config.strands;
+    const less = density.sub(1).clamp(-most, most).mul(place.z.smoothstep(...heights)).mul(this.#strands).mul(behind).toVar();
+    // `r` is never less than `spread`, so this goes from 0 to 1 over some km behind the strand.
+    return (to, r) => to.dot(direction).div(r).max(0).mul(less).oneMinus();
   }
 
   inAir(place: Vector3Node): Vector3Node {
     return this.#around(place, () => float(1), this.#fromCloud(place)).div(4 * Math.PI).mul(tint);
   }
 
-  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node {
+  inRain(place: Vector3Node, direction: Vector3Node, density: Float): Vector3Node {
     const { strength, asymmetry: g, reach } = config.curtain;
     // The phase function of Henyey and Greenstein, 1 in the mean.
     const phase = (to: Vector3Node, rSquared: Float) =>
       float(1 + g * g).sub(to.dot(direction).div(rSquared.sqrt()).mul(2 * g)).pow(-1.5).mul(exp(rSquared.sqrt().div(-reach))).mul((1 - g * g) * strength);
-    return this.#around(place, phase, this.#fromCloud(place)).div(4 * Math.PI).mul(tint);
+    return this.#around(place, phase, this.#fromCloud(place, this.#ofStrand(place, direction, density))).div(4 * Math.PI).mul(tint);
   }
 
   onBody(place: Vector3Node, direction: Vector3Node): Vector3Node {

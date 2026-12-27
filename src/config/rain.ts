@@ -128,6 +128,7 @@ export const rainSnow = {
   /** Values of the noise between which a strand goes from its least to its most, and these two as shares of the mean. */
   edges: [-0.03, 0.24], // TUNE
   between: [0.3, 3], // TUNE
+  densest: 2.27, // of all the snow, the mean of these shares: most of the light comes from there. Computed from the noise
   /** How far the strands are told apart, near the mesocyclone and from the second distance on, m. Estimates of a meteorologist: an even veil up to 10 to 15 km, single bands beyond 25 km. */
   apart: [0.2, 1], // TUNE
   over: [10_000, 27_000], // TUNE
@@ -173,6 +174,7 @@ export const rainShafts = {
    */
   balance: 0.105, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts
+  densest: 1.54, // of all the rain, the mean of what the noise makes of its share: most of the light comes from there. Computed from the noise
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean
   leanTop: 1600, // TUNE, m, above this height they do not lean any further
@@ -238,6 +240,12 @@ export const lightningDrawing = {
    * `strength`: with all of it the shafts and the edge of the cloud at the tornado were washed out.
    */
   inRain: { strength: 0.6, spread: 3800, low: 0.4, heights: [1500, 6000] }, // TUNE
+  /**
+   * A trial until the author has decided, `?flashstrands=1`: how much less of that light a dense strand sends out before a flash behind it. It is added to
+   * what the rays do anyway, because rain hides the glowing cloud behind it. It fades out downward between the `heights`, m, and beside the flash.
+   * `most`: a density farther from the mean than this counts as this. Behind a flash nothing is added: such rain is so thick that no strand is seen in it.
+   */
+  strands: { behind: 1, most: 0.6, heights: [3800, 4800] }, // TUNE
   color: [0.86, 0.95, 1.25], // TUNE, bluish white
   /**
    * The highest light in the cloud, right at the flash, in units of the light that the exposure shows as white. The surface that

@@ -4,12 +4,16 @@ import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
 import { flashLight, flashRate } from '../src/config/lightning';
-import { lightningDrawing } from '../src/config/rain';
+import { lightningDrawing, rainShafts } from '../src/config/rain';
+import { parseFlashStrands } from '../src/debug/flash-fields';
+import { shareOfStrand } from '../src/render/lightning';
 import { cloudAt, cloudFrame, createCloudField } from '../src/storm/cloud';
+import { createCloudNoise, noiseChannels, noiseSize, readCloudNoise } from '../src/storm/cloud-noise';
 import { channelOf, createLightning, lightOf, longestFlash, rateFor } from '../src/storm/lightning';
 import type { Flash } from '../src/storm/lightning';
 import { createPhases, stepsPerSecond } from '../src/storm/phases';
 import { createPrecipitationField } from '../src/storm/precipitation';
+import { createRandom, streams } from '../src/storm/random';
 import type { StormState } from '../src/storm/types';
 import { createWindField } from '../src/storm/wind';
 
@@ -177,4 +181,35 @@ it('gives the rain no more light of a flash than the surface of the cloud may ge
   }
   expect(low).toBeLessThan(1);
   expect(heights[0]).toBeLessThan(heights[1]);
+});
+
+it('makes dense strands darker before a flash behind them, not lower down or beside it, and keeps the mean', () => {
+  const { strands: { heights: [low, high] }, inRain: { strength } } = lightningDrawing;
+  expect(shareOfStrand(1.4, 1, high)).toBeLessThan(1);
+  expect(shareOfStrand(0.3, 1, high)).toBeGreaterThan(1);
+  expect(shareOfStrand(1.4, 1, (low + high) / 2)).toBeGreaterThan(shareOfStrand(1.4, 1, high));
+  expect(shareOfStrand(1.4, 0.5, high)).toBeGreaterThan(shareOfStrand(1.4, 1, high));
+  for (const density of [0, 0.5, 1, 1.7, 5]) {
+    for (const behind of [0, -1]) expect(shareOfStrand(density, behind, high)).toBe(1);
+    expect(shareOfStrand(density, 1, low)).toBe(1);
+    // Nowhere more light than all of the strength would give, see above, and never less than none.
+    expect(shareOfStrand(density, 1, high)).toBeGreaterThan(0);
+    expect(shareOfStrand(density, 1, high) * strength).toBeLessThan(1);
+  }
+
+  // The noise of the shafts as in `RainNodes.#shaft`.
+  const noise = createCloudNoise(1);
+  const random = createRandom(4, streams.cloud);
+  const value = () => readCloudNoise(noise, noiseChannels.wisps, random() * noiseSize, random() * noiseSize, random() * noiseSize);
+  const { shares, contrast, balance, least, densest } = rainShafts;
+  const shafts = Array.from({ length: 40_000 }, () => Math.max(least, 1 + contrast * (shares[0] * value() + shares[1] * value() + balance)));
+  const sum = shafts.reduce((all, shaft) => all + shaft);
+  expect(shafts.reduce((all, shaft) => all + shaft * shaft, 0) / sum).toBeCloseTo(densest, 1);
+  const light = shafts.reduce((all, shaft) => all + shaft * shareOfStrand(shaft / densest, 1, high), 0);
+  expect(light / sum).toBeCloseTo(1, 1);
+});
+
+it('reads from the address whether the strands are told apart', () => {
+  expect(parseFlashStrands('?seed=1&flashstrands=1')).toBe(true);
+  for (const other of ['', '?flashstrands=', '?flashstrands=0', '?flashstrands=yes']) expect(parseFlashStrands(other)).toBe(false);
 });
