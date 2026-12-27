@@ -18,6 +18,7 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 - A subagent that changes code gets its own worktree and branch. One of them joins the changes, and the joined version is checked again.
 - Only one subagent measures frame time. Nobody else uses the graphics card during that time.
 - The advisers (meteorologist, geographer, storm chaser) know nothing about the code. Their opinion goes to the author first and becomes work only when the author decides so.
+- The visual designer cares for a striking picture that stays believable and fits into the frame. It proposes and measures, but writes no code. Where an idea touches the sky, the land, the chase or the frame time, the main thread asks the meteorologist, the geographer, the storm chaser or the graphics engineer before it goes to the author. An engineer builds it only after the author's decision.
 - Look and form are chosen step by step: a sheet, the author's decision, the next step. Parallel work does not run ahead of these decisions.
 
 ## Servers and browsers
