@@ -213,6 +213,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a ninth of the pixels, on Retina screens at a sixteenth, and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+- Seen from farther than 10 km, parts of the picture in which everything is farther away than 8 km get their rays only in every other frame while the view is still. A change of the storm shows there up to one frame later and settles in twice the time.
 
 ## Small cumulus
 
