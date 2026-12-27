@@ -673,6 +673,39 @@ Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, b
 
 The last four are the same on WebGPU and WebGL 2. They check the tables, not the model: both sides have the same multiple scattering.
 
+**The night sky, first part, 2026-12-28.** Moon, planets and stars are calculated, and nothing of them is drawn yet. The code is in `src/atmosphere/moon.ts`, `planets.ts`, `stars.ts` and `star-table.ts`, the values are in `src/config/night-sky.ts`. The time is an argument here too, and every body has azimuth, height and height with refraction as the sun has. Rules, table and reference values come from the astronomer.
+
+| What | How | Holds for |
+| --- | --- | --- |
+| Moon, `moonPosition` | Meeus, chapter 47: the largest 24, 13 and 24 terms for longitude, latitude and distance. Then the parallax: `tan h' = (r sin h - R) / (r cos h)` with the height `h` and the distance `r` from the center of the Earth and its radius `R`. Without it the moon stands up to 1° too high | Every date from 2000 to 2050 |
+| Its phase and brightness | Phase angle `i` from the angle to the sun, Meeus, equation 48.3; lit share `(1 + cos i) / 2`; `V = 0.21 + 5 log10(r Δ) + 0.026 i + 4e-9 i⁴` (C. W. Allen, known from memory; distances in astronomical units, `r` of the sun taken as 1), and 0.12 darker near the full moon, as Horizons says | The same |
+| Mars, Jupiter, Saturn, `planetPositions` | Lines through the places of [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/) as seen from Kansas, by the astronomer | 48 hours before and after midnight of 21 to 22 May 2016. On other dates there are none |
+| Stars, `starPositions` | 240 stars from Wikidata, precession IAU 1976 (Meeus, equations 21.3 and 21.4), sidereal time (12.4), horizon (13.5 and 13.6) | Places: every date. But only stars of an evening in May are in the table, so on other dates a part of the sky has none, for example most of Orion |
+
+**With another `date=`** the moon is right in place, phase and brightness, the planets are missing except from 20 to 23 May 2016, and the stars stand where they belong, but not all are there.
+
+**Which stars are seen** [TUNE], `brighterThanFaintest`. The planets follow the same rule. A star above the horizon is seen if
+
+`V + k X(h) ≤ L + k - 0.04 max(0, 12 + s)² - 1.9 max(0, 1 - ρ / 15)`
+
+with `k` = 0.25 magnitudes, the air mass `X` of Kasten and Young (1989), the height `h` without refraction, the limit straight up `L`, the height of the sun `s` in degrees and the angle to the moon `ρ` in degrees; the last part is 0 while the moon is below the horizon. The dusk was fitted by the astronomer to B. Schaefer's program VISLIMIT.BAS (Sky & Telescope, May 1998), the part of the moon to its accepted glow. `L` is 3.5; the author chooses between 3.5 and 3.0 in the game. The function gives the distance to the limit in magnitudes, so that the drawing can fade stars in and out.
+
+| Stars seen, clear sky | 21:00 | 21:15 | 21:30 | 21:45 | 22:00 | 22:30 | 24:00 | 02:00 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `L` = 3.5 | 2 | 14 | 36 | 68 | 72 | 74 | 78 | 78 |
+| `L` = 3.0 | 1 | 7 | 24 | 35 | 39 | 41 | 40 | 44 |
+
+| Check, `tests/night-sky.test.ts` | Limit, set before by the astronomer | Largest difference |
+| --- | --- | --- |
+| Moon, planets and sun of the night against Horizons, 7 moments, and the moon every hour from 20:00 to 04:00 | 0.1° | 0.02° |
+| 8 stars against the US Naval Observatory | 0.1° | 0.011° |
+| Angle between moon and Mars at 23:00 | 0.1° | 0.01° |
+| Rise of Saturn at 21:32 | 1 minute | Within the limit |
+| Brightness of the planets / of the moon at 22:00 | 0.05 / 0.15 | 0 / 0.05 |
+| Number of stars at 22:30, `L` 3.5 and 3.0 | 3 | 0 |
+
+The moon was also compared with Horizons at 93 other moments, 49 from 2000 to 2049 and 44 in May and June 2016: the largest difference is 0.021°, and 0.13 magnitudes, near the full moon, where 0.12 are intended. Seven of them are in the tests.
+
 **Units.** Light falling on a surface is in kilolux, light seen by the camera in kilocandelas per m². A white matte surface with E klx sends out E / π kcd/m². The unit is not the lux, because the 16-bit numbers of the picture end at 65504. The same exposure and tone mapping (`src/render/tone-mapping.ts`, AgX and a grading after it) apply to everything. The exposure follows the light of a clear day on the ground (`exposure` in `src/config/sky.ts`) and, in part, the light that the cloud leaves around the camera, see 2.4. It never follows the picture, so the base of a storm stays dark. What the tone mapping does to colors is in 2.4c.
 
 **For other tasks:** `view.sky`, the class `Sky` in `src/render/sky.ts`. All of these return nodes and only read small tables, so they can be used in every material, in the vertex stage, and in a loop.

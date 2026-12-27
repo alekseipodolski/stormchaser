@@ -1,6 +1,6 @@
 // Position of the sun, docs/SPEC.md section 10. The time is always an argument, never the clock of the computer.
 
-const { asin, atan2, cos, floor, PI, sin, tan } = Math;
+const { asin, atan2, cos, floor, hypot, min, PI, sin, tan } = Math;
 const degree = PI / 180;
 
 /** Civil time in Kansas (Central Time), with daylight saving time when it is in force. */
@@ -13,13 +13,22 @@ export interface LocalTime {
   readonly hour: number;
 }
 
-export interface SunPosition {
+/** Where the sun, the moon, a planet or a star stands. */
+export interface SkyPosition {
   /** Radians, clockwise from north. */
   readonly azimuth: number;
-  /** Radians above the horizon, of the center of the sun, without refraction. */
+  /** Radians above the horizon, of the center of the body, without refraction. */
   readonly elevation: number;
-  /** The same as it is seen from the ground: refraction lifts the sun by about half a degree at the horizon. */
+  /** The same as it is seen from the ground: refraction lifts a body by about half a degree at the horizon. */
   readonly apparentElevation: number;
+}
+
+export type SunPosition = SkyPosition;
+
+/** Degrees north and east. */
+export interface Place {
+  readonly latitude: number;
+  readonly longitude: number;
 }
 
 /** Julian day number at the midnight, 0 h, with which a day of the Gregorian calendar begins. */
@@ -53,12 +62,35 @@ export function toJulianDay(time: LocalTime): number {
   return julianDay(time.year, time.month, time.day) + (time.hour + hoursToUtc(time)) / 24;
 }
 
+/** Degrees by which the vernal equinox stands past the meridian of Greenwich, `days` after 2000 January 1, 12 h UTC. Meeus, equation 12.4, without nutation. */
+export const siderealTime = (days: number): number => 280.46061837 + 360.98564736629 * days;
+
+/**
+ * Turns a place among the stars, of the equator and the equinox of the date, radians, to the horizon. Meeus, equations 13.5 and 13.6.
+ * `sidereal`: degrees, at Greenwich.
+ */
+export function toHorizon(rightAscension: number, declination: number, sidereal: number, { latitude, longitude }: Place): SkyPosition {
+  const hourAngle = (sidereal + longitude) * degree - rightAscension;
+  const phi = latitude * degree;
+  const elevation = asin(sin(phi) * sin(declination) + cos(phi) * cos(declination) * cos(hourAngle));
+  const azimuth = PI + atan2(sin(hourAngle), cos(hourAngle) * sin(phi) - tan(declination) * cos(phi));
+  return { azimuth, elevation, apparentElevation: elevation + refraction(elevation) };
+}
+
+/** Angle between two bodies, radians, without refraction. */
+export function separation(a: SkyPosition, b: SkyPosition): number {
+  // The chord between the unit vectors: the arc cosine of their product is not exact for small angles.
+  const [x, y] = [cos(a.elevation), cos(b.elevation)];
+  const flat = hypot(x * sin(a.azimuth) - y * sin(b.azimuth), x * cos(a.azimuth) - y * cos(b.azimuth));
+  return 2 * asin(min(hypot(flat, sin(a.elevation) - sin(b.elevation)) / 2, 1));
+}
+
 /**
  * Position of the sun at a Julian day in UTC, for a place in degrees north and east. Meeus, "Astronomical Algorithms",
  * chapters 12, 13 and 25, the method of lower accuracy: 0.01 degrees. The solar calculator of NOAA uses the same.
  * The difference between UTC and the time of the planets, about 70 s, is ignored: the sun moves by 0.001 degrees in it.
  */
-export function sunPosition(julian: number, { latitude, longitude }: { latitude: number; longitude: number }): SunPosition {
+export function sunPosition(julian: number, place: Place): SunPosition {
   const days = julian - 2_451_545;
   const t = days / 36_525;
   const meanLongitude = 280.46646 + t * (36_000.76983 + t * 0.0003032);
@@ -72,13 +104,7 @@ export function sunPosition(julian: number, { latitude, longitude }: { latitude:
 
   const rightAscension = atan2(cos(obliquity) * sin(ecliptic), cos(ecliptic));
   const declination = asin(sin(obliquity) * sin(ecliptic));
-  const siderealTime = 280.46061837 + 360.98564736629 * days + nutation * cos(obliquity);
-  const hourAngle = (siderealTime + longitude) * degree - rightAscension;
-
-  const phi = latitude * degree;
-  const elevation = asin(sin(phi) * sin(declination) + cos(phi) * cos(declination) * cos(hourAngle));
-  const azimuth = PI + atan2(sin(hourAngle), cos(hourAngle) * sin(phi) - tan(declination) * cos(phi));
-  return { azimuth, elevation, apparentElevation: elevation + refraction(elevation) };
+  return toHorizon(rightAscension, declination, siderealTime(days) + nutation * cos(obliquity), place);
 }
 
 /**

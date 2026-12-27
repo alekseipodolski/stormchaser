@@ -135,7 +135,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The GPU calculates with 32 bits and reads the gusts and the rain through the texture filter. The differences from the CPU are measured in SPEC section 10, task 2.1. Only the CPU decides anything in the game.
 ## Sky and sun
 
-`src/atmosphere/sun.ts`, `src/render/sky-model.ts`, `src/render/sky-nodes.ts`, `src/render/sky.ts`
+`src/atmosphere/sun.ts`, `moon.ts`, `planets.ts` and `stars.ts` beside it, `src/render/sky-model.ts`, `src/render/sky-nodes.ts`, `src/render/sky.ts`
 
 - The whole game area has the sun of one place, 38.5° N, 98.5° W. The present rules of daylight saving time are used for every year.
 - Refraction moves only the position of the sun. Its disc is not flattened, and light goes in straight lines.
@@ -146,7 +146,11 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Light has three colors instead of a spectrum. They were fitted for the sky and the sunlight. Sunlight within a few degrees of the horizon has too much or too little blue.
 - The planet has one ground color. The light that it sends up does not change with the fields, and with the shadow of the cloud only where it falls on the cloud.
 - The ground of the game is flat and the air is round. At a distance of 100 km the round ground would be 800 m lower.
-- After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
+- After sunset the light falls until everything is black. There are no lights of towns. Moon, planets and stars are calculated, but not drawn yet.
+- The places of the moon are good to about 0.02°, with the largest terms of its orbit and the Earth as a ball. Its brightness knows neither the changing distance of the sun nor the difference between the waxing and the waning moon.
+- Mars, Jupiter and Saturn exist only from 20 to 23 May 2016, on straight lines and with a fixed brightness. There are no other planets.
+- The stars are those of an evening in May, down to magnitude 3.7. On other dates a part of the sky has none. They do not move among each other, and variable stars have a fixed brightness; that of Dschubba is an estimate.
+- Which stars are seen follows a fitted rule: one value for the air of every day, the height of the sun, and a circle around the moon that is the same for every phase. A thin moon hides as many stars as a full one.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
 - The exposure follows the light by a formula and not the picture: that of a clear day, and under the cloud a part of what the cloud leaves around the camera, from 7 places and without the detail of the cloud. An eye would also react to where it looks, for example to the bright strip at the horizon.
 - The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white, and at dusk the field there stays nearly black.
