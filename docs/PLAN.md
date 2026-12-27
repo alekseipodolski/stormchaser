@@ -422,9 +422,14 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - Accepted by the author on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
 - [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
   - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
+  - The new form of the storm, accepted provisionally by the author on 2026-12-27 after a look in motion: branch `draft/form-6b-joined`, not on `main` yet. One round tower, a low shelf that dissolves in the rain, a calm lit side of the tower, no trembling, a rainbow only in liquid rain. Still to do before the final word, in this order:
+    1. Measure the time of a frame, because the picture stutters at times, and find the cause
+    2. Take away the thin light strip on the upper edge of the shelf under the tower
+    3. The author chooses among the remarks of the meteorologist: the foot of the tower is lost in haze from the rear, sky shows between the rain and the anvil, the shelf sticks out 3 to 4 km behind the tower
+    4. Repair the 24 failing tests, check Safari, join with `main`
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
-- [ ] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27. **The next step,** before 2.36, as soon as the author has checked the storm with the calm tower and without trembling
+- [ ] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27. **The next step,** before 2.36, side by side with the light strip of 2.34 and after its measurement of the frame
   - It takes the place of more than ten scripts outside the repository: pictures of named views, a sheet "now / after", the trembling of a place, the private memory of the shaders, the time of a frame
   - Few clear commands with the same parameters, so that an agent need not learn them anew. No new dependency: Playwright is there
 - [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
