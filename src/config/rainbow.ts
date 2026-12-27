@@ -12,9 +12,14 @@ export const rainbow = {
   /** Half of the light that a large drop takes out of a ray goes past it and is bent by less than a degree. The rest goes through it. */
   share: 0.5,
   /**
-   * Only liquid drops make a bow, so it ends around the height where the air of the day has 0 °C: from full to nothing between these heights over it, m.
-   * Ice needs some hundred meters below it to melt, and a few drops stay liquid above it.
+   * Only liquid drops make a bow, so it ends where the snow begins to melt, at the height where the air of the day has 0 °C: from full to nothing between
+   * these heights over it, m. Snow needs some hundred meters of fall below it to melt.
    */
-  melting: [-600, 200], // TUNE
+  melting: [-500, 0], // TUNE
+  /**
+   * mm/h, between which the bow comes in with the rain. The rain of the map has a wide fringe of traces that hide nothing. Nothing shades them either, so
+   * the bow was as bright in them as in rain, and from the northeast it went on in open air to 21 degrees over the horizon.
+   */
+  least: [0.06, 0.14], // TUNE
   strength: 2.3, // TUNE, 1 is what the formula says. The rain of the game sends out more light of its own than real rain, and the bow would be pale before it
 } as const;

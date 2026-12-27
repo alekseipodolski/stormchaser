@@ -408,6 +408,18 @@ export function createCloudNodes() {
       .add(rimWaves.rim.mul(ease(downwind.div(anvilConfig.farDown)).oneMinus()).mul(cutBy(unevenStorm.rim.shares, wavesAt(at))));
   }
 
+  /**
+   * Height of the smooth underside of the anvil over a place, m, `anvilRimAt`, and how far the place is from the rear end of the rain along its axis, m. Only
+   * for a function of its own in the shader, because it takes much memory.
+   */
+  function anvilOver(at: Vector2Node): Vector3Node {
+    const rim = anvilRimAt(at).toVar();
+    const inside = rim.div(-anvilConfig.edge).clamp(0, 1).toVar();
+    const downwind = at.sub(anvil.place).dot(anvilWind).max(0);
+    const underside = topHeight.sub(anvil.thickness.mul(inside).mul(inside.negate().add(2)).div(downwind.div(anvilConfig.thinning).add(1)));
+    return vec3(underside, rim, at.sub(flank.place).dot(flank.along));
+  }
+
   /** Both noises and the slope of the lumps, -1 to 1, at a place given in tiles. */
   const sample = (place: Vector3Node): Node<'vec4'> => vec4(noise.sample(place.add(0.5 / noiseSize)).level(int(0))).mul(2).sub(1);
   /** One value of the noise, -1 to 1, at a place given in tiles. */
@@ -802,6 +814,7 @@ export function createCloudNodes() {
     placeOf,
     shapeAt,
     anvilRimAt,
+    anvilOver,
     surfaceAt,
     densityFrom,
     reliefAt,

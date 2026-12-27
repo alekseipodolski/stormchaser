@@ -89,6 +89,78 @@ export const openStrip = {
   toStorm: [0.2, 0.8], // TUNE
 } as const;
 
+/**
+ * The upper end of the curtains, which is only drawn. Particles of the map start within 4.5 km of the core and sink while the wind carries them away, so
+ * far from the core the map ends some km under the anvil, and there was sky between the two. What falls up there is snow, thinner and paler than rain.
+ */
+export const rainCurtain = {
+  /**
+   * A trial: 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one, 3 is 2 with the snow of `rainSnow`, 4 with that of `rainStreaks`.
+   * `?curtain=1` in the address chooses it too.
+   * It never replaces the rain of the map: thinner rain high in the core laid bare the bright far rim of the anvil, a line across the picture.
+   */
+  kind: 0 as CurtainKind, // TUNE
+  from: 3000, // TUNE, m over the ground, below it the map is drawn as it is
+  lifted: 0.2, // TUNE, above that the map is read only so much higher for every m
+  thinnest: { 1: 2e-5, 2: 5e-5 }, // TUNE, 1/m, the most extinction that the curtain has at the underside of the anvil
+  /** m along the axis of the rain from its rear end, between which all of this begins: behind the tower the rain would hang beside its lit side as a haze. */
+  behind: [0, 6000], // TUNE
+  power: { 1: 2, 2: 2.5 }, // TUNE, how that limit comes in with the height
+  rim: 3000, // TUNE, m from the rim of the anvil inward, over which all rain above `from` begins: without cloud above there is none
+  into: 700, // TUNE, m above the smooth underside, over which it ends in the cloud
+  frayed: 0.9, // TUNE, how much of the shafts is gone at the underside, so that they reach up differently far
+  strands: 0.8, // TUNE, how much more contrast they have there
+} as const;
+
+export type CurtainKind = 0 | 1 | 2 | 3 | 4;
+
+/** The curtain of `rainCurtain.kind` 3: snow that goes into the cloud without an edge, in uneven strands that lean with the wind. `from` and the rest are those of `rainCurtain`. */
+export const rainSnow = {
+  thick: 1.5e-4, // TUNE, 1/m, the most extinction of the snow in the mean of its strands, the same from the anvil down to where it passes into the rain
+  /** Shares of the way from `from` to the anvil, over which that limit comes in. */
+  passes: [0.1, 0.85], // TUNE
+  uneven: 0.32, // TUNE, the same, how much higher or lower that is in single strands
+  /** m over the height where the air has 0 °C, from which on the snow is drawn. Below it only the rain of the map is there, or the rainbow would rise in it. */
+  melted: [0, 700], // TUNE
+  tiles: [19_000, 5300], // TUNE, m, after which the wide and the narrow strands repeat; the widest are an eighth of it
+  shares: [0.5, 0.5], // TUNE
+  stretch: 4, // TUNE, how much longer they are along their fall
+  /** Values of the noise between which a strand goes from its least to its most, and these two as shares of the mean. */
+  edges: [-0.03, 0.24], // TUNE
+  between: [0.3, 3], // TUNE
+  /** How far the strands are told apart, near the mesocyclone and from the second distance on, m. Estimates of a meteorologist: an even veil up to 10 to 15 km, single bands beyond 25 km. */
+  apart: [0.2, 1], // TUNE
+  over: [10_000, 27_000], // TUNE
+  speed: 3, // m/s, fall of the ice of the rain of 1 mm in the thin air at 6 km, as in src/storm/precipitation.ts
+  windHeight: 6500, // TUNE, m, the wind of this height makes them lean
+  /** m sideways for every m of the fall, at most. By wind and fall it would be 3 to 5, and the strands would lie almost flat. */
+  leans: 0.5, // TUNE
+  /** The light of snow is whiter than that of rain: how much of its color it loses, and what is left is multiplied by this. */
+  pale: 0.9, // TUNE
+  tint: [1.02, 1.03, 1.08], // TUNE
+  whitens: [6000, 14_000], // TUNE, m from the mesocyclone between which this begins: the rain at the tower keeps its color
+} as const;
+
+/**
+ * The same for `rainCurtain.kind` 4. The bands far from the core fall from cells in the anvil that drift with its wind. Below it the wind is weaker, so their
+ * lower ends lag behind, toward the tower: as the fallstreaks of cirrus, R. M. Worthington (2002),
+ * Ann. Geophys. 20, 711 (only an excerpt was read). They bend, the lower the more.
+ */
+export const rainStreaks = {
+  ...rainSnow,
+  behind: [2500, 9000], // TUNE, m, see `rainCurtain.behind`: nearer the curtain brightened the dark corner under the anvil at the tower
+  melted: [-500, 0], // TUNE, m over the height with 0 °C: there the snow begins to melt, and some hundred meters below it is rain
+  apart: [0.05, 1], // TUNE, for `uneven` too: near the core an even veil, in which no lean is seen
+  over: [11_000, 24_000], // TUNE
+  /** m over the ground: the cells, and the two places below them where the wind is read. */
+  heights: [9500, 6500, 4000], // TUNE
+  /** m sideways for every m of the fall, at most, at the cells and at the last height. By wind and fall it would be 0.8 to 2 and 3 to 5. */
+  leansMost: [0.75, 1.75], // TUNE
+  /** m under the smooth underside of the anvil, over which the snow comes out of its shade, and how much of the sunlight it has right under it: with all of it the tops of the strands were a light row of teeth. */
+  shade: 3500, // TUNE
+  lit: 0.25, // TUNE
+} as const;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it

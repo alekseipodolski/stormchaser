@@ -12,6 +12,7 @@ import { cirrusDrawing } from '../config/cirrus';
 import type { CloudFrame } from '../storm/cloud';
 import type { FunnelFrame } from '../storm/funnel';
 import { overcast } from '../config/overcast';
+import type { CurtainKind } from '../config/rain';
 import type { StormMoment } from '../storm/moment';
 import { CirrusNodes } from './cirrus-nodes';
 import { CloudLight, passing, scatteredSun } from './cloud-light';
@@ -153,13 +154,13 @@ export class Cloud {
   #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
-  constructor(sky: Sky, weather?: CloudWeather) {
+  constructor(sky: Sky, weather?: CloudWeather, curtain?: CurtainKind) {
     this.#sky = sky;
     this.light = new CloudLight(this.nodes, sky);
     this.cumulus = new CumulusNodes(sky, this.nodes, this.light);
     this.cirrus = new CirrusNodes(sky);
     this.#lightning = weather?.lightning ?? null;
-    this.rain = weather ? new RainNodes(sky, this.nodes, this.light, weather.storm, weather.lightning) : null;
+    this.rain = weather ? new RainNodes(sky, this.nodes, this.light, weather.storm, weather.lightning, curtain) : null;
     const [color, depth] = this.#rays.textures;
     if (!color || !depth) throw new Error('The rays need two textures.');
     color.name = 'cloud';
