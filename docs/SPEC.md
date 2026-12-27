@@ -21,9 +21,9 @@ Checked on 2026-12-24: they install together, and `tsc`, `vite build`, and `vite
 
 For the Python reference: numpy, matplotlib, metpy 1.7.1.
 
-Decided by Aleksei on 2026-12-24: Bun is the package manager and script runner (`bun.lock`, no npm lockfile), oxlint is the linter, GitHub Pages hosts the scene. `typescript-eslint` was ruled out: 8.77.0 requires TypeScript below 6.1.
+Decided by the author on 2026-12-24: Bun is the package manager and script runner (`bun.lock`, no npm lockfile), oxlint is the linter, GitHub Pages hosts the scene. `typescript-eslint` was ruled out: 8.77.0 requires TypeScript below 6.1.
 
-Decided by Aleksei on 2026-12-26: the build and all tests run on Bun, and Vitest is removed.
+Decided by the author on 2026-12-26: the build and all tests run on Bun, and Vitest is removed.
 
 - The unit tests run with `bun test`. Its settings are in `bunfig.toml`, the time limit of a test and the slow files that `critical` leaves out are in `package.json`. `--parallel` gives every file a fresh global object, spread over several processes. `tests/bun-test.d.ts` declares the types of the part of `bun:test` that the tests use, so no package is needed for them.
 - Vite stays and runs on Bun. Bun's own bundler leaves the worker of the storm out: `bun build ./index.html` (Bun 1.5.0, tried on 2026-12-26) keeps the address `./storm-worker.ts` in the script as it is and makes no file for it. The build has the same files, byte for byte, on Bun and on Node.
@@ -269,7 +269,7 @@ The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What 
 - **Position:** the tornado stands under the center of the mesocyclone and moves with it. The top is ahead of the bottom, within 40° of the direction of the storm, by 0.15 of the base height. In the first 80% of `rope` this grows to 1.2 base heights, but at most to 0.75 of the radius of the wall cloud (`0.45 * mesoR`), so that the cloud still carries the rope.
 - **Randomness:** the stream `phases` decides the course of events, `tornado` the strength and the tilt, `birth` the weak stage. Every cycle draws the same number of values.
 
-**Changed after the tornado research.** Aleksei agreed to these on 2026-12-25, after a draft beside photos. The values above are the new ones.
+**Changed after the tornado research.** The author agreed to these on 2026-12-25, after a draft beside photos. The values above are the new ones.
 
 | | Before | Now | Measured |
 | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ The code is in `src/storm/phases.ts`, the values in `src/config/storm.ts`. What 
 
 A lower base lets a funnel reach the ground at a lower `vm`. The tables below for task 1.4a were made before these changes: the wind of the rope in them is too strong now.
 
-**Changed after stage 1 was accepted (task 1.4a).** Aleksei agreed on 2026-12-25 to another course of the last stage. Before, `vm` fell to 60% by the end of `tornado` and evenly to 0 by the end of `rope`, `rm` fell only to 25%, and the top moved by 2 base heights. The funnel hangs down by `1.702 vm² / g`, so it was short before it was thin. Not changed: what is drawn and in which order, the lengths of the phases, the highest values and their times, the paths, the chance of a tornado, everything up to the highest `vm`, and storms without a tornado. Compared with the version before, step by step: 1200 storms (4 hodographs, 12, 14 and 16 g/kg, 100 seeds each), 869 tornadoes, 43.5 million steps. Everything but the tornado is equal at every step, and the tornado is equal at every step up to the highest `vm`. In 536 cases the step with the highest `vm` is the first one after the true maximum, and there `vm` differs by at most 3 parts in 10 million.
+**Changed after stage 1 was accepted (task 1.4a).** The author agreed on 2026-12-25 to another course of the last stage. Before, `vm` fell to 60% by the end of `tornado` and evenly to 0 by the end of `rope`, `rm` fell only to 25%, and the top moved by 2 base heights. The funnel hangs down by `1.702 vm² / g`, so it was short before it was thin. Not changed: what is drawn and in which order, the lengths of the phases, the highest values and their times, the paths, the chance of a tornado, everything up to the highest `vm`, and storms without a tornado. Compared with the version before, step by step: 1200 storms (4 hodographs, 12, 14 and 16 g/kg, 100 seeds each), 869 tornadoes, 43.5 million steps. Everything but the tornado is equal at every step, and the tornado is equal at every step up to the highest `vm`. In 536 cases the step with the highest `vm` is the first one after the true maximum, and there `vm` differs by at most 3 parts in 10 million.
 
 What radars have measured, and what is only assumed here:
 
@@ -433,13 +433,13 @@ A real vehicle is more vulnerable because of lift and gusts.
 | 0.2 | Dependency direction rule | Importing three in `storm` fails the check |
 | 0.3 | Scene: a plane, a single-color sky, a free camera, WebGPU and `forceWebGL` | Playwright takes a screenshot in fallback mode |
 | 0.4 | Debug panel and pass timings | Frame time, seed, and the selected mode are visible |
-| 0.5 | Benchmark page: a 30-second flyover, JSON report | Aleksei runs it on his machine and sends the file |
+| 0.5 | Benchmark page: a 30-second flyover, JSON report | The author runs it on his machine and sends the file |
 
-Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (Aleksei's decisions of 2026-12-24 and 2026-12-25).
+Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (the author's decisions of 2026-12-24 and 2026-12-25).
 
 The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
 
-**Which tests to run,** agreed with Aleksei on 2026-12-25:
+**Which tests to run,** agreed with the author on 2026-12-25:
 
 | Set | When | What |
 | --- | --- | --- |
@@ -503,7 +503,7 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 
 The soundings have speed in knots and height above sea level, and gaps are common. Convert the units, subtract the station elevation, and discard incomplete soundings with a message. Check the archive's terms of use before publishing the data in the game.
 
-In task 1.5, use well-known days with severe storms as well as ordinary days. Decided by Aleksei on 2026-12-24, at 00 UTC, the evening of the day before in local time:
+In task 1.5, use well-known days with severe storms as well as ordinary days. Decided by the author on 2026-12-24, at 00 UTC, the evening of the day before in local time:
 
 - **Days with strong tornadoes:** KTOP 2003-05-05, KABR 2003-06-25, KOAX 2004-05-23, KDDC 2007-05-05, KSGF 2011-05-23, KDDC 2012-04-15, KOUN 2013-05-21, KOUN 2013-06-01, KOAX 2014-06-17, KDDC 2016-05-25.
 - **Ordinary days:** KDDC and KTOP on May 15 of 2014, 2015, 2017, 2018, and 2019.
@@ -511,7 +511,7 @@ In task 1.5, use well-known days with severe storms as well as ordinary days. De
 - **Tolerance:** CAPE 5% or 25 J/kg and SRH 5% or 5 m²/s², whichever is larger; LCL 50 m; storm motion 1 m/s.
 - **CAPE** is compared with the whole positive area of MetPy's parcel curve above the LCL, the definition of section 4, and not with the result of `cape_cin`. Decided after the first comparison, for the reason below.
 
-KDDC 2016-05-25 at 00 UTC is not in the archive. In its place is the sounding of 19 UTC on May 24, five hours earlier, which Aleksei downloaded by hand. The first two spares are in use, because KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises. A second download of KTOP gave the same short file.
+KDDC 2016-05-25 at 00 UTC is not in the archive. In its place is the sounding of 19 UTC on May 24, five hours earlier, which the author downloaded by hand. The first two spares are in use, because KOUN 2013-06-01 ends at 10.4 km and KTOP 2018-05-15 at 9.0 km, where the parcel still rises. A second download of KTOP gave the same short file.
 
 **Result:** all 20 days are within the tolerance. The result of `cape_cin` itself is outside it on three of them:
 
@@ -523,7 +523,7 @@ KDDC 2016-05-25 at 00 UTC is not in the archive. In its place is the sounding of
 
 On these days the parcel curves agree within 0.1 K at every level up to EL. The difference is where `cape_cin` of MetPy 1.7.1 starts to add up. In 2014 the parcel already rises at the LCL, so the LFC is the LCL and not a crossing of the curves; `cape_cin` then starts at the next reported level, about 500 m higher. In 2015 the parcel rises from the LCL to 2.3 km, is held back by a weak cap, and rises again from 2.7 km; `cape_cin` starts at 2.7 km. The last column is the positive area of MetPy's own curve from the LCL up, `capeFromLcl` in the reference.
 
-Stop after stage 1. Aleksei looks at the 2D viewer and decides whether the storm resembles a real one.
+Stop after stage 1. The author looks at the 2D viewer and decides whether the storm resembles a real one.
 
 ## 10. Stage 2 tasks
 
@@ -541,18 +541,18 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 | 2.8 | Everything in one scene: time scrubbing in 3D | The two quality levels, which were a part of this task, moved to stage 6 on 2026-12-25. They must not change the storm, and the simple one must also work on WebGL 2 |
 | 2.11 | Rare wide tornadoes | 10 to 15% have more than 1 km between the strongest winds, at most 1.5 km. All others keep their speed and width. No seam at the wall cloud |
 | 2.9 | Measurements and pictures for acceptance | There is a speed report from each Mac and 10 pictures without labels, in which the base, wall cloud, RFD, and rain core have to be recognized |
-| 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. Aleksei accepts the look. The cloud pass takes at most 7 ms |
-| 2.12 | Cirrus: a thin veil of ice cloud around the storm | Height and direction come from the sounding, the rest from the seed. Aleksei accepts the look. Goal: at most 0.2 ms |
-| 2.17 | Wheat of late May, with waves of the wind | Waves run over the wheat with the wind of the storm, near and far, and the danger for the player stays as it was. Aleksei accepts the look. Goals of 2.5: 1.5 ms for the grass, 2 ms for the ground |
+| 2.10 | Small cumulus around the storm, with shadows on the field | Base and amount follow the moisture of the day, the seed gives the rest. The storm holds them down near it. The author accepts the look. The cloud pass takes at most 7 ms |
+| 2.12 | Cirrus: a thin veil of ice cloud around the storm | Height and direction come from the sounding, the rest from the seed. The author accepts the look. Goal: at most 0.2 ms |
+| 2.17 | Wheat of late May, with waves of the wind | Waves run over the wheat with the wind of the storm, near and far, and the danger for the player stays as it was. The author accepts the look. Goals of 2.5: 1.5 ms for the grass, 2 ms for the ground |
 
 **Order:**
 
 1. In parallel: 2.1, 2.2, 2.3, and the ground with grass from 2.5. The wind and the cloud shadows are connected to it later.
-2. 2.4, then a stop: Aleksei sees the pictures and the measurements. If the pass takes more than 7 ms, the cloud is simplified first, as in the risks of the plan.
+2. 2.4, then a stop: the author sees the pictures and the measurements. If the pass takes more than 7 ms, the cloud is simplified first, as in the risks of the plan.
 3. In parallel: 2.6 and 2.7.
 4. 2.8, then 2.9.
 
-**The sky** is our own code, without a new library, decided by Aleksei on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
+**The sky** is our own code, without a new library, decided by the author on 2026-12-24. Task 2.2 begins with a comparison of published methods. The choice, the reason, and the sources are written down here.
 
 **The whole frame, 2026-12-26,** commit b0fca32, M4 Max (40 GPU cores, on the charger), headless Chromium 161, WebGPU. GPU time from the start of the first pass to the end of the last, page at 60 Hz, median / 95% / worst:
 
@@ -587,11 +587,11 @@ Proposed on 2026-12-24. The times are the frame budget of `docs/PLAN.md` at 1920
 
 The 16-inch MacBook Pro of 2019 has an AMD graphics card and a weaker one inside the Intel processor. It is the only machine here without an Apple GPU, so it also shows errors that Apple GPUs hide. It has no goal in ms yet: it is measured with both levels. The benchmark report names the adapter, and only a report with the AMD card counts. Task 2.8 makes sure that the game asks the browser for the fast card. The same seed is compared between this Mac and the M4 Max too, because their processors differ.
 
-**Who judges the sky.** Aleksei knows no meteorologists, so there are three steps:
+**Who judges the sky.** The author knows no meteorologists, so there are three steps:
 
 1. **Reference photos.** Real supercells from public domain material of NOAA, with captions that name the base, wall cloud, RFD, and rain core. The picture is compared with them during the work. Sources go to `docs/ATTRIBUTION.md`.
-2. **Blind test.** Aleksei learns from a part of the photos and the spotter guide of the weather service, checks himself on the rest, and then labels our pictures. An agent that has not seen the project does the same. Its answers are only a hint.
-3. **Storm chasers.** The agent prepares a draft of a post with the 10 pictures without labels. Only Aleksei publishes it.
+2. **Blind test.** The author learns from a part of the photos and the spotter guide of the weather service, checks himself on the rest, and then labels our pictures. An agent that has not seen the project does the same. Its answers are only a hint.
+3. **Storm chasers.** The agent prepares a draft of a post with the 10 pictures without labels. Only the author publishes it.
 
 Only the third step can meet the criterion of the plan, 8 cases out of 10. Since 2026-12-26 this is a check outside the stages: no stage waits for it, and without answers it is reported as not checked.
 
@@ -657,12 +657,12 @@ No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same
 | Error against a path tracer by day, red, green, blue | 1.4, 2.3, 6.1 · 10⁻³ | 0.9, 1.7, 5.1 · 10⁻³ |
 | Sunset | Good. With the usual compact table the orange of the haze is wrong | Good. Scattering after the second is taken as equal in all directions, so thick haze is less exact |
 | From the ground to 15 km | Yes | Yes |
-| Haze over 100 km | The difference of two values of the table. Hillaire reports errors at the horizon | A table for the camera. The author stops at 32 km, so ours has other distances |
+| Haze over 100 km | The difference of two values of the table. Hillaire reports errors at the horizon | A table for the camera. Hillaire stops at 32 km, so ours has other distances |
 | Cost per frame | 0.22 ms at 1280×720 on a GTX 1080 | 0.31 ms with all tables |
 | Cost when the haze or another property of the air changes | 250 ms for the tables; the sun is one of their dimensions and may move freely | Nothing extra, the tables are drawn again anyway |
 | Sunlight at every height, for the cloud | A small table | The same table |
 | Light from above and below, for the cloud | From above: a table for every height. From below: none | None, but its table of multiple scattering makes both cheap |
-| WebGL 2 without compute shaders | Yes, the author has a demo. Needs drawing into 3D textures | Yes. The author's code has a compute shader for one table, but a fragment shader can do it too |
+| WebGL 2 without compute shaders | Yes, Bruneton has a demo. Needs drawing into 3D textures | Yes. Hillaire's code has a compute shader for one table, but a fragment shader can do it too |
 
 Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, because they work only from the ground and have no haze, and simple ray marching for every pixel, because it costs more and leaves out multiple scattering.
 
@@ -705,7 +705,7 @@ The last four are the same on WebGPU and WebGL 2. They check the tables, not the
 | `setTime(time)` | Moves the sun, the lights and the exposure |
 | `setHaze(haze)` | Changes to the air of another day, about 0.1 s |
 
-**Haze of the day, task 2.31** [TUNE]. Before this every day had a visual range of 100 km and a deep blue sky. Aleksei looked at his research of the sky around tornadoes and agreed on three days on 2026-12-26, with blue sky left high up and far from the storm.
+**Haze of the day, task 2.31** [TUNE]. Before this every day had a visual range of 100 km and a deep blue sky. The author looked at his research of the sky around tornadoes and agreed on three days on 2026-12-26, with blue sky left high up and far from the storm.
 
 | Day | Moisture | Visual range at the ground | Scale height | Asymmetry | Absorbed share |
 | --- | --- | --- | --- | --- | --- |
@@ -745,8 +745,8 @@ The GPU lowers its clock when it has little to do. Drawn 40 times in a row, the 
 **Choice:** blades made of triangles as in Ghost of Tsushima, but placed in the vertex shader. The CPU picks the square tiles of 16×16 blades that may be visible, and each blade gets its place, height and color from a hash of its cell in the world. So nothing is stored, a blade is always the same, and WebGPU and WebGL 2 run the same code. The price is that blades that have ended still pass through the vertex shader.
 
 - **Three sets of blades** lie over one another and end at 18, 50 and 120 m, the denser the closer. Every blade ends at its own distance and shrinks before it. From 1 to 20 m the blades lose their own shade and lean until they have the color of the ground, which is drawn as a stand of plants everywhere.
-- **Softer near the camera, task 2.30** [TUNE]. Every blade had its own brightness, dark gaps between them, and looked too sharp under the soft storm. Now blades differ half as much or less in brightness and turn, their feet are less dark, the ears less bright, and they are wider and a little fewer. The waves keep their light and dark, which gives the field its volume. Aleksei chose this on 2026-12-26 from two versions; the softer one was flat on green fields. At the edge of a wave some dark stalks still stand before the light crest: weaker waves on the blades hardly helped and made the field flatter. The frame takes as long as before on the M4 Max, still views in a browser without a screen: 5.66 and 5.57 ms near the tornado, 6.27 and 6.14 ms at dusk.
-- **No flicker far away, task 2.35.** Aleksei saw a trembling band of light and dark dots below the horizon. The picture of the cloud, which takes away the light that the air in the shadow of the storm does not send, lies just before the ground. The tips of far blades stood before it and their feet behind it, and both had only the air as far as the blade. So neighbors were brighter or darker than the field, and since the haze of 2.31 much more so. Now far blades have the air and the depth of the ground behind them, at the same place in the picture. The third set also ends at 120 m instead of 220, a wish of Aleksei for less detail there. In that band the green channel changed by 7 to 10 of 255 from one picture to the next while the storm ran, and now by 0.6 to 0.8 (tornado wrapped in rain, 18:50, Retina, two strips of 11 rows of pixels).
+- **Softer near the camera, task 2.30** [TUNE]. Every blade had its own brightness, dark gaps between them, and looked too sharp under the soft storm. Now blades differ half as much or less in brightness and turn, their feet are less dark, the ears less bright, and they are wider and a little fewer. The waves keep their light and dark, which gives the field its volume. The author chose this on 2026-12-26 from two versions; the softer one was flat on green fields. At the edge of a wave some dark stalks still stand before the light crest: weaker waves on the blades hardly helped and made the field flatter. The frame takes as long as before on the M4 Max, still views in a browser without a screen: 5.66 and 5.57 ms near the tornado, 6.27 and 6.14 ms at dusk.
+- **No flicker far away, task 2.35.** The author saw a trembling band of light and dark dots below the horizon. The picture of the cloud, which takes away the light that the air in the shadow of the storm does not send, lies just before the ground. The tips of far blades stood before it and their feet behind it, and both had only the air as far as the blade. So neighbors were brighter or darker than the field, and since the haze of 2.31 much more so. Now far blades have the air and the depth of the ground behind them, at the same place in the picture. The third set also ends at 120 m instead of 220, a wish of the author for less detail there. In that band the green channel changed by 7 to 10 of 255 from one picture to the next while the storm ran, and now by 0.6 to 0.8 (tornado wrapped in rain, 18:50, Retina, two strips of 11 rows of pixels).
 - **Ground** (`ground-map.ts`, `ground-surface.ts`): a map of 512×512 cells of 402 m, made from a seed, with six crops, sections of one mile, and circles of pivot irrigation. The map repeats after 206 km. Patches, strips, rows and tracks come from noise and fade out before they are smaller than a pixel. The land has its own seed, not that of the run.
 - **Bend** (`grass-bend.ts`): the load is `(speed / bendSpeed)²`, and the bend is `load / (1 + load)` of the largest angle. A blade is an arc, whose length is exact for every angle, so it cannot stretch. The largest angle is 1.5 rad at the tip, just above the horizontal.
 - **Wind** (`field-wind.ts`): `WindMap` computes `StormNodes.windAt` 1 m above the ground once per frame, on three nested grids of 256×256 cells of 4, 16 and 64 m. The blades and the ground read it from there. Any function of the type `WindFunction` can take the place of `windAt`.
@@ -818,7 +818,7 @@ cloudBox(frame)                                                          // { fr
 
 **Joint with the funnel (task 2.6).** `frame.wall` is the wall cloud: its middle, bottom and radius at the bottom. `funnelRadius` is infinite at the base, so the funnel is limited by this radius. In the rope stage the top of the tornado goes toward the edge of the wall cloud, since task 1.4a not beyond it. There `frame.collar` is a small lowering of its own around `pos + topOffset`, with a radius of 3 `rm`, at least 250 m. Its depth grows with `vm` up to 20 m/s, so it appears and goes without a jump.
 
-**The detail after photos.** Aleksei asked for a cloud that billows a little more. It was compared by eye with photos on Wikimedia Commons, which are only looked at and not part of the game: [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Overshooting Top](https://commons.wikimedia.org/wiki/File:Overshooting_Top.jpg), [Front Range LP Supercell](https://commons.wikimedia.org/wiki/File:Front_Range_LP_Supercell.jpg) and [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg). [Skeletal classic supercell](https://commons.wikimedia.org/wiki/File:Skeletal_classic_supercell.JPG) is known from a description only.
+**The detail after photos.** The author asked for a cloud that billows a little more. It was compared by eye with photos on Wikimedia Commons, which are only looked at and not part of the game: [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Overshooting Top](https://commons.wikimedia.org/wiki/File:Overshooting_Top.jpg), [Front Range LP Supercell](https://commons.wikimedia.org/wiki/File:Front_Range_LP_Supercell.jpg) and [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg). [Skeletal classic supercell](https://commons.wikimedia.org/wiki/File:Skeletal_classic_supercell.JPG) is known from a description only.
 
 - The upwind side of the anvil has large round heads with smaller ones on them, like the tower, instead of streaks that ended in spikes. Its upper face and everything downwind stay streaked. `heads` in `cloudShapeAt` says where.
 - The small heads of the tower have a share of 0.34 instead of 0.3, and its edge is 150 m instead of 200 m wide. In the picture of the tower against the sun this can hardly be seen. More was tried: a share of 0.42 gave grains of one size everywhere. Since task 2.3a the share is 0.27 to 0.32 and the width of the edge varies, see there.
@@ -828,14 +828,14 @@ cloudBox(frame)                                                          // { fr
 
 **Joint of the tower and the cloud over the rain.** `spread` in `cloudShapeAt` says where the detail of the tower gives way to streaks. It began 1.5 km before the surface of the rain cloud, so the side of the tower next to it lost its heads and ended in a straight edge. Now it begins at that surface: the tower keeps its heads until it is inside the rain cloud, and they fade out along the next 1.5 km of the rain cloud. The distance to the surface is the same as before, and so is the change toward the anvil, except where the rain cloud is nearer than the anvil.
 
-**Relief of the underside, task 2.6b.** Aleksei found the clouds above the tornado too flat. The base and the wall cloud had lumps of 40 m, the smallest of them 180 m wide. The values here are those since task 2.3a.
+**Relief of the underside, task 2.6b.** The author found the clouds above the tornado too flat. The base and the wall cloud had lumps of 40 m, the smallest of them 180 m wide. The values here are those since task 2.3a.
 
 - **Base:** the lumps move it by up to 75 m. They have three sizes, about 1600 and 800 m, 360 and 180 m, 140 and 70 m, with shares of 0.12, 0.56 and 0.26. The last two are bands, see below.
 - **Wall cloud:** its radius changes along the rim by 16% once and 10% twice around it, and its bottom is tilted by up to 100 m at the rim. From 0.4 to 0.8 of its radius the lumps grow to 130 m, at most 0.6 of its depth, so the lower edge is torn and pieces come off it. The middle keeps the lumps of the base, because the check of 0.7 LCL allows no more. `wallLumps`, `wallTilt` and `wallSide` of the frame say this.
 - **Edge:** at the base the density grows over 0.75 of the way that it needs at the tower.
 - **Only in the picture:** a fourth size of 40 and 20 m, cut inward by up to 0.3 of the lumps, so the bound holds. It fades out from 3.5 to 9 km, the third size from 14 to 30 km. `densityAt` and `cloudAt` do not have it.
 
-**Uneven billows, bands, tail and edges, task 2.3a.** Agreed with Aleksei on 2026-12-25. Compared by eye with [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg), [Wall cloud with tail cloud](https://commons.wikimedia.org/wiki/File:Wallcloudwithtailcloud.jpg), [Wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg), [Needmore](https://commons.wikimedia.org/wiki/File:Supercell_thunderstorm_over_Needmore,_Texas._May_4,_2019.jpg) and [Seymour](https://commons.wikimedia.org/wiki/File:Seymour_Tx_Supercell_05-18-2017_2336Z.jpg).
+**Uneven billows, bands, tail and edges, task 2.3a.** Agreed with the author on 2026-12-25. Compared by eye with [Chaparral Supercell 2](https://commons.wikimedia.org/wiki/File:Chaparral_Supercell_2.JPG), [Kansas Supercell](https://commons.wikimedia.org/wiki/File:Kansas_Supercell_%2845290454%29.jpeg), [Wall cloud with tail cloud](https://commons.wikimedia.org/wiki/File:Wallcloudwithtailcloud.jpg), [Wall cloud with lightning](https://commons.wikimedia.org/wiki/File:Wall_cloud_with_lightning_-_NOAA.jpg), [Needmore](https://commons.wikimedia.org/wiki/File:Supercell_thunderstorm_over_Needmore,_Texas._May_4,_2019.jpg) and [Seymour](https://commons.wikimedia.org/wiki/File:Seymour_Tx_Supercell_05-18-2017_2336Z.jpg).
 
 - **Noise:** the heads are parabolas around random points, `size - distance²`, and the highest one counts. Each point has its own size, so large heads swallow small ones and the creases stay sharp. In regions of a quarter of the cube the relief goes from 0.45 to 1 of its strength, and the share of the smaller heads from 0.22 to 0.6. The funnel reads the same noise, and with fewer small heads its finest detail falls below the limit of its test.
 - **Calm and wild:** `wildness`, 0 to 1, comes from the smooth noise of the large read. It raises the share of the small lumps of the tower from 0.27 to 0.32, and the large lumps push the small ones aside by up to 160 m.
@@ -847,7 +847,7 @@ cloudBox(frame)                                                          // { fr
 - **Cost on the GPU,** one rough run on the M4 Max with other work on it, WebGPU, 1080p, the same version twice differs by up to 1 ms: 1.1 to 2.3 ms more a frame within 6 km of the storm, 0.8 ms at 15 km, none in the core of the rain. The share of each part is not known; it is to be found in the work on speed.
 - **Still different from the photos:** the tail is even and has few scraps, it can hardly be seen from the southeast at 6 km, there is no loose scud, and the plates are less sharp than in the Kansas storm.
 
-**Shape after the tornado research.** Agreed with Aleksei on 2026-12-25 after drafts beside photos. In the first draft the tiers and grooves stood out like the layers of a cake, so he chose a softer one: the relief and its light are weaker, the shape is the same. These values replace those above where they differ [TUNE].
+**Shape after the tornado research.** Agreed with the author on 2026-12-25 after drafts beside photos. In the first draft the tiers and grooves stood out like the layers of a cake, so he chose a softer one: the relief and its light are weaker, the shape is the same. These values replace those above where they differ [TUNE].
 
 - **Wall cloud:** down to 0.55 LCL, see section 5. Its radius changes along the rim by 20% once and 13% twice around it, the lumps of the rim grow to 210 m, at most 0.55 of its depth, and it widens upward by 0.7 m for every m, at most 320 m, so that a deep one does not fill the clear slot. The scraps of the finest size are fewer and softer.
 - **Tiers,** `tiers`: up to 1.4 radii of the wall cloud from its middle, ending at 2.15, the base hangs down in rings 520 m apart that wind like one spiral. Each has a torn lip and a dark hollow behind it. They get larger lumps than the base, `tierLumps` of the frame. They begin between 100 and 450 m from the middle, because closer in they would be spokes.
@@ -869,7 +869,7 @@ cloudBox(frame)                                                          // { fr
 
 **Weaker fan in the base, task 2.21.** Seen from under the base near the wall cloud, dark and light streaks spread from one point beside it. With tiers, scraps, bands and grooves all switched off nearly all of them were gone, and tiers, scraps and bands each brought back a part, so the cause was in what they share: `cloudDetail.spiral` turned the middle of the noise by 2.6 radians against the surroundings. This shears the noise, by 1.1 to 1.3 at 1.5 to 3 km, and makes round lumps about three times as long as wide. With 0 the steep rays were gone. Shorter bands, bands that wind inward and tiers that end nearer to the wall cloud did not remove them. Now it is 0.75 [TUNE], which makes lumps at most 1.5 times as long as wide. A few low lines beside the wall cloud still run together. The lumps and bands of the base lie elsewhere than before.
 
-The test of the lumps looked at one moment, which is a single sample of the noise: at 3000 s those of 100 to 400 m were 2.9 m high on one side with 0.75, with a limit of 4 m, and with 2.6 they were below it at other moments. Now it takes the median of 24 moments on both sides, with the same limits. Aleksei agreed to the new pattern and to this on 2026-12-26.
+The test of the lumps looked at one moment, which is a single sample of the noise: at 3000 s those of 100 to 400 m were 2.9 m high on one side with 0.75, with a limit of 4 m, and with 2.6 they were below it at other moments. Now it takes the median of 24 moments on both sides, with the same limits. The author agreed to the new pattern and to this on 2026-12-26.
 
 **Three faults of the shape, task 2.22** [TUNE]. Seen in the pictures for the acceptance. Each cause was found by switching parts off.
 
@@ -887,13 +887,13 @@ The test of the lumps looked at one moment, which is a single sample of the nois
 - **Checked.** The test against beads keeps its limits. Its worst values are now 77 m and 0.54; before the wedge described below they were 81 m and 0.40, and with seeds 2 to 6 at least 51 m and 0.30. Two tests are new: 79% of the last 0.3 of the length are gaps, and tails of 40 seeds differ and change slowly. Looked at with 15 seeds, one of them at three moments 60 s apart. The new edge first broke the limit for the change of the density at the wall cloud, 0.25 instead of 0.18, so it now begins farther out.
 - **A side effect.** The box around the cloud reaches lower where the tail does, and the box sets the cells of the grid of the light. In the picture of seed 383 at 17:30 a warm patch on the left of the wall cloud went away with this. It was wrong: the optical thickness toward the sun is 700 to 900 there. In 180 frames each of two storms the tail stays at least 90 m above the bottom of the box.
 
-**Root of the tail cloud, task 2.25** [TUNE]. Accepted by Aleksei on 2026-12-26 with the other corrections of this task. He saw that the tail looked like a separate thing under the storm. In 12 storms (two days, seeds 1 to 6) it touched the base only over the first 500 m, and farther out there were 100 to 200 m of open air between them, over its whole length. In three photos that he chose its upper side comes down from the base in a slope and the whole of it is a wedge. The [dictionary for spotters](https://www.weather.gov/media/fwd/skywarn/StormSpottersDictionary.pdf) of the weather service says why: the air often rises fast where the tail meets the wall cloud.
+**Root of the tail cloud, task 2.25** [TUNE]. Accepted by the author on 2026-12-26 with the other corrections of this task. He saw that the tail looked like a separate thing under the storm. In 12 storms (two days, seeds 1 to 6) it touched the base only over the first 500 m, and farther out there were 100 to 200 m of open air between them, over its whole length. In three photos that he chose its upper side comes down from the base in a slope and the whole of it is a wedge. The [dictionary for spotters](https://www.weather.gov/media/fwd/skywarn/StormSpottersDictionary.pdf) of the weather service says why: the air often rises fast where the tail meets the wall cloud.
 
 - **Wedge.** At the wall cloud the upper half of the tail now reaches 120 m above the base (`root.above`) and comes down evenly to its former height at 0.65 of its length. It is also 0.6 wider there. The lower half is as before. The rounding where it meets the others is 160 m instead of 80 m.
 - **Checked.** Open air under the base at 0.1 of the length, strong day, median of 13 moments: 170 m before, 0 now. At 0.45 it is 230 m, so there the tail is still one of its own. A longer and higher wedge (250 m, 0.9) was tried too: the tail was lost in the base and its end was blunt.
 - **Cost,** measured as below, 9 rounds, before and now: 5.06 and 5.06 ms near the tornado, 4.78 and 4.80 ms at a wide one, 5.36 and 5.55 ms at dusk, 3.94 and 3.90 ms from the side. The old version a second time differed by up to 0.04 ms.
 
-**Shape of the tail cloud, task 2.26** [TUNE]. Accepted by Aleksei on 2026-12-26. In picture 05 the tail was a finely speckled patch beside the smooth wall cloud, with a loose dark piece beyond its end, and in picture 02 a pointed blade with straight edges. Each cause was found by switching parts off; the scraps, the third size, the edge and the wedge changed neither fault.
+**Shape of the tail cloud, task 2.26** [TUNE]. Accepted by the author on 2026-12-26. In picture 05 the tail was a finely speckled patch beside the smooth wall cloud, with a loose dark piece beyond its end, and in picture 02 a pointed blade with straight edges. Each cause was found by switching parts off; the scraps, the third size, the edge and the wedge changed neither fault.
 
 - **Speckles.** They were the small lumps, 106 m wide and up to 55 m high: half as wide as the smallest of the wall cloud (212 m) and nearly as high. Now they have a share of 0.12 at the wall cloud, up to 20 m, which grows to 0.35 at the end, so only the thin outer part is torn by them (`detail.small`).
 - **The dark piece** was cut off by the large lumps, 637 m long and up to 106 m high, where the tail is hardly higher than that. Without them there was no gap. Now they are 425 m long and up to 81 m high.
@@ -1025,7 +1025,7 @@ Another run gave 27.6 and 19.0 ms for the first two views with 2×2, so the cloc
 | The same from 1.5 km | 7.9 ms | 5.5 ms | 4.0 ms |
 | Seed 383, 1360 s, 3 km, 20:10 | 7.1 ms | 5.1 ms | 4.1 ms |
 
-Two views were compared at rest and in motion, at 30 m/s with a turn of 30° per second. 3×3 is nearly the same as 2×2; enlarged three times, the rain has a faint mesh in motion, a little coarser than before. With 4×4 the edges of the funnel are softer. On 2026-12-25 Aleksei chose 3×3 for the full level and 4×4 for the simple one.
+Two views were compared at rest and in motion, at 30 m/s with a turn of 30° per second. 3×3 is nearly the same as 2×2; enlarged three times, the rain has a faint mesh in motion, a little coarser than before. With 4×4 the edges of the funnel are softer. On 2026-12-25 the author chose 3×3 for the full level and 4×4 for the simple one.
 
 **Tried on 2026-12-25 and not taken:** a coarser noise where its cells are smaller than a pixel saves 0 to 0.2 ms, because the small detail fades out with the distance already. Half precision (`shader-f16`): storing the values so gains nothing, computing with them saves 0.6 to 0.9 ms near a tornado, but the values chosen in three views spoiled the picture in three others, and TSL has no such type in 0.188, so the shaders would have to be rewritten after they are built.
 
@@ -1135,7 +1135,7 @@ The limit was 0.6 ms more. Two pages with the same old version differed by about
 
 ### 2.4c Contrast, color and light
 
-Aleksei found the picture pale and chose two pictures as a style. On 2026-12-25 he agreed to three changes and to some loss of realism for them. Only the drawing changes: the storm, the maps of the rain, the radar, the rain for the game, the shape of the cloud, the sun and the exposure are as before. Values are in `src/config/cloud-drawing.ts` (`lowSun`), `rain.ts` (`rainDrawing`) and `sky.ts` (`toneMapping`).
+The author found the picture pale and chose two pictures as a style. On 2026-12-25 he agreed to three changes and to some loss of realism for them. Only the drawing changes: the storm, the maps of the rain, the radar, the rain for the game, the shape of the cloud, the sun and the exposure are as before. Values are in `src/config/cloud-drawing.ts` (`lowSun`), `rain.ts` (`rainDrawing`) and `sky.ts` (`toneMapping`).
 
 **Veil of rain.** `RainNodes` draws `veil` = 1/3 of the extinction [TUNE], so the strip of sky under the base and slanting shafts are seen. All of it is drawn above the base, between 0.55 and 1.1 of its height, where gaps and loose pieces of the far side of the storm would be seen, and in the core, from 2e-3 to 3.5e-3 1/m, about 40 mm/h. The rain shades itself with all of the extinction. A ray ended when 1% of the light would pass, before 0.5%, because the thin veil made the core about 1.4 ms slower. Since 2.20 it is 0.25%, see there. Since 2.34 this holds only for what stands before the sky: rays that end at the ground have all of the rain before them. With `rain.veil.value = 1` the rays agree with the map; the tests compare them like that.
 
@@ -1175,7 +1175,7 @@ The limit was 0.2 ms, and from the northeast it is not kept. Where the time goes
 
 ### 2.4d Colors that follow the sun
 
-Aleksei found the storm still too gray and chose on 2026-12-25 from drawn variants: teal shadows by day, passing to gold light with violet shadows toward sunset. On the same day he accepted the colors in pictures from 18:30 to 20:45, and after the tornado research a duller teal, see "By day" below. `src/config/mood.ts` has a mood for some heights of the sun, and `moodAt` in `src/render/mood.ts` passes smoothly from one to the next. `Sky` sets them as uniforms, `sky.mood`, together with the sun.
+The author found the storm still too gray and chose on 2026-12-25 from drawn variants: teal shadows by day, passing to gold light with violet shadows toward sunset. On the same day he accepted the colors in pictures from 18:30 to 20:45, and after the tornado research a duller teal, see "By day" below. `src/config/mood.ts` has a mood for some heights of the sun, and `moodAt` in `src/render/mood.ts` passes smoothly from one to the next. `Sky` sets them as uniforms, `sky.mood`, together with the sun.
 
 | Height of the sun [TUNE] | Time on the day of the start | Mood |
 | --- | --- | --- |
@@ -1212,7 +1212,7 @@ cloud.funnel.shown                               // the frame on the screen
 
 **Width in the picture,** after the tornado research, agreed on 2026-12-25 [TUNE]. `widthAt` changes only what is drawn. A funnel with an `rm` below 150 m is slimmer, down to 0.75 at 20 m. A wide one, from 80 to 180 m of `rm` on, opens toward the cloud in the upper half of the base height, at the base by a share of 0.1 to 0.5 that is drawn for every cycle. A tip in the air is pointed over 130 m. Below the flare the width of a wide funnel is that from the pressure. Beyond an `rm` of 300 m it becomes a wedge without a flare, see 2.11.
 
-**Down to the ground.** Decision of Aleksei, 2026-12-25: a mature tornado visibly stands on the ground. The pressure alone does not do this for most of them: seed 1 ended 49 m above the field at 61 m/s. So the picture, and only the picture, stretches the lower part. A lowering `d` is drawn at the depth `d / (1 - s d)`, which is `d` near the cloud. `s = max(g / (vm² F(0.25)) - 1 / base, 0)` gives the column a radius of 0.25 `rm` at the ground. `s` grows with a smooth step from 0 at `vm` = 30 m/s to all of this at 44 m/s [TUNE], and is 0 where the pressure does it alone, so strong tornadoes keep their shape. In the rope stage the share of `s` that applies is that of the speed with which the stage began (`ropeSpeeds`), although the wind gets weaker, so a rope that stood on the ground stays there and the tip draws back evenly while it dies. A funnel that never reached the ground gets shorter with its wind, by up to 43% in the runs of the test. The wind, the pressure, the danger, `funnelRadius`, `touchdownSpeed` and `golden.json` do not change. The debug panel and the map of the viewer still show the length from the pressure.
+**Down to the ground.** Decision of the author, 2026-12-25: a mature tornado visibly stands on the ground. The pressure alone does not do this for most of them: seed 1 ended 49 m above the field at 61 m/s. So the picture, and only the picture, stretches the lower part. A lowering `d` is drawn at the depth `d / (1 - s d)`, which is `d` near the cloud. `s = max(g / (vm² F(0.25)) - 1 / base, 0)` gives the column a radius of 0.25 `rm` at the ground. `s` grows with a smooth step from 0 at `vm` = 30 m/s to all of this at 44 m/s [TUNE], and is 0 where the pressure does it alone, so strong tornadoes keep their shape. In the rope stage the share of `s` that applies is that of the speed with which the stage began (`ropeSpeeds`), although the wind gets weaker, so a rope that stood on the ground stays there and the tip draws back evenly while it dies. A funnel that never reached the ground gets shorter with its wind, by up to 43% in the runs of the test. The wind, the pressure, the danger, `funnelRadius`, `touchdownSpeed` and `golden.json` do not change. The debug panel and the map of the viewer still show the length from the pressure.
 
 - Five tornadoes needed 10 to 53 s from two thirds of the base height down to the ground. Seed 1 of the moderate day: 18 s, down at 1146 s.
 - One with a `vm` below about 40 m/s stays in the air. A thin column of dust winds up to its tip once it hangs down by about 140 to 230 m.
@@ -1223,19 +1223,19 @@ cloud.funnel.shown                               // the frame on the screen
 
 **Dust.** The wind of the tornado at the ground, with the inflow, is `vm * 1.12`. From 20 m/s on it lifts dust [TUNE]. The strength is half a start that is complete 5 m/s above this threshold, so that a weak whirl is seen too, and half the power 0.35 of the flux of soil after B. White (1979), `u³ (1 + t/u) (1 - t²/u²)`, relative to that at 95 m/s [TUNE], so a moderate tornado has thinner dust than a strong one. The formula and the thresholds of Gillette et al. (1980) are quoted from memory and were not checked against the papers. The cloud reaches as far as the wind is above the threshold, at most 3 `rm`, is 25 m high in the weakest wind and gets 1.7 m higher for every m/s, at most 250 m more, times a share for the ground, and opens upward. A part climbs around the vortex. In the picture waves and tongues that turn with the vortex make its height and density uneven.
 
-**Dust by the kind of ground** [TUNE], `grounds` in `src/config/funnel.ts`. The research says that over plants there is little of it, gray-brown and see-through. Aleksei compared this with the dust before and chose that one on 2026-12-25: a low and denser skirt, at most 0.0068 1/m, against the research and for the picture. Its color was too red against the cold light under the storm, so on the same day he chose from three versions (`gray` 0.4, 0.65 and 0.85) the middle one: still a little warm, but nearer to the gray-brown of the research. Bare or ploughed soil gives 0.014 1/m, 2.1 times as high, and may hide the lower funnel. `funnelFrame` takes the kind as its last argument. There is no map with bare fields yet, so the game uses only `grass`.
+**Dust by the kind of ground** [TUNE], `grounds` in `src/config/funnel.ts`. The research says that over plants there is little of it, gray-brown and see-through. The author compared this with the dust before and chose that one on 2026-12-25: a low and denser skirt, at most 0.0068 1/m, against the research and for the picture. Its color was too red against the cold light under the storm, so on the same day he chose from three versions (`gray` 0.4, 0.65 and 0.85) the middle one: still a little warm, but nearer to the gray-brown of the research. Bare or ploughed soil gives 0.014 1/m, 2.1 times as high, and may hide the lower funnel. `funnelFrame` takes the kind as its last argument. There is no map with bare fields yet, so the game uses only `grass`.
 
 **Detail.** Two patterns of the noise of the cloud turn with the wind at their radius, each for 8 s and half of that apart. Each begins anew while the other one is seen, at a place drawn from the seed and the number of its life. So nothing winds up or jumps, and a jump in time gives the same picture. The noise lies in faint bands across the column, with a finer copy of itself and two waves that push them together and apart (`swirl`); before the research these were long strands that climbed with the wind. It moves the surface by up to 0.07 of the radius on the column, less near the ground, and by up to 40 m up and down where the funnel leaves the cloud. Slow waves make the column lopsided and oval, within the limit of the outline below. That limit also keeps the outline of the column fairly straight: more sway would need another axis, also for the wind. Outside the surface hang torn wisps (`wisps`), up to 0.8 of the radius and 95 m from it, most of them low on the column and at the cloud, few in the middle [TUNE]. They reach beyond the outline of the test below, which is drawn without them and allows the wider edge at the ground (`blurs`).
 
 **The ray.** `clear` and `cloudBox` do not know the funnel, unlike planned in 2.4. Down to the ground the box would have made the cells of the light grid larger and so changed the accepted light of the cloud. Instead there is a pass before the rays of the cloud, only in the rectangle of the picture that contains the tornado. Its rays go through an upright cylinder around the leaning axis with at most 96 steps of 2 to 12 m or more. In the second half the steps are long enough to reach the end. `#trace` puts the result before the cloud if the ray goes up and behind it if it goes down. In heavy rain at the camera `rain.limit` ends these rays too. A funnel thinner than 0.6 of the distance between two rays is drawn this wide and more transparent, so a thin rope gets fainter instead of breaking into pieces.
 
-**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. For the style that Aleksei chose there is a light without a physical source, `funnel.key` [TUNE]: a share of the sunlight from the side of the sun and of the brightest horizon, also where the cloud hides the sun. It makes one side of the funnel and the dust cream. The other side keeps 0.42 of the light of the sky and has the color of the cloud beside it, see 2.4d. With the sun at the side this gives a warm strip and a deep shadow, with the sun opposite a dark silhouette: only 0.03 of the light behind thin cloud comes through. Young funnels get less of the key, and so do thin ropes, but these at least a share all around, more before the cloud than before the bright sky, so that they do not get lost. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with 2.2 times the color of the soil over grass, made much grayer, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
+**Light.** As for the cloud, but the way to the sun is that through a cylinder, and farther on the grid of the light. For the style that the author chose there is a light without a physical source, `funnel.key` [TUNE]: a share of the sunlight from the side of the sun and of the brightest horizon, also where the cloud hides the sun. It makes one side of the funnel and the dust cream. The other side keeps 0.42 of the light of the sky and has the color of the cloud beside it, see 2.4d. With the sun at the side this gives a warm strip and a deep shadow, with the sun opposite a dark silhouette: only 0.03 of the light behind thin cloud comes through. Young funnels get less of the key, and so do thin ropes, but these at least a share all around, more before the cloud than before the bright sky, so that they do not get lost. The grid does not know the strip of sky under the base: its lowest direction is 28° up. So walls get the light of 4° of sky at the horizon in addition [TUNE]. Without it the funnel and the dust are nearly black. The dust is a matte body with 2.2 times the color of the soil over grass, made much grayer, lit by `sky.irradiance` with the shares of the grid. A flash lights the funnel and the dust with twice `lightning.inAir`, and the base around the funnel with `lightning.inCloud` like the rest of the cloud. The debris gets it through `cloud.shares`.
 
 **The same with a high sun, task 2.25** [TUNE]. At 15:30 a tornado was cream on one side and almost black on the other, with a hard line between them, under an evenly lit cloud. This was not right. The sun stood 59° high in the southwest, behind the whole storm: the optical thickness toward it is about 660, and 2% of its light arrives, as light without a direction. `funnel.key` still gave 40% (`key.least`), and the other side was made dark for contrast, with 0.42 of the light from above and 0.03 of that of the horizon. These values are made for a low sun, which shines in under the cloud: at 19:15 and 20:10 91% and all of it arrive. Now, as the sun climbs from 27° to 45°, they change to 0.15, 0.65 and 0.25 (`funnel.highSun`). One side is still the lighter one, for the style. Below 27° nothing changes, and where the sun reaches the tornado its dark side stays dark. This task left the light on the dust as it was, see the next paragraph.
 
-**The dust with a high sun, task 2.27** [TUNE]. Accepted by Aleksei on 2026-12-26, the darker of two variants. After task 2.25 the dust of the same tornado was still orange on one side and almost black on the other. With its terms switched off one at a time, the cause was `funnel.key` again: it is nearly all of the light on this dust, and the side turned away got only 0.12 of it (`dust.darkKey`).
+**The dust with a high sun, task 2.27** [TUNE]. Accepted by the author on 2026-12-26, the darker of two variants. After task 2.25 the dust of the same tornado was still orange on one side and almost black on the other. With its terms switched off one at a time, the cause was `funnel.key` again: it is nearly all of the light on this dust, and the side turned away got only 0.12 of it (`dust.darkKey`).
 
-First both sides were made nearly the same, with `key.least` 0.25 and `darkKey` 0.7. Aleksei rejected this on 2026-12-26: the difference between the sides gave the dust its volume, and without it the dust was flat. He wants the volume, less orange, and a dark side that is not quite black.
+First both sides were made nearly the same, with `key.least` 0.25 and `darkKey` 0.7. The author rejected this on 2026-12-26: the difference between the sides gave the dust its volume, and without it the dust was flat. He wants the volume, less orange, and a dark side that is not quite black.
 
 The orange comes from two warm colors, that of the soil times that of the key. Without the color of the key the dust turns mauve; without that of the soil it gets the cream of the funnel. So now, between the same 27° and 45° (`funnel.highSun.dust`):
 
@@ -1369,7 +1369,7 @@ waves.over(offset, blowing, share, footprint)       // { wind that the crop feel
 
 **Other crops:** alfalfa takes part with 0.6 and pasture with 0.35 of the strength [TUNE]. They are not on the map now, see the next paragraph.
 
-**Wheat everywhere, up to the waist, task 2.28.** Aleksei's wish of 2026-12-26: every field is wheat until the map is made in stage 3. `land.onlyWheat` in `src/config/field.ts` does this, without circles of pivots and without pastures; with `false` the mixture of 2.5 is back. The borders of the fields, the paths along the section lines and the three stages of ripeness stay, and the fields that were wheat before look as they did. The wheat is 0.9 m high instead of 0.8, and single stalks differ by up to 35% as before. In the [trials of Kansas State University of 2019](https://www.ksre.k-state.edu/historicpublications/pubs/SRP1151.pdf) the varieties were 27 to 38 inches high at Beloit, 32 (0.81 m) on average, and 29 to 36 at Hutchinson, so 0.9 m is a tall one. `groundAlbedo` follows: the land is a quarter brighter in red and green, which brightens the sky a little from below. The wind and the danger do not change. The time of the whole frame stayed the same, see "The same after tasks 2.26 to 2.28".
+**Wheat everywhere, up to the waist, task 2.28.** The author's wish of 2026-12-26: every field is wheat until the map is made in stage 3. `land.onlyWheat` in `src/config/field.ts` does this, without circles of pivots and without pastures; with `false` the mixture of 2.5 is back. The borders of the fields, the paths along the section lines and the three stages of ripeness stay, and the fields that were wheat before look as they did. The wheat is 0.9 m high instead of 0.8, and single stalks differ by up to 35% as before. In the [trials of Kansas State University of 2019](https://www.ksre.k-state.edu/historicpublications/pubs/SRP1151.pdf) the varieties were 27 to 38 inches high at Beloit, 32 (0.81 m) on average, and 29 to 36 at Hutchinson, so 0.9 m is a tall one. `groundAlbedo` follows: the land is a quarter brighter in red and green, which brightens the sky a little from below. The wind and the danger do not change. The time of the whole frame stayed the same, see "The same after tasks 2.26 to 2.28".
 
 **Checked:**
 
@@ -1378,7 +1378,7 @@ waves.over(offset, blowing, share, footprint)       // { wind that the crop feel
 
 **Cost, not measured yet.** Counted: about 4400 squares in one pass per frame, each corner with two lookups of the wind of three texture reads, and one more texture read per blade corner and per pixel of the ground.
 
-**Accepted** by Aleksei on 2026-12-25 from the draft, with fields of different ripeness and on the condition that the ripples seen from above and the dark spot near the camera go.
+**Accepted** by the author on 2026-12-25 from the draft, with fields of different ripeness and on the condition that the ripples seen from above and the dark spot near the camera go.
 
 **Not checked:** the look in motion on a screen after these changes, fast driving and flying, the GPU time, and other computers.
 
@@ -1416,7 +1416,7 @@ The median is still lower than the measured one. This was not part of the task.
 
 **Measured** on an Apple M4 Max in headless Chromium, WebGPU, 1920×1080, median of 4 or 7 rounds, GPU time shown for the cloud with the funnel, before this task and now. Seed 383 at 1360 s, narrower in the version before: 10.2 and 6.7 ms from 1.5 km, 8.1 and 9.3 ms from 3 km. Seed 260 at 1514 s from 3 km: 9.0 and 10.2 ms. Seed 1, not wide, from 3 km: 9.6 and 9.4 ms, which is the scatter of the readings. The times of the passes overlap, see section 2.5.
 
-**Accepted** by Aleksei on 2026-12-25 from pictures, with the dark dust around a wide tornado by day. Nobody has watched it in motion yet.
+**Accepted** by the author on 2026-12-25 from pictures, with the dark dust around a wide tornado by day. Nobody has watched it in motion yet.
 
 **What the next step needs.** Task 2.13 below made the small vortices inside a wide tornado uneven and short-lived in the wind. Their look is put off.
 
@@ -1449,7 +1449,7 @@ Before, a tornado with `rm` over 250 m had 2 to 5 equal, permanent vortices, eve
 
 So the strong wind reaches less far, in the median 0.86 of the distance for 33 m/s and 0.79 for 50 m/s. This is only the end of the known simplification that the vortices added to the rotation: with the tornado alone the distances are the same as now. The strongest wind is 7% lower in the median, and the rare highest values are higher, because single vortices are stronger. Tornadoes with `rm` up to 250 m have the same wind as before.
 
-**The picture does not show them.** Dark columns of dust and cloud that wind around the body were tried. Aleksei put this look off on 2026-12-25: from close by they looked like foreign blots. The draft is on the branch `draft/small-vortices-look`. What was learned:
+**The picture does not show them.** Dark columns of dust and cloud that wind around the body were tried. The author put this look off on 2026-12-25: from close by they looked like foreign blots. The draft is on the branch `draft/small-vortices-look`. What was learned:
 
 - From 2 to 3 km narrow, leaning columns were readable. From 1.5 km they filled much of the picture and became black patches without a form, so a column needs less contrast and streaks along its length there. High dust hides the foot of many.
 - A column does not need steps of the ray: how much of it the ray meets follows from its shortest distance to the middle. No difference in GPU time to the version without columns was measured.
@@ -1667,7 +1667,7 @@ In motion, at 30 m/s with a turn of 30° per second, two views of 8 frames: the 
 
 ### 2.32 A tornado wrapped in rain
 
-**What it is** [TUNE], accepted by Aleksei on 2026-12-26. On some days the rain goes around the tornado in bands that hide it for a while from some sides. Files: `src/storm/rain-bands.ts`, `src/config/precipitation.ts` (`wrappedHook`, `wrappedWeakEcho`, `rainBands`), `src/render/{rain-nodes,cloud,lightning}.ts`.
+**What it is** [TUNE], accepted by the author on 2026-12-26. On some days the rain goes around the tornado in bands that hide it for a while from some sides. Files: `src/storm/rain-bands.ts`, `src/config/precipitation.ts` (`wrappedHook`, `wrappedWeakEcho`, `rainBands`), `src/render/{rain-nodes,cloud,lightning}.ts`.
 
 - **Which days:** `isWrapped(seed)` in `src/game/run.ts` draws it, from 5% on the driest day to 50% on the moistest, a quarter over all. `?rain=wrapped` or `open` and a checkbox in the panel choose it by hand. An open day is calculated as before.
 - **The map** gets a larger hook closer to the mesocyclone and a smaller dry zone. The radar and the rain at the vehicle show it.
@@ -1686,9 +1686,9 @@ How often the tornado is seen from 3.5 km, seed 1, from 1120 to 1700 s, by the e
 | Southwest | 43% | 33% | 23% |
 | West | 40% | 60% | 0% |
 
-**Flashes behind the tornado,** a wish of Aleksei. Of the strikes to the ground 60% fall 1.2 to 3.5 km behind the tornado as seen from the side of the inflow, `flashPlaces.behindTornado`. The rain there shines, and the funnel is dark before it. Rain scatters this light forward with an asymmetry of 0.6, and only the part of the channel near the ground is made stronger. Seeds 1 and 17 have the same 667 and 694 flashes inside the cloud in 30 minutes as before, at the same times, and as many strikes.
+**Flashes behind the tornado,** a wish of the author. Of the strikes to the ground 60% fall 1.2 to 3.5 km behind the tornado as seen from the side of the inflow, `flashPlaces.behindTornado`. The rain there shines, and the funnel is dark before it. Rain scatters this light forward with an asymmetry of 0.6, and only the part of the channel near the ground is made stronger. Seeds 1 and 17 have the same 667 and 694 flashes inside the cloud in 30 minutes as before, at the same times, and as many strikes.
 
-**The horizon.** Aleksei saw a dark strip there.
+**The horizon.** The author saw a dark strip there.
 
 - *The share of direct sunlight in the haze,* which a shadow takes away, was one tuned number, 0.6 aside of the sun. `scatteredOnce` in `sky-model.ts` computes it from the tables of the sky at three heights: on the usual day with the sun at 14° it is 0.36 to 0.40 at the ground and 0.65 to 0.79 at 6 km.
 - *The light from all sides.* The light grid knows the upper sky only. The air near the ground also gets the light of the ground and of the strip of sky at the horizon: summed over all directions 200 m above the ground 0.16 to 0.2 is left where the storm hides everything, `airLit`. Near the camera it is left out, so that the storm stays dark, which is a choice for the look.
@@ -1713,7 +1713,7 @@ The engine of Safari accepted all 14 pipelines that the page asked for, with its
 
 ### 2.33 An overcast day
 
-**What it is** [TUNE], the look accepted by Aleksei on 2026-12-26. Low cloud covers the sky around the storm. Files: `src/config/overcast.ts`, `src/render/{overcast,by-day,cloud,sky,exposure}.ts`.
+**What it is** [TUNE], the look accepted by the author on 2026-12-26. Low cloud covers the sky around the storm. Files: `src/config/overcast.ts`, `src/render/{overcast,by-day,cloud,sky,exposure}.ts`.
 
 - **Which days:** `isOvercast(seed)` in `src/game/run.ts` draws it, from 2% on the driest day to 28% on the moistest, an eighth over all. `?sky=overcast` or `open` and a checkbox in the panel choose it by hand. The storm, the wind and the rain are calculated as on any other day.
 - **One cloud with the storm.** Near the storm the layer is part of the shape that the rays go through, joined to the base with a smooth union. Drawn one over the other they looked like two things. From 15 to 21 km it passes into a drawn layer, the background of the scene.
@@ -1737,7 +1737,7 @@ On a way from 3.5 km outward in steps of 100 m no jump of the light was found wh
 
 ### 2.34 Beauty around the storm, first part
 
-**What it is** [TUNE], the look accepted by Aleksei on 2026-12-26: mammatus and calm areas on the anvil, folds on the rear of the storm, a rainbow, the light on small clouds near the storm, the far field in the rain, and the field under the storm. The rays of the low sun and the bands of cloud toward the storm are the second part and not made yet. Files: `src/config/{cloud,rainbow,cumulus,rain,cloud-drawing,field}.ts`, `src/storm/cloud.ts`, `src/render/{cloud-nodes,cloud,cloud-light,rainbow-model,rainbow,rain-nodes,cumulus-nodes,ground}.ts`.
+**What it is** [TUNE], the look accepted by the author on 2026-12-26: mammatus and calm areas on the anvil, folds on the rear of the storm, a rainbow, the light on small clouds near the storm, the far field in the rain, and the field under the storm. The rays of the low sun and the bands of cloud toward the storm are the second part and not made yet. Files: `src/config/{cloud,rainbow,cumulus,rain,cloud-drawing,field}.ts`, `src/storm/cloud.ts`, `src/render/{cloud-nodes,cloud,cloud-light,rainbow-model,rainbow,rain-nodes,cumulus-nodes,ground}.ts`.
 
 **Mammatus,** `mammatus`. Smooth pouches hang from the underside of the anvil and, with 0.6 of the strength, from the high side of the cloud over the rain. They are the round heads of the noise of the tower, up to 520 m deep, with a firm edge of 130 m instead of the soft one of the anvil.
 
@@ -1761,7 +1761,7 @@ On a way from 3.5 km outward in steps of 100 m no jump of the light was found wh
 - *No black rim.* What the storm lets through was read after the small cloud had been added. So a small cloud behind rain or behind a thin anvil had air before it as if in the sun. Now the air is dimmed as far as the nearest thing on the ray and then behind it, with what each lets through (`#addSmall`).
 - *Neutral light.* Only the open sky above them is blue. The light from the horizon, the storm and the ground is nearly white. `cumulusDrawing.beside`, 0.55, is the share of the light of the hidden sky that they get from there, without the blue.
 - *In the shadow of the storm* they got the light of the whole sky and of the whole ground added up, 3.4 times that of the anvil behind them, and hung white before it. Now their sides and bases get half of each, `inShadow`, because an upright side faces half of the sky and half of the ground. Toward the top the share of the sky grows to all of it. With 0.3 at every height the clouds before the open sky were slate gray. The color of the shadow acts only where less than 0.65 of the sky is open.
-- *None at the anvil,* a wish of Aleksei of 2026-12-26: before its dark underside a small cloud looked as if it were pasted on. The distances are in 2.10, "Near the storm".
+- *None at the anvil,* a wish of the author of 2026-12-26: before its dark underside a small cloud looked as if it were pasted on. The distances are in 2.10, "Near the storm".
 
 **Shadows of small clouds on the field.**
 
@@ -1824,7 +1824,7 @@ cloud.cumulus.sunOnGround(place, toSun)                     // 0..1, the shadow 
 | [Lareau et al. 2018](https://www.osti.gov/biblio/1454653), ARM, abstract | 37% of the clouds have sinking air at the base | 37% dissolve, 30 to 38% in single runs |
 | [Vogelmann et al. 2012](https://ntrs.nasa.gov/api/citations/20140011365/downloads/20140011365.pdf), aircraft there | Water grows with the height over the base | Extinction 0.035 1/m 100 m over the base, growing with the height to the power of 2/3 |
 
-**Base.** 1.3 heights of the LCL (`cumulusField.base`), 1297 m on the usual day. This is a choice of Aleksei for the look: at 997 m the clouds seemed to hang too low. By the measurements the bases follow the LCL closely. For comparison, the mean base at ARM in the afternoon is 1.55 to 1.65 km, over all seasons and not for days with supercells, and a drier day of the game (12 g/kg near the ground) has its LCL at 1299 m. The factor moves only the base and with it the shadows. Cover, widths and distances count from the LCL itself. The base of the storm stays at the LCL.
+**Base.** 1.3 heights of the LCL (`cumulusField.base`), 1297 m on the usual day. This is a choice of the author for the look: at 997 m the clouds seemed to hang too low. By the measurements the bases follow the LCL closely. For comparison, the mean base at ARM in the afternoon is 1.55 to 1.65 km, over all seasons and not for days with supercells, and a drier day of the game (12 g/kg near the ground) has its LCL at 1299 m. The factor moves only the base and with it the shadows. Cover, widths and distances count from the LCL itself. The base of the storm stays at the LCL.
 
 **Amount and places.** The cover falls from 0.155 with an LCL of 600 m to 0.035 with 1600 m [TUNE]. Mean of seeds 1 to 5:
 
@@ -1834,7 +1834,7 @@ cloud.cumulus.sunOnGround(place, toSun)                     // 0..1, the shadow 
 | 14 g/kg | 997 m | 0.11 | 61 | 4 |
 | 16 g/kg | 731 m | 0.13 | 147 | 9 |
 
-All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they run into each other. Aleksei chose this from three versions with photos of Kansas beside them, because 0.22 of cover in evenly spread clouds looked like too many. The banks lie roughly along the wind. The clouds of one bank are of one age and go together near the storm. The map repeats after 41 km and drifts with the wind 300 m over the LCL.
+All but 7% of the clouds stand in banks 10 heights of the LCL apart, where they run into each other. The author chose this from three versions with photos of Kansas beside them, because 0.22 of cover in evenly spread clouds looked like too many. The banks lie roughly along the wind. The clouds of one bank are of one age and go together near the storm. The map repeats after 41 km and drifts with the wind 300 m over the LCL.
 
 **Shape.** A cloud is a heap of half ellipsoids on a flat base. So one height for each place from above holds its shape, and the way to its surface is a formula. The domes are bent by smooth hills and joined softly, or a bank would be a heap of balls. Thickness and age blend between neighbors: where they jumped from one cell to the next, the rim had teeth like a comb. Noise adds lumps, not on the base and not at its rim, and along the outline the surface is smoothed, or it had little teeth. A cloud narrower than 900 m is a row of bumps on one low foot; without the foot it looked like two balls stuck together. The tops lean with the shear.
 
@@ -1856,7 +1856,7 @@ Other programs used the GPU. Single readings went from 4.1 to 34 ms, and the fir
 
 **Not checked:** a real sounding, a Retina window with this version, other computers, and the cost since the last corrections of the small clouds and of the rim. Pictures were taken while the camera turned and flew, and 60 of a running storm: no trails and no cloud that pops up were seen, and the largest changes from one to the next came also without the small clouds. Nobody has looked at it moving on a screen yet. On WebGL 2 only the pictures of the browser tests were compared.
 
-**Accepted** by Aleksei on 2026-12-25, with the corrections of the small clouds and of the rim described above, which he has not seen himself yet.
+**Accepted** by the author on 2026-12-25, with the corrections of the small clouds and of the rim described above, which he has not seen himself yet.
 
 ### 2.12 Cirrus
 
@@ -1910,7 +1910,7 @@ The turns, the turn and flight together, and the flight at 3.5 km differ from `c
 
 The noise is about ±0.5 ms, more than the cost. A version that did the work of the cirrus 21 times for each ray took 0.4 to 0.7 ms more, so once is about 0.02 to 0.03 ms. The map takes about 0.1 s at the start of a run, in the thread of the storm.
 
-**Accepted** by Aleksei on 2026-12-25, first the draft and then, on the same day, this version with the glow toward the sun and the pink of dusk a little weaker.
+**Accepted** by the author on 2026-12-25, first the draft and then, on the same day, this version with the glow toward the sun and the pink of dusk a little weaker.
 
 Measured again after that change, also on a Retina window, while other programs used the GPU: the readings went from 4.3 to 17 ms, and no difference between the three can be told from them.
 
@@ -1935,7 +1935,7 @@ Ten views for step 3 of "Who judges the sky", with ten seeds. They were chosen f
 
 The pictures and the list of what they show are not in the repository, so that a judge does not find the answers here. The answers are not checked yet: only somebody who knows storms can do that.
 
-**Corrections after the first set of these pictures,** tasks 2.20 to 2.22, accepted by Aleksei on 2026-12-26: the rain, the tail cloud, the top of the funnel behind the wall cloud, the pattern of the base, the flanking line, wide tornadoes and the lower rim of the anvil. Left on purpose: rain near the azimuth of the sun, in 06 and 08, is brighter than the photons say, because the light of the evening was agreed.
+**Corrections after the first set of these pictures,** tasks 2.20 to 2.22, accepted by the author on 2026-12-26: the rain, the tail cloud, the top of the funnel behind the wall cloud, the pattern of the base, the flanking line, wide tornadoes and the lower rim of the anvil. Left on purpose: rain near the azimuth of the sun, in 06 and 08, is brighter than the photons say, because the light of the evening was agreed.
 
 All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, M4 Max, headless Chromium, WebGPU, versions in turn, median of 8 rounds:
 

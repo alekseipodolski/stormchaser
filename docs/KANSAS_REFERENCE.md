@@ -1,6 +1,6 @@
 # Central Kansas in late May: how it looks, sounds, and behaves
 
-A reference on the real place for agents that have never seen it. It describes reality, not the game. What follows from it is decided separately by Aleksei and the agents.
+A reference on the real place for agents that have never seen it. It describes reality, not the game. What follows from it is decided separately by the author and the agents.
 
 **Where and when.** Central Kansas: roughly Salina, McPherson, Ellsworth, Lincoln, Russell, Great Bend, and the counties south to Pratt. Late May, present day, afternoon to dusk. Facts from other places or months say so.
 

@@ -1,6 +1,6 @@
 # Tornado chasing game plan
 
-December 24, 2026 · Aleksei
+December 24, 2026
 
 ## What we are building
 
@@ -11,9 +11,9 @@ The main principle: everything visible in the sky, on radar, and in the behavior
 **Decisions made**
 
 - **Tone:** the storm is authentic, the controls are simple, a mistake costs the run.
-- **Location:** a 64×64 km area, 40 by 40 miles, in the spirit of central Kansas, generated from a seed and new for every run (Aleksei, 2026-12-26). The atmosphere matters more than a true copy (Aleksei, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The source of its proportions is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn. How it looks and sounds there: `docs/KANSAS_REFERENCE.md`, supplied by Aleksei on 2026-12-25. It describes the real place, and the atmosphere still comes first.
-- **Wheat and pasture come first** (Aleksei, 2026-12-25): the land is mostly wheat fields, over which the wind runs in waves, and pastures on hills. When time or the frame budget is short, the fields get it, not the buildings.
-- **Buildings stand far off in the fields** (Aleksei, 2026-12-25): farms, barns, elevators, water towers and small towns are 200 to 400 m or more from the roads. A road passes a town, it does not run through it. The way there is closed by real things and not by invisible walls: fence, ditch, locked gate, soft ground, creek. The player can leave the road, but gets stuck easily. So buildings need only a medium level of detail, with a clean outline and believable walls, because the player films them through a long lens. No streets, shop fronts or interiors.
+- **Location:** a 64×64 km area, 40 by 40 miles, in the spirit of central Kansas, generated from a seed and new for every run (the author, 2026-12-26). The atmosphere matters more than a true copy (the author, 2026-12-25), so relief, fields, roads, towns and landmarks may be changed, moved or invented where it looks better. The source of its proportions is the real area Ellsworth–Wilson, center 38.71° N, 98.32° W, where the Smoky Hills meet the wheat plain: about a fifth is winter wheat and half is pasture on hills. The season is late May; no autumn. How it looks and sounds there: `docs/KANSAS_REFERENCE.md`, supplied by the author on 2026-12-25. It describes the real place, and the atmosphere still comes first.
+- **Wheat and pasture come first** (the author, 2026-12-25): the land is mostly wheat fields, over which the wind runs in waves, and pastures on hills. When time or the frame budget is short, the fields get it, not the buildings.
+- **Buildings stand far off in the fields** (the author, 2026-12-25): farms, barns, elevators, water towers and small towns are 200 to 400 m or more from the roads. A road passes a town, it does not run through it. The way there is closed by real things and not by invisible walls: fence, ditch, locked gate, soft ground, creek. The player can leave the road, but gets stuck easily. So buildings need only a medium level of detail, with a clean outline and believable walls, because the player films them through a long lens. No streets, shop fronts or interiors.
 - **Near the road** there are poles, fences, ditches, signs, grass, sometimes a mailbox, and one kind of building: a simple fuel stop, a canopy with two pumps and no shop, which also gives shelter from hail.
 - **Run:** 20–30 minutes. The chase happens in real time; waiting can be sped up.
 - **Data:** open US datasets. Nothing from Google Maps goes into the game.
@@ -174,10 +174,10 @@ In "Mentor" mode a partner points out what matters in words: "rotation has start
 
 ## Map and data
 
-**Decided by Aleksei on 2026-12-26: the map is generated, 64×64 km, and new for every run.** The same number gives the same map, so one that was liked can be played again. It is made in layers, each from the ones before it: relief, creeks, roads, towns, fields, trees. Stage 3 needs only roads and fields.
+**Decided by the author on 2026-12-26: the map is generated, 64×64 km, and new for every run.** The same number gives the same map, so one that was liked can be played again. It is made in layers, each from the ones before it: relief, creeks, roads, towns, fields, trees. Stage 3 needs only roads and fields.
 
 - **Why this size.** In 30 minutes a storm travels about 20 km on the usual day and 36 km on the strongest one (computed from the motion of the generated days). That leaves about 19 km on each side of the path in any weather. On 40×40 km it would be about 8 km on a strong day, and a map of 10×10 km is crossed within a quarter of an hour.
-- **Few roads** (Aleksei, 2026-12-26, chosen from three densities on the same land): about half of what a full one-mile grid with some gaps has. On the two sketched maps that is about 2300 km of road, 2.6 km on average from one crossing to the next, and roughly a third asphalt, 40% gravel and the rest dirt. Two highways north to south and one across, the other asphalt roads about 9 miles apart. Small roads are missing for several miles at once, more of them in the hills; some end nowhere, and every road can be reached from the highways. The density stays one setting, to be tuned when Aleksei drives. The tablet has to show surfaces and dead ends clearly, because a way out of the path of a tornado may be missing.
+- **Few roads** (the author, 2026-12-26, chosen from three densities on the same land): about half of what a full one-mile grid with some gaps has. On the two sketched maps that is about 2300 km of road, 2.6 km on average from one crossing to the next, and roughly a third asphalt, 40% gravel and the rest dirt. Two highways north to south and one across, the other asphalt roads about 9 miles apart. Small roads are missing for several miles at once, more of them in the hills; some end nowhere, and every road can be reached from the highways. The density stays one setting, to be tuned when the author drives. The tablet has to show surfaces and dead ends clearly, because a way out of the path of a tornado may be missing.
 - **Land of the sketch:** hills on about 30% of the map, almost all pasture; on the plain mostly wheat with some pasture and plowed fields; creeks that run down the relief with trees along them; 8 to 10 small towns, most on highways. The sketch is on the branch `draft/map-sketch`, a throwaway drawing from above and not code of the game.
 - **Beyond the edge** the same fields go on to the horizon. There is no invisible wall: whoever drives far out ends the run.
 
@@ -256,7 +256,7 @@ We are not using the ready-made clouds from [`@takram/three-clouds`](https://cdn
 
 Target: 60 frames per second at 1080p on an RTX 3060-class GPU, that is, 16.7 ms per frame. On integrated graphics, 30 frames with a simplified sky is enough. These are target numbers; there are no measurements yet.
 
-Decided by Aleksei on 2026-12-24: for now speed is measured on Macs: his M4 Max, a MacBook Air M2 and a MacBook Air M5, both with the plain chip, and a 16-inch MacBook Pro of 2019 with an Intel processor. This says nothing about an RTX 3060, so that target stays unchecked until there is a computer with a similar GPU.
+Decided by the author on 2026-12-24: for now speed is measured on Macs: his M4 Max, a MacBook Air M2 and a MacBook Air M5, both with the plain chip, and a 16-inch MacBook Pro of 2019 with an Intel processor. This says nothing about an RTX 3060, so that target stays unchecked until there is a computer with a similar GPU.
 
 | Part | Budget, ms |
 | --- | --- |
@@ -372,59 +372,59 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 - [x] Cloud: tower, base, anvil, wall cloud, RFD clear slot
 - [x] Funnel from pressure, dust, rope stage
 - [x] Rain curtains, light by time of day, lightning
-- [x] Colors of the storm: less gray, checked with Aleksei on several variants side by side (his wish of 2026-12-25)
+- [x] Colors of the storm: less gray, checked with the author on several variants side by side (his wish of 2026-12-25)
 - [x] Field, grass in the wind, free camera
-- [x] Edits after the tornado research, before the work on speed. Aleksei chose the soft one of two variants on 2026-12-25. First a draft beside the photos, tests and documents after his "yes". Where a photo and the measurements of the research disagree, the measurements decide: sizes, speeds, times and heights never come from a photo
+- [x] Edits after the tornado research, before the work on speed. The author chose the soft one of two variants on 2026-12-25. First a draft beside the photos, tests and documents after his "yes". Where a photo and the measurements of the research disagree, the measurements decide: sizes, speeds, times and heights never come from a photo
   - [x] Rope: weaker wind, about 50 m/s near the axis instead of 71–86 (measured 40–60). Changes stage 1 and the danger for the player
   - [x] Birth: some tornadoes get a weak stage of 2–5 minutes, dust already turns, the funnel comes down and goes back up. Changes stage 1 and the danger for the player
   - [x] Width does not depend on the strength (now the correlation is 0.3), so thin and strong tornadoes happen. Changes stage 1
   - [x] Wall cloud lower: 0.55 of the base height instead of 0.7 (two measured storms: 0.4–0.5), with a crooked, torn edge. Changes stage 1
-  - [x] Cloud: large smooth grooves on the side of the tower; near the funnel the bands stay, as arcs in tiers with torn, light edges (made much softer by Aleksei's choice); the rest of the underside calmer; torn tail that gets thinner; smooth anvil with a small dome
+  - [x] Cloud: large smooth grooves on the side of the tower; near the funnel the bands stay, as arcs in tiers with torn, light edges (made much softer by the author's choice); the rest of the underside calmer; torn tail that gets thinner; smooth anvil with a small dome
   - [x] Funnel and dust, picture only: almost smooth column with faint cross bands instead of twisted strands, torn wisps at its sides, no seam at the wall cloud. Dark, wide funnels often open into the cloud with a wide smooth flare; it stays near the cloud, below it the width comes from the pressure formula as now, and a stovepipe keeps almost the same width. Thin funnels slimmer, the rope thinner. Check three positions of the sun: behind the viewer (light funnel on dark rain), at the side (warm strip and deep shadow), opposite (dark silhouette)
-  - [x] Dust by the kind of ground: over grass and wheat little of it, gray-brown and see-through; over bare or ploughed soil much more, red-brown, and it may hide the lower funnel. Our field is grass, the second kind waits for a map with bare fields. As in the research, everywhere: grainy, first at the ground and only then the funnel, several times wider than the funnel (measured 3.7 and 5.7), with a soft transition to it. Changed by Aleksei's choice: over grass it stays reddish and denser, a low skirt as before the research (later the same day less red, from three versions)
+  - [x] Dust by the kind of ground: over grass and wheat little of it, gray-brown and see-through; over bare or ploughed soil much more, red-brown, and it may hide the lower funnel. Our field is grass, the second kind waits for a map with bare fields. As in the research, everywhere: grainy, first at the ground and only then the funnel, several times wider than the funnel (measured 3.7 and 5.7), with a soft transition to it. Changed by the author's choice: over grass it stays reddish and denser, a low skirt as before the research (later the same day less red, from three versions)
   - [x] Light strip between the dark base and the field, cream or yellow with a low sun, with streaks of rain seen against it. Only where the sky under the base is open, not on the side of the heavy rain
   - [x] Tilt: check in the draft that it can be seen, the bottom of the funnel moved away from its top. The direction stays near the motion of the storm, and it grows toward the rope. Seen in the pictures of the rope; the column of the mature tornado looks nearly upright
-  - [x] Teal by day a little duller, gray-blue for weak storms: shown side by side, Aleksei chose the duller one
+  - [x] Teal by day a little duller, gray-blue for weak storms: shown side by side, the author chose the duller one
 - [x] Speed: no stutter on the M4 Max, frame inside the budget with the accepted look. Measured without a screen: at most about 10 ms at 1080p and on a Retina window of 3456×1944
-  - Possible improvements from [`@takram/three-clouds`](https://github.com/takram-design-engineering/three-geospatial/tree/main/packages/clouds) (MIT, only the techniques, no new dependency; name the authors if code is carried over). Each one changes the picture: first measure the gain, then show Aleksei both versions side by side and in motion, and keep it only after his "yes"
-    - [x] Fewer rays for the cloud, accepted by Aleksei on 2026-12-25: one for 16 pixels in a frame instead of one for 4, the rest from earlier frames. First only on Retina screens, where the number of rays then stays near that of a 1080p screen. Watch for trails and blur at the funnel and the torn edges; the authors name both as known faults
+  - Possible improvements from [`@takram/three-clouds`](https://github.com/takram-design-engineering/three-geospatial/tree/main/packages/clouds) (MIT, only the techniques, no new dependency; name the authors if code is carried over). Each one changes the picture: first measure the gain, then show the author both versions side by side and in motion, and keep it only after his "yes"
+    - [x] Fewer rays for the cloud, accepted by the author on 2026-12-25: one for 16 pixels in a frame instead of one for 4, the rest from earlier frames. First only on Retina screens, where the number of rays then stays near that of a 1080p screen. Watch for trails and blur at the funnel and the torn edges; the authors name both as known faults
     - [ ] Not needed now, there is no more grain than before. Smoother noise for the rays: blue noise made for several frames instead of the simple one, for less grain with few rays. Make our own texture or check the license of theirs first
     - [ ] What to turn off at the lower quality level, for the item "Two quality levels" of stage 6: fine detail of the cloud, rays of the sun, fewer steps toward the sun, a ray that ends earlier. Agreed on 2026-12-25: on a usual screen a ray for 3×3 pixels at the full level and for 4×4 at the simple one
-- [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with Aleksei on 2026-12-25
-  - [x] Small cumulus: the amount follows the moisture of the day, most of them stand in a few banks with wide empty sky between. On 2026-12-25 Aleksei chose this version ("fewer and in groups") and a base of 1300 m on the usual day, higher than the LCL. He accepted the look on the same day and asked for two last corrections: small clouds looked like two balls stuck together, and the rim of a near bank had little teeth
-  - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by Aleksei on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
-- [x] Wheat of late May with waves of the wind (his wish of 2026-12-25): short crests run over the field with the wind of the storm, by measurements of real wheat; ears that catch a low sun; neighboring fields green, green-gold or nearly golden. Only the picture, the danger for the player is the same. Accepted by Aleksei on 2026-12-25 on two conditions, both worked in: no pattern like ripples in sand from above, no dark round spot close to the camera. The cost is still to be measured
+- [ ] Clouds around the storm, after the work on speed: small cumulus on the clear side, their number and height from the moisture of the day, with shadows on the field, and a thin veil of cirrus. Optional, if the frame has time left: scud under the base near the wall cloud, a rainbow opposite the sun, and rays of the sun from behind the cloud. Close to a strong storm there are fewer cumulus: it suppresses them. Agreed with the author on 2026-12-25
+  - [x] Small cumulus: the amount follows the moisture of the day, most of them stand in a few banks with wide empty sky between. On 2026-12-25 the author chose this version ("fewer and in groups") and a base of 1300 m on the usual day, higher than the LCL. He accepted the look on the same day and asked for two last corrections: small clouds looked like two balls stuck together, and the rim of a near bank had little teeth
+  - [x] A thin veil of cirrus: height and direction from the sounding, streaks and amount from the seed. Accepted by the author on 2026-12-25, then the glow toward the sun and the pink of dusk made a little weaker, as he allowed
+- [x] Wheat of late May with waves of the wind (his wish of 2026-12-25): short crests run over the field with the wind of the storm, by measurements of real wheat; ears that catch a low sun; neighboring fields green, green-gold or nearly golden. Only the picture, the danger for the player is the same. Accepted by the author on 2026-12-25 on two conditions, both worked in: no pattern like ripples in sand from above, no dark round spot close to the camera. The cost is still to be measured
 - [x] Wheat on every field, up to the waist (0.9 m), all the same until the map of stage 3 (his wish of 2026-12-26). The mixture of crops is kept and can be switched on again
-- [x] Last corrections of the look, wished by Aleksei on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
-  - [x] 05 (seed 2, 1150 s): the tail cloud was a finely speckled patch beside the smooth cloud, with a loose dark piece at its end. Corrected, accepted by Aleksei on 2026-12-26
-  - [x] 02 (seed 383, 1360 s): the tail cloud was a smooth pointed blade. Now its edge is uneven and torn, accepted by Aleksei on 2026-12-26
-  - [x] 09 (seed 1, 1400 s, 15:30): the dust was orange on the left and almost black on the right under an evenly gray sky. Now it is gray-beige with a dark brown side: an even light was flat, so the difference that gives it volume stays. Accepted by Aleksei on 2026-12-26
+- [x] Last corrections of the look, wished by the author on 2026-12-26 for the next day. The numbers are those of the ten pictures for the acceptance:
+  - [x] 05 (seed 2, 1150 s): the tail cloud was a finely speckled patch beside the smooth cloud, with a loose dark piece at its end. Corrected, accepted by the author on 2026-12-26
+  - [x] 02 (seed 383, 1360 s): the tail cloud was a smooth pointed blade. Now its edge is uneven and torn, accepted by the author on 2026-12-26
+  - [x] 09 (seed 1, 1400 s, 15:30): the dust was orange on the left and almost black on the right under an evenly gray sky. Now it is gray-beige with a dark brown side: an even light was flat, so the difference that gives it volume stays. Accepted by the author on 2026-12-26
 - [ ] Later, after the work on speed, from the same research
-  - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by Aleksei on 2026-12-25
-  - [ ] Small vortices inside a wide tornado, the look. Put off by Aleksei on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
+  - [x] Small vortices inside a wide tornado, the calculation: uneven, each lives 10–20 seconds, two or three at once most of the time. In the wind and the pressure; dangerous wind reaches less far than before, accepted by the author on 2026-12-25
+  - [ ] Small vortices inside a wide tornado, the look. Put off by the author on 2026-12-25: from close by the drafts looked like foreign blots. The draft is on the branch `draft/small-vortices-look`
   - [x] Rare tornadoes up to 1.5 km wide (measured: 10–15% are wider than 1 km between the strongest winds; now 12.5%, before there were none)
 
 The tasks 2.1–2.9 and their order are in section 10 of `SPEC.md`.
 
-**Accepted** by Aleksei on 2026-12-26. The frame on the M4 Max: 8.1 to 8.9 ms in the median, 95% below 12.9 ms, 2 of 7204 frames over 16.7 ms, each the first of its flight, measured in a browser without a screen. What is still open above does not hold the stage: the look of the small vortices, smoother noise, and the optional scud, rainbow and rays of the sun.
+**Accepted** by the author on 2026-12-26. The frame on the M4 Max: 8.1 to 8.9 ms in the median, 95% below 12.9 ms, 2 of 7204 frames over 16.7 ms, each the first of its flight, measured in a browser without a screen. What is still open above does not hold the stage: the look of the small vortices, smoother noise, and the optional scud, rainbow and rays of the sun.
 
-**Done when** a frame fits into 16.7 ms on the M4 Max and Aleksei accepts the look of the storm. The speed on the other computers and the judgment of people who know storms are checks outside the stages, see below.
+**Done when** a frame fits into 16.7 ms on the M4 Max and the author accepts the look of the storm. The speed on the other computers and the judgment of people who know storms are checks outside the stages, see below.
 
 ### Weather before stage 3
 
-Decided by Aleksei on 2026-12-26, after his research of the sky around tornadoes: the sky was too blue, and every day looked the same. Three kinds are added, one after another; the chase begins after them. Blue sky stays: on clear days, and on the others high up and far from the storm, because it is beautiful there.
+Decided by the author on 2026-12-26, after his research of the sky around tornadoes: the sky was too blue, and every day looked the same. Three kinds are added, one after another; the chase begins after them. Blue sky stays: on clear days, and on the others high up and far from the storm, because it is beautiful there.
 
 - [x] 2.31 Haze of different strength from day to day: it whitens the horizon and hides what is far away. It follows the moisture of the day, which the seed draws: moist days are hazier, with lower clouds and more tornadoes
 - [x] 2.32 A tornado wrapped in rain, on a quarter of the days: thin glowing curtains go around the funnel, soften it from the east and hide it for a while from the south and southwest. Some flashes light it from behind
 - [x] 2.33 An overcast day, on an eighth of the days: closed cloud and dull light around the storm
-  - Decided by Aleksei on 2026-12-26 by pictures: gaps with pale blue sky far from the storm, closed near it. He likes the lumpy underside seen from the west
-  - The look accepted by Aleksei on 2026-12-26, and his addition: farther toward the horizon the cloud passes into blue sky. It breaks up between 24 and 42 km from the mesocyclone
-  - Accepted by Aleksei on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
+  - Decided by the author on 2026-12-26 by pictures: gaps with pale blue sky far from the storm, closed near it. He likes the lumpy underside seen from the west
+  - The look accepted by the author on 2026-12-26, and his addition: farther toward the horizon the cloud passes into blue sky. It breaks up between 24 and 42 km from the mesocyclone
+  - Accepted by the author on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
 - [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
-  - First part done, its look accepted by Aleksei on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
+  - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
-- [ ] 2.36 Sharpness and format of the picture, agreed with Aleksei on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
+- [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
   - The switch to a pixel ratio of 1.5 in the panel, listed in stage 6
   - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
   - Try the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`: half the data per pixel. Compare the smooth sky for bands, and measure
@@ -440,11 +440,11 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] The storm from stage 1 as simple shapes
 - [ ] Relief of the ground without more triangles (bump mapping) for bare soil, stubble, rows, roads and ditches, when these come with the map. For wheat, walls of stalks in the material of the ground were tried on the branch `draft/ground-relief`: they are only for the look, save no time, and move more at 15 to 50 m
 - [ ] Rough filming and run scoring
-- [ ] Measure the CPU time of the radar and of the vehicle as soon as they run. Rule agreed with Aleksei on 2026-12-26: calculations stay in TypeScript; one that takes more than 1 to 2 ms a frame, or keeps its thread from staying ahead, is moved to Rust as WASM, only that one, and its results are compared with the old ones
+- [ ] Measure the CPU time of the radar and of the vehicle as soon as they run. Rule agreed with the author on 2026-12-26: calculations stay in TypeScript; one that takes more than 1 to 2 ms a frame, or keeps its thread from staying ahead, is moved to Rust as WASM, only that one, and its results are compared with the old ones
 
 **Done when** at least three out of five players start a second run on their own and can explain why the previous one succeeded or failed.
 
-**Open questions,** marked by Aleksei on 2026-12-26. Nothing here is decided; the proposals come from the draft of the task list. They have to be answered before the tasks they touch begin.
+**Open questions,** marked by the author on 2026-12-26. Nothing here is decided; the proposals come from the draft of the task list. They have to be answered before the tasks they touch begin.
 
 - [ ] **Which storms does a player get?** On the usual day only 24% of 400 storms have a tornado within 30 minutes, so most first runs would be empty. Proposal: a fixed list for the prototype, two runs with a tornado, one without, then by chance
 - [ ] **A short debrief already in this stage?** It is planned for stage 4, but "Done when" asks that players can explain their run. Proposal: a plain one here, the full one in stage 4
@@ -455,8 +455,8 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 ### Stage 4. Complete run
 
 - [ ] The other layers of the generated map: relief, creeks, towns, trees
-- [ ] Water towers as landmarks, placed where they are seen well: a ball on a thin stem and an old "tin can" for a village (chosen by Aleksei on 2026-12-25). Put off: a wide flat tank on legs and on a column
-- [ ] From `docs/KANSAS_REFERENCE.md`, accepted by Aleksei on 2026-12-25:
+- [ ] Water towers as landmarks, placed where they are seen well: a ball on a thin stem and an old "tin can" for a village (chosen by the author on 2026-12-25). Put off: a wide flat tank on legs and on a column
+- [ ] From `docs/KANSAS_REFERENCE.md`, accepted by the author on 2026-12-25:
   - Wheat fields differ from one another: green, green-gold and a few nearly golden, each field of one color. Done in task 2.17.
   - Dust over bare soil takes the color of the soil below: gray-brown for the common Harney silt loam (about `#6E5D4B` dry), reddish where the soil is reddish, as in photos K02 and K10. The accepted dust of the tornado stays.
   - Barns white or weathered gray, not red.
@@ -472,8 +472,8 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Forecast before departure and debrief afterward
 - [ ] Sound: wind, thunder, hail, engine, two-way radio
 - [ ] Stage 4 models: pickup, buildings, poles, signs, trees, Credits screen
-  - Shadows of the sun for them: 2 to 3 cascades, the far ones not in every frame. At most 300 to 500 separate objects in a frame, a rule of thumb from Aleksei's notes, not measured by us
-  - Models that repeat are drawn together from the start (`InstancedMesh`, `BatchedMesh`): houses, poles, signs, trees. KTX2 textures only if measurements show that memory is short, see `docs/ASSETS.md`. Agreed with Aleksei on 2026-12-26
+  - Shadows of the sun for them: 2 to 3 cascades, the far ones not in every frame. At most 300 to 500 separate objects in a frame, a rule of thumb from the author's notes, not measured by us
+  - Models that repeat are drawn together from the start (`InstancedMesh`, `BatchedMesh`): houses, poles, signs, trees. KTX2 textures only if measurements show that memory is short, see `docs/ASSETS.md`. Agreed with the author on 2026-12-26
 
 **Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
 
@@ -490,18 +490,18 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 ### Stage 6. Release
 
 - [ ] Tutorial and "Mentor" mode
-- [ ] Two quality levels. Moved here from stage 2 by Aleksei on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
-- [ ] Sharpness of the picture on Retina screens (`maxPixelRatio`, now 2), agreed with Aleksei on 2026-12-26:
+- [ ] Two quality levels. Moved here from stage 2 by the author on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
+- [ ] Sharpness of the picture on Retina screens (`maxPixelRatio`, now 2), agreed with the author on 2026-12-26:
   - A switch to 1.5, which he asked for. It has 44% fewer pixels than 2. Check the thin blades far away for trembling
   - Measure at 2 and at 1.5 on the MacBook Air
-- [ ] Optional, not needed for now (Aleksei, 2026-12-26): the sharpness changes by itself. 2 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
+- [ ] Optional, not needed for now (the author, 2026-12-26): the sharpness changes by itself. 2 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
 - [ ] Measure what the layers of transparency cost on Apple GPUs. The scene already goes into one pass
 - [ ] Try numbers of 16 bits (`f16`) in the shaders of the cloud. First a small test: does three.js offer it from TSL, is the precision enough over kilometers, and what does it save
 - [ ] Optional, for weak computers: draw the far storm into a panorama and renew a part of it in each frame. A large change
 - [ ] Optional: temporal upscaling of the whole frame (`TAAUNode`). Not now, because wheat in the wind may leave trails or tremble
 - [ ] Shorter preparation of a run. Measured on 2026-12-26 on the M4 Max in Node 24, other work running: about 1 s, of it 0.4 s for the cloud and 0.5 s for the small cumulus, while one second of the storm takes about 1 ms. First two threads and a cleaner inner loop, Rust only if that is not enough. A trial with the noise of the cloud gave the same bytes: 115 to 119 ms now, 90 to 92 ms in cleaner TypeScript, 31 to 32 ms in Rust. Rust ran natively, so WASM in a browser is not measured and is probably slower than that
-- [ ] A known fault of the cloud, left by Aleksei on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
-- [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by Aleksei on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
+- [ ] A known fault of the cloud, left by the author on 2026-12-26: a dull patch with a hard edge on the tower at 19:40 (seed 1, 1400 s). It is a real hollow, up to 550 m deep, beside the clear slot, seen only from some places. To fill it, the lumps there have to be lower, which changes the accepted outline of the tower. See task 2.25 in `SPEC.md`
+- [ ] A VHS mode, the picture as from a camcorder of the nineties, also as a setting for weak computers. Put off by the author on 2026-12-26, so as not to get lost in details; he can take it up earlier. The look is agreed, and everything needed is in `docs/VHS.md`
 - [ ] Settings for quality, controls, subtitles, and camera shake
 - [ ] "Storm of the day" and a leaderboard
 - [ ] Attribution of data and model authors
@@ -511,16 +511,16 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 ### Checks outside the stages
 
-Taken out of stage 2 by Aleksei on 2026-12-26. They go on beside the work, and no stage waits for them. Until there are results, they are reported as not checked.
+Taken out of stage 2 by the author on 2026-12-26. They go on beside the work, and no stage waits for them. Until there are results, they are reported as not checked.
 
-- [ ] **Speed on the other Macs:** MacBook Air M2, MacBook Air M5 and the 16-inch MacBook Pro of 2019. Aleksei opens the page with `?benchmark` on each, plugged in, and passes on the reports. The target GPU, close to an RTX 3060, waits for such a computer
-- [ ] **People who know storms:** they should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10. The 10 pictures and a draft of a post for storm chasers are prepared. Only Aleksei publishes it, and he decides when
+- [ ] **Speed on the other Macs:** MacBook Air M2, MacBook Air M5 and the 16-inch MacBook Pro of 2019. The author opens the page with `?benchmark` on each, plugged in, and passes on the reports. The target GPU, close to an RTX 3060, waits for such a computer
+- [ ] **People who know storms:** they should recognize the base, wall cloud, RFD, and rain core in screenshots in at least 8 cases out of 10. The 10 pictures and a draft of a post for storm chasers are prepared. Only the author publishes it, and he decides when
 
-If a result is bad, the correction becomes a task of its own, and Aleksei decides when it is done.
+If a result is bad, the correction becomes a task of its own, and the author decides when it is done.
 
 ## How the agent works
 
-The code is written by an agent in Claude Code. Aleksei accepts the stages, decides the fate of the concept, and checks what the agent cannot see.
+The code is written by an agent in Claude Code. The author accepts the stages, decides the fate of the concept, and checks what the agent cannot see.
 
 **The agent stops and waits for a decision**
 
@@ -531,7 +531,7 @@ The code is written by an agent in Claude Code. Aleksei accepts the stages, deci
 
 **Only a human checks**
 
-- speed on a real GPU: the agent prepares the benchmark scene, Aleksei takes the numbers;
+- speed on a real GPU: the agent prepares the benchmark scene, the author takes the numbers;
 - whether the sky looks like a real storm;
 - whether the game is fun to play.
 
@@ -566,7 +566,7 @@ The biggest risk is that the volumetric storm will not fit into the frame budget
 - [x] Which computer do we measure speed on? For now on Macs: M4 Max, MacBook Air M2, MacBook Air M5, and MacBook Pro 16 of 2019 (Intel). A computer close to an RTX 3060 is still to be found.
 - [ ] Should the first release be in English, Russian, or both languages?
 - [ ] Is this a personal project or a commercial one? The licenses for models and sounds depend on the answer.
-- [ ] Which people who know storms will look at the sky prototype? Aleksei knows no meteorologists, so storm chasers on a forum are asked, see "Checks outside the stages" and section 10 of `SPEC.md`.
+- [ ] Which people who know storms will look at the sky prototype? The author knows no meteorologists, so storm chasers on a forum are asked, see "Checks outside the stages" and section 10 of `SPEC.md`.
 - [ ] What is the game called?
 - [ ] Where do we keep the model source files: Git LFS or separate storage?
 
