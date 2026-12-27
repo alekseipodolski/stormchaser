@@ -11,9 +11,9 @@ export const place = {
 
 /** Civil time in Kansas, with daylight saving time, when the address has no `date` or `time`. */
 export const startTime = {
-  year: 2016, // TUNE, May 24 is a day with several strong tornadoes near Dodge City
+  year: 2016, // TUNE. The moon is full on May 21 and rises about 20:40 in Kansas, when the sun sets. The sounding is still that of May 24
   month: 5, // TUNE
-  day: 24, // TUNE
+  day: 21, // TUNE
   hour: 18.5, // TUNE, late afternoon: the sun is 24 degrees high in the west
 } as const;
 

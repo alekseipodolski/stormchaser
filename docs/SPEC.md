@@ -439,7 +439,7 @@ Address parameters, which can be combined:
 | `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
 | `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
-| `date=2016-05-24` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here |
+| `date=2016-05-21` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here, a day with a full moon (the author, 2026-12-27). The sounding is that of 24 May and does not change with it |
 | `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
 | `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
