@@ -447,6 +447,9 @@ Address parameters, which can be combined:
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
 | `ratio=2` | Draws at most 2 pixels for each of the page along a side instead of 1.5, for a sharper picture on a Retina screen. The debug panel changes it without a reload. Without it, or with another number, 1.5 (the author, 2026-12-27) |
 | `calm=0`, `calm=1` | All rays of the cloud in every frame, or fewer in calm parts of the picture, see "Fewer rays in calm tiles" in section 10. The debug panel changes it without a reload. Without it, as in `cloudDrawing.calm.isOn` |
+| `look=footage` | The picture as from a video camera, see "Look footage" in section 10. Without it, the clean picture |
+| `lines=720`, `480`, `full` | Rows of the whole scene, which the browser enlarges to the window. Without it, 720 with `look=footage` and else `full`, as many as `ratio` allows |
+| `noise=0` to `2`, `lens=0` to `2`, `evening=0` | With `look=footage`: times the chosen noise, times the chosen softness of the lens, no exposure of the evening. The debug panel changes these, `look` and `lines` without a reload |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
@@ -1838,6 +1841,21 @@ The noise is about ±0.5 ms, more than the cost. A version that did the work of 
 Measured again after that change, also on a Retina window, while other programs used the GPU: the readings went from 4.3 to 17 ms, and no difference between the three can be told from them.
 
 **Not checked:** a real sounding, a reliable time on a Retina screen, and other computers. On WebGL 2 only paused pictures were looked at.
+
+### Look footage
+
+A look that can be switched on, chosen by the author from sketches on 2026-12-27 and not yet accepted in motion. `src/config/footage.ts`, `src/render/footage.ts`, `src/render/evening-exposure.ts`. All values are [TUNE], widths are in points of a picture with 720 rows.
+
+The scene is drawn into a texture with 720 rows, then come three passes, in this order:
+
+1. The tone mapping of the game, then the exposure of the evening; brightness and color are parted (YIQ).
+2. The lens across: a Gaussian of 0.65 for the brightness, one 2.6 times as wide for the halo, 1.6 for the color.
+3. The lens down (0.65, color 0.8), 0.25 of the difference to the halo is added, gain 1.05, the lights bend from 0.75, black at 0.018, and last the noise. The browser enlarges the canvas.
+
+- **Noise.** Standard deviation 1.3% in the shadows, 0.4% in the lights, 0.15% in the color. It is drawn once, 1024 points wide, and every frame shows another random place of it. It comes after everything that joins earlier frames.
+- **Exposure of the evening.** A fixed curve for the height of the sun, not for the picture: a brightness `v` below 0.95 becomes `0.95 (v / 0.95)^(1 + 0.4 a)` and its color `1 + 0.28 a` times as rich. `a` is the product of: the sun, 0 above 16° and 1 from 9° to 1°, 0 again below -3°; the brightness, 0 up to 0.12 and 1 from 0.5 on; the height over the horizon, 0.2 at the horizon and 1 from a slope of 0.23 on, 0 on the ground.
+- **Flashes.** The number of flashes does not change. The gain and the curves would make the changes between the strokes of one flash larger than the 10% that WCAG 2.3.1 begins to count, so the look lowers `glowLimit` to 0.8 of its value (`footage.flashes`); `tests/footage.test.ts` compares this with the clean picture for all heights of the sun.
+- While the look is off, none of the textures and passes exist.
 
 ### 2.9 Pictures for the acceptance
 

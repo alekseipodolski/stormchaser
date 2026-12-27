@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { flashLight } from '../src/config/lightning';
+import { footage } from '../src/config/footage';
+import { moods } from '../src/config/mood';
+import { lightningDrawing } from '../src/config/rain';
+import { toneMapping } from '../src/config/sky';
+import { linesOf, parseFootage } from '../src/debug/footage-fields';
+import { withValue } from '../src/debug/soft-fields';
+import { eveningBrightness, eveningShare, shareOverHorizon } from '../src/render/evening-exposure';
+import { filmedBrightness, lensWeights } from '../src/render/footage';
+
+const steps = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
+/** The largest change between two neighbors. */
+const jump = (values: readonly number[]) => Math.max(...values.slice(1).map((value, i) => Math.abs(value - (values[i] ?? NaN))));
+
+describe('the address', () => {
+  it('leaves the picture as it is without the look', () => {
+    const usual = { look: 'clean', lines: null, noise: 1, lens: 1, hasEvening: true };
+    for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x']) expect(parseFootage(search)).toEqual(usual);
+    expect(linesOf(parseFootage(''))).toBeNull();
+  });
+
+  it('sets the look and its parts', () => {
+    expect(parseFootage('?seed=1&look=footage&noise=0&lens=1.5&evening=0&lines=480'))
+      .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false });
+  });
+
+  it('draws the look with 720 rows if it does not say otherwise', () => {
+    expect(linesOf(parseFootage('?look=footage'))).toBe(720);
+    expect(linesOf(parseFootage('?look=footage&lines=480'))).toBe(480);
+    expect(linesOf(parseFootage('?look=footage&lines=full'))).toBeNull();
+    expect(linesOf(parseFootage('?lines=720'))).toBe(720);
+  });
+
+  it('gets a changed value back and keeps the rest', () => {
+    expect(withValue('https://example.org/a/?seed=4&look=clean#x', 'look', 'footage')).toBe('https://example.org/a/?seed=4&look=footage#x');
+    expect(withValue('https://example.org/a/?seed=4', 'noise', 0)).toBe('https://example.org/a/?seed=4&noise=0');
+  });
+});
+
+describe('the exposure of the evening', () => {
+  it('comes and goes smoothly with the height of the sun', () => {
+    // Heights of the sun in Kansas on 24 May at 14:00, 18:00, 19:00, 20:00 and 21:00.
+    expect([71.4, 30.4, 18.8].map((sun) => eveningShare(sun))).toEqual([0, 0, 0]);
+    expect(eveningShare(7.6)).toBe(1);
+    expect(eveningShare(-3.1)).toBe(0);
+    // The sun sinks by 0.2 degrees in a minute.
+    expect(jump(steps(-10, 60, 350).map((sun) => eveningShare(sun)))).toBeLessThan(0.1);
+  });
+
+  it('leaves the darkest and the brightest places and never turns the order of two of them', () => {
+    for (const share of steps(0, 1, 5)) {
+      const curve = steps(0, 1, 1000).map((value) => eveningBrightness(value, share));
+      for (const [i, value] of curve.entries()) {
+        if (i <= 120 || i >= 950) expect(value).toBeCloseTo(i / 1000, 6);
+        expect(value).toBeLessThanOrEqual(i / 1000 + 1e-9);
+        if (i > 0) expect(value).toBeGreaterThan(curve[i - 1] ?? NaN);
+      }
+      expect(jump(curve)).toBeLessThan(0.0016);
+    }
+    expect(eveningBrightness(0.5, 0)).toBeCloseTo(0.5, 9);
+    // The middle gets darker, but the drawing of a dark base stays far from black.
+    expect(eveningBrightness(0.6, 1)).toBeLessThan(0.52);
+    expect(eveningBrightness(0.3, 1)).toBeGreaterThan(0.24);
+  });
+
+  it('does not touch the ground and is weak low over the horizon', () => {
+    expect(shareOverHorizon(-0.01)).toBe(0);
+    expect(shareOverHorizon(0)).toBeCloseTo(0.2, 9);
+    expect(shareOverHorizon(0.23)).toBeCloseTo(1, 9);
+    // Rain 40 km away under a base at 1000 m.
+    expect(shareOverHorizon(1000 / 40_000)).toBeLessThan(0.25);
+  });
+});
+
+describe('the camera', () => {
+  it('bends the lights without a corner and keeps the darkest places over black', () => {
+    const curve = steps(0, 1, 1000).map(filmedBrightness);
+    expect(curve[0]).toBeCloseTo(footage.black, 9);
+    expect(curve.at(-1)).toBeLessThan(0.95);
+    const slopes = curve.slice(1).map((value, i) => 1000 * (value - (curve[i] ?? NaN)));
+    expect(Math.min(...slopes)).toBeGreaterThan(0);
+    expect(jump(slopes)).toBeLessThan(0.01);
+  });
+
+  it('has a lens that keeps the brightness', () => {
+    for (const width of [0, 0.3, 1.6]) {
+      const weights = lensWeights(width, 5);
+      expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 9);
+      expect(weights).toEqual(weights.toReversed());
+    }
+    expect(lensWeights(0, 5)[5]).toBe(1);
+  });
+});
+
+/** The curve of the tone mapping for gray, src/render/tone-mapping.ts and `agxToneMapping` of three.js. Gives relative luminance. */
+function shownLuminance(light: number, contrast: number): number {
+  const x = Math.min(Math.max((Math.log2(Math.max(light, 1e-10)) + 12.47393) / (4.026069 + 12.47393), 0), 1);
+  const base = 15.5 * x ** 6 - 40.14 * x ** 5 + 31.96 * x ** 4 - 6.868 * x ** 3 + 0.4298 * x ** 2 + 0.1191 * x - 0.00232;
+  const { pivot } = toneMapping;
+  return (1 / (((1 - base) / base * pivot / (1 - pivot)) ** contrast * (1 - pivot) / pivot + 1)) ** 2.2;
+}
+const toScreen = (value: number) => value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
+const fromScreen = (value: number) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+/** The largest change of what is shown between two strokes, for a light of the flash up to `most` and any other light. */
+function largestRipple(most: number, show: (light: number) => number): number {
+  let change = 0;
+  for (let around = 0.0005; around < 5; around *= 1.03) for (const part of steps(0.1, 1, 9)) {
+    change = Math.max(change, show(around + most * part) - show(around + most * part * (1 - flashLight.ripple)));
+  }
+  return change;
+}
+
+it('does not make the light between two strokes of a flash change by more than the clean picture does', () => {
+  // The surface of the cloud gets up to a third of the limit, see `glowLimit`.
+  const light = lightningDrawing.glowLimit / 3;
+  for (const [elevation, { picture: { contrast } }] of moods) {
+    const clean = (value: number) => shownLuminance(value, contrast);
+    const usual = largestRipple(light, clean);
+    for (const share of [0, 0.5, eveningShare(elevation)]) {
+      const filmed = (value: number) => fromScreen(filmedBrightness(eveningBrightness(toScreen(clean(value)), share)));
+      expect(largestRipple(light * footage.flashes, filmed), `sun at ${elevation}`).toBeLessThan(usual);
+      if (elevation < 45) expect(largestRipple(light * footage.flashes, filmed)).toBeLessThan(0.1); // what WCAG 2.3.1 begins to count
+    }
+  }
+});

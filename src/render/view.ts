@@ -4,6 +4,8 @@ import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
+import { footage } from '../config/footage';
+import { lightningDrawing } from '../config/rain';
 import { startTime } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
@@ -14,6 +16,7 @@ import { Debris } from './debris';
 import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
+import type { Footage } from './footage';
 import { LightningLight } from './lightning';
 import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
@@ -37,6 +40,8 @@ export interface View {
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
+  /** The look as from a video camera, off at first. */
+  readonly footage: Footage;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
   show(moment: StormMoment, origin?: Vec2): void;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
@@ -129,7 +134,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
 
   const listeners: FrameListener[] = [];
   const timer = new FrameTimer(renderer);
-  const drawer = new SceneDrawer(renderer, scene, [
+  const drawer = new SceneDrawer(renderer, scene, sky, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
@@ -147,7 +152,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     scene.traverse((object) => { if (!object.visible) hidden.push(object); });
     for (const object of hidden) object.visible = true;
     weather?.render(renderer);
-    renderer.render(scene, camera);
+    drawer.drawUnseen(camera);
     for (const object of hidden) object.visible = false;
   };
   let isReady = false;
@@ -161,6 +166,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       resize();
       field.update(camera, stormTime);
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
+      lightning.glowLimit = lightningDrawing.glowLimit * (drawer.footage.isOn ? footage.flashes : 1);
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       if (!isReady && (!cloud || cloud.shown)) {
@@ -181,7 +187,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   await renderer.setAnimationLoop(frame);
 
   return {
-    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer,
+    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer, footage: drawer.footage,
     show(moment, origin) {
       sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);

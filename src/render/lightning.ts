@@ -53,6 +53,9 @@ export class LightningLight implements LightningNodes {
   /** What is shown now, with the light of each. */
   shown: { readonly flash: Flash; readonly channel: number; readonly first: number }[] = [];
 
+  /** `glowLimit` of the config, or less for a look of the picture that makes contrasts stronger. */
+  glowLimit: number = config.glowLimit;
+
   /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
   #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
     const sum = float(0).toVar();
@@ -126,7 +129,7 @@ export class LightningLight implements LightningNodes {
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
     const { inCloud: spread } = config.spread;
     const brightest = config.power.inCloud * 3 * s / (16 * Math.PI ** 2 * spread) * Math.exp(-spread / config.reach); // kcd/m²
-    const limited = Math.min(1, config.glowLimit / (brightest * exposure));
+    const limited = Math.min(1, this.glowLimit / (brightest * exposure));
     const [east, north] = state.pos;
     const set = (light: Vector4 | undefined, place: Vec3, power: number) => light?.set(place[0] - east, place[1] - north, place[2], power * limited);
     for (const light of [...this.#inside, ...this.#below]) light.w = 0;
