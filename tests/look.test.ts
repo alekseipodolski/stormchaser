@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseCamera } from '../src/debug/camera-pose';
 import { parseTime } from '../src/game/clock';
-import { fileName, inTurn, median, readOptions } from '../tools/look/options';
+import { drawnWidth, fileName, inTurn, median, readOptions, splitBuild } from '../tools/look/options';
 import type { Given } from '../tools/look/options';
 import { privateBytes } from '../tools/look/private-memory';
 import { sheetPage } from '../tools/look/sheet';
@@ -61,6 +61,17 @@ describe('parameters', () => {
     const picture = Array.from({ length: 41 }, (_, i) => `${i}=x.png`);
     expect(() => readOptions('sheet', { out: 'x', picture }, views)).toThrow('at most 40');
     expect(readOptions('sheet', { out: 'x', picture: picture.slice(1) }, views).pictures).toHaveLength(40);
+  });
+
+  it('takes an address with a build', () => {
+    expect(splitBuild('draft/x')).toEqual({ place: 'draft/x', address: '' });
+    expect(splitBuild('draft/x?ratio=1.5&grass=0')).toEqual({ place: 'draft/x', address: 'ratio=1.5&grass=0' });
+  });
+
+  it('expects fewer pixels only where the address asks for them', () => {
+    expect(drawnWidth(1728, 2, '?panel=off&ratio=1.5')).toBe(2592);
+    expect(drawnWidth(1728, 1, '?ratio=1.5')).toBe(1728);
+    expect(drawnWidth(1728, 2, '?panel=off')).toBe(3456);
   });
 
   it('makes names for files', () => {

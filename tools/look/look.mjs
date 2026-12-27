@@ -20,7 +20,8 @@ const help = () => `bun run look <command> --build <build> --view <view> --out <
   time      ms per frame, builds in turn; the numbers also go into <out>/time.json or flight.json
 
 For all commands:
-  --build   a built folder, or a commit or branch, which is built into <out>/builds. Repeat it to compare
+  --build   a built folder, or a commit or branch, which is built into <out>/builds. Repeat it to compare.
+            With "?ratio=1.5" at its end this is added to the address of every view, to compare two addresses of one build
   --view    a name, or an address like "seed=1&storm=1410&time=20:00&camera=-9000,14000,1.8,100,24". Repeat it for more
             (memory: without it, two views that have all shaders)
   --out     the folder for everything that is written. Relative to the root of the repository
@@ -44,7 +45,7 @@ While it is there, the other commands do not start. The exit code is 1 if a page
   bun run look tremble --build /tmp/x/builds/1234567 --view bub1600 --mode moving --area 0,200,900,400 --out /tmp/x`;
 
 const pageOf = (options, build, view) => ({
-  name: `${build.name}, ${view.name}`, url: `${build.url}?panel=off&pause&${view.address}`, size: options.size, ratio: options.ratio,
+  name: `${build.name}, ${view.name}`, url: `${build.url}?panel=off&pause&${view.address}${build.address && `&${build.address}`}`, size: options.size, ratio: options.ratio,
 });
 const everyPair = ({ builds, views: chosen }) => chosen.flatMap((view) => builds.map((build) => ({ build, view })));
 
@@ -89,11 +90,12 @@ async function sheet(browser, options) {
 }
 
 async function tremble(browser, options) {
+  const screen = { width: Math.floor(options.size.width * options.ratio), height: Math.floor(options.size.height * options.ratio) };
   for (const { build, view } of everyPair(options)) for (const mode of options.modes) {
     const target = pageOf(options, build, view);
     const url = mode === 'paused' ? target.url : target.url.replace('&pause&', '&');
     const { picture, map, mean, p99, share } = await visit(browser, { ...target, url, script: frameControl }, (page) =>
-      measureTrembling(page, { mode, area: options.area, warm: 150, count: 17 }));
+      measureTrembling(page, { mode, area: options.area, screen, warm: 150, count: 17 }));
     const file = save(options.out, build.name, `${view.name}-${mode}`);
     savePicture(`${file}.png`, picture);
     savePicture(`${file}-map.png`, map);

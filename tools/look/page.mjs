@@ -1,5 +1,6 @@
 // Opens a view of a build in Chromium and looks at it.
 import { chromium } from '@playwright/test';
+import { drawnWidth } from './options.ts';
 import { trembling } from './trembling.ts';
 
 /** Without `uncapped` a frame lasts at least one refresh of the display. */
@@ -30,7 +31,7 @@ export async function visit(browser, { name, url, size, ratio = 1, script }, loo
       return { backend: document.querySelector('#app').dataset.backend, width };
     });
     if (drawn.backend !== 'webgpu') problems.push(`drawn with ${drawn.backend}, not with WebGPU`);
-    if (drawn.width !== Math.floor(size.width * ratio)) problems.push(`drawn ${drawn.width} px wide and then scaled`);
+    if (drawn.width !== drawnWidth(size.width, ratio, new URL(url).search)) problems.push(`drawn ${drawn.width} px wide and then scaled`);
     const result = await look(page);
     problems.push(...await page.evaluate(() => [...document.querySelectorAll('#problem')].map((notice) => notice.textContent)));
     return result;
@@ -72,9 +73,12 @@ export const frameControl = () => {
   Element.prototype.hasPointerCapture = () => true;
 };
 
-/** Draws `warm` frames 1/60 s apart, then compares `count` more in the area. Gives the last picture and a map of the trembling too. */
+/**
+ * Draws `warm` frames 1/60 s apart, then compares `count` more in the area. Gives the last picture and a map of the trembling too. A picture
+ * with fewer pixels than the screen is enlarged first, as the browser does, so that the area is the same place.
+ */
 export function measureTrembling(page, options) {
-  return page.evaluate(async ({ mode, area, warm, count, source }) => {
+  return page.evaluate(async ({ mode, area, screen, warm, count, source }) => {
     const compare = new Function(`return (${source})`)();
     const { heldFrames } = globalThis;
     // oxlint-disable-next-line consistent-function-scoping -- only what is inside goes into the page
@@ -84,7 +88,7 @@ export function measureTrembling(page, options) {
     heldFrames.hold();
     await pause(200);
     const game = document.querySelector('#app canvas');
-    const copy = Object.assign(document.createElement('canvas'), { width: game.width, height: game.height });
+    const copy = Object.assign(document.createElement('canvas'), screen);
     const context = copy.getContext('2d', { willReadFrequently: true });
     let time = performance.now();
     if (mode === 'moving') dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }));
@@ -106,7 +110,7 @@ export function measureTrembling(page, options) {
     const greens = [];
     for (let i = 0; i < count; i++) {
       step(warm + i);
-      context.drawImage(game, 0, 0);
+      context.drawImage(game, 0, 0, screen.width, screen.height);
       greens.push(new Uint8Array(context.getImageData(...place).data.filter((_, j) => j % 4 === 1)));
       await pause(0);
     }

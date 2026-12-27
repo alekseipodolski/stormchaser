@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileName } from './options.ts';
+import { fileName, splitBuild } from './options.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -55,7 +55,11 @@ function findBuild(given, out) {
 
 /** The builds with a name for files and output. The same name twice would write over the first pictures. */
 export function findBuilds(given, out) {
-  const builds = given.map((text) => findBuild(text, out)).map(({ name, folder }) => ({ name: fileName(name), folder }));
+  const builds = given.map((text) => {
+    const { place, address } = splitBuild(text);
+    const { name, folder } = findBuild(place, out);
+    return { name: fileName(`${name} ${address}`), folder, address };
+  });
   const names = builds.map(({ name }) => name);
   if (new Set(names).size < names.length) throw new Error(`Two builds have the same name: ${names.join(', ')}. Rename a folder`);
   return builds;

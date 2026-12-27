@@ -27,6 +27,17 @@ const list = (given: readonly string[] = []) => given.flatMap((part) => part.inc
 /** A name that is safe in a file name. */
 export const fileName = (text: string) => text.replaceAll(/[^\w.-]+/g, '-').replaceAll(/^[-.]+|-+$/g, '');
 
+/** "draft/x?ratio=1.5" is a build and what is added to the address of every view, to compare two addresses of one build. */
+export function splitBuild(given: string): { place: string; address: string } {
+  const [place = '', address = ''] = given.split('?', 2);
+  return { place, address };
+}
+
+/** How wide the game draws, px: `ratio=1.5` in the address holds it to fewer pixels than the screen has. */
+export function drawnWidth(width: number, ratio: number, address: string): number {
+  return Math.floor(width * Math.min(ratio, Number(new URLSearchParams(address).get('ratio')) || Infinity));
+}
+
 function numbers(name: string, text: string, pattern: RegExp): number[] {
   const parts = pattern.exec(text)?.slice(1).map(Number);
   if (!parts) throw new Error(`--${name} ${text} is not understood, see the help`);
