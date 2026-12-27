@@ -684,7 +684,8 @@ function momentAt(run: StormRun, time: number): StormMoment {
 }
 
 function createCloudScene(renderer: WebGPURenderer) {
-  const sky = new Sky(startTime);
+  // The day for which the limits of these tests were chosen, not the day of the game.
+  const sky = new Sky({ ...startTime, year: 2016, month: 5, day: 24 });
   sky.update(renderer, 2);
   const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 300_000);
   const cloud = new Cloud(sky);

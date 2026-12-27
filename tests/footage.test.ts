@@ -15,14 +15,14 @@ const jump = (values: readonly number[]) => Math.max(...values.slice(1).map((val
 
 describe('the address', () => {
   it('gives the look as it was chosen if it says nothing', () => {
-    const usual = { look: 'footage', lines: null, noise: 1, lens: 1, hasEvening: true };
-    for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x']) expect(parseFootage(search)).toEqual(usual);
+    const usual = { look: 'footage', lines: null, noise: 1, lens: 1, hasEvening: true, hasLighterRain: false };
+    for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x&eveningrain=1']) expect(parseFootage(search)).toEqual(usual);
     expect(linesOf(parseFootage(''))).toBe(720);
   });
 
   it('sets the look and its parts', () => {
     expect(parseFootage('?seed=1&look=footage&noise=0&lens=1.5&evening=0&lines=480'))
-      .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false });
+      .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false, hasLighterRain: false });
   });
 
   it('draws the look with 720 rows and the clean picture with all, if it does not say otherwise', () => {
@@ -79,6 +79,39 @@ describe('the exposure of the evening', () => {
   });
 });
 
+// Goes away, or into the tests above, when the author has decided.
+describe('the trial of a lighter rain in the evening', () => {
+  it('is chosen in the address', () => {
+    expect(parseFootage('?eveningrain=lighter').hasLighterRain).toBe(true);
+  });
+
+  it('darkens warm middle tones less, and cold and bright ones as before', () => {
+    for (const value of steps(0, 1, 100)) for (const warmth of [-2, -0.3, 0]) {
+      expect(eveningBrightness(value, 1, warmth)).toBe(eveningBrightness(value, 1));
+    }
+    expect(eveningBrightness(0.5, 1, 0.3)).toBeCloseTo(0.95 * (0.5 / 0.95) ** 1.16, 9);
+    expect(eveningBrightness(0.8, 1, 0.5)).toBe(eveningBrightness(0.8, 1));
+  });
+
+  it('never turns the order of two brightnesses and has no edge between warm and cold', () => {
+    for (const warmth of steps(0, 0.4, 8)) for (const share of [0.2, 0.6, 1]) {
+      const curve = steps(0, 1, 1000).map((value) => eveningBrightness(value, share, warmth));
+      const slopes = curve.slice(1).map((value, i) => value - (curve[i] ?? NaN));
+      expect(Math.min(...slopes)).toBeGreaterThan(0);
+      expect(Math.max(...slopes)).toBeLessThan(0.0016);
+    }
+    // A change of the color by 1% of the brightness changes the picture by less than two of the 255 steps.
+    for (const value of steps(0, 1, 50)) expect(jump(steps(-0.1, 0.5, 60).map((warmth) => eveningBrightness(value, 1, warmth)))).toBeLessThan(2 / 255);
+  });
+
+  it('works in full only higher over the horizon', () => {
+    expect(shareOverHorizon(-0.01, true)).toBe(0);
+    expect(shareOverHorizon(0, true)).toBeCloseTo(0.2, 9);
+    expect(shareOverHorizon(0.45, true)).toBeCloseTo(1, 9);
+    for (const slope of steps(0, 0.6, 60)) expect(shareOverHorizon(slope, true)).toBeLessThanOrEqual(shareOverHorizon(slope));
+  });
+});
+
 describe('the camera', () => {
   it('leaves dark places as dark as they are and bends the lights without a corner', () => {
     const curve = steps(0, 1, 1000).map(filmedBrightness);
@@ -131,8 +164,8 @@ it('does not make the light between two strokes of a flash change by more than t
   for (const [elevation, { picture: { contrast } }] of moods) {
     const clean = (value: number) => shownLuminance(value, contrast);
     const usual = largestRipple(light, clean);
-    for (const share of steps(0, 1, 10)) {
-      const filmed = (value: number) => fromScreen(filmedBrightness(eveningBrightness(toScreen(clean(value)), share)));
+    for (const share of steps(0, 1, 10)) for (const warmth of [0, 0.15, 0.3]) {
+      const filmed = (value: number) => fromScreen(filmedBrightness(eveningBrightness(toScreen(clean(value)), share, warmth)));
       expect(largestRipple(light * footage.flashes, filmed), `sun at ${elevation}`).toBeLessThan(usual);
       expect(largestRipple(light * footage.flashes, filmed)).toBeLessThan(0.1); // what WCAG 2.3.1 begins to count
     }

@@ -50,6 +50,15 @@ export const footage = {
     color: 0.28, // TUNE, so much richer the color gets
     /** Slope of the view over the horizon from which it works in full, and its share right at the horizon: the bright band and the far rain are there. */
     horizon: { until: 0.23, share: 0.2 }, // TUNE
+    /** A trial until the author has decided, `?eveningrain=lighter`: the rain under the tower is warm and gets less of it, the shaded tower is cold. */
+    lighter: {
+      until: 0.45, // TUNE, instead of `horizon.until`
+      /**
+       * (red - blue) / brightness of a color between which the darkening falls to the share `left`. Not in the lights, where this fades out
+       * between two brightnesses: the lit tower is warm too and would get flat.
+       */
+      warm: { from: [0, 0.3], left: 0.4, lights: [0.6, 0.78] }, // TUNE
+    },
   },
   /**
    * Share of `glowLimit` in rain.ts. The gain and the curves make contrasts stronger: with all of it the light between two strokes of a flash
