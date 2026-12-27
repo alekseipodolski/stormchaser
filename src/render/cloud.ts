@@ -378,7 +378,7 @@ export class Cloud {
       // The thin ice around the anvil: its optical thickness so far, this times the distance, and its density and the distance at the last place.
       const ice = vec4(0, 0, 0, start).toVar();
       const [shortest, longest] = config.surfaceShare;
-      const [back, lastStep] = [float(0).toVar(), float(0).toVar()];
+      const [back, lastStep, lastSurface] = [float(0).toVar(), float(0).toVar(), float(1e6).toVar()];
       const tired = float(0).toVar(); // steps after which the shortest one grows
       const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       if (kind !== 'above') this.rain?.limit(end, ray);
@@ -399,9 +399,14 @@ export class Cloud {
             ice.assign(vec4(ice.x.add(amount), ice.y.add(amount.mul(t)), here, t));
           }).Else(() => { ice.z.assign(0); ice.w.assign(t); });
         }
-        const late = tired.div(config.haste).toVar();
+        const late = tired.div(config.haste);
         const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
-        const step = shape.clear.max(least).toVar();
+        // A ray along a surface hardly comes nearer to it, so its steps may be longer than the distance. By how much, from the last step. Not close to the
+        // surface: that would jump over the thin edge of the anvil.
+        const alongside = isOvercast ? shape.clear
+          : shape.clear.div(lastSurface.sub(shape.clear).div(lastStep.max(1)).mul(2).clamp(1 / config.alongside.longer, 1)
+            .max(float(config.alongside.from).step(t)).max(float(0).step(lastStep))); // not near the eye, and not after a step back
+        const step = alongside.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
           rising.assign(0);
           const outline = isTowardSun.mul(t.smoothstep(...config.towardSun.from)).toVar();
@@ -416,9 +421,12 @@ export class Cloud {
           const density = nodes.densityFrom(surface, shape).toVar();
           if (!isOvercast) If(isTooDeep, () => {
             density.assign(0);
-            step.assign(surface.mul(config.goBack.share).max(lastStep.mul(-0.9)));
+            // Where the straight line through this depth and that of the last place comes out of the cloud. Then the steps are shorter again.
+            step.assign(surface.mul(lastStep).div(lastSurface.sub(surface)).clamp(lastStep.abs().mul(-0.95), least.mul(-0.1)));
             back.addAssign(1);
+            tired.mulAssign(config.goBack.rested);
           });
+          lastSurface.assign(surface);
           if (isOvercast) density.mulAssign(place.xy.length().smoothstep(...overcast.body.until).oneMinus());
           if (kind === 'open') {
           const over = place.z.sub(nodes.bottom).toVar();
@@ -551,7 +559,7 @@ export class Cloud {
             through.mulAssign(passed);
             If(through.mul(edge.through).lessThan(config.opaque), () => { Break(); });
           });
-        });
+        }).Else(() => { lastSurface.assign(shape.clear); });
         t.addAssign(step);
         lastStep.assign(step);
       });

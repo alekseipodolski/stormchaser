@@ -131,8 +131,8 @@ export const cloudDrawing = {
    */
   scale: { usual: 3, dense: 4 }, // TUNE
   denseFrom: 1.5, // TUNE
-  steps: 128, // TUNE, the most steps of a ray
-  // A ray along the surface of the cloud would need more, up to about 170, and without them it would show the sky behind. So
+  steps: 224, // TUNE, the most steps of a ray. The mean is 31 to 62, by the view, about as with 128 before the longer steps `alongside` the cloud
+  // A ray along the surface of the cloud would need more, and without them it would show the sky behind. So
   // after `patience` steps the shortest step grows by (steps since then / `haste`)² times its length.
   patience: 70, // TUNE
   /**
@@ -142,17 +142,23 @@ export const cloudDrawing = {
    */
   farPatience: 30, // TUNE
   farFrom: [2000, 4000], // TUNE
-  haste: 12, // TUNE
+  haste: 40, // TUNE; with 12 the steps got so long that rays ended at random depths behind the far rim of the storm, which was seen as trembling grain
   leastStep: 18, // TUNE, m
   stepAngle: 0.0025, // TUNE, m of the shortest step for every m of the distance
   // A step in front of the surface as a share of the distance to it, which the lumps make inexact. It changes with every frame, or the
   // ends of the steps would be seen as thin lines on the relief. Another one for every ray would do that too, but takes 1 to 3 ms.
   surfaceShare: [0.42, 0.7], // TUNE
   /**
-   * The surface of the heads is so steep that a step sometimes ends far behind it, in a whole patch of rays at once, which trembled from frame to frame. A ray
-   * that comes to its first cloud farther from the eye than `from`, m, and there is deeper than the edge of the cloud, goes back this share of the depth, so often.
+   * A ray that flies along the cloud hardly comes nearer to it. Then its next step may be up to `longer` times as long as the distance to the cloud, by how
+   * much nearer the last step came. With 2.5 rays jumped into the side of the tower. Only in clear air farther from the eye than `from`, m.
    */
-  goBack: { from: 8000, share: 0.6, times: 2 }, // TUNE
+  alongside: { from: 4000, longer: 1.6 }, // TUNE
+  /**
+   * A step sometimes ends far behind the surface, in a whole patch of rays at once, which trembled from frame to frame. A ray that comes to its first
+   * cloud farther from the eye than `from`, m, and there is deeper than the edge of the cloud, goes back to where the surface is on the straight line
+   * between the depths of the last two places, up to so many `times`. `rested`: share of the lengthening of the steps, see `patience`, that it keeps.
+   */
+  goBack: { from: 4000, times: 6, rested: 0.5 }, // TUNE
   /**
    * Close to a low sun the outline of the far cloud was ragged before the bright sky. Between these cosines of the angle to the sun and m from the eye the
    * lumps get flatter, down to `lumps` of them, and the edge as many times softer as `edge` says.
