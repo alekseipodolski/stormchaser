@@ -1,11 +1,11 @@
 import { camera } from '../config/view';
 import { element } from './element';
 
-const { maxPixelRatio, lowPixelRatio } = camera;
+const { maxPixelRatio, highPixelRatio } = camera;
 
-/** `?ratio=1.5`: the most pixels that are drawn for each of the page along a side. Without it or with another number, the usual ones. */
+/** `?ratio=2`: the most pixels that are drawn for each of the page along a side. Without it or with another number, the usual ones. */
 export function parsePixelRatio(search: string): number {
-  return Number(new URLSearchParams(search).get('ratio')) === lowPixelRatio ? lowPixelRatio : maxPixelRatio;
+  return Number(new URLSearchParams(search).get('ratio')) === highPixelRatio ? highPixelRatio : maxPixelRatio;
 }
 
 /** The same address with another pixel ratio. */
@@ -15,16 +15,27 @@ export function withPixelRatio(href: string, ratio: number): string {
   return url.href;
 }
 
-/** The part of the debug panel for the sharpness: a switch to the lower pixel ratio, which it also keeps in the address. */
+/** The part of the debug panel for the sharpness: a switch between the two pixel ratios, which it also keeps in the address. */
 export function pixelFields(chosen: number, onChange: (ratio: number) => void): HTMLElement[] {
-  const input = element('input', { type: 'checkbox', checked: chosen === lowPixelRatio });
-  input.addEventListener('change', () => {
-    const ratio = input.checked ? lowPixelRatio : maxPixelRatio;
-    history.replaceState(history.state, '', withPixelRatio(location.href, ratio));
-    onChange(ratio);
+  const inputs = [maxPixelRatio, highPixelRatio].map((ratio) => {
+    const input = element('input', { type: 'radio', name: 'pixel-ratio', value: String(ratio), checked: ratio === chosen });
+    input.addEventListener('change', () => {
+      history.replaceState(history.state, '', withPixelRatio(location.href, ratio));
+      onChange(ratio);
+    });
+    return input;
   });
-  return [
-    element('h2', {}, 'Sharpness on a dense screen'),
-    element('label', {}, `Pixel ratio ${lowPixelRatio}, not ${maxPixelRatio}`, input),
-  ];
+  const group = element('div', { className: 'choices', role: 'radiogroup', ariaLabel: 'Pixel ratio' },
+    element('span', {}, 'Pixel ratio'), ...inputs.map((input) => element('label', {}, input, input.value)));
+  const note = element('p', { className: 'note' });
+  /** Again after every change of the screen: the window can go to another one. */
+  const followScreen = () => {
+    const isDense = devicePixelRatio > maxPixelRatio;
+    for (const input of inputs) input.disabled = !isDense;
+    note.hidden = isDense;
+    note.textContent = `This screen has a ratio of ${Number(devicePixelRatio.toFixed(2))}, so both would look the same.`;
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', followScreen, { once: true });
+  };
+  followScreen();
+  return [element('h2', {}, 'Sharpness'), group, note];
 }
