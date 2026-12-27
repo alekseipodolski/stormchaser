@@ -150,7 +150,9 @@ test.describe('on a dense screen', () => {
 test('cannot change the pixel ratio on a usual screen', async ({ page }) => {
   const panel = await openPanel(page, 'renderer=webgl&ratio=2');
   expect(await page.locator('#app canvas').evaluate(({ width }: HTMLCanvasElement) => width)).toBe(960);
-  for (const choice of await panel.getByRole('radio').all()) await expect(choice).toBeDisabled();
+  const choices = await panel.getByRole('radiogroup', { name: 'Pixel ratio' }).getByRole('radio').all();
+  expect(choices.length).toBeGreaterThan(1);
+  for (const choice of choices) await expect(choice).toBeDisabled();
   await expect(panel).toContainText('This screen has a ratio of 1, so both would look the same.');
 });
 

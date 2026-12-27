@@ -37,5 +37,6 @@ export function pixelFields(chosen: number, onChange: (ratio: number) => void): 
     matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', followScreen, { once: true });
   };
   followScreen();
-  return [element('h2', {}, 'Sharpness'), group, note];
+  const rows = element('p', { className: 'note' }, 'Matters only with full rows, as in the clean picture, see Look.');
+  return [element('h2', {}, 'Sharpness'), group, rows, note];
 }
