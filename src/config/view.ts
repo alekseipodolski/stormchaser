@@ -7,6 +7,8 @@ export const camera = {
   near: 0.1, // TUNE, m
   far: 300_000, // TUNE, m, longer than the radius of the ground
   maxPixelRatio: 2, // TUNE
+  /** Instead of it, if the debug panel or the address says so: the browser enlarges the picture. On a Retina screen this is 0.56 times the pixels. */
+  lowPixelRatio: 1.5, // TUNE
   start: {
     position: [35, -20, 25], // TUNE, east, north, up, m
     heading: 20 * degree, // TUNE, clockwise from north

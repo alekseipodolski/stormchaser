@@ -41,6 +41,8 @@ export interface View {
   show(moment: StormMoment, origin?: Vec2): void;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
   onFrame(listener: FrameListener): void;
+  /** Draws at most this many pixels for each of the page along a side from the next frame on. */
+  limitPixelRatio(most: number): void;
 }
 
 export type FrameListener = (dt: number, time: number) => void;
@@ -49,6 +51,8 @@ export interface ViewOptions {
   forceWebGL: boolean;
   /** Draws exactly this many pixels and scales the picture to the container. Without it the size follows the window. */
   size?: { readonly width: number; readonly height: number };
+  /** The most pixels for each of the page along a side. Without it, that of src/config/view.ts. Does not matter with `size`. */
+  maxPixelRatio?: number;
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
   /** The air of the day. Without it, a clear one. */
@@ -99,10 +103,11 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     camera.updateProjectionMatrix();
   };
   let size = '';
+  let maxPixelRatio = options.maxPixelRatio ?? cameraConfig.maxPixelRatio;
   const fitToContainer = () => {
     // Compared every frame, because moving to a screen with another pixel ratio fires no resize event.
     const { clientWidth: width, clientHeight: height } = container;
-    const pixelRatio = Math.min(devicePixelRatio, cameraConfig.maxPixelRatio);
+    const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio);
     const newSize = `${width}x${height}@${pixelRatio}`;
     if (newSize === size || width === 0 || height === 0) return;
     size = newSize;
@@ -181,5 +186,6 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       stormTime = moment.state.time;
     },
     onFrame: (listener) => void listeners.push(listener),
+    limitPixelRatio: (most) => { maxPixelRatio = most; },
   };
 }

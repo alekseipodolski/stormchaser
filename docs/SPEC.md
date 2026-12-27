@@ -445,6 +445,7 @@ Address parameters, which can be combined:
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
 | `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
+| `ratio=1.5` | Draws at most 1.5 pixels for each of the page along a side instead of 2, to compare on a Retina screen. The debug panel changes it without a reload. Without it, or with another number, 2 |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |

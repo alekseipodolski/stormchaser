@@ -125,6 +125,28 @@ test('moves the sun and keeps the time in the address', async ({ page }) => {
   await expect.poll(picture).not.toBe(before);
 });
 
+test.describe('on a dense screen', () => {
+  test.use({ viewport: { width: 480, height: 300 }, deviceScaleFactor: 2 });
+
+  test('changes the pixel ratio at once and keeps it in the address', async ({ page }) => {
+    const panel = await openPanel(page, 'renderer=webgl');
+    const size = () => page.locator('#app canvas').evaluate(({ width, height }: HTMLCanvasElement) => [width, height]);
+    await expect.poll(size).toEqual([960, 600]);
+    await panel.getByLabel('Pixel ratio 1.5').check();
+    await expect.poll(size).toEqual([720, 450]);
+    await expect(page).toHaveURL(/[?&]ratio=1\.5$/);
+    await page.reload();
+    await expect.poll(size).toEqual([720, 450]);
+    await panel.getByLabel('Pixel ratio 1.5').uncheck();
+    await expect.poll(size).toEqual([960, 600]);
+  });
+});
+
+test('draws every pixel of a usual screen at both ratios', async ({ page }) => {
+  await openPanel(page, 'renderer=webgl&ratio=1.5');
+  expect(await page.locator('#app canvas').evaluate(({ width }: HTMLCanvasElement) => width)).toBe(960);
+});
+
 test('is hidden by the address and by P', async ({ page }) => {
   await page.goto('./?grass=0&cloud=0&renderer=webgl&panel=off');
   await page.locator('#app[data-backend]').waitFor();
