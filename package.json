@@ -9,6 +9,7 @@
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
+    "look": "bun tools/look/look.mjs",
     "lint": "bun --bun oxlint --deny-warnings",
     "test": "bun test --parallel --timeout 30000",
     "test:critical": "bun run test --path-ignore-patterns 'tests/{browser/*,{benchmark-storm,cirrus,cloud,cumulus,exposure,lightning,phases,playback,precipitation,rope,waves}.test.ts}'",
