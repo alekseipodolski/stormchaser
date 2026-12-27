@@ -430,7 +430,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - The time of a frame is measured only when the look of 2.34 is finished (the author, 2026-12-27), because later changes of the picture would spoil the result. Then the cause of the stuttering is looked for and the collected ideas for more speed are tried, both before stage 3
   - From the opinion of the graphics engineer on the author's notes about weather in games, agreed on 2026-12-27:
     - Named views from under the storm with the camera looking up, about 1 to 1.5 km from the tornado, for `bun run look`. They are part of the measurement of the frame, because an average view does not show the worst case
-    - The author looks whether the pattern on the funnel is smeared in motion at 0.5, 1.5 and 3 km. The joining of frames follows the camera and the travel of the storm, but not its turning. Only if it is seen: motion vectors, for the funnel alone. They make it sharper, not faster
+    - [x] No motion vectors for the funnel. The joining of frames follows the camera and the travel of the storm, but not its turning, so the pattern could be smeared. The author looked at it in motion and paused from 0.5, 1.5 and 3 km on 2026-12-27 and saw nothing wrong
     - During a flash of lightning all rays are drawn, also when calm parts of the sky get fewer. So no mask for lightning is needed
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
