@@ -143,6 +143,21 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.toFresh).toBeLessThan(1e-3);
   });
 
+  test(`gives calm tiles rays in every other frame, in turn, and the others always on ${backend}`, async ({ page }) => {
+    const { frames, ...found } = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.chooseCalmTiles(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    // The second tile has a near ray and the third one is busy.
+    expect(frames).toEqual([[0, 1, 1, 1, 0, 1], [1, 1, 1, 0, 1, 0]]);
+  });
+
+  test(`draws the same storm with fewer rays in calm tiles on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawWithCalmTiles(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    expect(found.left).toBe(18); // frames, after the rest
+    expect(found.mean).toBeGreaterThan(0); // else no tile was calm
+    expect(found.mean / found.brightest).toBeLessThan(2e-3);
+  });
+
   test(`draws the shadow in the air before the ground as far as the horizon in every frame on ${backend}`, async ({ page }) => {
     for (const height of [2, 300, 3000]) {
       // oxlint-disable-next-line no-await-in-loop

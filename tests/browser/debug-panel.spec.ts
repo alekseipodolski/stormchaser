@@ -154,6 +154,20 @@ test('cannot change the pixel ratio on a usual screen', async ({ page }) => {
   await expect(panel).toContainText('This screen has a ratio of 1, so both would look the same.');
 });
 
+test('changes the rays of the cloud at once and keeps the choice in the address', async ({ page }) => {
+  await page.goto('./?grass=0&storm=1230&pause&calm=0');
+  await page.locator('#app[data-storm]').waitFor();
+  const [all, fewer] = [page.getByLabel('all', { exact: true }), page.getByLabel('fewer', { exact: true })];
+  await expect(all).toBeChecked();
+  await fewer.check();
+  await expect(page).toHaveURL(/storm=1230&pause=?&calm=1$/);
+  await expect(page.locator('#problem')).toHaveCount(0);
+  await page.reload();
+  await expect(fewer).toBeChecked();
+  await all.check();
+  await expect(page).toHaveURL(/calm=0$/);
+});
+
 test('is hidden by the address and by P', async ({ page }) => {
   await page.goto('./?grass=0&cloud=0&renderer=webgl&panel=off');
   await page.locator('#app[data-backend]').waitFor();

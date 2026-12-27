@@ -252,9 +252,10 @@ export const cloudDrawing = {
   hazeReach: 60_000, // TUNE, m, farther away the shadow on the haze is not computed
   /**
    * A trial: tiles of `tile` rays along a side in which every ray ends farther from the eye than `from`, m, get new rays only in every other frame. Not
-   * the tornado, not while the view moves by more than `motion` pixels in a frame or lightning is lit, and not for `rest` frames after that.
+   * the tornado, not while the view moves by more than `motion` pixels in a frame or lightning is lit, and not for `rest` frames after that. Nearer to
+   * the mesocyclone than `away`, m, hardly a tile is calm, and choosing them would cost more than it saves.
    */
-  calm: { isOn: true, tile: 32, from: 8000, motion: 0.25, rest: 32 }, // TUNE
+  calm: { isOn: true, tile: 32, from: 8000, motion: 0.25, rest: 32, away: 10_000 }, // TUNE
   /** The picture is put together from several frames. */
   newest: 0.3, // TUNE, share of the newest frame in a pixel that has a ray of its own in it
   /**

@@ -2,7 +2,7 @@ import { generateSounding } from '../../src/atmosphere/hodograph';
 import { dayIndices } from '../../src/atmosphere/indices';
 import { ease } from '../../src/atmosphere/numeric';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
-import { cloudOptics } from '../../src/config/cloud-drawing';
+import { cloudDrawing, cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
 import { land } from '../../src/config/field';
 import { dust as dustConfig, funnel as funnelConfig, swirl, vortexRay } from '../../src/config/funnel';
@@ -34,6 +34,7 @@ import {
   float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
+import { CalmTiles } from '../../src/render/calm-tiles';
 import { Cloud } from '../../src/render/cloud';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
 import { createFunnelNodes } from '../../src/render/funnel-nodes';
@@ -774,6 +775,71 @@ export async function jumpWithCloud(forceWebGL: boolean) {
 }
 
 /**
+ * Which rays are due in two frames in a row, one value for each of 3 x 2 tiles: the share of its rays. All are 20 km long, but one ray of the second tile
+ * ends after 5 km, and something busy is in the third one.
+ */
+export async function chooseCalmTiles(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { tile } = cloudDrawing.calm;
+  const [w, h] = [3 * tile, 2 * tile];
+  const distances = new Float32Array(w * h * 4).fill(20); // km
+  distances[(5 * w + tile + 7) * 4] = 5;
+  const map = new DataTexture(distances, w, h, RGBAFormat, FloatType);
+  map.needsUpdate = true;
+  const size = new Vector2(w, h);
+  const calm = new CalmTiles(map, uniform(size), (from, to) => from.x.lessThan(0.9).and(to.x.greaterThan(0.8)).and(from.y.lessThan(0.2)));
+  const material = new NodeMaterial();
+  material.fragmentNode = Fn(() => vec4(calm.hasRay(screenCoordinate.xy.floor()).select(float(1), 0), 0, 0, 1))();
+  const quad = new QuadMesh(material);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const frames: number[][] = [];
+  for (const count of [0, 1]) {
+    calm.render(renderer, count, size);
+    renderer.setRenderTarget(target);
+    quad.render(renderer);
+    renderer.setRenderTarget(null);
+    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array; // oxlint-disable-line no-await-in-loop
+    const shares = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < w * h; i++) {
+      const row = Math.floor(i / w);
+      const at = Math.floor((forceWebGL ? h - 1 - row : row) / tile) * 3 /* WebGL reads the lowest row first */ + Math.floor(i % w / tile);
+      shares[at] = (shares[at] ?? 0) + (pixels[i * 4] ?? NaN) / tile ** 2;
+    }
+    frames.push(shares);
+  }
+  return { backend, frames };
+}
+
+/** Draws the storm from 24 km as long as the pictures need to settle, with all rays and with fewer in calm tiles. The mean difference. */
+export async function drawWithCalmTiles(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h] = [192, 108];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1410);
+  const pictures: number[][] = [];
+  let left = 0;
+  for (const hasCalmTiles of [false, true]) {
+    const { cloud, camera } = createCloudScene(renderer);
+    cloud.hasCalmTiles = hasCalmTiles;
+    placeCamera(camera, { position: [22_000, -4000, 2], heading: -Math.PI / 4, pitch: 0.7 }); // no ground, which would be near in every one of the few tiles
+    cloud.show(moment);
+    for (let i = 0; i < cloudDrawing.calm.rest + 18; i++) {
+      cloud.render(renderer, camera);
+      if (cloud.isSavingRays) left++;
+    }
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(cloud.object, camera);
+    renderer.setRenderTarget(null);
+    pictures.push([...await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array]); // oxlint-disable-line no-await-in-loop
+  }
+  const [all = [], fewer = []] = pictures;
+  const differences = difference(all, fewer);
+  return { backend, left, mean: differences.reduce((sum, value) => sum + value, 0) / differences.length, brightest: all.reduce((most, value) => Math.max(most, value), 0) };
+}
+
+/**
  * Looks at the horizon over a level ground in several frames, each with other pixels for the rays. Counts the pixels where the
  * ground hides the layer of the cloud, which also has the shadow in the air before the ground.
  */
@@ -1072,4 +1138,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareRainBetween, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareRainBetween, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, chooseCalmTiles, drawWithCalmTiles, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
