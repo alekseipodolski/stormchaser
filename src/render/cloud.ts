@@ -444,10 +444,13 @@ export class Cloud {
           });
           }
           If(density.greaterThan(1e-3), () => {
-            If(through.lessThan(0.999).and(edge.through.equal(1)).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
-              edge.gathered.assign(gathered);
-              edge.through.assign(through);
-              edge.seenAt.assign(seenAt);
+            // Two crests of the low cloud, one behind the other, are one edge. Else the second one and the tower behind it had one mean distance, too near:
+            // the rain before the tower was missing, a thin light strip over the crest.
+            const isSameEdge = edge.through.equal(1).or(meanAt({ through, seenAt }).sub(meanAt(edge)).lessThan(config.sameEdge));
+            If(through.lessThan(0.999).and(isSameEdge).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
+              edge.gathered.addAssign(gathered.mul(edge.through));
+              edge.seenAt.addAssign(seenAt.mul(edge.through));
+              edge.through.mulAssign(through);
               gathered.assign(vec3(0));
               through.assign(1);
               seenAt.assign(0);

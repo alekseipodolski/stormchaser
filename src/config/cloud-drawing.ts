@@ -197,6 +197,7 @@ export const cloudDrawing = {
   vapor: { around: [8000, 12_000], extinction: 8e-3, reach: 200, from: [300, 900], to: [3000, 5000], sky: [0.25, 0.5], beside: 700, open: [350, 600], part: 120, gap: 300 }, // TUNE
   beforeVortex: [60, 250], // TUNE, m, how much nearer than the funnel the cloud has to be to hide it
   apart: 1000, // TUNE, m of clear air between two parts of the cloud, from which the rain between them is drawn between them
+  sameEdge: 3000, // TUNE, m between two thin parts, up to which they count as one before a third part; from 4000 on the second one can be the side of the tower
   /**
    * On the folds of the rear, see `rearFolds`: by how much farther toward the sun the density is read, the share of the light that passes a fold,
    * the cosines between the large shape and the sun over which this begins, and `crevice` there: thick ice sends light into its hollows, and with less
