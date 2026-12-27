@@ -109,6 +109,12 @@ export class FunnelRays {
     return x.greaterThan(this.#bounds.x).and(x.lessThan(this.#bounds.z));
   }
 
+  /** Whether the tornado can be between two places of the picture, 0..1 from the upper left. */
+  covers(from: Node<'vec2'>, to: Node<'vec2'>): Node<'bool'> {
+    const { x, y, z, w } = this.#bounds;
+    return to.x.greaterThan(x).and(to.y.greaterThan(y)).and(from.x.lessThan(z)).and(from.y.lessThan(w));
+  }
+
   /** What the ray of this pixel met. Has to be called inside `Fn`. */
   read(pixel: Node<'vec2'>): Traced {
     const light = vec4(0, 0, 0, 1).toVar();

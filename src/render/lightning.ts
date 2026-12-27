@@ -22,6 +22,8 @@ const counts = { inside: 2 * config.most, below: config.most };
 export interface LightningNodes {
   /** Whether there is a flash now. Without one the rest is 0. */
   readonly isLit: Node<'bool'>;
+  /** The flashes that are shown now, for the CPU. */
+  readonly shown: readonly unknown[];
   /** Light that a place deep in the cloud sends out in every direction, kcd/m². */
   inCloud(place: Vector3Node): Vector3Node;
   /** The same for a drop of rain or a bit of haze in the open air. */

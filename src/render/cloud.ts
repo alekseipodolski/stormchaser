@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu';
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, cameraProjectionMatrix, exp, float, fract, int, interleavedGradientNoise, mix, outputStruct, positionGeometry, property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
+  Break, Discard, Fn, If, Loop, cameraProjectionMatrix, exp, float, fract, int, interleavedGradientNoise, mix, outputStruct, positionGeometry, property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import { anvilVeil, cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
@@ -27,6 +27,7 @@ import { reliefAt, sunThroughGaps, undersideLight } from './overcast';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 import { byDay, onClearDay } from './by-day';
+import { CalmTiles } from './calm-tiles';
 
 // Draws the cloud, docs/SPEC.md section 10, "Drawing the cloud". Each frame sends one ray for a square of pixels and builds the
 // picture from the last frames. The result is one flat picture with a depth, which the scene draws over the ground.
@@ -101,6 +102,8 @@ export class Cloud {
   readonly #eye = createEye();
   readonly #before = createEye();       // the same in the previous frame
   readonly #offset = uniform(new Vector2());
+  readonly #offsetBefore = uniform(new Vector2()); // in the previous frame
+  readonly #turn = uniform(1);          // 1 or 2, another one in every frame. The rays keep it, which tells new ones from those of the previous frame
   readonly #frame = uniform(0);
   readonly #newOnly = uniform(1);       // 1 if the old picture must not be used
   readonly #full = uniform(new Vector2(1, 1));
@@ -112,6 +115,10 @@ export class Cloud {
   readonly #old = texture(this.#pictures[0]?.texture);
   readonly #shown = texture(this.#pictures[1]?.texture);
   readonly #funnelRays: FunnelRays;
+  /** Whether calm tiles get rays only in every other frame. It can change at any time. */
+  hasCalmTiles: boolean = config.calm.isOn;
+  readonly #calm: CalmTiles;
+  #busyUntil = 0;                       // the frame, as `#count`, from which tiles can be calm
   readonly #tracing: QuadMesh;
   /** The rays of an overcast day, made when there is one: those up to the layer, and those to the storm above it. */
   #tracingOvercast: { below: QuadMesh; above: QuadMesh } | null = null;
@@ -145,6 +152,7 @@ export class Cloud {
       const ray = this.#rayAt(pixel);
       return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
     });
+    this.#calm = new CalmTiles(depth, this.#small, (from, to) => this.#funnelRays.covers(from, to));
     this.#tracing = quad('cloud rays', this.#trace('open'));
     this.#joining = quad('cloud picture', this.#join());
     this.object = this.#createObject();
@@ -193,7 +201,15 @@ export class Cloud {
     this.#look(camera, [state.pos[0] - origin[0], state.pos[1] - origin[1]]);
     this.#newOnly.value = isNew ? 1 : 0;
     this.#frame.value = this.#count % 64;
-    this.#offset.value.set(...this.#order[this.#count % this.#order.length] ?? [0, 0]);
+    if (isNew) this.#busyUntil = 0;
+    if (isNew || this.#isBusy()) this.#busyUntil = this.#count + config.calm.rest;
+    const isCalm = this.hasCalmTiles && this.#sky.gray.value === 0 && this.#count >= this.#busyUntil;
+    this.#offsetBefore.value.copy(this.#offset.value);
+    // Every other time the order begins with its second one, so that a tile with rays in every other frame comes to all of an even number.
+    const { length } = this.#order;
+    const shift = this.hasCalmTiles && length % 2 === 0 ? Math.floor(this.#count / length) % 2 : 0;
+    this.#offset.value.set(...this.#order[(this.#count + shift) % length] ?? [0, 0]);
+    this.#turn.value = this.#count % 2 + 1;
     this.#count++;
     this.#last = { time: state.time, run, sun, camera: camera.position.clone(), pos: state.pos, origin };
     this.#clipFrom.value = !renderer.reversedDepthBuffer && !('isWebGPUBackend' in renderer.backend) ? -1 : 0;
@@ -202,6 +218,7 @@ export class Cloud {
     const target = renderer.getRenderTarget();
     const { place, forward, right, down } = this.#eye;
     this.#funnelRays.render(renderer, this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
+    this.#calm.render(renderer, isCalm, this.#count, this.#small.value);
     renderer.setRenderTarget(this.#rays);
     if (this.#sky.gray.value > 0) {
       this.#tracingOvercast ??= { below: quad('overcast rays', this.#trace('below')), above: quad('rays above the overcast', this.#trace('above')) };
@@ -209,7 +226,12 @@ export class Cloud {
       const [from, to] = overcast.top.seen;
       this.above.share.value = Math.min(Math.max((Math.hypot(place.value.x, place.value.y) - from) / (to - from), 0), 1);
       if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingOvercast.above);
-    } else this.#tracing.render(renderer);
+    } else {
+      const { autoClear } = renderer;
+      renderer.autoClear = !isCalm; // tiles without new rays keep the last ones
+      this.#tracing.render(renderer);
+      renderer.autoClear = autoClear;
+    }
     this.#pictures = this.#pictures.toReversed();
     const [shown, old] = this.#pictures;
     if (shown && old) {
@@ -261,6 +283,16 @@ export class Cloud {
   toDepth(projected: Float): Float {
     const between = projected.toVar();
     return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);
+  }
+
+  /** Whether every tile needs rays now: in a flash, and while far things move over the picture. */
+  #isBusy(): boolean {
+    if (this.#lightning && this.#lightning.shown.length > 0) return true;
+    const [now, before] = [this.#eye, this.#before];
+    const turned = Math.max(...(['forward', 'right', 'down'] as const).map((name) => now[name].value.distanceTo(before[name].value)));
+    const moved = now.place.value.distanceTo(before.place.value) / config.calm.from;
+    const pixel = 2 * now.down.value.length() / this.#full.value.y;
+    return turned + moved > config.calm.motion * pixel;
   }
 
   /** This picture is not joined with the last ones, so its rays always go through the same points. */
@@ -330,7 +362,7 @@ export class Cloud {
     return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
   }
 
-  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, and how much the distance counts. */
+  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, how much the distance counts, and `#turn`. */
   #trace(kind: 'open' | 'below' | 'above') {
     const isOvercast = kind === 'below';
     const { nodes, light } = this;
@@ -716,10 +748,15 @@ export class Cloud {
       // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
       const counts = float(1).toVar();
       if (!isOvercast) counts.assign(this.#addIce({ result, through, distance }, ray, inScene, (at) => missing.mul(at.div(reach).min(1))));
-      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, counts, 1));
+      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, counts, this.#turn));
       return vec4(result, through);
     };
-    const followed = Fn(follow)();
+    const followed = Fn((): Node<'vec4'> => {
+      if (kind !== 'open') return follow();
+      const result = vec4(0).toVar();
+      If(this.#calm.hasRay(uv().mul(this.#small).floor()), () => { result.assign(follow()); }).Else(() => { Discard(); });
+      return result;
+    })();
     const color = kind === 'open' ? onClearDay(followed) : followed;
     return kind === 'above' ? color : outputStruct(color, depth);
   }
@@ -800,7 +837,11 @@ export class Cloud {
     const ray = (cell: Node<'vec2'>) => vec4(texture(colors, cell.add(0.5).div(this.#small)).level(int(0)));
     return Fn(() => {
       const pixel = uv().mul(this.#full).floor().toVar();
-      const inRays = pixel.sub(this.#offset).div(this.#scale).toVar();
+      const farAt = (cell: Node<'vec2'>) => vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0)));
+      const isNew = (turn: Float) => turn.sub(this.#turn).abs().lessThan(0.5);
+      const hasRay = isNew(farAt(pixel.div(this.#scale).floor()).w).toVar(); // else its square belongs to a calm tile with the rays of the previous frame
+      const offset = hasRay.select(this.#offset, this.#offsetBefore).toVar();
+      const inRays = pixel.sub(offset).div(this.#scale).toVar();
       // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So around the
       // tornado the pixels on one side of this line take little from the rays on the other.
       const { place: eye, right, down } = this.#eye;
@@ -846,8 +887,10 @@ export class Cloud {
           for (const x of [-1, 0, 1]) {
             const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
             const value = ray(cell).toVar();
-            const toRay = off.sub(vec2(x, y).mul(this.#scale));
-            const away = cell.sub(inRays).toVar();
+            const far = farAt(cell).toVar();
+            const shift = isNew(far.w).select(this.#offset, this.#offsetBefore).sub(offset).toVar(); // over the border between two tiles
+            const toRay = off.sub(vec2(x, y).mul(this.#scale)).sub(shift);
+            const away = cell.sub(inRays).add(shift.div(this.#scale)).toVar();
             const weight = exp(away.dot(away).mul(-2.5)).toVar();
             const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
             weight.mulAssign(isOther.select(float(1e-3), 1));
@@ -872,7 +915,6 @@ export class Cloud {
             weights.addAssign(weight);
             mean.addAssign(value.div(9));
             squares.addAssign(value.mul(value).div(9));
-            const far = vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).toVar();
             const share = value.w.oneMinus().mul(far.z).add(1e-4).mul(weight).toVar();
             kilometers.addAssign(far.x.mul(share));
             wet.addAssign(far.y.div(9));
@@ -897,7 +939,7 @@ export class Cloud {
       const old = vec4(this.#old.sample(point).level(int(0))).clamp(mean.sub(deviation).min(fresh), mean.add(deviation).max(fresh));
       const newest = mix(float(config.newest), config.newestInRain, wet.div(config.muchRain).min(1));
       const own = exp(off.dot(off).mul(-2)).mul(newest).max(0.02);
-      const share = isInside.select(own, 1).max(this.#newOnly);
+      const share = isInside.select(hasRay.select(own, 0), 1).max(this.#newOnly);
       return mix(old, fresh, share);
     })();
   }
