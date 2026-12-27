@@ -446,7 +446,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
     - The time that stays comes from heavy rays that lie side by side just above the horizon, so that parts of the graphics card seem to wait. On trial on `draft/soft-cloud`: rays in mixed order (5.2 instead of 6.0 ms near the tornado), light grid and funnel in one pass. The table of the large form still waits for the final form of the storm
     - Remaining risks: noise that tires after an hour, a thin funnel that is lost from afar below 720 lines
     - Rejected in motion: the cloud alone 2, 4 and 8 times coarser, "like problems with one's eyesight". Fewer rays in calm sky stay
-  - **A moon at night,** wish of the author of 2026-12-27. Today everything falls to black after dusk. On the day of the game, 24 May 2016, the moon is 90% lit and rises at about 23:10 in the southeast. The look is being proposed by the visual designer and the meteorologist first
+  - **A moon at night,** wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 14° high at 22:00, 29° at 24:00. The change goes into `src/config/sky.ts` on `draft/footage`. The look is being proposed by the visual designer and the meteorologist first
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 - [x] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27: `bun run look help`, section 2.37 of `SPEC.md`
