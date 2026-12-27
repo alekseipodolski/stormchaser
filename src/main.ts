@@ -9,7 +9,6 @@ import { DebugPanel, isPanelHidden } from './debug/panel';
 import { footageFields, parseFootage } from './debug/footage-fields';
 import { parsePixelRatio, pixelFields } from './debug/pixel-fields';
 import { parseCalm, rayFields } from './debug/ray-fields';
-import { parseSoftness, softFields } from './debug/soft-fields';
 import { skyFields } from './debug/sky-fields';
 import { parseStorm, stormFields } from './debug/storm-fields';
 import { isViewer, openViewer } from './debug/viewer';
@@ -69,7 +68,6 @@ async function openScene(container: HTMLElement): Promise<void> {
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
-    if (cloud) cloud.softness = parseSoftness(location.search);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
     const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));
@@ -102,7 +100,6 @@ async function openScene(container: HTMLElement): Promise<void> {
     panel.addSection(skyFields(view.sky, time));
     panel.addSection(pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)));
     if (cloud) panel.addSection(rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; }));
-    if (cloud) panel.addSection(softFields(cloud.softness, (chosen) => { cloud.softness = chosen; }));
     panel.addSection(footageFields(view, parseFootage(location.search)));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);

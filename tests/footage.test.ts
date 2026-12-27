@@ -5,7 +5,7 @@ import { moods } from '../src/config/mood';
 import { lightningDrawing } from '../src/config/rain';
 import { toneMapping } from '../src/config/sky';
 import { linesOf, parseFootage } from '../src/debug/footage-fields';
-import { withValue } from '../src/debug/soft-fields';
+import { withValue } from '../src/debug/radios';
 import { eveningBrightness, eveningShare, shareOverHorizon } from '../src/render/evening-exposure';
 import { filmedBrightness, lensWeights, noiseStrength } from '../src/render/footage';
 

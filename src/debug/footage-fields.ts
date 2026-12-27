@@ -2,7 +2,7 @@ import { footage as config } from '../config/footage';
 import { sceneLines } from '../config/view';
 import type { View } from '../render/view';
 import { element } from './element';
-import { radios, withValue } from './soft-fields';
+import { radios, withValue } from './radios';
 
 const looks = ['clean', 'footage'] as const;
 type Look = typeof looks[number];

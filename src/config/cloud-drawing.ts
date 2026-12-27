@@ -131,13 +131,6 @@ export const cloudDrawing = {
    */
   scale: { usual: 3, dense: 4 }, // TUNE
   denseFrom: 1.5, // TUNE
-  /**
-   * A trial: the picture of the cloud has one point for a square of `choices` pixels along each side and is enlarged smoothly. A ray in a frame then stands
-   * for a square of `rays` points, so that there is one for 8 x 8 pixels with each of them. 1: a point for every pixel and the rays as in `scale`.
-   */
-  soft: { chosen: 1, choices: [1, 2, 4, 8], rays: { 2: 4, 4: 2, 8: 1 } }, // TUNE
-  /** Points above and below the horizon in which the enlarging keeps the sky and the ground apart. */
-  softHorizon: 6, // TUNE
   steps: 224, // TUNE, the most steps of a ray. The mean is 31 to 62, by the view, about as with 128 before the longer steps `alongside` the cloud
   // A ray along the surface of the cloud would need more, and without them it would show the sky behind. So
   // after `patience` steps the shortest step grows by (steps since then / `haste`)² times its length.
