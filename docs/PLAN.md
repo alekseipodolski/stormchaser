@@ -430,7 +430,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - The time of a frame is measured only when the look of 2.34 is finished (the author, 2026-12-27), because later changes of the picture would spoil the result. Then the cause of the stuttering is looked for and the collected ideas for more speed are tried, both before stage 3
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
-- [ ] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27. **The next step,** before 2.36, side by side with the light strip of 2.34
+- [x] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27: `bun run look help`, section 2.37 of `SPEC.md`
   - It takes the place of more than ten scripts outside the repository: pictures of named views, a sheet "now / after", the trembling of a place, the private memory of the shaders, the time of a frame
   - Few clear commands with the same parameters, so that an agent need not learn them anew. No new dependency: Playwright is there
 - [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU

@@ -60,6 +60,7 @@ tests/
   soundings/    real soundings for the tests, see ATTRIBUTION.md
 tools/map/      map building (Python, GDAL)
 tools/soundings/  download of the real soundings, with checksums
+tools/look/     pictures, sheets, trembling, shader memory and frame time of builds, see 2.37
 tools/assets/   model download and preparation, see ASSETS.md
 assets/         manifest.json: source, author, license of each model
 assets-src/     model source files, not in regular git
@@ -1945,3 +1946,13 @@ All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, 
 | The same from 1.5 km | 5.42 ms | 5.77 ms | +0.38 ms | +0.11 ms |
 | Seed 383, 1360 s, 3 km, 20:10 | 5.08 ms | 5.39 ms | +0.36 ms | +0.02 ms |
 | Seed 1, 1215 s, 28 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
+
+### 2.37 One tool for looking at the picture
+
+`bun run look help` explains all of it. Five commands with the same parameters: `shots` (pictures), `sheet` ("now / after" with labels), `tremble` (how much a place trembles), `memory` (private memory of the shaders), `time` (ms per frame, still and in a flight). `bun run look views` lists the named views; they are in `tools/look/views.json`, with a Russian title for the sheets.
+
+- A build is a built folder, or a commit or branch. That one is exported with `git archive`, gets the packages of its own `bun.lock` and is built in `<out>/builds/<commit>`, so uncommitted changes need a folder. An older branch builds too.
+- The tool serves the builds itself. The server is a part of its process, and Playwright closes the browser, so nothing stays behind after an error or Ctrl+C.
+- `tremble` draws frames 1/60 s apart by hand and takes |2b - a - c| / 2 of green for three frames in a row, so that a slow steady change counts as nothing. Compare only numbers of the same size, pixel ratio, area and mode. The frames that run before the measurement matter a little: without the wait of 0.5 s the mean differed by up to 1.7%.
+- `time` in still views is the interval between frames without the limit of the display; the flight is the page `?benchmark` with that limit. Only one agent measures, with the marker file from the help, and nobody else draws meanwhile.
+- `memory` adds up the variables with the same code as `tests/browser/shader-limits.spec.ts`.
