@@ -49,6 +49,12 @@ export function squareOrder(scale: number): Vec2[] {
 /** Side of the square of pixels that gets one ray in a frame, for a screen with this many pixels for each of the page. */
 export const raySquare = (pixelRatio: number): number => pixelRatio < config.denseFrom ? config.scale.usual : config.scale.dense;
 
+/** Pixels of the screen along the side of a point of the picture of the cloud, `cloudDrawing.soft`. */
+export type Softness = typeof config.soft.choices[number];
+
+/** Side of the square of points of the picture that gets one ray in a frame. */
+const pointSquare = (softness: Softness, pixelRatio: number): number => softness === 1 ? raySquare(pixelRatio) : config.soft.rays[softness];
+
 /** Phase function of L. Henyey and J. Greenstein (1941), 1/sr. `cosine` is 1 where the light goes straight on. */
 export function henyeyGreenstein(cosine: Float, asymmetry: number): Float {
   const g = asymmetry;
@@ -106,7 +112,10 @@ export class Cloud {
   readonly #turn = uniform(1);          // 1 or 2, another one in every frame. The rays keep it, which tells new ones from those of the previous frame
   readonly #frame = uniform(0);
   readonly #newOnly = uniform(1);       // 1 if the old picture must not be used
-  readonly #full = uniform(new Vector2(1, 1));
+  readonly #screen = uniform(new Vector2(1, 1)); // pixels
+  readonly #full = uniform(new Vector2(1, 1));   // points of the picture of the cloud, as many as pixels if it is not softer
+  /** 0 if the picture is softer than the screen. Else a point at the horizon is partly sky and partly ground. */
+  readonly #sharesHorizon = uniform(1);
   readonly #small = uniform(new Vector2(1, 1));
   readonly #clipFrom = uniform(0);      // the lowest depth that the projection gives
   /** Its depth tells the tiles that get new rays from those that wait. */
@@ -118,6 +127,8 @@ export class Cloud {
   readonly #funnelRays: FunnelRays;
   /** Whether calm tiles get rays only in every other frame. It can change at any time. */
   hasCalmTiles: boolean = config.calm.isOn;
+  /** How soft the picture is. It can change at any time. */
+  softness: Softness = config.soft.chosen;
   readonly #calm: CalmTiles;
   readonly #calmFrames = new CalmFrames();
   #isSavingRays = false;
@@ -224,7 +235,7 @@ export class Cloud {
     const { x, y } = this.#eye.place.value;
     const isLit = this.#lightning !== null && this.#lightning.shown.length > 0;
     const isCalm = this.#calmFrames.isCalm({ count: this.#count, motion: this.#motion(), isLit, away: Math.hypot(x, y) })
-      && this.hasCalmTiles && this.#sky.gray.value === 0;
+      && this.hasCalmTiles && this.softness === 1 && this.#sky.gray.value === 0;
     this.#isSavingRays = isCalm;
     this.#offsetBefore.value.copy(this.#offset.value);
     // Every other time the order begins with its second one, so that a tile with rays in every other frame comes to all of an even number.
@@ -348,14 +359,17 @@ export class Cloud {
 
   #resize(renderer: WebGPURenderer): void {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.#size);
-    const scale = raySquare(renderer.getPixelRatio());
-    if (this.#full.value.x === width && this.#full.value.y === height && this.#scale.value === scale) return;
-    this.#full.value.set(width, height);
+    const scale = pointSquare(this.softness, renderer.getPixelRatio());
+    const [across, down] = [Math.ceil(width / this.softness), Math.ceil(height / this.softness)];
+    if (this.#screen.value.x === width && this.#screen.value.y === height && this.#full.value.x === across && this.#full.value.y === down && this.#scale.value === scale) return;
+    this.#screen.value.set(width, height);
+    this.#full.value.set(across, down);
+    this.#sharesHorizon.value = this.softness === 1 ? 1 : 0;
     this.#scale.value = scale;
     this.#order = squareOrder(scale);
-    this.#small.value.set(Math.ceil(width / scale), Math.ceil(height / scale));
+    this.#small.value.set(Math.ceil(across / scale), Math.ceil(down / scale));
     for (const target of [this.#rays, this.#above]) target.setSize(this.#small.value.x, this.#small.value.y);
-    for (const picture of this.#pictures) picture.setSize(width, height);
+    for (const picture of this.#pictures) picture.setSize(across, down);
     this.#last = null;
   }
 
@@ -893,15 +907,13 @@ export class Cloud {
       // The same at the horizon everywhere: a ray just below it ends at the ground after a short way through the rain, and its
       // pixels would let the bright sky shine through the rain above. A pixel that is partly sky takes the rays above too.
       const horizon = vec2(right.z, down.z).mul(2).div(this.#full).toVar();
-      const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5)).toVar();
+      const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5).mul(this.#sharesHorizon)).toVar();
       // The rays above end in the sky, but a part of such a pixel is ground with less air before it. The shadow takes only this share of
       // what it takes there, or the row would be black.
       const airPart = float(1).toVar();
-      If(isSky.and(seenBy.z.lessThan(pixelSlope.mul(0.5))), () => {
+      If(isSky.and(seenBy.z.lessThan(pixelSlope.mul(0.5).mul(this.#sharesHorizon))), () => {
         const groundPart = seenBy.z.div(pixelSlope).sub(0.5).negate();
-        const toGround = eye.z.div(seenBy.z.negate().max(pixelSlope.mul(0.25))).min(config.hazeReach);
-        const { transmittance } = this.#sky.hazeAlong(vec3(seenBy.x, seenBy.z, seenBy.y.negate()).normalize(), toGround);
-        airPart.assign(groundPart.mul(transmittance.g).oneMinus());
+        airPart.assign(this.#airPart(seenBy, pixelSlope, groundPart));
       });
       // And below it: from row to row the ground is several times as far away, with as much more rain and air before it. What a
       // ray has met is changed to the distance of the pixel. From high up nothing changes so fast.
@@ -940,12 +952,7 @@ export class Cloud {
                 // A ray that went ten times as far tells nothing about this pixel. The next row of rays is nearer to it then.
                 weight.mulAssign(ratio.greaterThan(0.2).and(ratio.lessThan(5)).select(float(1), 1e-3));
                 const longer = ratio.clamp(0.2, 5).toVar();
-                const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
-                const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
-                // Below 0 is what the shadow takes from the air of the ground behind the rain: it goes with the distance and with what the
-                // rain lets through.
-                const less = longer.mul(passed.div(value.w.max(1e-4)).min(5));
-                value.assign(vec4(value.xyz.max(0).mul(more).add(value.xyz.min(0).mul(less)), passed));
+                value.assign(this.#asFarAs(value, longer));
               });
             }
             sum.addAssign(value.mul(weight));
@@ -981,6 +988,76 @@ export class Cloud {
     })();
   }
 
+  /**
+   * The picture of the cloud at a pixel of the screen. A softer one is enlarged with a cubic B-spline, which has no corners and never goes beyond the values
+   * around it. At the horizon only points on the same side of it count, or the sky would run over the edge of the ground.
+   */
+  #enlarged(): Node<'vec4'> {
+    return Fn(() => {
+      const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
+      If(this.#sharesHorizon.lessThan(0.5), () => {
+        const { place: eye, down } = this.#eye;
+        const at = screenUV.mul(this.#full).sub(0.5).toVar();
+        const corner = at.floor().toVar();
+        const part = at.sub(corner).toVar();
+        const rest = part.oneMinus().toVar();
+        const [first, last] = [rest.mul(rest).mul(rest).div(6).toVar(), part.mul(part).mul(part).div(6).toVar()];
+        const second = part.mul(part).mul(part.sub(2)).mul(0.5).add(2 / 3).toVar();
+        const third = vec2(1).sub(first).sub(second).sub(last).toVar();
+        const seenBy = this.#direction(screenUV).toVar();
+        const [pixelSlope, pointSlope] = [down.length().mul(2).div(this.#screen.y).toVar(), down.length().mul(2).div(this.#full.y).toVar()];
+        If(seenBy.z.abs().lessThan(pointSlope.mul(config.softHorizon)).and(eye.z.lessThan(config.horizonHeight)), () => {
+          const isSky = seenBy.z.greaterThan(pixelSlope.mul(-0.5)).toVar();
+          const own = eye.z.div(seenBy.z.negate().max(1e-6)).min(config.hazeReach).toVar();
+          const sum = vec4(0).toVar();
+          const weights = float(0).toVar();
+          Loop({ start: int(0), end: int(16), type: 'int', condition: '<' }, ({ i }) => {
+            const step = vec2(float(i).mod(4), float(i).div(4).floor()).toVar();
+            const weigh = (way: 'x' | 'y') => step[way].lessThan(0.5).select(first[way], step[way].lessThan(1.5).select(second[way], step[way].lessThan(2.5).select(third[way], last[way])));
+            const point = corner.add(step).sub(1).clamp(vec2(0), this.#full.sub(1)).add(0.5).div(this.#full).toVar();
+            const slope = this.#direction(point).z.toVar();
+            const value = vec4(this.#shown.sample(point).level(int(0))).toVar();
+            const weight = weigh('x').mul(weigh('y')).mul(isSky.select(slope, slope.negate()).greaterThan(0).select(float(1), 1e-6)).toVar();
+            If(isSky.not(), () => { value.assign(this.#asFarAs(value, own.div(eye.z.div(slope.negate().max(1e-6)).min(config.hazeReach)).clamp(0.2, 5))); });
+            sum.addAssign(value.mul(weight));
+            weights.addAssign(weight);
+          });
+          color.assign(sum.div(weights));
+          If(isSky.and(seenBy.z.lessThan(pixelSlope.mul(0.5))), () => {
+            const groundPart = seenBy.z.div(pixelSlope).sub(0.5).negate();
+            color.assign(vec4(color.xyz.max(0).add(color.xyz.min(0).mul(this.#airPart(seenBy, pixelSlope, groundPart))), color.w));
+          });
+        }).Else(() => {
+          // Four readings between the points instead of sixteen: C. Sigg, M. Hadwiger, GPU Gems 2, chapter 20.
+          const [low, high] = [first.add(second).toVar(), third.add(last).toVar()];
+          const from = corner.sub(0.5).add(second.div(low)).toVar();
+          const to = corner.add(1.5).add(last.div(high)).toVar();
+          const read = (x: Float, y: Float) => vec4(this.#shown.sample(vec2(x, y).div(this.#full)).level(int(0)));
+          color.assign(read(from.x, from.y).mul(low.x).add(read(to.x, from.y).mul(high.x)).mul(low.y)
+            .add(read(from.x, to.y).mul(low.x).add(read(to.x, to.y).mul(high.x)).mul(high.y)));
+        });
+      });
+      return color;
+    })().toVar();
+  }
+
+  /** What a way to the ground has met, for one that is `longer` times as long: with as much more rain and air before it. */
+  #asFarAs(value: Node<'vec4'>, longer: Float): Node<'vec4'> {
+    const [hidden, passed] = [value.w.oneMinus().toVar(), value.w.max(1e-4).pow(longer).toVar()];
+    const more = hidden.greaterThan(0.01).select(passed.oneMinus().div(hidden.max(0.01)), longer);
+    // Below 0 is what the shadow takes from the air of the ground behind the rain: it goes with the distance and with what the
+    // rain lets through.
+    const less = longer.mul(passed.div(value.w.max(1e-4)).min(5));
+    return vec4(value.xyz.max(0).mul(more).add(value.xyz.min(0).mul(less)), passed);
+  }
+
+  /** The share of what the shadow takes from the air that is left where `groundPart` of a pixel at the horizon is ground with less air before it. */
+  #airPart(seenBy: Vector3Node, pixelSlope: Float, groundPart: Float): Float {
+    const toGround = this.#eye.place.z.div(seenBy.z.negate().max(pixelSlope.mul(0.25))).min(config.hazeReach);
+    const { transmittance } = this.#sky.hazeAlong(vec3(seenBy.x, seenBy.z, seenBy.y.negate()).normalize(), toGround);
+    return groundPart.mul(transmittance.g).oneMinus();
+  }
+
   #createObject(): Mesh {
     const material = new NodeMaterial();
     material.name = 'cloud';
@@ -991,7 +1068,7 @@ export class Cloud {
     material.blendSrc = OneFactor;
     material.blendDst = OneMinusSrcAlphaFactor;
     material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
-    const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
+    const color = this.#enlarged();
     material.fragmentNode = vec4(color.rgb, color.a.oneMinus());
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
@@ -1001,7 +1078,7 @@ export class Cloud {
       // near the horizon that one can see the ground much farther away. The ground itself is not exact there either.
       // A pixel at the horizon is partly ground, also when its middle is above. That part is as far away as the haze is dense
       // and would be a bright line in front of the rain and the dust, so the nearest ground in the pixel counts.
-      const pixel = this.#eye.down.length().mul(2).div(this.#full.y);
+      const pixel = this.#eye.down.length().mul(2).div(this.#screen.y);
       const below = direction.z.negate().max(0).add(pixel.mul(0.6));
       const ground = direction.z.lessThan(pixel.mul(0.6)).select(this.#eye.place.z.div(below), 1e6);
       const viewZ = distance.div(direction.length()).mul(0.97).min(ground.mul(0.8)).negate().min(-0.2);

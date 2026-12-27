@@ -43,6 +43,8 @@ export interface View {
   onFrame(listener: FrameListener): void;
   /** Draws at most this many pixels for each of the page along a side from the next frame on. */
   limitPixelRatio(most: number): void;
+  /** Draws the whole scene with this many rows of pixels, and the browser enlarges it to the window. null: as many as `limitPixelRatio` allows. */
+  limitLines(most: number | null): void;
 }
 
 export type FrameListener = (dt: number, time: number) => void;
@@ -104,10 +106,12 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   };
   let size = '';
   let maxPixelRatio = options.maxPixelRatio ?? cameraConfig.maxPixelRatio;
+  let maxLines: number | null = null;
   const fitToContainer = () => {
     // Compared every frame, because moving to a screen with another pixel ratio fires no resize event.
     const { clientWidth: width, clientHeight: height } = container;
-    const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio);
+    // The renderer rounds down, so it gets a little more than the whole number.
+    const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio, maxLines === null ? Infinity : (maxLines + 0.01) / Math.max(height, 1));
     const newSize = `${width}x${height}@${pixelRatio}`;
     if (newSize === size || width === 0 || height === 0) return;
     size = newSize;
@@ -187,5 +191,6 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     },
     onFrame: (listener) => void listeners.push(listener),
     limitPixelRatio: (most) => { maxPixelRatio = most; },
+    limitLines: (most) => { maxLines = most; },
   };
 }

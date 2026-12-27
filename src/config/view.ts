@@ -20,6 +20,9 @@ export const camera = {
   },
 } as const;
 
+/** A trial: rows of pixels of the whole scene that the debug panel offers instead of those of the screen. */
+export const sceneLines = [720, 480] as const; // TUNE
+
 export const flight = {
   startSpeed: 20, // TUNE, m/s
   minSpeed: 1.5, // TUNE, m/s, walking pace
