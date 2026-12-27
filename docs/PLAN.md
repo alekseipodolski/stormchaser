@@ -449,7 +449,10 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - **Rain under the tower is too dark,** noticed by the author on 2026-12-27 and confirmed by the meteorologist. Two repairs, decided the same day, on trial until the author has seen them:
     - The light of a flash reaches the rain and the snow under the tower and fades smoothly downward. Branch `draft/flash-in-rain`. The limit for flashes (WCAG 2.3.1) comes first
     - The evening exposure of the footage look darkens the rain less. The beauty of the evening must not suffer: the visual designer sets the target and agrees to the result before the author looks
-  - **A moon at night,** wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 14° high at 22:00, 29° at 24:00. The change goes into `src/config/sky.ts` on `draft/footage`. The look is being proposed by the visual designer and the meteorologist first
+  - **A moon at night,** wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 14° high at 22:00, 29° at 24:00. The change goes into `src/config/sky.ts` on `draft/footage`. Decided by the author on 2026-12-28 from a sketch:
+    - Color of the night "a little bluer": sky and cloud with a mean chroma of about 11 in CIELAB (silver has 6, at 16 it looks like the blue night of films). The field stays gray
+    - The moon has its true size. Contrast of moon, rim of the anvil and storm is being checked by the meteorologist; the cost of a frame has to be answered by the graphics engineer before it is built
+    - It is built after the footage look, the curtain of snow and the repairs of the rain
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 - [x] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27: `bun run look help`, section 2.37 of `SPEC.md`
