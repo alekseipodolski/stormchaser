@@ -4,7 +4,8 @@ import { Break, Fn, If, Loop, exp, float, int, max, mix, renderGroup, uniform, v
 import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
-import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
+import { nearRain, openStrip as strip, rainCurtain as curtain, rainDrawing as config, rainOptics, rainShafts as shafts } from '../config/rain';
+import type { CurtainKind } from '../config/rain';
 import { rainbow } from '../config/rainbow';
 import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
@@ -94,12 +95,13 @@ export class RainNodes {
   readonly #melting = uniform(4000).setGroup(renderGroup);  // m, see `StormRun`
   #pair: MapPair | null = null;
 
-  constructor(sky: Sky, cloud: CloudNodes, light: CloudLight, storm: StormNodes, lightning: LightningNodes) {
+  constructor(sky: Sky, cloud: CloudNodes, light: CloudLight, storm: StormNodes, lightning: LightningNodes, kind: CurtainKind = curtain.kind) {
     this.#sky = sky;
     this.#cloud = cloud;
     this.#light = light;
     this.#storm = storm;
     this.#lightning = lightning;
+    if (kind !== 0) this.extinctionAt = this.#curtain(kind);
   }
 
   /** Shows this moment from the next picture on. */
@@ -125,8 +127,8 @@ export class RainNodes {
     }
   }
 
-  /** How much more or less than on the map it rains here, about 1 in the mean. Drops that fall together stay together. */
-  #shaft(place: Vector3Node): Float {
+  /** How much more or less than on the map it rains here, about 1 in the mean. Drops that fall together stay together. `high`: 1 at the anvil, see `rainCurtain`. */
+  #shaft(place: Vector3Node, high: Float = float(0)): Float {
     // Seen from the storm the drops come down along a slanting line. This is where the one through this place meets the ground.
     const height = place.z.min(shafts.leanTop).toVar();
     const x = place.xy.length().div(this.#turn.y).toVar();
@@ -139,7 +141,7 @@ export class RainNodes {
       const at = vec3(landing.div(tile), place.z.div(tile * shafts.stretch).add(this.#fallen[i] ?? 0)).add(0.5 / noiseSize);
       return this.#cloud.noise.sample(at).level(int(0)).y.mul(2).sub(1).mul(shafts.shares[i] ?? 0);
     }).reduce((sum, part) => sum.add(part));
-    return noise.add(shafts.balance).mul(shafts.contrast).mul(this.shaftShare).add(1).max(shafts.least);
+    return noise.add(shafts.balance).mul(high.mul(curtain.strands).add(1).mul(shafts.contrast)).sub(high.mul(curtain.frayed)).mul(this.shaftShare).add(1).max(high.oneMinus().mul(shafts.least));
   }
 
   /** Share of an extinction, 1/m, that is drawn at a height. */
@@ -160,11 +162,31 @@ export class RainNodes {
   }
 
   /** Extinction of rain and hail at a place as it is drawn, 1/m. Has to be called inside `Fn`. */
-  extinctionAt(place: Vector3Node): Float {
+  extinctionAt = (place: Vector3Node): Float => {
     const smooth = extinctionOf(this.#storm.smoothRainAround(place)).toVar();
     smooth.mulAssign(this.#veilAt(place.z, smooth));
     If(smooth.greaterThan(1e-6), () => { smooth.mulAssign(this.#shaft(place)); });
     return smooth;
+  };
+
+  /** The same with the upper end of `rainCurtain`. A function of its own in the shader: its variables do not add to the memory that all of it shares. */
+  #curtain(kind: 1 | 2): (place: Vector3Node) => Float {
+    const { from, lifted, thinnest, behind, power, rim, into } = curtain;
+    return Fn(([place]: [Vector3Node]) => {
+      const { x: underside, y: toRim, z: along } = this.#cloud.anvilOver(place.xy).toVar();
+      const share = along.smoothstep(...behind).toVar();
+      const over = place.z.sub(from).max(0).toVar();
+      const high = over.div(underside.sub(from).max(1)).clamp(0, 1).toVar();
+      const below = vec3(place.xy, place.z.min(over.mul(mix(float(1), lifted, share)).add(from)));
+      const water = extinctionOf(this.#storm.smoothRainAround(below)).toVar();
+      water.divAssign(water.mul(high.pow(power[kind]).mul(share).div(thinnest[kind])).add(1));
+      If(over.greaterThan(0), () => { water.assign(water.max(extinctionOf(this.#storm.smoothRainAround(place)))); });
+      const covered = toRim.div(-rim).smoothstep(0, 1).mul(underside.add(into).sub(place.z).div(into).smoothstep(0, 1));
+      water.mulAssign(mix(float(1), covered, high.mul(5).smoothstep(0, 1).mul(share.mul(4).min(1))));
+      water.mulAssign(this.#veilAt(place.z, water));
+      If(water.greaterThan(1e-6), () => { water.mulAssign(this.#shaft(place, high.mul(share))); });
+      return water;
+    }).setLayout({ name: `rainWithCurtain${kind}`, type: 'float', inputs: [{ name: 'place', type: 'vec3' }] }) as (place: Vector3Node) => Float;
   }
 
   /**

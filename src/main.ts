@@ -1,7 +1,7 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
 import { parseCamera } from './debug/camera-pose';
-import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
+import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseCurtain, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
 import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
@@ -58,6 +58,7 @@ async function openScene(container: HTMLElement): Promise<void> {
       haze: chosenHaze ? hazeDays[chosenHaze] : hazeOfDay(hazeFor),
       field: parseFieldOptions(location.search),
       cloud: isCloudDrawn(location.search),
+      curtain: parseCurtain(location.search),
       cumulus: isCumulusDrawn(location.search),
       cirrus: isCirrusDrawn(location.search),
       onProblem: showProblem,

@@ -89,6 +89,30 @@ export const openStrip = {
   toStorm: [0.2, 0.8], // TUNE
 } as const;
 
+/**
+ * The upper end of the curtains, which is only drawn. Particles of the map start within 4.5 km of the core and sink while the wind carries them away, so
+ * far from the core the map ends some km under the anvil, and there was sky between the two. What falls up there is snow, thinner and paler than rain.
+ */
+export const rainCurtain = {
+  /**
+   * A trial: 0 draws the rain of the map as it is. 1 adds a thin curtain where the map has less, 2 a fuller one. `?curtain=1` in the address chooses it too.
+   * It never replaces the rain of the map: thinner rain high in the core laid bare the bright far rim of the anvil, a line across the picture.
+   */
+  kind: 0 as CurtainKind, // TUNE
+  from: 3000, // TUNE, m over the ground, below it the map is drawn as it is
+  lifted: 0.2, // TUNE, above that the map is read only so much higher for every m
+  thinnest: { 1: 2e-5, 2: 5e-5 }, // TUNE, 1/m, the most extinction that the curtain has at the underside of the anvil
+  /** m along the axis of the rain from its rear end, between which all of this begins: behind the tower the rain would hang beside its lit side as a haze. */
+  behind: [0, 6000], // TUNE
+  power: { 1: 2, 2: 2.5 }, // TUNE, how that limit comes in with the height
+  rim: 3000, // TUNE, m from the rim of the anvil inward, over which all rain above `from` begins: without cloud above there is none
+  into: 700, // TUNE, m above the smooth underside, over which it ends in the cloud
+  frayed: 0.9, // TUNE, how much of the shafts is gone at the underside, so that they reach up differently far
+  strands: 0.8, // TUNE, how much more contrast they have there
+} as const;
+
+export type CurtainKind = 0 | 1 | 2;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it

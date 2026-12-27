@@ -1865,3 +1865,13 @@ All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, 
 | The same from 1.5 km | 5.42 ms | 5.77 ms | +0.38 ms | +0.11 ms |
 | Seed 383, 1360 s, 3 km, 20:10 | 5.08 ms | 5.39 ms | +0.36 ms | +0.02 ms |
 | Seed 1, 1215 s, 28 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
+
+### 2.38 The upper end of the rain, a trial
+
+On 2026-12-27 the meteorologist saw sky between the top of the rain and the anvil in the views from the north and northwest, and a top cut off by a level line. `rainCurtain` in `src/config/rain.ts`, `RainNodes.#curtain`. **Not chosen yet:** `kind` is 0, which draws the rain as before; `?curtain=1` and `?curtain=2` show the two variants.
+
+- **Cause.** The particles of the map start at 4.5 to 11 km, but only within 4.5 km of the middle of the source. From there they sink while the wind carries them away, so the top of the rain comes down with the distance: 11 km at the source, 5 to 7 km along the axis of the rain, 2 to 4 km at its far side. The underside of the anvil is at 9 to 10 km and covers all of it. In four storms its underside is 4.3 to 4.8 km over the top of the rain in the median of all places with 1 mm/h or more. The line is level and sharp because 1 mm/h over 15 km has an optical thickness of 5, so all of the way from "hides everything" to "nothing" lies within one level of the map.
+- **Repair,** only in the picture. The map, the radar and the rain of the game are the same. Above 3 km a second read of the map goes up only 0.2 m for every m, so what falls at 3 to 4.5 km stands for all of the way to the anvil. Its extinction is limited, the more the higher: to 2e-5 1/m at the anvil in variant 1 and 5e-5 in variant 2. The larger one of this and the rain of the map is drawn. The shafts have more contrast there and end at different heights.
+- **No cloud above, no rain.** From the rim of the anvil inward it begins over 3 km. Without cloud above there is 0.15 to 0.22% of all rain, and less than that of the part over 3 km; lower down the map is drawn as it is.
+- **Tried and not taken:** the thin curtain also behind the tower, which hung beside its lit side as a haze; and the curtain instead of the rain of the map, which laid bare the far rim of the anvil as a bright line in the views from the east.
+- **Memory.** With 1 and 2 the extinction of the rain is a function of its own in the shader, so its variables do not add to the shared 8192 bytes: the rays of the cloud take 7560 instead of 8128.
