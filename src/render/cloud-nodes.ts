@@ -591,7 +591,12 @@ export function createCloudNodes() {
     const lowest = low.mul(ease(z.sub(bottom).sub(quiet).div(lively - quiet)).oneMinus()).toVar();
     fineShare.mulAssign(lowest.oneMinus());
     const heads = mix(large.x, large.y, low.mul(round).add(lowest.mul(1 - round))).toVar();
-    heads.divAssign(heads.abs().mul(low).mul(cloudDetail.lowEven).add(1));
+    // From here on `lowest` is the share of the round column: the shader has no room for one more variable. `z.sub(base)` is written twice for the same reason.
+    const toColumn = at.add(lean.mul(z.sub(base))).sub(flank.column).length().sub(flank.columnRadius).sub(flank.widening.mul(z.sub(base)));
+    const [calmTo, freeFrom] = cloudDetail.calmColumn;
+    lowest.assign(ease(toColumn.sub(calmTo).div(freeFrom - calmTo)).oneMinus().mul(flank.rounded).mul(alone.oneMinus()));
+    fineShare.mulAssign(lowest.oneMinus());
+    heads.divAssign(heads.abs().mul(low.max(lowest)).mul(cloudDetail.lowEven).add(1));
     If(fineShare.greaterThan(0.004), () => {
       heads.assign(mix(heads, read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar()), fineShare));
     });

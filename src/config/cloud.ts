@@ -334,6 +334,12 @@ export const cloudDetail = {
    * the cloud is wild. With all of them everywhere the low body was like gravel, and with none its heads were smooth balls, like cotton wool.
    */
   smallHeads: 0.2, // TUNE
+  /**
+   * The round column under the anvil, see `forwardFlank.column`, has none of the small heads: up to the first distance outside of it, m, and from the second on
+   * the tower has all of its own. Each threw a shadow of its own in a low sun, and the side toward it was full of dark specks and ragged patches.
+   * Its large heads are as even as those of the low body, see `lowEven`, or a deep notch between two of them stayed as one dark speck.
+   */
+  calmColumn: [700, 1800], // TUNE
   // Only the picture: from here on, m from the eye, the tower and the flanking line have no more of them than the low body.
   smallHeadsReach: [9000, 16_000], // TUNE, m
   finestTile: 320, // TUNE, m, the same for the smallest scraps

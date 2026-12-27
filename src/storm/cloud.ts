@@ -829,7 +829,7 @@ function aloneAt({ field: { line: [lx, ly] }, tower: main, bottom }: CloudFrame,
 }
 
 /** The heads of the tower, and lower down its plates, which the flanking line has not, `alone`. The place is in the coordinates of the pattern, without its climbing. */
-function headsAt(frame: CloudFrame, spread: number, share: number, alone: number, x: number, y: number, z: number): number {
+function headsAt(frame: CloudFrame, spread: number, share: number, alone: number, onColumn: number, x: number, y: number, z: number): number {
   const { field: { noise, base }, bottom, rise, tower: main } = frame;
   const { coarseTile, fineTile, fineShares: [least, most], warp } = cloudDetail;
   const [coarse, fine] = [noiseSize / coarseTile, noiseSize / fineTile];
@@ -847,9 +847,9 @@ function headsAt(frame: CloudFrame, spread: number, share: number, alone: number
   const { height: [quiet, lively], round } = cloudDetail.lowCalm;
   const low = beyond * (1 - alone) * (1 - frame.anvil.folds);
   const calm = low * (1 - ease((z - bottom - quiet) / (lively - quiet)));
-  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone)) * (1 - calm);
+  const fineShare = (byWildness + (flankingLine.fineShare - byWildness) * alone) * (1 - spread) * (1 - (1 - cloudDetail.smallHeads * wild) * beyond * (1 - alone)) * (1 - calm) * (1 - onColumn);
   const mixed = large + (smooth - large) * (low * round + calm * (1 - round));
-  const swelling = mixed / (1 + cloudDetail.lowEven * low * Math.abs(mixed));
+  const swelling = mixed / (1 + cloudDetail.lowEven * Math.max(low, onColumn) * Math.abs(mixed));
   const heads = swelling + (small - swelling) * fineShare;
   wildness += share * wild;
   const [full, none] = plates.height;
@@ -933,13 +933,16 @@ function tailLumps(frame: CloudFrame, share: number, east: number, north: number
 
 /** The lumps of the wall cloud, the tower, the flanking line and the upwind side of the anvil. All of them climb. */
 function uprightLumps(frame: CloudFrame, spread: number, tail: number, east: number, north: number, z: number): number {
-  const { field, pos, bottom, tower: main, wall, towerTurn, wallTurn } = frame;
+  const { field, pos, bottom, tower: main, wall, towerTurn, wallTurn, flank } = frame;
   const up = z - field.base;
   const x = east - pos[0] - field.lean[0] * up;
   const y = north - pos[1] - field.lean[1] * up;
   const alone = aloneAt(frame, x, y, z);
+  const toColumn = Math.hypot(east - pos[0] - flank.columnX, north - pos[1] - flank.columnY) - flank.columnRadius - flank.widening * up;
+  const [calmTo, freeFrom] = cloudDetail.calmColumn;
+  const onColumn = (1 - ease((toColumn - calmTo) / (freeFrom - calmTo))) * flank.rounded * (1 - alone);
   const turning = ([cosine, sine]: Vec2, share: number) =>
-    share * headsAt(frame, spread, share, alone, x * cosine + y * sine, y * cosine - x * sine, z);
+    share * headsAt(frame, spread, share, alone, onColumn, x * cosine + y * sine, y * cosine - x * sine, z);
   // The wall cloud turns counterclockwise, the tower and its base do so more slowly, and the flanking line does not turn. One
   // pattern gives way to the next where the first is hidden in the cloud, and in rings around the wall cloud and the tower.
   const high = ease((z - bottom) / wallCloud.above);
