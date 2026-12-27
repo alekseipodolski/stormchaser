@@ -8,7 +8,7 @@ import {
 import { ease } from '../atmosphere/numeric';
 import { footage as config } from '../config/footage';
 import { land } from '../config/field';
-import { eveningShare, exposeForLights, overHorizon } from './evening-exposure';
+import { eveningShare, exposeForLights, overHorizon, warmBetween } from './evening-exposure';
 import { cellRandom } from './noise';
 import type { Sky } from './sky';
 
@@ -24,17 +24,23 @@ const toParts = (color: Color3) => vec3(
 const toColor = (y: Float, i: Float, q: Float) => vec3(
   y.add(i.mul(0.956)).add(q.mul(0.621)), y.sub(i.mul(0.272)).sub(q.mul(0.647)), y.sub(i.mul(1.106)).add(q.mul(1.703)));
 
-/** The brightness that the camera makes of one of 0..1, before the noise. The same as in the last pass, for the tests. */
-export function filmedBrightness(value: number): number {
-  const { gain: { most, from: [low, high] }, lights: { from, room } } = config;
+/** What belongs to a height of the sun in degrees if there is one value for the day and one for the night. */
+function byDaylight({ day, night }: { readonly day: number; readonly night: number }, elevation: number): number {
+  const [from, to] = config.nightfall;
+  return day + (night - day) * ease((from - elevation) / (from - to));
+}
+/** The gain of light places. */
+export const gainAt = (elevation: number) => byDaylight(config.gain.most, elevation);
+/** Times the values of the noise in the config. */
+export const noiseStrength = (elevation: number) => byDaylight(config.noise.strength, elevation);
+/** Share of the light of flashes. */
+export const flashShare = (elevation: number) => byDaylight(config.flashes, elevation);
+
+/** The brightness that the camera makes of one of 0..1 with a gain from `gainAt`, before the noise. The same as in the last pass, for the tests. */
+export function filmedBrightness(value: number, most: number): number {
+  const { gain: { from: [low, high] }, lights: { from, room } } = config;
   const raised = value * (1 + (most - 1) * ease((value - low) / (high - low)));
   return Math.min(raised, from) + room * (1 - Math.exp(-Math.max(raised - from, 0) / room));
-}
-
-/** Times the values of the noise in the config, for a height of the sun in degrees. */
-export function noiseStrength(elevation: number): number {
-  const { strength: { day, night }, sun: [from, to] } = config.noise;
-  return day + (night - day) * ease((from - elevation) / (from - to));
 }
 
 /** Weights of the points `-reach..reach` for a Gaussian of this width, which add up to 1. */
@@ -62,11 +68,13 @@ export class Footage {
   noise = 1;
   /** The same with the strength of the time of day. */
   readonly #noise = uniform(1);
+  readonly #gain = uniform(1);
   /** Times the chosen softness. 0: a sharp picture. */
   readonly #softness = uniform(1);
   readonly #evening = uniform(0);
   /** 1 with the trial of a lighter rain in the evening. */
   readonly #lighter = uniform(0);
+  readonly #warm = uniform(new Vector2(0, 1));
   readonly #frame = uniform(0, 'uint');
   readonly #size = uniform(new Vector2(1, 1));
   readonly #right = uniform(new Vector3());
@@ -103,6 +111,16 @@ export class Footage {
     this.#softness.value = times;
   }
 
+  /** Share of the light of flashes that this picture bears, see `flashes` in the config. All of it in the clean picture. */
+  get flashes(): number {
+    return this.isOn ? flashShare(this.#elevation) : 1;
+  }
+
+  /** Height of the sun, degrees. */
+  get #elevation(): number {
+    return this.#sky.sun.apparentElevation * 180 / Math.PI;
+  }
+
   /** Whether the rain in the evening gets less of the exposure: a trial until the author has decided. */
   get hasLighterRain(): boolean {
     return this.#lighter.value === 1;
@@ -118,9 +136,11 @@ export class Footage {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.#size.value);
     for (const target of [this.#developed, this.#across]) target.setSize(width, height);
     this.#frame.value++;
-    const elevation = this.#sky.sun.apparentElevation * 180 / Math.PI;
+    const elevation = this.#elevation;
     this.#evening.value = this.hasEvening ? eveningShare(elevation) : 0;
+    this.#warm.value.set(...warmBetween(elevation));
     this.#noise.value = this.noise * noiseStrength(elevation);
+    this.#gain.value = gainAt(elevation);
     const tangent = Math.tan(camera.fov * Math.PI / 360);
     camera.matrixWorld.extractBasis(this.#right.value, this.#up.value, this.#ahead.value);
     this.#right.value.multiplyScalar(tangent * camera.aspect);
@@ -152,7 +172,7 @@ export class Footage {
       const flat = direction.xz.length().max(1e-4).toVar();
       const pixel = this.#up.length().mul(2).div(this.#size.y).div(flat);
       const share = overHorizon(direction.y.div(flat).sub(this.#horizon), pixel, this.#lighter).mul(this.#evening);
-      return vec4(toParts(exposeForLights(color, share, this.#lighter)), 1);
+      return vec4(toParts(exposeForLights(color, share, this.#lighter, this.#warm)), 1);
     })();
   }
 
@@ -183,7 +203,7 @@ export class Footage {
     return Fn(() => {
       const soft = this.#soft(this.#across.texture, 'down').toVar();
       const sharp = soft.x.add(soft.x.sub(soft.y).mul(lens.sharpening)).toVar();
-      sharp.mulAssign(mix(1, gain.most, smoothstep(...gain.from, sharp)));
+      sharp.mulAssign(mix(1, this.#gain, smoothstep(...gain.from, sharp)));
       const over = sharp.sub(lights.from).max(0).toVar();
       const bright = sharp.min(lights.from).add(exp(over.div(-lights.room)).oneMinus().mul(lights.room)).toVar();
       const color = soft.zw.mul(mix(1, pale.keeps, smoothstep(...pale.from, bright))).toVar();
