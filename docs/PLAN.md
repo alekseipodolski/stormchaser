@@ -440,7 +440,9 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - From the first review of the visual designer, for later: from 35 to 50 km the evening storm has no really dark place and looks light, and nothing of known size stands at the horizon, which comes with the map
   - **A look like real footage, on trial since 2026-12-27.** The author: overall softness with noise over it looks real, like video. The whole picture, ground and wheat too, is drawn at 720 lines and enlarged, with a common softness, light noise of a camera that is stronger in the shadows, soft highlights, and in the evening an exposure that follows the bright cloud. No date and no faults of a tape, these stay with the VHS mode (`docs/VHS.md`). Radar, interface and menus stay sharp
     - If the author likes the trial in motion, this becomes the usual look, and the clean picture stays as a setting. Until then nothing changes
-    - By calculation, not measured: near the tornado about 4.7 ms instead of 8.0. Greatest risks: thin blades of wheat that flicker while moving, noise that tires after an hour, a thin funnel that is lost from afar below 720 lines
+    - The author looked at 720 lines in motion on 2026-12-27 and finds them great. Noise, lens, soft highlights and evening exposure are being built on `draft/footage`
+    - Measured near the tornado: 8.0 ms now, 6.0 at 720 lines, 6.2 at 480. The calculation had promised 4.7. More than 5 ms there depend neither on the number of rays nor on the pixels; the cause is being looked for, it matters more than fewer pixels
+    - Remaining risks: noise that tires after an hour, a thin funnel that is lost from afar below 720 lines
     - Tried beside it on `draft/soft-cloud`: only the cloud 2, 4 and 8 times coarser, with sharp ground
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
