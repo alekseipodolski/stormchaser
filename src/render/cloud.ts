@@ -232,10 +232,10 @@ export class Cloud {
     this.#last = { time: state.time, run, sun, camera: camera.position.clone(), pos: state.pos, origin };
     this.#clipFrom.value = !renderer.reversedDepthBuffer && !('isWebGPUBackend' in renderer.backend) ? -1 : 0;
 
-    this.light.render(renderer, isNewLight);
     const target = renderer.getRenderTarget();
     const { place, forward, right, down } = this.#eye;
-    this.#funnelRays.render(renderer, this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
+    this.#funnelRays.aim(this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
+    this.light.render(renderer, isNewLight);
     const tracers = this.#tracersNow();
     if (this.#sky.gray.value === 0 && !this.#warm.has(tracers)) this.#warmUp(renderer, tracers);
     if (isCalm) this.#calm.render(renderer, this.#count, this.#small.value);
@@ -378,6 +378,7 @@ export class Cloud {
     this.#order = squareOrder(scale);
     this.#small.value.set(Math.ceil(width / scale), Math.ceil(height / scale));
     this.#blocks.resize(this.#small.value);
+    this.light.resize(this.#small.value);
     for (const target of [this.#rays, this.#above]) target.setSize(this.#small.value.x, this.#small.value.y);
     for (const picture of this.#pictures) picture.setSize(width, height);
     this.#last = null;
