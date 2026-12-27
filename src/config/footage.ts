@@ -15,8 +15,13 @@ export const footage = {
     halo: 2.6, // TUNE
     reach: 5, // points on each side that are read. 3 times the widest of the above
   },
-  /** Only light places get brighter: between these two brightnesses the gain comes in. A dark storm stays as dark as in the clean picture. */
-  gain: { most: 1.05, from: [0.33, 0.63] }, // TUNE
+  /** Degrees of the sun between which day becomes night, for `gain`, `noise.strength` and `flashes`. */
+  nightfall: [1, -3], // TUNE
+  /**
+   * Only light places get brighter: between the two brightnesses of `from` the gain comes in. A dark storm stays as dark as in the clean
+   * picture. By day and in the evening it is there for the light on the tower. At night the lightning matters, and it needs `flashes`.
+   */
+  gain: { most: { day: 1.05, night: 1 }, from: [0.33, 0.63] }, // TUNE
   /** The lights bend from here on and would reach 1.05 far beyond white. The slope has no jump, so there is no line in a smooth sky. */
   lights: { from: 0.75, room: 0.3 }, // TUNE
   /** The brightest lights keep only this share of their color. */
@@ -25,7 +30,6 @@ export const footage = {
   noise: {
     /** Times the values below. By night most of the picture is dark, and there the noise would hide the drawing of the cloud. */
     strength: { day: 0.7, night: 0.4 }, // TUNE
-    sun: [1, -3], // TUNE, degrees between which day becomes night
     dark: 0.013, // TUNE
     bright: 0.004, // TUNE
     between: [0.1, 0.75], // TUNE, the brightness where the one becomes the other
@@ -64,9 +68,9 @@ export const footage = {
   /**
    * Share of `glowLimit` in rain.ts. The gain and the curves make contrasts stronger: with all of it the light between two strokes of a flash
    * would change by up to 12% of white and count as another flash for WCAG 2.3.1, see `flashLight.ripple` in lightning.ts. At noon
-   * 0.76 would be the most. Nearly all of this comes from `gain`: without it 0.95 would do.
+   * 0.76 would be the most. Nearly all of this comes from `gain`, so at night there can be more.
    */
-  flashes: 0.75, // TUNE
+  flashes: { day: 0.75, night: 0.95 }, // TUNE
   /** Sliders of the debug panel: from 0 to this many times the values above. */
   most: 2, // TUNE
 } as const;

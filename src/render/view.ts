@@ -4,7 +4,6 @@ import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
-import { footage } from '../config/footage';
 import { lightningDrawing } from '../config/rain';
 import type { CurtainKind } from '../config/rain';
 import { startTime } from '../config/sky';
@@ -169,7 +168,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       resize();
       field.update(camera, stormTime);
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
-      lightning.glowLimit = lightningDrawing.glowLimit * (drawer.footage.isOn ? footage.flashes : 1);
+      lightning.glowLimit = lightningDrawing.glowLimit * drawer.footage.flashes;
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       if (!isReady && (!cloud || cloud.shown)) {
