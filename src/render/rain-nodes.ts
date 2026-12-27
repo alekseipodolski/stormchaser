@@ -11,7 +11,7 @@ import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
 import { bandsAt } from '../storm/rain-bands';
-import { hailFactor, hailSlope, rainFactor, rainPower, wetBox } from '../storm/rain-optics';
+import { hailFactor, hailSlope, rainExtinction, rainFactor, rainPower, wetBox } from '../storm/rain-optics';
 import { angularShare } from '../storm/vortex';
 import { background, windFrame } from '../storm/wind';
 import { passing } from './cloud-light';
@@ -67,6 +67,8 @@ export interface Ray {
 /** A place on the way of a ray, m, and the share of the light that it hides. */
 interface Stop { readonly at: Float; readonly hidden: Float }
 const { glow } = overcast;
+/** 1/m, the extinctions of `rainbow.least`. */
+const bowFrom = [rainExtinction(rainbow.least[0], 0), rainExtinction(rainbow.least[1], 0)] as const;
 type Visit = (t: Float, place: Vector3Node, extinction: Float, step: Float, before: Float) => void;
 
 export class RainNodes {
@@ -251,7 +253,8 @@ export class RainNodes {
   lightParts(place: Vector3Node, extinction: Float, direction?: Vector3Node, behind: Vector3Node = vec3(0), shadow: Float = float(strip.shadow)): { once: Vector3Node; again: Vector3Node; even: Vector3Node; onDrops: Vector3Node } {
     const { second, diffuse, deepCosine } = cloudOptics;
     const { sunThickness, sky, ground, side } = this.#light.sampleInside(place);
-    const own = extinction.div(this.#veilAt(place.z, extinction)).mul(config.ownShadow) // the rain around takes light too, all of it
+    const falling = extinction.div(this.#veilAt(place.z, extinction)).toVar();
+    const own = falling.mul(config.ownShadow) // the rain around takes light too, all of it
       .mul(place.z.div(this.#cloud.bottom.max(1)).smoothstep(...config.shadowTop).mul(config.highShadow - 1).add(1)).toVar();
     const thickness = sunThickness.add(own);
     const { above, below } = this.#sky.ambient(place.z);
@@ -261,7 +264,7 @@ export class RainNodes {
     const low = this.#light.lowLight.mul(side.mul(lowSun.inRain)).mul(exp(own.mul(-second.attenuation)));
     return {
       once: sunlight.mul(exp(thickness.negate())),
-      onDrops: onDrops.mul(exp(thickness.negate())).mul(place.z.sub(this.#melting).smoothstep(...rainbow.melting).oneMinus()),
+      onDrops: onDrops.mul(exp(thickness.negate())).mul(place.z.sub(this.#melting).smoothstep(...rainbow.melting).oneMinus()).mul(falling.smoothstep(...bowFrom)),
       again: sunlight.mul(exp(thickness.mul(-second.attenuation))).add(low),
       even: sunlight.mul(deepCosine * diffuse.strength / (4 * Math.PI)).div(thickness.mul(diffuse.fading).add(1))
         .add(this.#light.shade(above.mul(sky).add(below.mul(ground)), sky).mul(passing(own)).mul(config.ambient / Math.PI))
