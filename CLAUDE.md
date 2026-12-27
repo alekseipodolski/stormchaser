@@ -6,10 +6,19 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 
 ## Workflow
 
-- Do one stage at a time and one task at a time. One task means a branch, tests, and a short description of the result.
+- Do one stage at a time. Agreed tasks of a stage may run in parallel if they do not change the same code. One task means a branch, tests, and a short description of the result.
 - Stop at the end of a stage. List the completion criteria, the result for each one, and what Aleksei needs to check. Start the next stage only after he agrees.
 - For stages 2–6, propose a task list first and wait for agreement.
 - Only Aleksei closes the two decision points in the plan.
+
+## Delegation
+
+- The main thread hands out the work, looks at the results, and talks to the author. Subagents do the work: code, investigations, screenshots, before/after sheets. A subagent does not start other subagents.
+- Investigate in parallel where it saves time: separate faults, or independent suspicions about one fault, go to several subagents at once. Each one proves or rules out its own suspicion by experiment.
+- A subagent that changes code gets its own worktree and branch. One of them joins the changes, and the joined version is checked again.
+- Only one subagent measures frame time. Nobody else uses the graphics card during that time.
+- The advisers (meteorologist, geographer, storm chaser) know nothing about the code. Their opinion goes to the author first and becomes work only when the author decides so.
+- Look and form are chosen step by step: a sheet, the author's decision, the next step. Parallel work does not run ahead of these decisions.
 
 ## Stop and ask if
 
