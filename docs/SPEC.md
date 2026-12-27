@@ -659,7 +659,7 @@ Not compared in detail: the fitted models of Preetham and of Hosek and Wilkie, b
 - **On the GPU** (`src/render/sky-nodes.ts`): the table of the sky, 128×128, and the table of the haze, 32 distances up to 200 km with 32×48 directions each. The directions are relative to the sun and the horizon, not to the picture, so turning the camera changes nothing. Both are drawn only when the height of the camera changes by 0.2% or the sun moves. The haze keeps red, green and blue of the transmittance; the paper has only their mean, and over 100 km that would be wrong for a white cloud.
 - **Colors.** The red and green coefficients of the literature belong to 680 and 550 nm, and red in sRGB is seen closer to 600 nm. Ours were fitted to the same model at 15 wavelengths from 400 to 680 nm, with the spectrum of the sun, the ozone and the eye from Bruneton's code. The comparison has 28 points of the sky and 5 of the sunlight, with the sun from 70° to -3°; the sunlight counts twice. The root mean square of the logarithmic error fell from 0.31 to 0.02 for red and from 0.05 to 0.01 for green. Blue kept its value: for the sky it is within about 9%, but the light of a sun lower than 5° is less exact.
 
-**The sun.** `sunPosition` in `src/atmosphere/sun.ts` has the formulas of Meeus, as the [solar calculator of NOAA](https://gml.noaa.gov/grad/solcalc/) does. The time is an argument. Place: 38.5° N, 98.5° W. Start: May 24, 2016, 18:30 [TUNE].
+**The sun.** `sunPosition` in `src/atmosphere/sun.ts` has the formulas of Meeus, as the [solar calculator of NOAA](https://gml.noaa.gov/grad/solcalc/) does. The time is an argument. Place: 38.5° N, 98.5° W. Start: May 21, 2016, 18:30 [TUNE].
 
 | Check | Limit, set before | Result |
 | --- | --- | --- |
