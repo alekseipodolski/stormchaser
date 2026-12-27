@@ -424,8 +424,9 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - The new form of the storm, accepted provisionally by the author on 2026-12-27 after a look in motion: branch `draft/form-6b-joined`, not on `main` yet. One round tower, a low shelf that dissolves in the rain, a calm lit side of the tower, no trembling, a rainbow only in liquid rain. Still to do before the final word, in this order:
     1. Take away the thin light strip on the upper edge of the shelf under the tower
-    2. The author chooses among the remarks of the meteorologist: the foot of the tower is lost in haze from the rear, sky shows between the rain and the anvil, the shelf sticks out 3 to 4 km behind the tower
-    3. Repair the 24 failing tests, check Safari, join with `main`
+    2. Try the ideas for more speed that may change the picture, each as a sheet "now / after" and in motion, kept only after the author's "yes" (his order of 2026-12-27): the pixel ratio of 1.5 on Retina screens from 2.36, fewer rays in calm parts of the sky, no two smallest sizes of lumps. The large form from a table waits until the form is final
+    3. The author discusses once more and chooses among the remarks of the meteorologist: the foot of the tower is lost in haze from the rear, sky shows between the rain and the anvil, the shelf sticks out 3 to 4 km behind the tower
+    4. Repair the 24 failing tests, check Safari, join with `main`
   - The time of a frame is measured only when the look of 2.34 is finished (the author, 2026-12-27), because later changes of the picture would spoil the result. Then the cause of the stuttering is looked for and the collected ideas for more speed are tried, both before stage 3
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
