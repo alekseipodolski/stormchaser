@@ -9,6 +9,7 @@ import { linesOf, parseFootage } from '../src/debug/footage-fields';
 import { withValue } from '../src/debug/radios';
 import { eveningBrightness, eveningShare, shareOverHorizon, warmBetween } from '../src/render/evening-exposure';
 import { filmedBrightness, flashShare, gainAt, lensWeights, noiseStrength } from '../src/render/footage';
+import { glowLimitAt } from '../src/render/lightning';
 import { moodAt } from '../src/render/mood';
 
 const steps = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
@@ -199,7 +200,7 @@ function largestRipples(sun: number, cape: number) {
   const { picture } = moodAt(sun, cape);
   // The surface of the cloud gets up to a third of the limit, see `glowLimit`.
   const bluish = lightningDrawing.color as unknown as Color;
-  const flash = each(bluish, (part) => part / luminance(bluish) * lightningDrawing.glowLimit / 3);
+  const flash = each(bluish, (part) => part / luminance(bluish) * glowLimitAt(sun) / 3);
   const most = { clean: 0, footage: 0 };
   for (const hue of [[1, 1, 1], [1.3, 0.95, 0.6], [1.6, 0.9, 0.35], [0.8, 1, 1.3], [0.6, 1, 1.5]] as Color[]) {
     for (let around = 0.001; around < 4; around *= 1.1) for (const part of [0.25, 0.5, 0.75, 1]) {
@@ -218,9 +219,9 @@ function largestRipples(sun: number, cape: number) {
 
 // WCAG 2.3.1 begins to count changes of 10% of white. `nightfall` and the evening pass over here, so every quarter of a degree there.
 it('keeps the light between two strokes of a flash from counting as another flash, at every height of the sun', () => {
-  for (const sun of [...steps(-5, 3, 32), 5.5, 7, 9, 10.5, 13, 16, 28, 45, 71]) {
+  for (const sun of [...steps(-5, 3, 32), 5.5, 7, 9, 10.5, 13, 16, ...steps(28, 46, 9), 71]) {
     const { clean, footage: change } = largestRipples(sun, 1800);
-    expect(change, `sun at ${sun}`).toBeLessThan(0.1);
+    expect(clean, `clean, sun at ${sun}`).toBeLessThan(0.1);
     expect(change, `sun at ${sun}`).toBeLessThan(clean);
   }
 });

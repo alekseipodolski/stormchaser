@@ -237,6 +237,11 @@ export const lightningDrawing = {
    * is seen from below is 3 km and more away from it and gets up to a third of that. See `flashLight.ripple`.
    */
   glowLimit: 0.8, // TUNE
+  /**
+   * With a high sun the picture has more contrast (`noon` in mood.ts), and the ripple of a flash was 10.15% of white. This share of `glowLimit`
+   * is left there, from the second height of the sun in degrees on: 9.9%.
+   */
+  glowAtNoon: { share: 0.95, sun: [28, 45] }, // TUNE
   /** The bright line itself. Pixels are those of a picture with 1080 rows. */
   channel: {
     /**

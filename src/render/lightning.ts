@@ -1,6 +1,7 @@
 import { Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { exp, float, int, Loop, renderGroup, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
+import { ease } from '../atmosphere/numeric';
 import type { Vec3 } from '../atmosphere/types';
 import { cloudOptics } from '../config/cloud-drawing';
 import { lightningDrawing as config } from '../config/rain';
@@ -17,6 +18,12 @@ type Vector3Node = Node<'vec3'>;
 
 /** Lights at the same time: two in the cloud and one below it for each flash. */
 const counts = { inside: 2 * config.most, below: config.most };
+
+/** `glowLimit` of the config for a height of the sun in degrees. */
+export function glowLimitAt(elevation: number): number {
+  const { glowLimit, glowAtNoon: { share, sun: [from, to] } } = config;
+  return glowLimit * (1 - (1 - share) * ease((elevation - from) / (to - from)));
+}
 
 /** Light of the flashes for shaders. A `place` is [east, north, up] in m from the mesocyclone. */
 export interface LightningNodes {
