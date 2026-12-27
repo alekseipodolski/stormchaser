@@ -7,9 +7,9 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 ## Workflow
 
 - Do one stage at a time. Agreed tasks of a stage may run in parallel if they do not change the same code. One task means a branch, tests, and a short description of the result.
-- Stop at the end of a stage. List the completion criteria, the result for each one, and what Aleksei needs to check. Start the next stage only after he agrees.
+- Stop at the end of a stage. List the completion criteria, the result for each one, and what the author needs to check. Start the next stage only after the author agrees.
 - For stages 2–6, propose a task list first and wait for agreement.
-- Only Aleksei closes the two decision points in the plan.
+- Only the author closes the two decision points in the plan.
 
 ## Delegation
 
@@ -46,4 +46,4 @@ Before starting work, read `docs/PLAN.md` (what and why) and `docs/SPEC.md` (for
 - Do not download, trace, or transfer anything from Google Maps.
 - Keep OpenStreetMap data in a separate file with ODbL attribution. Maintain the list of sources in `docs/ATTRIBUTION.md`.
 - Do not put raw geodata in git. Keep the download script and checksums.
-- Take models only from `docs/ASSETS.md` or with Aleksei's consent. Each one needs an entry in `assets/manifest.json`. Aleksei downloads the Sketchfab files.
+- Take models only from `docs/ASSETS.md` or with the author's consent. Each one needs an entry in `assets/manifest.json`. The author downloads the Sketchfab files.
