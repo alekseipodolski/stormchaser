@@ -91,9 +91,9 @@ export class LightningLight implements LightningNodes {
 
   /** The light in the cloud that comes to a drop at this place, for `#around`: what goes through the base, and what the rain itself passes on, see `inRain` of the config. */
   #fromCloud(place: Vector3Node): (toLight: Vector3Node, rSquared: Float) => Float {
-    const { spread, low, heights } = config.inRain;
+    const { strength, spread, low, heights } = config.inRain;
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
-    const share = place.z.smoothstep(...heights).mul(1 - low).add(low).mul(3 * s / config.throughBase);
+    const share = place.z.smoothstep(...heights).mul(1 - low).add(low).mul(strength * 3 * s / config.throughBase);
     return (_, rSquared) => {
       const r = rSquared.add(spread ** 2 - config.spread.open ** 2).sqrt();
       return rSquared.div(r).mul(exp(r.div(-config.reach))).mul(share).add(1);
