@@ -424,7 +424,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - The new form of the storm, accepted provisionally by the author on 2026-12-27 after a look in motion: branch `draft/form-6b-joined`, not on `main` yet. One round tower, a low shelf that dissolves in the rain, a calm lit side of the tower, no trembling, a rainbow only in liquid rain. Still to do before the final word, in this order:
     1. Take away the thin light strip on the upper edge of the shelf under the tower
-    2. Try the ideas for more speed that may change the picture, each as a sheet "now / after" and in motion, kept only after the author's "yes" (his order of 2026-12-27): the pixel ratio of 1.5 on Retina screens from 2.36, fewer rays in calm parts of the sky, no two smallest sizes of lumps. The large form from a table waits until the form is final
+    2. Try the ideas for more speed that may change the picture, each as a sheet "now / after" and in motion, kept only after the author's "yes" (his order of 2026-12-27): the pixel ratio of 1.5 on Retina screens (done, see 2.36), fewer rays in calm parts of the sky, no two smallest sizes of lumps. The large form from a table waits until the form is final
     3. The author discusses once more and chooses among the remarks of the meteorologist: the foot of the tower is lost in haze from the rear, sky shows between the rain and the anvil, the shelf sticks out 3 to 4 km behind the tower
     4. Repair the 32 failing tests, check Safari, join with `main`
   - The time of a frame is measured only when the look of 2.34 is finished (the author, 2026-12-27), because later changes of the picture would spoil the result. Then the cause of the stuttering is looked for and the collected ideas for more speed are tried, both before stage 3
@@ -434,7 +434,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - It takes the place of more than ten scripts outside the repository: pictures of named views, a sheet "now / after", the trembling of a place, the private memory of the shaders, the time of a frame
   - Few clear commands with the same parameters, so that an agent need not learn them anew. No new dependency: Playwright is there
 - [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
-  - The switch to a pixel ratio of 1.5 in the panel, listed in stage 6
+  - [x] A pixel ratio of 1.5 on Retina screens is the default, 2 stays as a choice in the panel. Decided by the author on 2026-12-27 after a look in motion. The gain is not measured yet
   - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
   - Try the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`: half the data per pixel. Compare the smooth sky for bands, and measure
 
@@ -500,10 +500,10 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 - [ ] Tutorial and "Mentor" mode
 - [ ] Two quality levels. Moved here from stage 2 by the author on 2026-12-25, so as not to optimize too early. Agreed for the simple one: a ray of the cloud for 4×4 pixels instead of 3×3 on a usual screen. Measured on the M4 Max at 1080p, 1.5 km from a tornado: 4×4 saves about 1.5 ms, longer steps in the funnel and the wall cloud 0.9 ms, no two smallest sizes of lumps 0.8 ms, fewer steps toward the sun nothing. Then also the automatic choice of the resolution of the cloud when a frame does not fit
-- [ ] Sharpness of the picture on Retina screens (`maxPixelRatio`, now 2), agreed with the author on 2026-12-26:
-  - A switch to 1.5, which he asked for. It has 44% fewer pixels than 2. Check the thin blades far away for trembling
+- [ ] Sharpness of the picture on Retina screens (`maxPixelRatio`), agreed with the author on 2026-12-26:
+  - 1.5 is the default since 2026-12-27, with 44% fewer pixels than 2, which stays as a choice, see 2.36
   - Measure at 2 and at 1.5 on the MacBook Air
-- [ ] Optional, not needed for now (the author, 2026-12-26): the sharpness changes by itself. 2 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
+- [ ] Optional, not needed for now (the author, 2026-12-26): the sharpness changes by itself. 1.5 by default, a step lower after some seconds of frames above 16.7 ms, one step at a time and rarely, because every change makes the cloud gather its frames anew
 - [ ] Measure what the layers of transparency cost on Apple GPUs. The scene already goes into one pass
 - [ ] Try numbers of 16 bits (`f16`) in the shaders of the cloud. First a small test: does three.js offer it from TSL, is the precision enough over kilometers, and what does it save
 - [ ] Optional, for weak computers: draw the far storm into a panorama and renew a part of it in each frame. A large change
