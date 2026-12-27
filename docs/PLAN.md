@@ -424,6 +424,9 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
+- [ ] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27. **The next step,** before 2.36, as soon as the author has checked the storm with the calm tower and without trembling
+  - It takes the place of more than ten scripts outside the repository: pictures of named views, a sheet "now / after", the trembling of a place, the private memory of the shaders, the time of a frame
+  - Few clear commands with the same parameters, so that an agent need not learn them anew. No new dependency: Playwright is there
 - [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
   - The switch to a pixel ratio of 1.5 in the panel, listed in stage 6
   - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
