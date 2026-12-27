@@ -55,9 +55,10 @@ export const footage = {
       until: 0.45, // TUNE, instead of `horizon.until`
       /**
        * (red - blue) / brightness of a color between which the darkening falls to the share `left`. Not in the lights, where this fades out
-       * between two brightnesses: the lit tower is warm too and would get flat.
+       * between two brightnesses: the lit tower is warm too and would get flat. Shortly before sunset nearly everything is warm, so there it
+       * takes more: `high` holds from the first height of the sun in degrees on, `low` below the second one.
        */
-      warm: { from: [0, 0.3], left: 0.4, lights: [0.6, 0.78] }, // TUNE
+      warm: { from: { high: [0, 0.3], low: [0.3, 0.7] }, sun: [7, 2], left: 0.4, lights: [0.6, 0.78] }, // TUNE
     },
   },
   /**

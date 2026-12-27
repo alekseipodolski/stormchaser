@@ -8,7 +8,7 @@ import {
 import { ease } from '../atmosphere/numeric';
 import { footage as config } from '../config/footage';
 import { land } from '../config/field';
-import { eveningShare, exposeForLights, overHorizon } from './evening-exposure';
+import { eveningShare, exposeForLights, overHorizon, warmBetween } from './evening-exposure';
 import { cellRandom } from './noise';
 import type { Sky } from './sky';
 
@@ -67,6 +67,7 @@ export class Footage {
   readonly #evening = uniform(0);
   /** 1 with the trial of a lighter rain in the evening. */
   readonly #lighter = uniform(0);
+  readonly #warm = uniform(new Vector2(0, 1));
   readonly #frame = uniform(0, 'uint');
   readonly #size = uniform(new Vector2(1, 1));
   readonly #right = uniform(new Vector3());
@@ -120,6 +121,7 @@ export class Footage {
     this.#frame.value++;
     const elevation = this.#sky.sun.apparentElevation * 180 / Math.PI;
     this.#evening.value = this.hasEvening ? eveningShare(elevation) : 0;
+    this.#warm.value.set(...warmBetween(elevation));
     this.#noise.value = this.noise * noiseStrength(elevation);
     const tangent = Math.tan(camera.fov * Math.PI / 360);
     camera.matrixWorld.extractBasis(this.#right.value, this.#up.value, this.#ahead.value);
@@ -152,7 +154,7 @@ export class Footage {
       const flat = direction.xz.length().max(1e-4).toVar();
       const pixel = this.#up.length().mul(2).div(this.#size.y).div(flat);
       const share = overHorizon(direction.y.div(flat).sub(this.#horizon), pixel, this.#lighter).mul(this.#evening);
-      return vec4(toParts(exposeForLights(color, share, this.#lighter)), 1);
+      return vec4(toParts(exposeForLights(color, share, this.#lighter, this.#warm)), 1);
     })();
   }
 

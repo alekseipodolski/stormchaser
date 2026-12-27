@@ -6,7 +6,7 @@ import { lightningDrawing } from '../src/config/rain';
 import { toneMapping } from '../src/config/sky';
 import { linesOf, parseFootage } from '../src/debug/footage-fields';
 import { withValue } from '../src/debug/radios';
-import { eveningBrightness, eveningShare, shareOverHorizon } from '../src/render/evening-exposure';
+import { eveningBrightness, eveningShare, shareOverHorizon, warmBetween } from '../src/render/evening-exposure';
 import { filmedBrightness, lensWeights, noiseStrength } from '../src/render/footage';
 
 const steps = (from: number, to: number, count: number) => Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
@@ -102,6 +102,17 @@ describe('the trial of a lighter rain in the evening', () => {
     }
     // A change of the color by 1% of the brightness changes the picture by less than two of the 255 steps.
     for (const value of steps(0, 1, 50)) expect(jump(steps(-0.1, 0.5, 60).map((warmth) => eveningBrightness(value, 1, warmth)))).toBeLessThan(2 / 255);
+  });
+
+  it('asks for a warmer color shortly before sunset, without a jump', () => {
+    for (const sun of [71, 12.7, 7.2, 7]) expect(warmBetween(sun)).toEqual([0, 0.3]);
+    for (const sun of [2, 0, -10]) expect(warmBetween(sun)).toEqual([0.3, 0.7]);
+    // The sun sinks by 0.2 degrees in a minute: less than two of the 255 steps in that time.
+    for (const value of [0.2, 0.4, 0.6]) for (const warmth of steps(0, 0.8, 16)) {
+      const minutes = steps(0, 9, 45).map((sun) => eveningBrightness(value, 1, warmth, warmBetween(sun)));
+      expect(jump(minutes)).toBeLessThan(2 / 255);
+      expect(Math.min(...minutes.slice(1).map((next, i) => next - (minutes[i] ?? NaN)))).toBeGreaterThanOrEqual(-1e-9); // only one way
+    }
   });
 
   it('works in full only higher over the horizon', () => {
