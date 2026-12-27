@@ -72,8 +72,6 @@ export class Footage {
   /** Times the chosen softness. 0: a sharp picture. */
   readonly #softness = uniform(1);
   readonly #evening = uniform(0);
-  /** 1 with the trial of a lighter rain in the evening. */
-  readonly #lighter = uniform(0);
   readonly #warm = uniform(new Vector2(0, 1));
   readonly #frame = uniform(0, 'uint');
   readonly #size = uniform(new Vector2(1, 1));
@@ -121,15 +119,6 @@ export class Footage {
     return this.#sky.sun.apparentElevation * 180 / Math.PI;
   }
 
-  /** Whether the rain in the evening gets less of the exposure: a trial until the author has decided. */
-  get hasLighterRain(): boolean {
-    return this.#lighter.value === 1;
-  }
-
-  set hasLighterRain(isOn: boolean) {
-    this.#lighter.value = isOn ? 1 : 0;
-  }
-
   /** Draws the picture of the scene on the screen as the camera has filmed it. */
   render(camera: PerspectiveCamera): void {
     const renderer = this.#renderer;
@@ -171,8 +160,8 @@ export class Footage {
       const direction = this.#right.mul(at.x).add(this.#up.mul(at.y)).add(this.#ahead).toVar();
       const flat = direction.xz.length().max(1e-4).toVar();
       const pixel = this.#up.length().mul(2).div(this.#size.y).div(flat);
-      const share = overHorizon(direction.y.div(flat).sub(this.#horizon), pixel, this.#lighter).mul(this.#evening);
-      return vec4(toParts(exposeForLights(color, share, this.#lighter, this.#warm)), 1);
+      const share = overHorizon(direction.y.div(flat).sub(this.#horizon), pixel).mul(this.#evening);
+      return vec4(toParts(exposeForLights(color, share, this.#warm)), 1);
     })();
   }
 

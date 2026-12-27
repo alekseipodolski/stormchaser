@@ -17,14 +17,14 @@ const jump = (values: readonly number[]) => Math.max(...values.slice(1).map((val
 
 describe('the address', () => {
   it('gives the look as it was chosen if it says nothing', () => {
-    const usual = { look: 'footage', lines: null, noise: 1, lens: 1, hasEvening: true, hasLighterRain: false };
-    for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x&eveningrain=1']) expect(parseFootage(search)).toEqual(usual);
+    const usual = { look: 'footage', lines: null, noise: 1, lens: 1, hasEvening: true };
+    for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x']) expect(parseFootage(search)).toEqual(usual);
     expect(linesOf(parseFootage(''))).toBe(720);
   });
 
   it('sets the look and its parts', () => {
     expect(parseFootage('?seed=1&look=footage&noise=0&lens=1.5&evening=0&lines=480'))
-      .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false, hasLighterRain: false });
+      .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false });
   });
 
   it('draws the look with 720 rows and the clean picture with all, if it does not say otherwise', () => {
@@ -75,19 +75,14 @@ describe('the exposure of the evening', () => {
   it('does not touch the ground and is weak low over the horizon', () => {
     expect(shareOverHorizon(-0.01)).toBe(0);
     expect(shareOverHorizon(0)).toBeCloseTo(0.2, 9);
-    expect(shareOverHorizon(0.23)).toBeCloseTo(1, 9);
+    expect(shareOverHorizon(0.45)).toBeCloseTo(1, 9);
     // Rain 40 km away under a base at 1000 m.
     expect(shareOverHorizon(1000 / 40_000)).toBeLessThan(0.25);
   });
 });
 
-// Goes away, or into the tests above, when the author has decided.
-describe('the trial of a lighter rain in the evening', () => {
-  it('is chosen in the address', () => {
-    expect(parseFootage('?eveningrain=lighter').hasLighterRain).toBe(true);
-  });
-
-  it('darkens warm middle tones less, and cold and bright ones as before', () => {
+describe('warm places in the evening, as the rain under the tower', () => {
+  it('get darker less if they are middle tones, and cold and bright ones in full', () => {
     for (const value of steps(0, 1, 100)) for (const warmth of [-2, -0.3, 0]) {
       expect(eveningBrightness(value, 1, warmth)).toBe(eveningBrightness(value, 1));
     }
@@ -95,7 +90,7 @@ describe('the trial of a lighter rain in the evening', () => {
     expect(eveningBrightness(0.8, 1, 0.5)).toBe(eveningBrightness(0.8, 1));
   });
 
-  it('never turns the order of two brightnesses and has no edge between warm and cold', () => {
+  it('keep the order of two brightnesses and have no edge to the cold ones', () => {
     for (const warmth of steps(0, 0.4, 8)) for (const share of [0.2, 0.6, 1]) {
       const curve = steps(0, 1, 1000).map((value) => eveningBrightness(value, share, warmth));
       const slopes = curve.slice(1).map((value, i) => value - (curve[i] ?? NaN));
@@ -106,7 +101,7 @@ describe('the trial of a lighter rain in the evening', () => {
     for (const value of steps(0, 1, 50)) expect(jump(steps(-0.1, 0.5, 60).map((warmth) => eveningBrightness(value, 1, warmth)))).toBeLessThan(2 / 255);
   });
 
-  it('asks for a warmer color shortly before sunset, without a jump', () => {
+  it('have to be warmer shortly before sunset, without a jump', () => {
     for (const sun of [71, 12.7, 7.2, 7]) expect(warmBetween(sun)).toEqual([0, 0.3]);
     for (const sun of [2, 0, -10]) expect(warmBetween(sun)).toEqual([0.3, 0.7]);
     // The sun sinks by 0.2 degrees in a minute: less than two of the 255 steps in that time.
@@ -115,13 +110,6 @@ describe('the trial of a lighter rain in the evening', () => {
       expect(jump(minutes)).toBeLessThan(2 / 255);
       expect(Math.min(...minutes.slice(1).map((next, i) => next - (minutes[i] ?? NaN)))).toBeGreaterThanOrEqual(-1e-9); // only one way
     }
-  });
-
-  it('works in full only higher over the horizon', () => {
-    expect(shareOverHorizon(-0.01, true)).toBe(0);
-    expect(shareOverHorizon(0, true)).toBeCloseTo(0.2, 9);
-    expect(shareOverHorizon(0.45, true)).toBeCloseTo(1, 9);
-    for (const slope of steps(0, 0.6, 60)) expect(shareOverHorizon(slope, true)).toBeLessThanOrEqual(shareOverHorizon(slope));
   });
 });
 
@@ -194,14 +182,14 @@ function shown(light: Color, { contrast, pale, shadows, lights }: Mood['picture'
 }
 
 /** The same after the look: the exposure of the evening, then the gain and the bend of the lights. */
-function filmed(color: Color, share: number, between: [number, number] | null, gain: number): Color {
+function filmed(color: Color, share: number, sun: number): Color {
   const value = luminance(color);
-  const to = eveningBrightness(value, share, between ? (color[0] - color[2]) / Math.max(value, 0.02) : 0, between ?? undefined);
+  const to = eveningBrightness(value, share, (color[0] - color[2]) / Math.max(value, 0.02), warmBetween(sun));
   const { color: richer, dark: { from: [least, most], share: ofDark } } = footage.evening;
   const rich = 1 + richer * share * (ofDark + (1 - ofDark) * ease((value - least) / (most - least)));
   const exposed = each(color, (part) => to + (part * to / Math.max(value, 1e-3) - to) * rich);
   const bright = 0.299 * exposed[0] + 0.587 * exposed[1] + 0.114 * exposed[2];
-  const more = filmedBrightness(bright, gain) - bright;
+  const more = filmedBrightness(bright, gainAt(sun)) - bright;
   return each(exposed, (part) => unit(part + more));
 }
 const shownLuminance = (color: Color) => luminance(each(color, fromScreen));
@@ -212,17 +200,16 @@ function largestRipples(sun: number, cape: number) {
   // The surface of the cloud gets up to a third of the limit, see `glowLimit`.
   const bluish = lightningDrawing.color as unknown as Color;
   const flash = each(bluish, (part) => part / luminance(bluish) * lightningDrawing.glowLimit / 3);
-  const most = { clean: 0, before: 0, lighter: 0 };
+  const most = { clean: 0, footage: 0 };
   for (const hue of [[1, 1, 1], [1.3, 0.95, 0.6], [1.6, 0.9, 0.35], [0.8, 1, 1.3], [0.6, 1, 1.5]] as Color[]) {
     for (let around = 0.001; around < 4; around *= 1.1) for (const part of [0.25, 0.5, 0.75, 1]) {
       const at = (light: number) => shown(each(hue, (value, i) => value / luminance(hue) * around + (flash[i] ?? NaN) * part * light), picture);
       const weaker = 1 - flashLight.ripple;
       most.clean = Math.max(most.clean, shownLuminance(at(1)) - shownLuminance(at(weaker)));
       const [high, low] = [at(flashShare(sun)), at(flashShare(sun) * weaker)];
-      for (const [name, between] of [['before', null], ['lighter', warmBetween(sun)]] as const) for (const slope of [-1, 0, 0.1, 0.2, 1]) {
-        const share = eveningShare(sun) * shareOverHorizon(slope, between !== null);
-        const change = shownLuminance(filmed(high, share, between, gainAt(sun))) - shownLuminance(filmed(low, share, between, gainAt(sun)));
-        most[name] = Math.max(most[name], Math.abs(change));
+      for (const slope of [-1, 0, 0.15, 0.3, 1]) {
+        const share = eveningShare(sun) * shareOverHorizon(slope);
+        most.footage = Math.max(most.footage, Math.abs(shownLuminance(filmed(high, share, sun)) - shownLuminance(filmed(low, share, sun))));
       }
     }
   }
@@ -232,10 +219,8 @@ function largestRipples(sun: number, cape: number) {
 // WCAG 2.3.1 begins to count changes of 10% of white. `nightfall` and the evening pass over here, so every quarter of a degree there.
 it('keeps the light between two strokes of a flash from counting as another flash, at every height of the sun', () => {
   for (const sun of [...steps(-5, 3, 32), 5.5, 7, 9, 10.5, 13, 16, 28, 45, 71]) {
-    const { clean, before, lighter } = largestRipples(sun, 1800);
-    for (const change of [before, lighter]) {
-      expect(change, `sun at ${sun}`).toBeLessThan(0.1);
-      expect(change, `sun at ${sun}`).toBeLessThan(clean);
-    }
+    const { clean, footage: change } = largestRipples(sun, 1800);
+    expect(change, `sun at ${sun}`).toBeLessThan(0.1);
+    expect(change, `sun at ${sun}`).toBeLessThan(clean);
   }
 });

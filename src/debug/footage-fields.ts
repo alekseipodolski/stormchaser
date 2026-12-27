@@ -18,11 +18,9 @@ export interface FootageChoice {
   readonly noise: number;
   readonly lens: number;
   readonly hasEvening: boolean;
-  /** A trial until the author has decided. */
-  readonly hasLighterRain: boolean;
 }
 
-/** `?look=clean`, or `?lines=480&noise=0.5&lens=1.2&evening=0&eveningrain=lighter`. What is missing or wrong is as in the config. */
+/** `?look=clean`, or `?lines=480&noise=0.5&lens=1.2&evening=0`. What is missing or wrong is as in the config. */
 export function parseFootage(search: string): FootageChoice {
   const parameters = new URLSearchParams(search);
   const times = (name: string) => {
@@ -36,7 +34,6 @@ export function parseFootage(search: string): FootageChoice {
     noise: times('noise'),
     lens: times('lens'),
     hasEvening: parameters.get('evening') !== '0',
-    hasLighterRain: parameters.get('eveningrain') === 'lighter',
   };
 }
 
@@ -56,7 +53,6 @@ export function footageFields(view: Pick<View, 'footage' | 'limitLines'>, chosen
     footage.noise = now.noise;
     footage.softness = now.lens;
     footage.hasEvening = now.hasEvening;
-    footage.hasLighterRain = now.hasLighterRain;
     view.limitLines(linesOf(now));
     const rows = linesOf(now) ?? 'full';
     for (const input of rowChoice.querySelectorAll('input')) input.checked = input.value === String(rows);
@@ -80,8 +76,6 @@ export function footageFields(view: Pick<View, 'footage' | 'limitLines'>, chosen
     slider('noise', 'Noise'),
     slider('lens', 'Soft lens'),
     radios('evening', 'Evening light', [{ value: 1, text: 'on' }, { value: 0, text: 'off' }], now.hasEvening ? 1 : 0, (value) => set({ hasEvening: value === 1 })),
-    radios('eveningrain', 'Rain in the evening', [{ value: 'before', text: 'as before' }, { value: 'lighter', text: 'lighter' }],
-      now.hasLighterRain ? 'lighter' : 'before', (value) => set({ hasLighterRain: value === 'lighter' })),
   ];
   const lookChoice = radios('look', 'Picture', looks.map((value) => ({ value, text: value })), now.look, (look) => set({ look }));
   set({});
