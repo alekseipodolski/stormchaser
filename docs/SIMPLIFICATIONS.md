@@ -202,6 +202,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/render/cloud.ts`, `src/render/cloud-light.ts`, `src/render/cloud-nodes.ts`, `src/config/cloud-drawing.ts`
 
 - Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
+- After sunset the shadow of the storm near the ground is that of a sun at the horizon: the way to the sun does not go down there. Real shadows end with the sunlight, but here the light from the side on the field depends on them. Higher up the way goes down with the sun.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
 - Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud, and the rainbow is only in the rain.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
