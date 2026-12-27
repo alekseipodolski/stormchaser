@@ -15,7 +15,7 @@ for (const { name, renderer } of [{ name: 'WebGPU', renderer: '' }, { name: 'Web
     const problems: string[] = [];
     page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`./?${renderer}grass=0&cloud=0&pause&time=20:00`); // without what takes the most time
+    await page.goto(`./?${renderer}grass=0&cloud=0&pause&time=20:00&look=clean`); // without what takes the most time
     const panel = page.getByRole('region', { name: 'Debug panel' });
     await expect(panel).toHaveText(/Frame interval\d/);
     const group = (label: string) => panel.getByRole('radiogroup', { name: label });
@@ -41,5 +41,10 @@ for (const { name, renderer } of [{ name: 'WebGPU', renderer: '' }, { name: 'Web
     await expect(group('Rows').getByLabel('full')).toBeChecked();
     await expect.poll(async () => (await picture(page)).data).toBe(clean.data);
     expect(problems).toEqual([]);
+
+    // Without a word about it, the game has the look.
+    await page.goto(`./?${renderer}grass=0&cloud=0&pause&time=20:00`);
+    await expect(group('Picture').getByLabel('footage')).toBeChecked();
+    await expect.poll(async () => (await picture(page)).size).toBe('1152x720');
   });
 }

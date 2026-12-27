@@ -40,7 +40,7 @@ export interface View {
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
-  /** The look as from a video camera, off at first. */
+  /** The look as from a video camera. Off until somebody turns it on. */
   readonly footage: Footage;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
   show(moment: StormMoment, origin?: Vec2): void;

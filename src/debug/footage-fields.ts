@@ -20,7 +20,7 @@ export interface FootageChoice {
   readonly hasEvening: boolean;
 }
 
-/** `?look=footage&lines=480&noise=0.5&lens=1.2&evening=0`. What is missing or wrong is as in the config. */
+/** `?look=clean`, or `?lines=480&noise=0.5&lens=1.2&evening=0`. What is missing or wrong is as in the config. */
 export function parseFootage(search: string): FootageChoice {
   const parameters = new URLSearchParams(search);
   const times = (name: string) => {
@@ -29,7 +29,7 @@ export function parseFootage(search: string): FootageChoice {
   };
   const lines = parameters.get('lines');
   return {
-    look: looks.find((look) => look === parameters.get('look')) ?? 'clean',
+    look: looks.find((look) => look === parameters.get('look')) ?? config.usual,
     lines: allLines.find((choice) => String(choice) === lines) ?? null,
     noise: times('noise'),
     lens: times('lens'),

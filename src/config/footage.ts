@@ -2,6 +2,8 @@
 // style. Brightness and colors are those that the screen gets, 0..1. Widths are standard deviations in points of a picture with `lines` rows.
 
 export const footage = {
+  /** The usual look of the game since 2026-12-27, when the author saw it in motion. The other one is `clean`. */
+  usual: 'footage',
   /** Rows of pixels of the whole scene, if the address does not say otherwise. */
   lines: 720, // TUNE
   /** Everything goes through one lens, so the sky, the ground and the wheat are equally soft. */

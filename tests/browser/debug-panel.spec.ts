@@ -86,7 +86,7 @@ test('sets the atmosphere with presets and sliders', async ({ page }) => {
 });
 
 test('plays the storm, stops it, jumps and begins another run', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&storm=300&pause');
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&storm=300&pause');
   await page.locator('#app[data-storm]').waitFor();
   const time = panel.locator('label', { hasText: 'Storm time' }).locator('output');
   await expect(time).toHaveText('0:05:00');
@@ -110,7 +110,7 @@ test('plays the storm, stops it, jumps and begins another run', async ({ page })
 });
 
 test('moves the sun and keeps the time in the address', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&date=2016-05-24&time=18:00');
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&date=2016-05-24&time=18:00');
   await expect(panel).toContainText('Sky, 2016-05-24 in Kansas');
   // The Naval Observatory has 30.34° and 273.69° for this moment.
   await expect(panel).toContainText('Sun: azimuth 273.7°, elevation 30.4°');
@@ -194,7 +194,7 @@ async function holdForFrames(page: Page, key: string): Promise<void> {
 }
 
 test('shares the keyboard with the camera', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&pause'); // the grass has to stand still
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&pause'); // the grass has to stand still
   await page.locator('#app[data-storm]').waitFor();
   const height = page.viewportSize()?.height ?? 0;
   // The corner without the panel, the hint and the numbers.

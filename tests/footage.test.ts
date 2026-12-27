@@ -14,10 +14,10 @@ const steps = (from: number, to: number, count: number) => Array.from({ length: 
 const jump = (values: readonly number[]) => Math.max(...values.slice(1).map((value, i) => Math.abs(value - (values[i] ?? NaN))));
 
 describe('the address', () => {
-  it('leaves the picture as it is without the look', () => {
-    const usual = { look: 'clean', lines: null, noise: 1, lens: 1, hasEvening: true };
+  it('gives the look as it was chosen if it says nothing', () => {
+    const usual = { look: 'footage', lines: null, noise: 1, lens: 1, hasEvening: true };
     for (const search of ['', '?look=', '?look=film', '?noise=&lens=-1&lines=600', '?noise=3&lens=x']) expect(parseFootage(search)).toEqual(usual);
-    expect(linesOf(parseFootage(''))).toBeNull();
+    expect(linesOf(parseFootage(''))).toBe(720);
   });
 
   it('sets the look and its parts', () => {
@@ -25,11 +25,13 @@ describe('the address', () => {
       .toEqual({ look: 'footage', lines: 480, noise: 0, lens: 1.5, hasEvening: false });
   });
 
-  it('draws the look with 720 rows if it does not say otherwise', () => {
+  it('draws the look with 720 rows and the clean picture with all, if it does not say otherwise', () => {
+    expect(parseFootage('?look=clean').look).toBe('clean');
+    expect(linesOf(parseFootage('?look=clean'))).toBeNull();
     expect(linesOf(parseFootage('?look=footage'))).toBe(720);
     expect(linesOf(parseFootage('?look=footage&lines=480'))).toBe(480);
     expect(linesOf(parseFootage('?look=footage&lines=full'))).toBeNull();
-    expect(linesOf(parseFootage('?lines=720'))).toBe(720);
+    expect(linesOf(parseFootage('?look=clean&lines=720'))).toBe(720);
   });
 
   it('gets a changed value back and keeps the rest', () => {
