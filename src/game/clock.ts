@@ -2,7 +2,7 @@ import type { LocalTime } from '../atmosphere/sun';
 import { startTime } from '../config/sky';
 
 /**
- * Date and time in Kansas from `?date=2016-05-24&time=18:30`. A missing or wrong one gives that of src/config/sky.ts.
+ * Date and time in Kansas from `?date=2016-05-21&time=18:30`. A missing or wrong one gives that of src/config/sky.ts.
  */
 export function parseTime(search: string): LocalTime {
   const parameters = new URLSearchParams(search);

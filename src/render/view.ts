@@ -4,6 +4,7 @@ import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
+import type { CurtainKind } from '../config/rain';
 import { startTime } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
@@ -14,7 +15,8 @@ import { Debris } from './debris';
 import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
-import { LightningLight } from './lightning';
+import type { Footage } from './footage';
+import { glowLimitAt, LightningLight } from './lightning';
 import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
@@ -37,6 +39,8 @@ export interface View {
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
+  /** The look as from a video camera. Off until somebody turns it on. */
+  readonly footage: Footage;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
   show(moment: StormMoment, origin?: Vec2): void;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
@@ -62,6 +66,8 @@ export interface ViewOptions {
   field?: FieldOptions;
   /** false leaves out the cloud with its shadows, the rain and the lightning, for pictures and tests of something else. */
   cloud?: boolean;
+  /** The upper end of the rain, `rainCurtain` in src/config/rain.ts. */
+  curtain?: CurtainKind;
   /** false leaves out the small clouds around the storm. */
   cumulus?: boolean;
   /** false leaves out the thin ice cloud high above. */
@@ -86,7 +92,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   scene.fogNode = sky.fog();
   const storm = createStormNodes();
   const lightning = new LightningLight();
-  const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning });
+  const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning }, options.curtain);
   if (cloud) scene.backgroundNode = overcastBackground(sky, cloud, sky.background(), positionLocal.normalize());
   if (cloud && options.cumulus === false) cloud.cumulus.amount.value = 0;
   if (cloud && options.cirrus === false) cloud.cirrus.amount.value = 0;
@@ -129,7 +135,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
 
   const listeners: FrameListener[] = [];
   const timer = new FrameTimer(renderer);
-  const drawer = new SceneDrawer(renderer, scene, [
+  const drawer = new SceneDrawer(renderer, scene, sky, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
@@ -147,7 +153,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     scene.traverse((object) => { if (!object.visible) hidden.push(object); });
     for (const object of hidden) object.visible = true;
     weather?.render(renderer);
-    renderer.render(scene, camera);
+    drawer.drawUnseen(camera);
     for (const object of hidden) object.visible = false;
   };
   let isReady = false;
@@ -161,6 +167,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       resize();
       field.update(camera, stormTime);
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
+      lightning.glowLimit = glowLimitAt(sky.sun.apparentElevation * 180 / Math.PI) * drawer.footage.flashes;
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       if (!isReady && (!cloud || cloud.shown)) {
@@ -181,7 +188,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   await renderer.setAnimationLoop(frame);
 
   return {
-    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer,
+    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer, footage: drawer.footage,
     show(moment, origin) {
       sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);

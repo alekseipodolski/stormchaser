@@ -1,6 +1,7 @@
 import { Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { exp, float, int, Loop, renderGroup, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
+import { ease } from '../atmosphere/numeric';
 import type { Vec3 } from '../atmosphere/types';
 import { cloudOptics } from '../config/cloud-drawing';
 import { lightningDrawing as config } from '../config/rain';
@@ -17,6 +18,12 @@ type Vector3Node = Node<'vec3'>;
 
 /** Lights at the same time: two in the cloud and one below it for each flash. */
 const counts = { inside: 2 * config.most, below: config.most };
+
+/** `glowLimit` of the config for a height of the sun in degrees. */
+export function glowLimitAt(elevation: number): number {
+  const { glowLimit, glowAtNoon: { share, sun: [from, to] } } = config;
+  return glowLimit * (1 - (1 - share) * ease((elevation - from) / (to - from)));
+}
 
 /** Light of the flashes for shaders. A `place` is [east, north, up] in m from the mesocyclone. */
 export interface LightningNodes {
@@ -52,6 +59,9 @@ export class LightningLight implements LightningNodes {
   #lightning: Lightning | null = null;
   /** What is shown now, with the light of each. */
   shown: { readonly flash: Flash; readonly channel: number; readonly first: number }[] = [];
+
+  /** `glowLimit` of the config, or less for a look of the picture that makes contrasts stronger. */
+  glowLimit: number = config.glowLimit;
 
   /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
   #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
@@ -126,7 +136,7 @@ export class LightningLight implements LightningNodes {
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
     const { inCloud: spread } = config.spread;
     const brightest = config.power.inCloud * 3 * s / (16 * Math.PI ** 2 * spread) * Math.exp(-spread / config.reach); // kcd/m²
-    const limited = Math.min(1, config.glowLimit / (brightest * exposure));
+    const limited = Math.min(1, this.glowLimit / (brightest * exposure));
     const [east, north] = state.pos;
     const set = (light: Vector4 | undefined, place: Vec3, power: number) => light?.set(place[0] - east, place[1] - north, place[2], power * limited);
     for (const light of [...this.#inside, ...this.#below]) light.w = 0;

@@ -1,3 +1,5 @@
+import { rainCurtain } from '../config/rain';
+import type { CurtainKind } from '../config/rain';
 import { hazeDays } from '../config/sky';
 import type { HazeKind } from '../config/sky';
 import type { FieldOptions } from '../render/field';
@@ -37,4 +39,10 @@ export function isCirrusDrawn(search: string): boolean {
 export function parseHaze(search: string): HazeKind | null {
   const name = new URLSearchParams(search).get('haze') ?? '';
   return Object.hasOwn(hazeDays, name) ? name as HazeKind : null;
+}
+
+/** `?curtain=1`: how the upper end of the rain is drawn, `rainCurtain` in src/config/rain.ts, to compare the pictures. Without it, as there. */
+export function parseCurtain(search: string): CurtainKind {
+  const chosen = new URLSearchParams(search).get('curtain');
+  return ([0, 1, 2, 3, 4] as const).find((kind) => String(kind) === chosen) ?? rainCurtain.kind;
 }

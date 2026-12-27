@@ -344,7 +344,7 @@ export async function compareRain(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
   const eye = uniform(new Vector3());
@@ -423,7 +423,7 @@ export async function compareRainBetween(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
   const [near, far] = [3300, 7100]; // m
@@ -685,7 +685,8 @@ function momentAt(run: StormRun, time: number): StormMoment {
 }
 
 function createCloudScene(renderer: WebGPURenderer) {
-  const sky = new Sky(startTime);
+  // The day for which the limits of these tests were chosen, not the day of the game.
+  const sky = new Sky({ ...startTime, year: 2016, month: 5, day: 24 });
   sky.update(renderer, 2);
   const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 300_000);
   const cloud = new Cloud(sky);

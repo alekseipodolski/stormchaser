@@ -439,7 +439,7 @@ Address parameters, which can be combined:
 | `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
 | `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
-| `date=2016-05-24` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here |
+| `date=2016-05-21` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here, a day with a full moon (the author, 2026-12-27). The sounding is that of 24 May and does not change with it |
 | `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
 | `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
@@ -447,6 +447,9 @@ Address parameters, which can be combined:
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
 | `ratio=2` | Draws at most 2 pixels for each of the page along a side instead of 1.5, for a sharper picture on a Retina screen. The debug panel changes it without a reload. Without it, or with another number, 1.5 (the author, 2026-12-27) |
 | `calm=0`, `calm=1` | All rays of the cloud in every frame, or fewer in calm parts of the picture, see "Fewer rays in calm tiles" in section 10. The debug panel changes it without a reload. Without it, as in `cloudDrawing.calm.isOn` |
+| `look=clean` | The clean picture. Without it, or with `look=footage`, the picture as from a video camera, see "Look footage" in section 10 |
+| `lines=720`, `480`, `full` | Rows of the whole scene, which the browser enlarges to the window. Without it, 720, and with `look=clean` `full`, as many as `ratio` allows |
+| `noise=0` to `2`, `lens=0` to `2`, `evening=0` | Not with `look=clean`: times the chosen noise, times the chosen softness of the lens, no exposure of the evening. The debug panel changes these, `look` and `lines` without a reload |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
@@ -1843,6 +1846,23 @@ Measured again after that change, also on a Retina window, while other programs 
 
 **Not checked:** a real sounding, a reliable time on a Retina screen, and other computers. On WebGL 2 only paused pictures were looked at.
 
+### Look footage
+
+The usual look of the game: the author chose it from sketches and accepted it in motion on 2026-12-27. The clean picture stays as a setting, and all pictures and measurements before that day show it. `src/config/footage.ts`, `src/render/footage.ts`, `src/render/evening-exposure.ts`. All values are [TUNE], widths are in points of a picture with 720 rows.
+
+The scene is drawn into a texture with 720 rows, then come three passes, in this order:
+
+1. The tone mapping of the game, then the exposure of the evening; brightness and color are parted (YIQ).
+2. The lens across: a Gaussian of 0.65 for the brightness, one 2.6 times as wide for the halo, 1.6 for the color.
+3. The lens down (0.65, color 0.8), 0.25 of the difference to the halo is added, a gain for light places (none below a brightness of 0.33, all of it from 0.63 on), 1.05 by day and in the evening and none at night, the lights bend from 0.75, and last the noise. Dark places stay as dark as in the clean picture. The browser enlarges the canvas.
+
+- **Noise.** Standard deviation 1.3% in the shadows, 0.4% in the lights, 0.15% in the color, times 0.7 by day and in the evening and 0.4 by night, smooth between a sun of 1° and -3° (the author, 2026-12-27). It is drawn once, 1024 points wide, and every frame shows another random place of it. It comes after everything that joins earlier frames.
+- **Exposure of the evening.** A fixed curve for the height of the sun, not for the picture: a brightness `v` below 0.95 becomes `0.95 (v / 0.95)^(1 + 0.4 a)` and its color `1 + 0.28 a` times as rich. `a` is the product of: the sun, 0 above 16° and 1 from 9° to 1°, 0 again below -3°; the brightness, 0.5 up to 0.12 and 1 from 0.5 on, so that a dark tower keeps its volume; the height over the horizon, 0.2 at the horizon and 1 from a slope of 0.45 on, 0 on the ground.
+- **Lighter rain in the evening** (accepted by the author in motion on 2026-12-28). The rain under the tower is warm, the hollow and the shaded tower are cold. Warm middle tones get only 0.4 of the darkening: smooth between 0 and 0.3 of (red - blue) / brightness while the sun is 7° high or more, between 0.3 and 0.7 from 2° down, where nearly everything is warm, and in between passing over; and fading out between a brightness of 0.6 and 0.78. The richer color stays.
+- **Flashes.** The number of flashes does not change. The gain and the curves would make the changes between the strokes of one flash larger than the 10% that WCAG 2.3.1 begins to count, so the look lowers `glowLimit` to 0.75 of its value, and at night, where there is no gain, to 0.95 (`footage.flashes`). Both pass over between a sun of 1° and -3°, as the noise does (`nightfall`). Calculated in color for the whole path of the sun: at most 9.8% in between, at -0.75°, 9.6% at night and 9.7% by day; the clean picture has 9.8 to 9.96%. For that both pictures get 0.95 of `glowLimit` with a high sun, passing over from 28° to 45° (`glowAtNoon`): the stronger contrast of noon had 10.15%. `tests/footage.test.ts` checks it.
+- With the clean picture none of the textures and passes are made, and its pixels are the same as before. The tests that compare pictures ask for it with `look=clean`.
+- The benchmark flight still draws the clean picture.
+
 ### 2.9 Pictures for the acceptance
 
 Ten views for step 3 of "Who judges the sky", with ten seeds. They were chosen from 46 pictures, by computing where the parts of the storm are. Each needs `panel=off&pause` too, a window of 1920×1080 and about 170 frames, because the cloud is built up over frames.
@@ -1872,3 +1892,26 @@ All of them together cost 0.3 to 0.4 ms. Passes of the cloud alone, 1920×1080, 
 | The same from 1.5 km | 5.42 ms | 5.77 ms | +0.38 ms | +0.11 ms |
 | Seed 383, 1360 s, 3 km, 20:10 | 5.08 ms | 5.39 ms | +0.36 ms | +0.02 ms |
 | Seed 1, 1215 s, 28 km from the south, with cumulus | 3.74 ms | 4.04 ms | +0.29 ms | +0.04 ms |
+
+### 2.38 The upper end of the rain
+
+On 2026-12-27 the meteorologist saw sky between the top of the rain and the anvil in the views from the north and northwest, and a top cut off by a level line. `rainCurtain` in `src/config/rain.ts`, `RainNodes.#curtain`. **Chosen:** `kind` is 4, accepted by the author in motion on 2026-12-28; `?curtain=0` draws the rain as before, and the tests with golden pictures ask for it; `?curtain=1` and `?curtain=2` show the first two variants. The author chose the second with corrections, `?curtain=3`, and agreed to more of them, `?curtain=4`, which he has still to see.
+
+- **Cause.** The particles of the map start at 4.5 to 11 km, but only within 4.5 km of the middle of the source. From there they sink while the wind carries them away, so the top of the rain comes down with the distance: 11 km at the source, 5 to 7 km along the axis of the rain, 2 to 4 km at its far side. The underside of the anvil is at 9 to 10 km and covers all of it. In four storms its underside is 4.3 to 4.8 km over the top of the rain in the median of all places with 1 mm/h or more. The line is level and sharp because 1 mm/h over 15 km has an optical thickness of 5, so all of the way from "hides everything" to "nothing" lies within one level of the map.
+- **Repair,** only in the picture. The map, the radar and the rain of the game are the same. Above 3 km a second read of the map goes up only 0.2 m for every m, so what falls at 3 to 4.5 km stands for all of the way to the anvil. Its extinction is limited, the more the higher: to 2e-5 1/m at the anvil in variant 1 and 5e-5 in variant 2. The larger one of this and the rain of the map is drawn. The shafts have more contrast there and end at different heights.
+- **No cloud above, no rain.** From the rim of the anvil inward it begins over 3 km. Without cloud above there is 0.15 to 0.22% of all rain, and less than that of the part over 3 km; lower down the map is drawn as it is.
+- **Tried and not taken:** the thin curtain also behind the tower, which hung beside its lit side as a haze; and the curtain instead of the rain of the map, which laid bare the far rim of the anvil as a bright line in the views from the east.
+- **Memory.** With 1 and 2 the extinction of the rain is a function of its own in the shader, so its variables do not add to the shared 8192 bytes: the rays of the cloud take 7560 instead of 8128.
+- **Snow, `?curtain=3`** (`rainSnow`, `RainNodes.#snowfall`), corrections of the meteorologist and the designer. Weak precipitation fades below the height where it melts and not at the cloud, because snow falls slower than drops and there is more of it in the air. So the limit of the extinction comes in lower and is then the same up to the anvil, 1.5e-4 1/m in the mean.
+  - *Strands* from two sizes of the smooth noise, up to about 2.4 km wide, instead of the shafts. Up to 10 km from the mesocyclone they hardly differ, from 27 km on they are single bands with gaps. Each passes into the rain at another height, so there is no row of teeth.
+  - *Lean.* By the wind at 6.5 km relative to the storm and a fall of 3 m/s, snow of the storm of seed 1 drifts 3 to 5 m for every m of its fall, toward 55 to 64°; strands like this would lie almost flat, so 0.5 is drawn. The lower ends point down the wind as they do for a source that moves with the storm. A cell that moves with the wind of the anvil would leave its strand behind it, the other way round.
+  - *Color.* The light of the snow loses most of its color between 0 and 700 m over the height with 0 °C, from 6 to 14 km from the mesocyclone on; at the tower the rain is as before.
+  - *Rainbow.* Snow is only added above 0 °C, so the bow gets no more light than from the rain of the map. In variant 2 it did, 0.5 to 3 of 255 levels at its upper end.
+  - *Memory.* Two functions of their own: the rays of the cloud take 7560 bytes, as with 1 and 2.
+- **Strands that lag behind, `?curtain=4`** (`rainStreaks`), second corrections of the meteorologist and the designer. Everything not named here is as with 3.
+  - *Lean.* Single bands far from the core fall from cells that drift with the wind of the anvil, at 9.5 km. The wind below is weaker, so their lower ends stay behind. The difference of the wind at 6.5 and 4 km to that at 9.5 km gives the direction, for any day. With a fall of 3 m/s its size would be 1.8 and 4.7 m for every m in the storm of seed 1, toward the west; 0.75 and 1.75 are drawn, with an even bend between. The pattern moves on with the cells.
+  - *No crossing.* Up to 11 km from the mesocyclone the strands differ by a twentieth of their contrast, from 24 km on by all of it. So where the direction would change there is an even veil.
+  - *Melting.* The passage to the look of rain is from 0 °C to 500 m below it, not above it.
+  - *Shade.* Right under the anvil the snow gets a quarter of the sunlight, 3.5 km lower all of it. With all of it the tops of the strands were a light row of teeth before the dark underside.
+  - *Corner at the tower.* The curtain begins between 2.5 and 9 km along the axis of the rain, not between 0 and 6 km.
+- **Rainbow,** for every `kind`. From the northeast the outer bow went on to 21 to 24° over the horizon. Over 16° nearly all of its light came from traces of rain under 0.1 mm/h, 1 to 10 km from the camera: the map has a wide fringe of them, which hides nothing and has no shade of its own. Now the bow comes in with the rain between 0.06 and 0.14 mm/h, and ends at 0 °C instead of 200 m over it (`rainbow.least`, `rainbow.melting`). This takes 4 bytes: the rays of the cloud have 8132 of 8192 with `kind` 0 and 7564 with 3 and 4.

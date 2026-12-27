@@ -1,13 +1,13 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
 import { parseCamera } from './debug/camera-pose';
-import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
+import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseCurtain, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
 import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
+import { footageFields, parseFootage } from './debug/footage-fields';
 import { parsePixelRatio, pixelFields } from './debug/pixel-fields';
-import { lineFields, parseLines } from './debug/line-fields';
 import { parseCalm, rayFields } from './debug/ray-fields';
 import { skyFields } from './debug/sky-fields';
 import { parseStorm, stormFields } from './debug/storm-fields';
@@ -60,6 +60,7 @@ async function openScene(container: HTMLElement): Promise<void> {
       haze: chosenHaze ? hazeDays[chosenHaze] : hazeOfDay(hazeFor),
       field: parseFieldOptions(location.search),
       cloud: isCloudDrawn(location.search),
+      curtain: parseCurtain(location.search),
       cumulus: isCumulusDrawn(location.search),
       cirrus: isCirrusDrawn(location.search),
       onProblem: showProblem,
@@ -67,8 +68,6 @@ async function openScene(container: HTMLElement): Promise<void> {
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
-    const lines = parseLines(location.search);
-    view.limitLines(lines);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
     const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));
@@ -101,7 +100,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     panel.addSection(skyFields(view.sky, time));
     panel.addSection(pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)));
     if (cloud) panel.addSection(rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; }));
-    panel.addSection(lineFields(lines, (most) => view.limitLines(most)));
+    panel.addSection(footageFields(view, parseFootage(location.search)));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);
     // Set after the first frame: the browser tests wait for it.
