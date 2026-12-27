@@ -428,6 +428,10 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
     3. The author discusses once more and chooses among the remarks of the meteorologist: the foot of the tower is lost in haze from the rear, sky shows between the rain and the anvil, the shelf sticks out 3 to 4 km behind the tower
     4. Repair the 32 failing tests, check Safari, join with `main`
   - The time of a frame is measured only when the look of 2.34 is finished (the author, 2026-12-27), because later changes of the picture would spoil the result. Then the cause of the stuttering is looked for and the collected ideas for more speed are tried, both before stage 3
+  - From the opinion of the graphics engineer on the author's notes about weather in games, agreed on 2026-12-27:
+    - Named views from under the storm with the camera looking up, about 1 to 1.5 km from the tornado, for `bun run look`. They are part of the measurement of the frame, because an average view does not show the worst case
+    - The author looks whether the pattern on the funnel is smeared in motion at 0.5, 1.5 and 3 km. The joining of frames follows the camera and the travel of the storm, but not its turning. Only if it is seen: motion vectors, for the funnel alone. They make it sharper, not faster
+    - During a flash of lightning all rays are drawn, also when calm parts of the sky get fewer. So no mask for lightning is needed
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 - [x] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27: `bun run look help`, section 2.37 of `SPEC.md`
@@ -445,6 +449,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
 - [ ] Vehicle on Rapier: traction, crosswind, rollover
   - Try Rapier in a worker of its own, and measure what it saves and how much later the vehicle answers
+  - Only near the tornado does the wind wake the solid objects of the physics, to save time. The truck feels the wind everywhere (from the opinion of the graphics engineer, 2026-12-27)
 - [ ] Radar with delay and signal loss
 - [ ] The storm from stage 1 as simple shapes
 - [ ] Relief of the ground without more triangles (bump mapping) for bare soil, stubble, rows, roads and ditches, when these come with the map. For wheat, walls of stalks in the material of the ground were tried on the branch `draft/ground-relief`: they are only for the look, save no time, and move more at 15 to 50 m
