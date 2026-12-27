@@ -38,7 +38,7 @@ export interface CloudShapeNodes {
 
 /** What the detail is read for. Without any of it, it is that of the CPU. */
 export interface DetailUse {
-  /** Distance from the eye, m: with the finest detail that only the picture has, and without what is too small to be seen. */
+  /** Distance from the eye, m: with the finest detail that only the picture has, and without what is too small to be seen or left out by `smallSizes`. */
   readonly reach?: Float;
   /** A variable to which the slope of the lumps of the underside toward `toOpen` is added, 1/m. */
   readonly rising?: Float;
@@ -81,6 +81,8 @@ function capsule(x: Float, y: Float, radius: Float, length: Float, widening: num
 function wrap(value: number, period: number): number {
   return value - Math.floor(value / period) * period;
 }
+
+const { smallSizes } = cloudDrawing;
 
 /** Steepest slope of the lumps, 1 / texel, that the texture can hold. */
 const steepest = 0.5;
@@ -518,16 +520,16 @@ export function createCloudNodes() {
     }
     const scraps = mix(float(cloudDetail.scraps[0]), cloudDetail.scraps[1], wild).mul(calm).mul(smallest).sub(left.mul(tiers.scraps[1])).mul(bands);
     const addSmallest = (weight: Float) => add(bandPlace(1, turns, r, z, both), weight, sideOf(1), cloudDrawing.fineRelief);
-    if (reach) {
+    if (reach && smallSizes > 0) {
       If(reach.lessThan(smallestReach[1]), () => addSmallest(reach.smoothstep(...smallestReach).oneMinus().mul(scraps).toVar()));
-    } else addSmallest(scraps.toVar());
+    } else if (!reach) addSmallest(scraps.toVar());
 
     // The steps.
     const waves = 2 * PI * platesConfig.baseSteps;
     const depth = plates.mul(platesConfig.baseShare).toVar();
     slope.mulAssign(depth.mul(cos(lumps.mul(waves))).add(1));
     lumps.addAssign(depth.mul(sin(lumps.mul(waves))).div(waves));
-    if (reach) {
+    if (reach && smallSizes > 1) {
       If(reach.lessThan(finestReach[1]), () => {
         // Only inward, so that nothing gets out of the bound.
         const weight = reach.smoothstep(...finestReach).oneMinus().mul(finestShare / 2).mul(mix(float(cloudDetail.finestCalm), 1, torn)).toVar();
@@ -618,17 +620,21 @@ export function createCloudNodes() {
     const { longer, finer, large, small: [nearest, farthest] } = tailCloud.detail;
     const at = alongTail(x, y);
     const place = vec3(at.x.add(tail.comesIn).div(longer), at.y, z.sub(baseRises[0])).div(baseTiles[0]).toVar();
+    /** How the place, in tiles, changes toward the open side, for every m. */
+    const tailSide = () => vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
     const first = sample(place).toVar();
     wildness?.addAssign(wildAt(first.y).mul(share).mul(cloudDensity.baseWild));
-    if (isRough) return first.x.mul(-large);
+    if (isRough || (reach && smallSizes < 1)) {
+      rising?.subAssign(first.zw.mul(large).dot(tailSide()).mul(steepest * noiseSize).mul(share));
+      return first.x.mul(-large);
+    }
     const small = mix(float(nearest), farthest, at.x.div(tail.length).clamp(0, 1)).toVar();
     const second = sample(place.mul(vec3(finer[0], finer[1], finer[1]))).toVar();
     if (rising) {
-      const side = vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
-      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small.mul(cloudDrawing.fineRelief))).dot(side).mul(steepest * noiseSize).mul(share));
+      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small.mul(cloudDrawing.fineRelief))).dot(tailSide()).mul(steepest * noiseSize).mul(share));
     }
     const lumps = first.x.mul(-large).sub(second.x.mul(small)).toVar();
-    if (reach) {
+    if (reach && smallSizes > 1) {
       const { finestReach } = cloudDetail;
       If(reach.lessThan(finestReach[1]), () => {
         const { finer: times, share: finest } = tailCloud.finest;

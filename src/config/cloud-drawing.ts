@@ -184,6 +184,12 @@ export const cloudDrawing = {
   horizon: 5, // TUNE, degrees, its height as a light
   horizonBack: 0.15, // TUNE, share of it on a surface that faces the other way
   fineRelief: 0.4, // TUNE, share of the slope of the two finest lumps that it sees, or it would show them as grains
+  /**
+   * A trial: how many of the two smallest sizes of the lumps the rays from the eye see, on the underside, the wall cloud and the tail. 2 is all of them, 1 is
+   * without the scraps that only the picture has (`cloudDetail.finestTile`, `tailCloud.finest`), 0 is also without those of `cloudDetail.baseTile` and the
+   * small ones of the tail. The shape of the CPU, the light and the lightning keep theirs.
+   */
+  smallSizes: 2 as 0 | 1 | 2, // TUNE
   horizonDepth: 1200, // TUNE, m above the base, over which it ends: higher up the light of the whole sky contains it
   /**
    * Thin vapor close to the walls of the cloud, only drawn, and only before the open sky. It closes gaps of some 100 m between two
