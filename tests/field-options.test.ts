@@ -22,8 +22,8 @@ it('leaves out the cloud only if the address says so', () => {
 });
 
 it('reads how the upper end of the rain is drawn from the address', () => {
-  for (const kind of [0, 1, 2]) expect(parseCurtain(`?curtain=${kind}`)).toBe(kind);
-  for (const search of ['', '?curtain', '?curtain=3', '?curtain=thin']) expect(parseCurtain(search)).toBe(rainCurtain.kind);
+  for (const kind of [0, 1, 2, 3]) expect(parseCurtain(`?curtain=${kind}`)).toBe(kind);
+  for (const search of ['', '?curtain', '?curtain=4', '?curtain=thin']) expect(parseCurtain(search)).toBe(rainCurtain.kind);
 });
 
 it('reads the moment of the storm from the address', () => {
