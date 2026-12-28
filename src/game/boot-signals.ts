@@ -73,7 +73,7 @@ export class BootSignals {
 }
 
 /** Fulfilled when the picture runs, or some time after the first one on a computer that draws every frame slowly. */
-export function controlsMayCome(signals: BootSignals): Promise<void> {
+export function loadingOver(signals: BootSignals): Promise<void> {
   return new Promise((resolve) => {
     let isWaiting = false;
     const stop = signals.listen(({ hasPicture, hasStorm, isRunning }) => {

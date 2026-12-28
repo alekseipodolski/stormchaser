@@ -83,6 +83,7 @@ test('has nothing over the page until the first picture', async ({ page }) => {
   await page.waitForTimeout(1500);
   await page.keyboard.press('KeyM');
   await expect(page.locator('.player :visible')).toHaveCount(0);
+  await expect(page.locator('#loading')).toBeVisible();
   await expect(page.locator('#app')).not.toHaveAttribute('data-storm', 'shown');
   await page.evaluate('window.releaseStorm()');
   await showPlayer(page);
@@ -96,6 +97,7 @@ test('says at once that the first storm has failed, and lets one choose another'
   await visitAgain(page);
   await page.goto('./?grass=0&look=clean&pause');
   await expect(page.locator('#problem')).toHaveText('This storm cannot be calculated. Choose another one or reload the page.');
+  await expect(page.locator('#loading')).toHaveCount(0);
   await showPlayer(page);
   await expect(stormText(page)).toHaveText('Calculation failed');
   problems.splice(0);

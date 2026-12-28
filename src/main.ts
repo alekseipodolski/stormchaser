@@ -15,8 +15,9 @@ import { parseStorm } from './debug/storm-fields';
 import { Timings } from './debug/timings';
 import { isViewer, openViewer } from './debug/viewer';
 import { parseTime } from './game/clock';
-import { BootSignals, controlsMayCome, pageShown } from './game/boot-signals';
+import { BootSignals, loadingOver, pageShown } from './game/boot-signals';
 import { element } from './game/element';
+import { LoadingScreen } from './game/loading/screen';
 import { button } from './game/player/icons';
 import { Player } from './game/player/player';
 import { createRun } from './game/run';
@@ -30,7 +31,10 @@ import { createView } from './render/view';
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('index.html has no #app element');
 
+const loading = new LoadingScreen();
+
 const showProblem = (problem: GpuProblem) => {
+  loading.remove();
   const advice = webGLForced
     ? 'Reload the page.'
     : 'Reload the page. If it happens again, add ?renderer=webgl to the address to use WebGL 2.';
@@ -43,6 +47,7 @@ const showProblem = (problem: GpuProblem) => {
 
 /** The first one stays. */
 function showNotice(text: string): HTMLElement | null {
+  loading.remove();
   if (document.querySelector('#problem')) return null;
   const notice = document.createElement('p');
   notice.id = 'problem';
@@ -58,6 +63,7 @@ async function openScene(container: HTMLElement): Promise<void> {
   const boot = new BootSignals();
   logBoot(boot, location.search);
   boot.listen(({ isRunning }) => { container.dataset['boot'] = isRunning ? 'running' : 'loading'; });
+  boot.listen((state) => loading.show(state));
   await pageShown();
   try {
     const time = parseTime(location.search);
@@ -158,13 +164,22 @@ async function openScene(container: HTMLElement): Promise<void> {
       boot.stormCalculated();
       if (view.isReady) container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
-    view.onFrame((_, now) => { if (view.isReady) boot.frameDrawn(now); });
-    // Nothing lies over the empty page while it loads. A storm that has failed needs the controls to choose another one.
-    void Promise.race([controlsMayCome(boot), stormFailed.promise]).then(() => player.offer());
+    view.onFrame((_, now) => {
+      if (!view.isReady) return;
+      boot.frameDrawn(now);
+      // The frame is drawn after this function, and a copy of the canvas has a picture only until the browser shows it.
+      if (boot.state.hasStorm && loading.needsPicture) queueMicrotask(() => loading.keep(view.canvas));
+    });
+    // Nothing lies over the page while it loads. A storm that has failed needs the controls to choose another one.
+    void Promise.race([loadingOver(boot).then(() => loading.play()), stormFailed.promise]).then(() => player.offer());
     // The browser tests wait for it.
     container.dataset['backend'] = view.backend;
   } catch (error) {
-    if (!(error instanceof NoBackendError)) throw error;
+    if (!(error instanceof NoBackendError)) {
+      showNotice('The game could not start. Reload the page.');
+      throw error;
+    }
+    loading.remove();
     container.textContent = error.message;
     console.error(error);
   }

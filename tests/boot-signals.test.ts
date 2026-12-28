@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { boot as config } from '../src/config/boot';
-import { BootSignals, controlsMayCome } from '../src/game/boot-signals';
+import { BootSignals, loadingOver } from '../src/game/boot-signals';
 import type { BootState } from '../src/game/boot-signals';
 
 const inTime = config.longest - 1;
@@ -13,7 +13,7 @@ function draw(signals: BootSignals, count: number, from = 0, apart: number = inT
 
 /** Whether the controls come within so many ms. */
 const hasCome = async (signals: BootSignals, within: number) =>
-  Promise.race([controlsMayCome(signals).then(() => true), new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), within); })]);
+  Promise.race([loadingOver(signals).then(() => true), new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), within); })]);
 
 describe('the controls', () => {
   it('come at once when the picture runs', async () => {
