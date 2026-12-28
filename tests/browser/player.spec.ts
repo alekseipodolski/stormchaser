@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openTab, openTimes, visitAgain } from '../helpers/player-page';
+import { openTab, openTimes, showPlayer, visitAgain } from '../helpers/player-page';
 
 // The player at the bottom of the page. Its calculations and words are in player-scale, player-texts and player-moments.test.ts,
 // and what the settings do is in player-settings.spec.ts.
@@ -13,12 +13,12 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-/** Without grass and clouds, which take most of the time. */
+/** Opens the page and then the player. Without grass and clouds, which take most of the time. */
 async function open(page: Page, search = 'pause', isFirst = false): Promise<void> {
   if (!isFirst) await visitAgain(page);
   await page.goto(`./?grass=0&cloud=0&look=clean&renderer=webgl&${search}`);
   await page.locator('#app[data-storm]').waitFor();
-  await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
+  await showPlayer(page);
 }
 
 const stormBar = (page: Page) => page.getByRole('slider', { name: 'Time of the storm' });
@@ -37,13 +37,23 @@ const picture = (page: Page) => page.locator('#app canvas').evaluate((canvas: HT
   });
 }));
 
-test('greets with a hint and the cards on the first visit only', async ({ page }) => {
-  await open(page, 'pause', true);
+test('is hidden when the page opens, and greets with a hint and the cards the first time only', async ({ page }) => {
+  await page.goto('./?grass=0&cloud=0&look=clean&renderer=webgl&pause');
+  const showButton = page.getByRole('button', { name: 'Show controls' });
+  await expect(showButton).toBeVisible();
+  await page.keyboard.press('KeyM'); // nobody would see them
+  await expect(page.locator('.player :visible')).toHaveCount(await showButton.locator('*').count() + 1);
+  await page.waitForTimeout(3000);
+  await expect(showButton).toHaveCSS('opacity', '1'); // it does not fade before somebody knows what it opens
+  await showButton.click();
   await expect(page.getByText('Drag to look around')).toBeVisible();
   await expect(cards(page).getByRole('button')).toHaveCount(6);
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await page.reload();
+  await expect(showButton).toBeVisible();
+  await expect(showButton).toHaveCSS('opacity', '0');
+  await page.keyboard.press('KeyP');
   await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await expect(cards(page)).toBeHidden();
@@ -75,7 +85,7 @@ test('has nothing over the page until the first picture', async ({ page }) => {
   await expect(page.locator('.player :visible')).toHaveCount(0);
   await expect(page.locator('#app')).not.toHaveAttribute('data-storm', 'shown');
   await page.evaluate('window.releaseStorm()');
-  await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
+  await showPlayer(page);
   await expect(page.locator('#app')).toHaveAttribute('data-storm', 'shown');
   await expect(page.getByText('Drag to look around')).toBeVisible();
   await expect(cards(page).getByRole('button')).toHaveCount(6);
@@ -86,6 +96,7 @@ test('says at once that the first storm has failed, and lets one choose another'
   await visitAgain(page);
   await page.goto('./?grass=0&look=clean&pause');
   await expect(page.locator('#problem')).toHaveText('This storm cannot be calculated. Choose another one or reload the page.');
+  await showPlayer(page);
   await expect(stormText(page)).toHaveText('Calculation failed');
   problems.splice(0);
   await page.evaluate(`window.stormMode = 'answers'`);
@@ -387,6 +398,7 @@ test('writes nothing into the page while nothing changes, and measures only for 
     new MutationObserver((all) => { window.writes += all.length; })
       .observe(document.querySelector('.player'), { subtree: true, childList: true, attributes: true, characterData: true });
   `);
+  await expect(page.locator('.bar.day .tick').first()).toBeVisible(); // the bars have been measured and drawn
   expect(await writes()).toBe(0);
   await openTimes(page);
   expect(await writes()).toBeGreaterThan(0);
@@ -415,6 +427,7 @@ test('copies a link that brings the same view back', async ({ page, context }) =
   expect(link).toContain('look=clean&renderer=webgl&seed=1&storm=1410&time=20:00&camera=16609,6244,1.7,293,10&pause');
   await page.goto(link);
   await page.locator('#app[data-storm]').waitFor();
+  await showPlayer(page);
   await expect(stormTime(page)).toHaveText('0:23:30');
   await expect(dayTime(page)).toHaveText('20:00');
 });

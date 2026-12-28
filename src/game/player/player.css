@@ -12,6 +12,11 @@
   --amber: #ffbd59;
   --amber-hover: #ffce82;
   --solid: #0d1215;
+  /* "Show controls", see showButton in src/config/player.ts */
+  --quiet-ground: rgb(13 18 21 / var(--show-ground));
+  --quiet-ink: rgb(255 255 255 / var(--show-text));
+  --quiet-shade: rgb(0 0 0 / var(--show-shade));
+  --strong-ground: rgb(13 18 21 / 92%);
   --settings: rgb(13 18 21 / 94%);
   --link: #9ed3e6;
   --light: #fff; /* the handle, the bubble, the ring of the focus, and what is written on something dark */
@@ -281,7 +286,17 @@
 }
 .player .toast.on { opacity: 1; }
 .player .toast:empty { padding: 0; }
-.player .button.show { position: fixed; top: max(16px, env(safe-area-inset-top, 0px)); right: var(--side); background: var(--ground); transition: opacity 0.4s; }
+.player .button.show {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  right: var(--side);
+  background: var(--quiet-ground);
+  color: var(--quiet-ink);
+  text-shadow: 0 0 3px var(--quiet-shade);
+  transition: background 0.8s, color 0.8s, opacity 0.4s;
+}
+.player .button.show:is(:hover, :focus-visible, :active) { background: var(--strong-ground); color: var(--light); }
+.player .button.show:is(:hover, :focus-visible) { transition-duration: 0.12s; }
 .player .button.show.still:not(:focus-visible) { opacity: 0; }
 
 @media (max-width: 1400px) {

@@ -31,4 +31,10 @@ export const player = {
   /** While the storm plays, a screen reader gets the time no more often than this. */
   spokenEvery: 10, // TUNE, s
   toast: 2600, // TUNE, ms
+  showButton: {
+    /** Opacity of its ground, of its text and of a shadow around the text, while it is quiet. */
+    ground: 0.68, text: 0.76, shade: 0, // TUNE
+    /** It goes away when the pointer has rested so long, but not before the player has been open once. */
+    rest: 2500, // TUNE, ms
+  },
 } as const;

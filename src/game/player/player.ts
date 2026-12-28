@@ -48,14 +48,12 @@ export function isPanelHidden(search: string): boolean {
 }
 
 const visitKey = 'stormchaser.visited';
-/** Whether the browser has seen the page before. Remembers this visit. */
-function isFirstVisit(): boolean {
+/** Whether somebody has opened the player in this browser before. */
+function isKnown(): boolean {
   try {
-    const isFirst = localStorage.getItem(visitKey) === null;
-    localStorage.setItem(visitKey, 'yes');
-    return isFirst;
+    return localStorage.getItem(visitKey) !== null;
   } catch {
-    return false; // the browser keeps nothing, and the hint would come every time
+    return true; // the browser keeps nothing, and the hint would come every time
   }
 }
 
@@ -123,6 +121,7 @@ export class Player {
   /** Where the storm was in the last picture, and the jump that brought it there. */
   #stormAt: { readonly pos: Vec2; readonly jump: number } | null = null;
   #lastStorm = Infinity;
+  #isKnown = isKnown();
   #spoken = { text: '', at: -Infinity };
   #addressTimer = 0;
   #toastTimer = 0;
@@ -158,6 +157,7 @@ export class Player {
     const hide = button({ icon: 'close', name: 'Hide all controls', title: 'Hide all controls (P)', className: 'wide' }, () => { this.visible = false; });
     this.#showButton = button({ icon: 'eye', text: 'Show controls', className: 'show' }, () => { this.visible = true; });
     this.#showButton.hidden = true;
+    for (const part of ['ground', 'text', 'shade'] as const) this.element.style.setProperty(`--show-${part}`, String(config.showButton[part]));
 
     this.#cards = moments.map((moment, i) => {
       const note = element('small');
@@ -202,21 +202,27 @@ export class Player {
     if (isPanelHidden(location.search)) this.#listen(); // P brings the player
   }
 
-  /** The picture is there: shows the player, if the address does not hide it. */
-  open(): void {
+  /** The picture is there: shows the button that opens the player, if the address does not hide it. */
+  offer(): void {
     if (isPanelHidden(location.search)) return;
-    if (isFirstVisit()) {
-      this.#showCards(true);
-      this.#controls.append(firstHint());
-    }
     this.#listen();
-    this.#controls.hidden = false;
-    this.update(performance.now());
+    this.#showButton.hidden = false;
+    this.#stir();
+  }
+
+  /** The player is opened for the first time in this browser. */
+  #greet(): void {
+    this.#isKnown = true;
+    try {
+      localStorage.setItem(visitKey, 'yes');
+    } catch {} // full: the hint comes again next time
+    this.#showCards(true);
+    this.#controls.append(firstHint());
   }
 
   #listen(): void {
     addEventListener('keydown', (event) => this.#press(event));
-    addEventListener('pointermove', () => this.#stir());
+    for (const type of ['pointermove', 'pointerdown'] as const) addEventListener(type, () => this.#stir());
   }
 
   get visible(): boolean {
@@ -228,8 +234,10 @@ export class Player {
     if (!visible) this.#settings.visible = false;
     this.#controls.hidden = !visible;
     this.#showButton.hidden = visible;
-    if (visible) this.#hush();
-    else {
+    if (visible) {
+      this.#hush();
+      if (!this.#isKnown && !isPanelHidden(location.search)) this.#greet();
+    } else {
       this.#stir();
       this.say('Press P to bring the controls back');
     }
@@ -524,12 +532,13 @@ export class Player {
     setText(this.#toast, '');
   }
 
-  /** The button that brings the controls back fades while the pointer rests. */
+  /** The button that brings the controls back fades while the pointer rests, but not before somebody knows what it opens. */
   #stir(): void {
     if (this.#showButton.hidden) return;
     this.#showButton.classList.remove('still');
     clearTimeout(this.#stillTimer);
-    this.#stillTimer = setTimeout(() => this.#showButton.classList.add('still'), config.toast);
+    if (!this.#isKnown) return;
+    this.#stillTimer = setTimeout(() => this.#showButton.classList.add('still'), config.showButton.rest);
   }
 
   #press(event: KeyboardEvent): void {
@@ -556,7 +565,7 @@ export class Player {
       Escape: () => this.#showSettings(false),
     };
     const run = key === '?' ? this.#openHelp : held[code] ?? (repeat ? undefined : once[code]);
-    if (!run) return;
+    if (!run || (!this.visible && (key === '?' || code === 'KeyM'))) return; // nobody would see what they open
     event.preventDefault();
     run();
   }

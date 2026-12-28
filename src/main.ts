@@ -160,7 +160,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     });
     view.onFrame((_, now) => { if (view.isReady) boot.frameDrawn(now); });
     // Nothing lies over the empty page while it loads. A storm that has failed needs the controls to choose another one.
-    void Promise.race([controlsMayCome(boot), stormFailed.promise]).then(() => player.open());
+    void Promise.race([controlsMayCome(boot), stormFailed.promise]).then(() => player.offer());
     // The browser tests wait for it.
     container.dataset['backend'] = view.backend;
   } catch (error) {
