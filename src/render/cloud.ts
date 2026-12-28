@@ -1000,7 +1000,12 @@ export class Cloud {
       // Where this point of the cloud was in the previous picture. A place moves with the storm, so only the eye has moved.
       const direction = seenBy.normalize();
       const { place, forward, right: rightBefore, down: downBefore } = this.#before;
-      const seen = eye.sub(place).add(direction.mul(kilometers.div(coverage).mul(1000))).toVar();
+      // A pixel of the ground with little before it has only what the shadow takes from the air as far as the ground, so it moves with the ground.
+      // With the distance of a thin veil before it, it would take the value of a row nearer to the horizon, where the shadow takes far more.
+      const toCloud = kilometers.div(coverage).mul(1000).toVar();
+      const isCloud = fresh.w.oneMinus().smoothstep(...config.beforeGround);
+      const distance = isSky.select(toCloud, mix(groundAt(direction.z.negate()), toCloud, isCloud));
+      const seen = eye.sub(place).add(direction.mul(distance)).toVar();
       const ahead = seen.dot(forward).toVar();
       const across = vec2(seen.dot(rightBefore).div(rightBefore.dot(rightBefore)), seen.dot(downBefore).div(downBefore.dot(downBefore))).div(ahead.max(1e-3));
       const point = across.mul(0.5).add(0.5).toVar();

@@ -279,6 +279,8 @@ export const cloudDrawing = {
   /** Rays that end at the ground this close to the horizon, in pixels, are changed to the distance of their pixel. */
   horizonRows: 16, // TUNE
   horizonHeight: 500, // TUNE, m, for a camera below this height, where there is no cloud under the horizon
+  /** Share of the ground that cloud, rain or dust hides between which a pixel stops moving with the ground and moves with them. */
+  beforeGround: [0.1, 0.5], // TUNE
   spread: 1.25, // TUNE, standard deviations around the new pixels in which the old picture is believed
   jumpTime: 20, // TUNE, s of the storm between two frames after which the old picture is dropped
   jumpDistance: 1000, // TUNE, m, the same for the way of the camera
