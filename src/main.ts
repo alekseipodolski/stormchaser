@@ -84,7 +84,7 @@ async function openScene(container: HTMLElement): Promise<void> {
       updateStormFields();
       if (!moment) return;
       view.show(moment);
-      container.dataset['storm'] = 'shown'; // the browser tests wait for it
+      if (view.isReady) container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
 
     const onRunChange = () => {

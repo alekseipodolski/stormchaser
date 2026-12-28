@@ -35,6 +35,11 @@ export class Weather {
     this.#near?.update(renderer, camera, moment, origin, seconds);
   }
 
+  /** As `Sky.startOver`. */
+  startOver(): void {
+    this.#channels.startOver();
+  }
+
   /** Draws what the objects need into textures. Call it before the scene is drawn. */
   render(renderer: WebGPURenderer): void {
     this.#channels.render(renderer);

@@ -264,6 +264,12 @@ export class Cloud {
     renderer.setRenderTarget(target);
   }
 
+  /** As `Sky.startOver`. */
+  startOver(): void {
+    this.#last = null;
+    this.#warm.clear();
+  }
+
   /**
    * What the cloud leaves of the light of a clear day on a level surface, 0..1, at an offset from the camera in the axes of
    * the scene, m; `shadow`, how much this is the shadow of the storm; and `low`, the light that comes in under it from the side, klx. Lightning adds its light to that of the sky, which can be more than 1 then.

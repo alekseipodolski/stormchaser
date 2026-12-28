@@ -653,6 +653,15 @@ On the page `windAt(windFrame(moment.run.wind, moment.state), p, out)` gives the
 | Hail, mm | 0.1 + 1% | 0.009 | 0.036 |
 
 No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same largest differences. The run on the real GPU was made by hand; the test suite uses SwiftShader. The real GPU differs more, because its texture filter has only 256 steps between two cells.
+### 2.43 The first seconds of the page
+
+**Shaders in the background,** `src/render/shader-warm-up.ts`. A browser builds a pipeline when it is drawn for the first time, one after the other, and Chrome shows no picture of the page meanwhile, not even an animation in CSS. So `createView` first draws a frame that is only recorded: which object, camera and target each `renderer.render` gets. `compileAsync` of three.js builds the shaders for all of them at the same time, while the page goes on. This happens twice: for the field while the storm calculates, and for the cloud, the weather and everything that is hidden at first with the first moment of the storm. Until then the canvas stays empty, and `View.isReady` is false. The frames after that are the same as without it.
+
+- What is drawn only once, such as the picture of the sky, remembers the recorded frame as drawn. `startOver()` makes it forget that. A new part of the picture that keeps such a memory needs one too.
+- `compileAsync` of three.js 0.188 takes the depth buffer of the canvas also for a target without one, and then nothing it builds is used. `buildShaders` sets the right one for the time of the call. Look at this again with every new version of three.js.
+- Two things are still built when they are drawn: the last step to the canvas, and, without the look footage, the scene drawn straight to the canvas.
+- If the storm cannot be calculated, the canvas stays empty behind the message.
+
 ### 2.2 Sky and sun
 
 **Comparison of the methods.** Read: the papers of [Bruneton and Neyret (2008)](https://inria.hal.science/inria-00288758) and [Hillaire (2020)](https://sebh.github.io/publications/egsr2020.pdf), the code of [Bruneton (2017)](https://github.com/ebruneton/precomputed_atmospheric_scattering) (BSD, 3 clauses) and of [Hillaire](https://github.com/sebh/UnrealEngineSkyAtmosphere) (MIT). The numbers are theirs, on their graphics cards.
