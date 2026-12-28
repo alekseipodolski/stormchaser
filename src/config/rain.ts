@@ -147,9 +147,9 @@ export const towerFoot = {
    * 1/m, the extinctions that the heaviest rain comes near to there, in the gaps between the shafts and in the shafts: curtains and not one veil. A
    * meteorologist estimates 1e-4 to 3e-4 and 1e-3 to 2e-3 behind a classic storm, 4e-4 to 8e-4 in the mean.
    */
-  most: { gaps: 2e-4, shafts: 1.2e-3 }, // TUNE
+  most: { gaps: 2e-4, shafts: 2e-3 }, // TUNE
   /** Shares of the rain of the map that the shafts make, see `rainShafts`, between which the first becomes the second. */
-  between: [0.5, 1.8], // TUNE
+  between: [0.7, 1.7], // TUNE
   /** m from the middle of the tower toward the camera, between which this begins. Rain behind the tower stays as it is. */
   before: [-1000, 2000], // TUNE
   aside: [6000, 10_800], // TUNE, m to the side of the line from the tower to the camera, between which it ends
