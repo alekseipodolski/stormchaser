@@ -4,7 +4,6 @@ import { PerspectiveCamera, Scene } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 import type { LocalTime } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
-import type { CurtainKind } from '../config/rain';
 import { startTime } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { camera as cameraConfig } from '../config/view';
@@ -66,8 +65,6 @@ export interface ViewOptions {
   field?: FieldOptions;
   /** false leaves out the cloud with its shadows, the rain and the lightning, for pictures and tests of something else. */
   cloud?: boolean;
-  /** The upper end of the rain, `rainCurtain` in src/config/rain.ts. */
-  curtain?: CurtainKind;
   /** false leaves out the small clouds around the storm. */
   cumulus?: boolean;
   /** false leaves out the thin ice cloud high above. */
@@ -92,7 +89,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   scene.fogNode = sky.fog();
   const storm = createStormNodes();
   const lightning = new LightningLight();
-  const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning }, options.curtain);
+  const cloud = options.cloud === false ? null : new Cloud(sky, { storm, lightning });
   if (cloud) scene.backgroundNode = overcastBackground(sky, cloud, sky.background(), positionLocal.normalize());
   if (cloud && options.cumulus === false) cloud.cumulus.amount.value = 0;
   if (cloud && options.cirrus === false) cloud.cirrus.amount.value = 0;

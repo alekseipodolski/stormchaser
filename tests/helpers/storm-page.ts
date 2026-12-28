@@ -344,9 +344,10 @@ export async function compareRain(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
+  rain.snowShare.value = 0; // it is only drawn, the map does not have it
   const eye = uniform(new Vector3());
   const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {
     const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5);
@@ -423,9 +424,10 @@ export async function compareRainBetween(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
+  rain.snowShare.value = 0; // it is only drawn, the map does not have it
   const [near, far] = [3300, 7100]; // m
   const [eye, isFirst] = [uniform(new Vector3()), uniform(1)];
   const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {

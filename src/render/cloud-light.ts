@@ -25,6 +25,8 @@ const [lowU, lowV] = config.from.map((x) => Math.asinh(x / config.fine)) as [num
 const [highU, highV] = config.to.map((x) => Math.asinh(x / config.fine)) as [number, number];
 const size = { width: across * config.columns, height: along * levels / config.columns };
 
+const sunReach = 60_000; // m, how far toward the sun the cloud is looked for
+
 /**
  * Share of the light that passes a cloud of an optical thickness and is not sent back, without absorption: 1 / (1 + this *
  * thickness). Two-stream approximation, G. Stephens, lecture notes AT622, section 15, example 15.3, Colorado State University.
@@ -263,11 +265,21 @@ export class CloudLight {
     return vec3(place.x.mul(x).add(place.y.mul(y)), place.y.mul(x).sub(place.x.mul(y)), place.z);
   }
 
+  /**
+   * Direction in which the sun is looked for from a place. After sunset it points down, and near the ground it would leave the box of the cloud
+   * through its bottom before it comes to the storm: the field under it lost its shadow, and with it `onField`, in one step as the sun set.
+   * Higher up it only becomes flatter when the sun has nearly set there too.
+   */
+  #sunward(place: Vector3Node): Vector3Node {
+    const lowest = this.#cloud.from.z.sub(place.z).min(0).div(sunReach);
+    return vec3(this.#toSun.xy, this.#toSun.z.max(lowest));
+  }
+
   /** The light at a place, also outside the box. Has to be called inside `Fn`. */
   sample(place: Vector3Node): CloudLightSample {
     const at = this.#turn(place).toVar();
     // There is no cloud outside the box, so the sunlight there is that of the point where the way to the sun enters the box.
-    const toSun = this.#turn(this.#toSun).toVar();
+    const toSun = this.#turn(this.#sunward(place)).toVar();
     const safe = toSun.abs().max(1e-4).mul(toSun.lessThan(0).select(vec3(-1), vec3(1))).toVar();
     const lowest = vec3(...config.from, 0).sub(at).div(safe).toVar();
     const highest = vec3(vec2(...config.to), this.#top).sub(at).div(safe).toVar();
@@ -358,7 +370,7 @@ export class CloudLight {
             inputs: [{ name: 'start', type: 'vec3' }, { name: 'direction', type: 'vec3' }, { name: 'steps', type: 'int' }],
           });
 
-        const sun = passing(thickness(place, this.#toSun, int(config.sunSteps), 60_000, true)).toVar();
+        const sun = passing(thickness(place, this.#sunward(place), int(config.sunSteps), sunReach, true)).toVar();
         const above = float(0).toVar();
         const below = float(0).toVar();
         // How much of the light on the ground in clear weather comes straight from the sun.
