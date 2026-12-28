@@ -21,7 +21,7 @@ it('leaves out the cloud only if the address says so', () => {
 });
 
 it('has the trials only if the address says so', () => {
-  for (const name of ['foot', 'shelf'] as const) {
+  for (const name of ['foot'] as const) {
     expect(parseTrial(`?${name}=1`, name)).toBe(true);
     for (const search of ['', `?${name}=0`, `?${name}`, `?${name}=yes`]) expect(parseTrial(search, name)).toBe(false);
   }
