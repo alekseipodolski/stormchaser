@@ -143,14 +143,22 @@ export const rainSnow = {
  */
 export const towerFoot = {
   isOn: false,
-  most: 1.5e-4, // TUNE, 1/m, the extinction that the heaviest rain comes near to there
+  /**
+   * 1/m, the extinctions that the heaviest rain comes near to there, in the gaps between the shafts and in the shafts: curtains and not one veil. A
+   * meteorologist estimates 1e-4 to 3e-4 and 1e-3 to 2e-3 behind a classic storm, 4e-4 to 8e-4 in the mean.
+   */
+  most: { gaps: 2e-4, shafts: 1.2e-3 }, // TUNE
+  /** Shares of the rain of the map that the shafts make, see `rainShafts`, between which the first becomes the second. */
+  between: [0.5, 1.8], // TUNE
   /** m from the middle of the tower toward the camera, between which this begins. Rain behind the tower stays as it is. */
   before: [-1000, 2000], // TUNE
   aside: [6000, 10_800], // TUNE, m to the side of the line from the tower to the camera, between which it ends
   heights: [6000, 9600], // TUNE, m over the ground, the same
   /** Cosines of the angle between the way to the camera and the rear end of the rain, between which it comes in: from the front and the left all rain stays. */
   fromRear: [0.1, 0.5], // TUNE
-  away: [8000, 14_000], // TUNE, m from the tower to the camera, the same: near it one drives into this rain, and the curtains around the tornado stay
+  away: [4000, 8000], // TUNE, m from the tower to the camera, the same: the curtains around the tornado stay
+  /** 1/m, the extinction of the rain at the camera, between which it goes: all of the rain is there for one who drives into it, and one who is still outside sees no wall grow. */
+  atCamera: [5e-5, 2.5e-4], // TUNE
 } as const;
 
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */

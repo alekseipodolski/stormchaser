@@ -150,8 +150,8 @@ export function createCloudNodes() {
   };
   const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number(), pouches: number(), behind: number(), neck: number(1), folds: number(1), merge: number(1) };
   /** `CloudFrame.waves`: `x`, `y` and `z` are the three waves. */
-  /** `sheetRim.from` for the drawing, less with `sheetShorter`. */
-  const sheetFrom = uniform(forwardFlank.sheetRim.from).setGroup(renderGroup);
+  /** `from` and `fades` of `sheetRim` for the drawing, others with `sheetShorter`. */
+  const sheetEnd = uniform(new Vector2(forwardFlank.sheetRim.from, forwardFlank.sheetRim.fades)).setGroup(renderGroup);
   const rimWaves = { east: triple(), north: triple(), start: triple(), rim: number() };
   /** x and y from the mesocyclone, radius, bottom. */
   const wall = uniform(new Vector4()).setGroup(renderGroup);
@@ -373,7 +373,7 @@ export function createCloudNodes() {
         const outward = alongFlank.max(alongFlank.mul(-sheetRim.behind)).div(flank.length).clamp(0, 1);
         const toBorder = core.sub(outward.oneMinus().mul(flank.beyond)).add(uneven.mul(sheetRim.torn));
         const where = ease(column.min(main).sub(touching).div(apart - touching)).mul(ease(fromLid.sub(1.4).div(0.6)).oneMinus()).mul(anvil.folds.oneMinus());
-        density.mulAssign(exp(toBorder.sub(sheetFrom).max(0).div(-sheetRim.fades).mul(where)));
+        density.mulAssign(exp(toBorder.sub(sheetEnd.x).max(0).div(sheetEnd.y.negate()).mul(where)));
       }
       spread.assign(streaky);
       pouches.assign(hung);
@@ -805,7 +805,7 @@ export function createCloudNodes() {
     anvilWind: anvilWind as Vector2Node,
     /** Unit vector to the side from which the air flows in, where no rain hides the horizon. */
     toOpen,
-    sheetFrom,
+    sheetEnd,
     /** Height of the flat base, m. */
     bottom: bottom as Float,
     /** The box outside of which there is no cloud, as places. */

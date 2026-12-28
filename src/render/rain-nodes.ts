@@ -148,7 +148,7 @@ export class RainNodes {
 
   /** Takes the place of the camera from the mesocyclone, m. `wrapped`: the tornado is hidden in rain on this day. */
   look({ x, y }: Vector3, { tower, flank }: CloudFrame, wrapped: boolean): void {
-    const { toEye, share } = footSeenFrom([x, y], [tower.x, tower.y], flank.along);
+    const { toEye, share } = footSeenFrom([x, y], [tower.x, tower.y], flank.along, this.atCamera.value);
     const seen = this.isFootClear && !wrapped ? share : 0;
     this.#foot.value.set(tower.x, tower.y, toEye[0] * seen, toEye[1] * seen);
   }
@@ -250,25 +250,26 @@ export class RainNodes {
         density.assign(mix(float(1), strand.div(snow.densest), apart.mul(isSnow)));
       });
       water.mulAssign(this.#veilAt(place.z, water));
-      this.#clearFoot(place, water);
       If(water.greaterThan(1e-6), () => {
         const shaft = this.#shaft(place).toVar();
         water.mulAssign(mix(shaft, 1, isSnow));
+        this.#clearFoot(place, water, shaft);
         density.mulAssign(mix(shaft.div(shafts.densest), 1, isSnow));
       });
       return vec2(water, density);
     }).setLayout({ name: 'rainAndSnow', type: 'vec2', inputs: [{ name: 'place', type: 'vec3' }] }) as RainAt;
   }
 
-  /** Makes an extinction that is drawn, a variable, less before the foot of the tower. */
-  #clearFoot(place: Vector3Node, water: Float): void {
+  /** Makes an extinction that is drawn, a variable, less before the foot of the tower. `shaft`: see `#shaft`. */
+  #clearFoot(place: Vector3Node, water: Float, shaft: Float): void {
     const share = this.#foot.zw.length().toVar();
     If(share.greaterThan(0), () => {
       const away = place.xy.sub(this.#foot.xy).toVar();
       const toEye = this.#foot.zw.div(share).toVar();
       const aside = away.x.mul(toEye.y).sub(away.y.mul(toEye.x)).abs();
       const where = away.dot(toEye).smoothstep(...towerFoot.before).mul(aside.smoothstep(...towerFoot.aside).oneMinus()).mul(place.z.smoothstep(...towerFoot.heights).oneMinus());
-      water.divAssign(water.div(towerFoot.most).mul(where).mul(share).add(1));
+      const most = mix(float(towerFoot.most.gaps), towerFoot.most.shafts, shaft.smoothstep(...towerFoot.between));
+      water.divAssign(water.div(most).mul(where).mul(share).add(1));
     });
   }
 
