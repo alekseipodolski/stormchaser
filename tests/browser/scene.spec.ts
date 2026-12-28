@@ -10,13 +10,16 @@ async function openScene(page: Page, search = ''): Promise<string | null> {
   return page.locator('#app').getAttribute('data-backend');
 }
 
+/** The view of scene.png: 25 m over the ground, where the page itself began until 2026-12-28. */
+const above = 'camera=35,-20,25,20,-8';
+
 test('draws the scene on forced WebGL 2', async ({ page }) => {
-  expect(await openScene(page, 'renderer=webgl')).toBe('webgl');
+  expect(await openScene(page, `${above}&renderer=webgl`)).toBe('webgl');
   await expect(page).toHaveScreenshot('scene.png');
 });
 
 test('draws the same scene on WebGPU', { tag: '@critical' }, async ({ page }) => {
-  expect(await openScene(page)).toBe('webgpu');
+  expect(await openScene(page, above)).toBe('webgpu');
   await expect(page).toHaveScreenshot('scene.png');
 });
 
@@ -45,7 +48,7 @@ test('draws grass in a strong wind against the sunset', async ({ page }) => {
 
 test('falls back to WebGL 2 without a WebGPU adapter', { tag: '@critical' }, async ({ page }) => {
   await page.addInitScript('GPU.prototype.requestAdapter = async () => null');
-  expect(await openScene(page)).toBe('webgl');
+  expect(await openScene(page, above)).toBe('webgl');
   await expect(page).toHaveScreenshot('scene.png');
 });
 
@@ -60,7 +63,7 @@ test('explains that neither WebGPU nor WebGL 2 works', async ({ page }) => {
 
 test('fits the scene to a resized window', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 700 });
-  await openScene(page, 'renderer=webgl');
+  await openScene(page, `${above}&renderer=webgl`);
   await page.setViewportSize({ width: 960, height: 540 });
   await expect(page).toHaveScreenshot('scene.png');
 });

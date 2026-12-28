@@ -2,6 +2,9 @@
 
 const degree = Math.PI / 180;
 
+/** m, a standing person. The camera begins here, and nobody flies lower. */
+export const eyeLevel = 1.7; // TUNE
+
 export const camera = {
   fov: 60, // TUNE, vertical, degrees as in three.js
   near: 0.1, // TUNE, m
@@ -14,9 +17,9 @@ export const camera = {
   /** Instead of it, if the debug panel or the address says so. */
   highPixelRatio: 2, // TUNE
   start: {
-    position: [35, -20, 25], // TUNE, east, north, up, m
-    heading: 20 * degree, // TUNE, clockwise from north
-    pitch: -8 * degree, // TUNE
+    position: [35, -20, eyeLevel], // TUNE, east, north, up, m
+    heading: 60 * degree, // TUNE, clockwise from north, toward the storm at `playback.start`, 5 km away
+    pitch: 8 * degree, // TUNE, the horizon lies low and the sky is large
   },
 } as const;
 
@@ -31,7 +34,7 @@ export const flight = {
   wheelRate: 0.002, // TUNE, change of ln(speed) per wheel pixel
   lookRate: 0.003, // TUNE, radians per pixel of dragging
   maxPitch: 89 * degree, // TUNE
-  minHeight: 1.7, // TUNE, m, eye level
+  minHeight: eyeLevel,
   maxStep: 0.1, // TUNE, s, limits the jump after a pause in rendering
 } as const;
 

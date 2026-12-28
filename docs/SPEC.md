@@ -438,7 +438,7 @@ A real vehicle is more vulnerable because of lift and gusts.
 
 Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (the author's decisions of 2026-12-24 and 2026-12-25).
 
-The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
+The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (from 25 m over the middle of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
 
 **Which tests to run,** agreed with the author on 2026-12-25:
 
@@ -460,7 +460,7 @@ Address parameters, which can be combined:
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
 | `date=2016-05-21` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here, a day with a full moon (the author, 2026-12-27). The sounding is that of 24 May and does not change with it |
 | `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
-| `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
+| `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover`. Without both, it stands at eye level, 1.7 m (`eyeLevel`), near the middle of the scene and looks at the storm 5 km away (the author, 2026-12-28); before that it was 25 m up |
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
 | `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
