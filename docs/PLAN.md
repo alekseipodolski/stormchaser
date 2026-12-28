@@ -333,7 +333,8 @@ flowchart LR
   G1 -->|yes| E4["4. Complete run"]
   E4 --> G2{"Holds 60 FPS?"}
   G2 -->|no| Y["Simplify the sky"] --> E4
-  G2 -->|yes| E5["5. Full game"]
+  G2 -->|yes| E4a["4a. Night"]
+  E4a --> E5["5. Full game"]
   E5 --> E6["6. Release"]
 ```
 
@@ -344,9 +345,9 @@ flowchart LR
 Beautiful and · fun? · no: change the concept · yes\
 4\. Complete run · relief, creeks, towns on the map\
 Holds · 60 FPS? · no: simplify the sky · yes\
+4a\. Night · moon, stars, lights\
 5\. Full game · several storms, days\
-6\. Release · tutorial, quality\
-N\. Night · moon, stars, lights; its place is open
+6\. Release · tutorial, quality
 
 ### Stage 0. Skeleton
 
@@ -454,7 +455,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - **Evening up to sunset:**
     - **Open: dusk is too dark,** found by the author at the tornado at 20:45. The field falls to 0.2 to 0.3% of white, which is darker than the moonlit night after it (2 to 3%), and at 21:00 nearly everything is black. Proposal of the visual designer: field 1 to 1.5% and nearly gray, dark places of the cloud about 1.7 times as light together with their relief, funnel dark before the bright strip, and a passage into the moonlit night without a black gap. The author has not decided on the sketch yet. The passage into the moonlit night is put off together with the night; whether the evening up to about 20:45 gets lighter now is open
     - A jump of the light at sunset (20:43), which would have spoiled the passage from sun to moon, is repaired on `draft/footage`: the field under the storm lost its shadow when the direction to the sun pointed below the horizon
-  - **Night, moon and stars** have a stage of their own since 2026-12-28 (the author), see "Stage N. Night". The day of the game stays 21 May 2016, the day of the full moon
+  - **Night, moon and stars** have a stage of their own since 2026-12-28 (the author), see "Stage 4a. Night". The day of the game stays 21 May 2016, the day of the full moon
   - **State at the end of 2026-12-28:** the footage look, the curtain of snow, the light of flashes in the rain and the calculations of the night sky are joined on `draft/evening`. Next steps begin there. The faster rays stay on `draft/soft-cloud` (7ac51a6) until the comparison in motion under the storm and from far away, the shader memory and the critical tests have been done on it
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
@@ -515,19 +516,9 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 **Done when** a run can be played from forecast to debrief, holds 60 FPS on the target GPU, and downloads no more than 50 MB before the start.
 
-### Stage 5. Full game
+### Stage 4a. Night
 
-- [ ] Multiple storms, busts, repeat tornadoes
-- [ ] Probes, building destruction, debris on roads
-- [ ] Money, equipment, journal of phenomena
-- [ ] At least 10 historical days and a day generator
-- [ ] Easter egg: flying cow, see `docs/ASSETS.md`, section 8
-
-**Done when** five runs in a row require different decisions and memory does not grow from run to run.
-
-### Stage N. Night
-
-Taken out of stage 2 by the author on 2026-12-28: for now the chase is by day and in the evening. The stage has no number yet, because its place is open. Proposal: after stage 4, when the car, the roads and the towns are there, since at night their lights matter as much as the sky. It begins only after the author's word.
+Taken out of stage 2 by the author on 2026-12-28: for now the chase is by day and in the evening. Its place after stage 4 was chosen by the author the same day: by then the car, the roads and the towns are there, and at night their lights matter as much as the sky. It is called 4a so that the numbers of the later stages stay. It begins only after the author's word.
 
 - [x] Calculations and data of moon, planets and stars, with tests, joined on `draft/evening`. Nothing is drawn, the picture does not change
 - [ ] **Moon,** a wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 13° high at 22:00, 29° at 24:00 (JPL Horizons for the place of the viewer; the center of the Earth gives 1° more). The change goes into `src/config/sky.ts` on `draft/footage`. Decided by the author on 2026-12-28 from a sketch:
@@ -540,6 +531,16 @@ Taken out of stage 2 by the author on 2026-12-28: for now the chase is by day an
 - [ ] To propose before the stage begins: headlights and lights of farms and towns, how roads and danger are seen at night, whether a run may begin at night
 
 **Done when** the author has accepted the evening running into the night in motion, flashes stay within the limits of WCAG 2.3.1, and the night does not take more time for a frame than the day.
+
+### Stage 5. Full game
+
+- [ ] Multiple storms, busts, repeat tornadoes
+- [ ] Probes, building destruction, debris on roads
+- [ ] Money, equipment, journal of phenomena
+- [ ] At least 10 historical days and a day generator
+- [ ] Easter egg: flying cow, see `docs/ASSETS.md`, section 8
+
+**Done when** five runs in a row require different decisions and memory does not grow from run to run.
 
 ### Stage 6. Release
 
