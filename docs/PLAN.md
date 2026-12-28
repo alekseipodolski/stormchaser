@@ -371,6 +371,8 @@ Holds · 60 FPS? · no: simplify the sky · yes\
 
 ### Stage 2. Storm prototype
 
+**Closed by the author on 2026-12-28.** What is still unchecked below was put off or is optional and does not hold the chase up.
+
 - [x] Cloud: tower, base, anvil, wall cloud, RFD clear slot
 - [x] Funnel from pressure, dust, rope stage
 - [x] Rain curtains, light by time of day, lightning
@@ -422,7 +424,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - Decided by the author on 2026-12-26 by pictures: gaps with pale blue sky far from the storm, closed near it. He likes the lumpy underside seen from the west
   - The look accepted by the author on 2026-12-26, and his addition: farther toward the horizon the cloud passes into blue sky. It breaks up between 24 and 42 km from the mesocyclone
   - Accepted by the author on 2026-12-26 with cumulus and cirrus behind the edge of the layer; more work on the look later, if it is needed
-- [ ] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
+- [x] 2.34 Beauty around the storm, agreed on 2026-12-26: rainbow, rays of the low sun, mammatus, bands of cloud that lead to the storm from the east and southeast
   - First part done, its look accepted by the author on 2026-12-26: mammatus, rainbow, light on the small clouds, the horizon in rain, the field under the storm
   - The new form of the storm, accepted provisionally by the author on 2026-12-27 after a look in motion: branch `draft/form-6b-joined`, not on `main` yet. One round tower, a low shelf that dissolves in the rain, a calm lit side of the tower, no trembling, a rainbow only in liquid rain. Still to do before the final word, in this order:
     1. Take away the thin light strip on the upper edge of the shelf under the tower
@@ -466,7 +468,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
     - Left as it is (the author, 2026-12-28): in some storms the bright snow behind the dark tower looks like a smooth ball, by calculation in 5 to 8 of 21, only from the rear left and from about 20:35. Strands would only ripple it, the round edge is the tower itself. May come back in stage 4a
     - Small clouds at dusk, **accepted by the author on 2026-12-28** (`draft/small-clouds-dusk`, `tops` 0.8): from just after 20:35 to 20:45 their tops lose most of the light from above and the rest takes the color of the sky, so that a small cloud before the dark tower no longer looks like a hole
     - The field under the storm keeps the light it has in all accepted pictures (`lowSun.stripOnField` 0.35). `main` had 0.12 since 2026-12-26, which would have darkened it without a conflict when joined. The author was told on 2026-12-28
-  - **End of the stage** on `draft/stage-2-end`: `draft/evening` a10d511 joined with `main`, six new golden pictures approved by the author on 2026-12-28. All tests passed on 8adef13 on 2026-12-28: 1501 unit tests and 112 browser tests, none skipped. Still to do: the author's last look, then `main`
+  - **End of the stage** on `draft/stage-2-end`: `draft/evening` a10d511 joined with `main`, six new golden pictures approved by the author on 2026-12-28. All tests passed on 8adef13 on 2026-12-28: 1501 unit tests and 112 browser tests, none skipped. The author looked at the finished version the same day, and it was joined with `main`
     - Flashes are counted as WCAG 2.3.1 does, **decided by the author on 2026-12-28**: a flash is a rise and a fall of 10% of white each, at most three a second. Before, 10% on one side of the dip between two strokes was the limit. The lightning stays as it is. Measured: at most two a second in 36 views of the running game (3.5 and 12 km) and in 566 views stepped by hand of about 65 of the strongest flashes of seeds 1, 42 and 9, most from 1.5 and 3 km. The smaller side of the deepest dip is 9.0% in the glow of cloud and rain and 10.3% in the bright line of a strike, on about 0.2% of the picture. There is no reserve left: more glow, contrast or `flashLight.ripple` needs a new count. Not checked: closer than 1.5 km, other seeds, wrapped and overcast days, red flashes
     - Short timing of 6b447fc (M4 Max, Chromium, 1728x1117, usual look with 720 rows, ratio 1.5): 4.9 to 5.8 ms in four views with the storm paused, no measurable price of the last changes or of a burning flash (scatter 0.2 ms). With the storm running no frame over 10.5 ms in a window at 120 pictures a second and none over 16.8 ms at 60. The starting point for stage 3 on the processor: about 2.9 ms per frame at 120 pictures a second for the page with the storm thread, of it 2.1 ms on the main thread; compare only at the same rate. Numbers: `.scratch/performance/2026-12-28-end-of-stage-2.md`
   - **Safari 27.3.1** checked on 2026-12-28 on this Mac (2f4e2e9): runs with WebGPU without errors, same picture as Chrome in seven views, keeps 60 pictures a second in the usual look, with single longer frames up to 46 ms. The cloud takes mostly 25 to 45% longer on the card than in Chrome (one short measurement each). The slow first visit is a point of stage 6
