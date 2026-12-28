@@ -9,6 +9,7 @@ Specification of a mode that shows the game as if filmed with a camcorder of the
 - The picture has the shape of the window, 16:9. 4:3 with black bars is a setting: it is more genuine, but a quarter of the view is gone, and in a chase one wants to see the whole storm.
 - Two separate settings: the size of the picture and the look. Players with weak computers get the speed without the noise, and the look hides the low resolution of those who want both.
 - The date is on the tape and goes through it like the picture. Day, month and time come from the game, the year is always 1998: "PM 7:40", "MAY 24 1998". The sun and the weather are calculated for the real date of the game.
+- **The start of the tape: "B, tape trembles"** (the author liked it, 2026-12-28). After the blue screen the picture comes trembling for a moment, as when a cassette begins to play, and then stands still. The usual look has its own, digital start. Sketch, only on the author's computer: `.scratch/design/vhs-start/boot-before.html?v=b`. To repair when it is built: in small spots the sketch goes over the limit of three flashes a second, by day on 0.3% of the picture (largest spot 1408 px, far below the area that counts)
 - Shake, focus, zoom and the sound of the tape come with the camera and the sound of the game.
 
 ## What makes the look
