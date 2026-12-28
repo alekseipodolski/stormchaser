@@ -471,7 +471,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
 - [ ] 2.36 Sharpness and format of the picture, agreed with the author on 2026-12-26, after the soft rim of the anvil. From his notes on the speed of WebGPU
   - [x] A pixel ratio of 1.5 on Retina screens is the default, 2 stays as a choice in the panel. Decided by the author on 2026-12-27 after a look in motion. The gain is not measured yet
   - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
-  - Try the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`: half the data per pixel. Compare the smooth sky for bands, and measure
+  - **Option for later, not a task of stage 2** (the author, 2026-12-28): the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`, half the data per pixel. From reading the code, not measured: possible for the main picture (`passes.ts`) and the pictures of the footage look (`footage.ts`), not for the buffers of the cloud, which need the transparency. Little gain expected, since the picture has 720 rows and most time goes into the rays. Risk: bands in the smooth sky at dusk. Not every card can draw into it, so the present format stays as a fallback
 
 Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: dust, smoke; night has a stage of its own. The first drafts are on the branch `draft/sky-kinds`.
 
