@@ -37,7 +37,7 @@ const picture = (page: Page) => page.locator('#app canvas').evaluate((canvas: HT
   });
 }));
 
-test('is hidden when the page opens, and greets with a hint and the cards the first time only', async ({ page }) => {
+test('is hidden when the page opens, and greets with a hint the first time only', async ({ page }) => {
   await page.goto('./?grass=0&cloud=0&look=clean&renderer=webgl&pause');
   const showButton = page.getByRole('button', { name: 'Show controls' });
   await expect(showButton).toBeVisible();
@@ -47,7 +47,7 @@ test('is hidden when the page opens, and greets with a hint and the cards the fi
   await expect(showButton).toHaveCSS('opacity', '1'); // it does not fade before somebody knows what it opens
   await showButton.click();
   await expect(page.getByText('Drag to look around')).toBeVisible();
-  await expect(cards(page).getByRole('button')).toHaveCount(6);
+  await expect(cards(page)).toBeHidden();
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await page.reload();
@@ -57,10 +57,35 @@ test('is hidden when the page opens, and greets with a hint and the cards the fi
   await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await expect(cards(page)).toBeHidden();
-  await page.keyboard.press('KeyM');
-  await expect(cards(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Moments' }).click();
+});
+
+test('opens the cards only when somebody wants them, and keeps them so', async ({ page }) => {
+  await open(page, 'pause', true);
+  const moments = page.getByRole('button', { name: 'Moments' });
+  const player = page.getByRole('region', { name: 'Player' });
   await expect(cards(page)).toBeHidden();
+  await expect(moments).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('KeyM');
+  await expect(cards(page).getByRole('button')).toHaveCount(6);
+  await expect(moments).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('KeyP');
+  await expect(player).toBeHidden();
+  await page.keyboard.press('KeyP');
+  await expect(cards(page)).toBeVisible();
+  await moments.click();
+  await expect(cards(page)).toBeHidden();
+  await expect(moments).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('KeyP');
+  await expect(player).toBeHidden();
+  await page.keyboard.press('KeyP');
+  await expect(player).toBeVisible();
+  await expect(cards(page)).toBeHidden();
+
+  await page.keyboard.press('KeyM');
+  await page.reload();
+  await showPlayer(page);
+  await expect(cards(page)).toBeHidden(); // not kept for the next visit
 });
 
 /** Holds back or fails what the page asks the storm for, as `window.stormMode` says. */
@@ -89,6 +114,7 @@ test('has nothing over the page until the first picture', async ({ page }) => {
   await showPlayer(page);
   await expect(page.locator('#app')).toHaveAttribute('data-storm', 'shown');
   await expect(page.getByText('Drag to look around')).toBeVisible();
+  await page.keyboard.press('KeyM');
   await expect(cards(page).getByRole('button')).toHaveCount(6);
 });
 
@@ -412,6 +438,8 @@ test('writes nothing into the page while nothing changes, and measures only for 
 
 test('hides everything and leaves a way back', async ({ page }) => {
   await open(page, 'pause', true);
+  await page.keyboard.press('KeyM');
+  await expect(cards(page)).toBeVisible();
   await page.getByRole('button', { name: 'Hide all controls' }).click();
   await expect(page.getByRole('region', { name: 'Player' })).toBeHidden();
   await expect(cards(page)).toBeHidden();

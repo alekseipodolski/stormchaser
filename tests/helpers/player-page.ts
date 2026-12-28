@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-/** The player has been open in this browser before: no hint, and the cards are closed. Call it before `goto`. */
+/** The player has been open in this browser before: no hint. Call it before `goto`. */
 export async function visitAgain(page: Page): Promise<void> {
   await page.addInitScript("localStorage.setItem('stormchaser.visited', 'yes')");
 }
