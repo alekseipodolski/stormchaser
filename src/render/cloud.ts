@@ -20,6 +20,7 @@ import { CumulusNodes } from './cumulus-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
 import type { Ray } from './rain-nodes';
+import { RayBlocks } from './ray-blocks';
 import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
@@ -77,6 +78,8 @@ export interface CloudWeather {
 /** Mean distance of what a ray has met, m. */
 const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float => seenAt.div(through.oneMinus().max(0.001));
 
+/** Follow the rays of a frame: all of them, or the depth where rays are due and then only these, or up to the layer of an overcast day. */
+interface Tracers { readonly all: QuadMesh; readonly due: QuadMesh; readonly calm: QuadMesh; below: QuadMesh | null }
 /** What a ray has met: its light with the air before it, what passes, and the distance, m. Variables. */
 interface RaySoFar { readonly result: Vector3Node; readonly through: Float; readonly distance: Float }
 
@@ -109,8 +112,10 @@ export class Cloud {
   readonly #full = uniform(new Vector2(1, 1));
   readonly #small = uniform(new Vector2(1, 1));
   readonly #clipFrom = uniform(0);      // the lowest depth that the projection gives
-  /** Its depth tells the tiles that get new rays from those that wait. */
+  /** Its depth, or that of the mixed rays, tells the tiles that get new rays from those that wait. */
   readonly #rays = new RenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, count: 2 });
+  /** The rays are followed here, if they are few, and then put into order in `#rays`. */
+  readonly #blocks = new RayBlocks(this.#small);
   #pictures = [0, 1].map(() =>
     new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
   readonly #old = texture(this.#pictures[0]?.texture);
@@ -121,12 +126,13 @@ export class Cloud {
   readonly #calm: CalmTiles;
   readonly #calmFrames = new CalmFrames();
   #isSavingRays = false;
-  readonly #tracing: QuadMesh;
-  /** For frames in which calm tiles get no rays: the depth where rays are due, the same rays only there, and a joining that knows the older rays. */
-  readonly #withCalmTiles: { readonly due: QuadMesh; readonly tracing: QuadMesh; readonly joining: QuadMesh };
-  #isWarm = false;
-  /** The rays of an overcast day, made when there is one: those up to the layer, and those to the storm above it. */
-  #tracingOvercast: { below: QuadMesh; above: QuadMesh } | null = null;
+  /** The shaders of the rays, in mixed order and as they are seen. The second ones are shorter, which gives 0.2 ms with many rays. */
+  readonly #tracers = new Map<boolean, Tracers>();
+  /** For frames in which calm tiles get no rays: a joining that knows the older rays. */
+  readonly #joiningCalm: QuadMesh;
+  readonly #warm = new Set<Tracers>();
+  /** The rays to the storm above the layer of an overcast day, made when there is one. */
+  #tracingAbove: QuadMesh | null = null;
   readonly #above = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   /** The storm above the overcast layer as it is seen through the gaps, and how much of it is drawn, 0..1. */
   readonly above = { picture: texture(this.#above.texture), share: uniform(0) };
@@ -158,18 +164,8 @@ export class Cloud {
       return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
     });
     this.#calm = new CalmTiles(depth, this.#small, (from, to) => this.#funnelRays.covers(from, to));
-    this.#tracing = quad('cloud rays', this.#trace('open'));
     this.#joining = quad('cloud picture', this.#join(false));
-    this.#withCalmTiles = {
-      due: quad('tiles with rays', vec4(0)), tracing: quad('cloud rays, calm tiles', this.#trace('open')), joining: quad('cloud picture, calm tiles', this.#join(true)),
-    };
-    // Not a condition in the shader of the rays, which took 0.5 ms and more also for the rays that are followed.
-    const here = this.#clipFrom.mul(-0.5); // the depth of a quad
-    Object.assign(this.#withCalmTiles.due.material, {
-      colorWrite: false, depthTest: true, depthWrite: true, depthFunc: AlwaysDepth,
-      depthNode: this.#calm.hasRay(uv().mul(this.#small).floor()).select(here, here.add(0.25)),
-    });
-    Object.assign(this.#withCalmTiles.tracing.material, { depthTest: true, depthFunc: EqualDepth });
+    this.#joiningCalm = quad('cloud picture, calm tiles', this.#join(true));
     this.object = this.#createObject();
     this.object.visible = false;
   }
@@ -237,27 +233,30 @@ export class Cloud {
     this.#last = { time: state.time, run, sun, camera: camera.position.clone(), pos: state.pos, origin };
     this.#clipFrom.value = !renderer.reversedDepthBuffer && !('isWebGPUBackend' in renderer.backend) ? -1 : 0;
 
-    this.light.render(renderer, isNewLight);
     const target = renderer.getRenderTarget();
     const { place, forward, right, down } = this.#eye;
-    this.#funnelRays.render(renderer, this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
-    if (this.#sky.gray.value === 0 && !this.#isWarm) this.#warmUp(renderer);
+    this.#funnelRays.aim(this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
+    this.light.render(renderer, isNewLight);
+    const tracers = this.#tracersNow();
+    if (this.#sky.gray.value === 0 && !this.#warm.has(tracers)) this.#warmUp(renderer, tracers);
     if (isCalm) this.#calm.render(renderer, this.#count, this.#small.value);
-    renderer.setRenderTarget(this.#rays);
+    renderer.setRenderTarget(this.#blocks.target ?? this.#rays);
     if (this.#sky.gray.value > 0) {
-      this.#tracingOvercast ??= { below: quad('overcast rays', this.#trace('below')), above: quad('rays above the overcast', this.#trace('above')) };
-      this.#tracingOvercast.below.render(renderer);
+      tracers.below ??= quad('overcast rays', this.#trace('below', this.#blocks.isMixed));
+      this.#tracingAbove ??= quad('rays above the overcast', this.#trace('above', false)); // never mixed, that picture is enlarged as it is
+      tracers.below.render(renderer);
       const [from, to] = overcast.top.seen;
       this.above.share.value = Math.min(Math.max((Math.hypot(place.value.x, place.value.y) - from) / (to - from), 0), 1);
-      if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingOvercast.above);
-    } else if (isCalm) this.#traceDue(renderer);
-    else this.#tracing.render(renderer);
+      if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingAbove);
+    } else if (isCalm) this.#traceDue(renderer, tracers);
+    else tracers.all.render(renderer);
+    this.#blocks.putInOrder(renderer, this.#rays);
     this.#pictures = this.#pictures.toReversed();
     const [shown, old] = this.#pictures;
     if (shown && old) {
       this.#old.value = old.texture;
       renderer.setRenderTarget(shown);
-      (isCalm ? this.#withCalmTiles.joining : this.#joining).render(renderer);
+      (isCalm ? this.#joiningCalm : this.#joining).render(renderer);
       this.#shown.value = shown.texture;
     }
     renderer.setRenderTarget(target);
@@ -306,24 +305,48 @@ export class Cloud {
   }
 
   /** Draws once with the shaders for calm tiles, so that they are ready before the first of these comes. The frame is drawn over it. */
-  #warmUp(renderer: WebGPURenderer): void {
-    this.#isWarm = true;
+  #warmUp(renderer: WebGPURenderer, tracers: Tracers): void {
+    this.#warm.add(tracers);
     this.#calm.render(renderer, 0, this.#small.value);
-    renderer.setRenderTarget(this.#rays);
-    this.#traceDue(renderer);
+    renderer.setRenderTarget(this.#blocks.target ?? this.#rays);
+    this.#traceDue(renderer, tracers);
     const [shown, old] = this.#pictures;
     if (!shown || !old) return;
     this.#old.value = old.texture;
     renderer.setRenderTarget(shown);
-    this.#withCalmTiles.joining.render(renderer);
+    this.#joiningCalm.render(renderer);
+  }
+
+  #tracersNow(): Tracers {
+    const { isMixed } = this.#blocks;
+    const known = this.#tracers.get(isMixed);
+    if (known) return known;
+    const tracers: Tracers = {
+      all: quad('cloud rays', this.#trace('open', isMixed)), calm: quad('cloud rays, calm tiles', this.#trace('open', isMixed)),
+      due: quad('tiles with rays', vec4(0)), below: null,
+    };
+    // Not a condition in the shader of the rays, which took 0.5 ms and more also for the rays that are followed.
+    const here = this.#clipFrom.mul(-0.5); // the depth of a quad
+    Object.assign(tracers.due.material, {
+      colorWrite: false, depthTest: true, depthWrite: true, depthFunc: AlwaysDepth,
+      depthNode: this.#calm.hasRay(this.#pixelOfRay(isMixed)).select(here, here.add(0.25)),
+    });
+    Object.assign(tracers.calm.material, { depthTest: true, depthFunc: EqualDepth });
+    this.#tracers.set(isMixed, tracers);
+    return tracers;
+  }
+
+  /** The pixel of the small picture whose ray is followed here. */
+  #pixelOfRay(isMixed: boolean): Node<'vec2'> {
+    return (isMixed ? this.#blocks.rayAt(uv()) : uv().mul(this.#small).floor()).toVar();
   }
 
   /** Follows the rays of the tiles that have their turn. The others keep the last ones. */
-  #traceDue(renderer: WebGPURenderer): void {
+  #traceDue(renderer: WebGPURenderer, { due, calm }: Tracers): void {
     const { autoClear } = renderer;
     renderer.autoClear = false;
-    this.#withCalmTiles.due.render(renderer);
-    this.#withCalmTiles.tracing.render(renderer);
+    due.render(renderer);
+    calm.render(renderer);
     renderer.autoClear = autoClear;
   }
 
@@ -355,6 +378,8 @@ export class Cloud {
     this.#scale.value = scale;
     this.#order = squareOrder(scale);
     this.#small.value.set(Math.ceil(width / scale), Math.ceil(height / scale));
+    this.#blocks.resize(this.#small.value);
+    this.light.resize(this.#small.value);
     for (const target of [this.#rays, this.#above]) target.setSize(this.#small.value.x, this.#small.value.y);
     for (const picture of this.#pictures) picture.setSize(width, height);
     this.#last = null;
@@ -403,7 +428,7 @@ export class Cloud {
   }
 
   /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, how much the distance counts, and `#turn`. */
-  #trace(kind: 'open' | 'below' | 'above') {
+  #trace(kind: 'open' | 'below' | 'above', isMixed: boolean) {
     const isOvercast = kind === 'below';
     const { nodes, light } = this;
     const sky = this.#sky;
@@ -411,7 +436,7 @@ export class Cloud {
     const depth = property('vec4', 'cloudRayDepth');
     const spans = uniformArray<'vec2'>(sunSpans.map(({ ahead, length }) => new Vector2(ahead, length)), 'vec2');
     const follow = () => {
-      const pixel = uv().mul(this.#small).floor().toVar();
+      const pixel = this.#pixelOfRay(isMixed);
       const ray = this.#rayAt(pixel);
       const { eye, direction, last, toSun, random, phases } = ray;
       const inScene = vec3(direction.x, direction.z, direction.y.negate()).toVar();
