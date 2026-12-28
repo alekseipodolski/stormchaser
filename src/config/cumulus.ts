@@ -19,7 +19,7 @@
 export const cumulusField = {
   /**
    * Height of the base, in heights of the LCL. The air of the day gives the LCL, and the measured bases follow it closely, so by them this would be 1.
-   * It is raised for the look, a choice of Aleksei: at 997 m, on the usual day, the clouds seemed to hang too low. All else here still counts from the LCL itself.
+   * It is raised for the look, a choice of the author: at 997 m, on the usual day, the clouds seemed to hang too low. All else here still counts from the LCL itself.
    * For comparison: at the ARM site the mean base in the afternoon is 1.55 to 1.65 km, over all seasons and not for days with supercells. A drier
    * day of the game, with 12 g/kg of vapor near the ground, has its LCL at 1299 m.
    */
@@ -124,7 +124,7 @@ export const cumulusNearStorm = {
   distance: [6000, 15_000], // TUNE, m from the mesocyclone, where there are none and where there are all, around the 8 to 10 km above
   /**
    * m outward from the rim of the anvil, where there are none and where there are all. In between the first to go are gone at 6 km already, and
-   * the last ones at 1.8 km. Aleksei wants none there: before the dark underside a small cloud looks as if it were pasted on.
+   * the last ones at 1.8 km. The author wants none there: before the dark underside a small cloud looks as if it were pasted on.
    */
   anvil: [1800, 7500], // TUNE
   shadow: [-4000, 1500], // TUNE, the same for the rim of its shadow. In the evening that is far away, and the clouds there have the open sky behind them

@@ -50,7 +50,7 @@ export interface HazeOfDay {
 /**
  * Hillaire has scattering 3.996e-6 and scale height 1200, which is very clean air with a visual range of 220 km. Before a
  * storm the air of the plains is moist, and its haze lies in the lowest 1 to 2 km. So on hazy days it is dense and low:
- * the horizon gets white, and high up the sky stays blue, as Aleksei asked on 2026-12-26.
+ * the horizon gets white, and high up the sky stays blue, as the author asked on 2026-12-26.
  *
  * The absorption of the clear day is a tenth of the extinction as in Bruneton (2017). Moist haze is mostly water: it absorbs
  * less and sends more light aside, so it is white and not gray also away from the sun. Visual ranges at the ground, by Koschmieder:
@@ -147,7 +147,7 @@ export const opening = {
 } as const;
 
 /**
- * The style of the picture, agreed with Aleksei on 2026-12-25: what is added to the AgX tone mapping, see
+ * The style of the picture, agreed with the author on 2026-12-25: what is added to the AgX tone mapping, see
  * src/render/tone-mapping.ts. All values are for colors as the screen gets them, 0..1.
  */
 export const toneMapping = {

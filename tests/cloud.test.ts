@@ -405,7 +405,7 @@ const smooth = (values: number[], width: number) => {
   });
 };
 
-// The limits were set before the first run. Two of them were changed for the calm base and the torn wall cloud that Aleksei chose on 2026-12-25.
+// The limits were set before the first run. Two of them were changed for the calm base and the torn wall cloud that the author chose on 2026-12-25.
 describe('the relief of the underside', () => {
   const { field, indices: { lcl } } = strong;
   const at = (time: number) => cloudFrame(field, stateOf(strong, { time, rfd: 0 }));
@@ -420,7 +420,7 @@ describe('the relief of the underside', () => {
     const { radius } = one.wall;
     return [...range(0, 2 * Math.PI, 25 / radius)].map((angle) => bottomAt(one, 0.9 * radius * Math.cos(angle), 0.9 * radius * Math.sin(angle)));
   };
-  // One line at one moment is a single sample of the noise, so the median of many counts. Aleksei agreed on 2026-12-26.
+  // One line at one moment is a single sample of the noise, so the median of many counts. The author agreed on 2026-12-26.
   it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
     const heights = [...range(1200, 5800, 200)].map(at).flatMap((one) =>
       [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(one, one.tower.x + x, one.tower.y + side * 3200))));

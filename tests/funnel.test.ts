@@ -50,7 +50,7 @@ const inTheWay = (rm: number): number => {
 };
 
 describe('funnel', () => {
-  // Since the decision of Aleksei of 2026-12-25 the column is drawn down to the ground: without this stretch, and with it.
+  // Since the decision of the author of 2026-12-25 the column is drawn down to the ground: without this stretch, and with it.
   it.each([false, true])('has the radius that follows from the pressure, stretched: %s', (isStretched) => {
     for (const vm of [40, 61, 90]) {
       const drawn = withTornado({ vm });

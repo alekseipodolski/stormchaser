@@ -20,7 +20,7 @@ export const land = {
  */
 export const crops = {
   /**
-   * `height`: up to the waist, by Aleksei's wish. In the trials of Kansas State University of 2019 (SRP1151, tables 5 and 6) the varieties were 27 to 38 inches
+   * `height`: up to the waist, by the author's wish. In the trials of Kansas State University of 2019 (SRP1151, tables 5 and 6) the varieties were 27 to 38 inches
    * tall at Beloit, 32 on average, and 29 to 36 at Hutchinson. This is 35 inches, a tall one.
    */
   wheat: { share: 45, cover: 1, height: 0.9, rows: 0, bendSpeed: 12, waves: 1 }, // TUNE

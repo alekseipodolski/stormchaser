@@ -44,7 +44,7 @@ export const flashPlaces = {
   outsideShare: 0.15, // TUNE, of the strikes to the ground, which hit far from the rain
   outsideSpread: 11_000, // TUNE, m, for those
   /**
-   * Strikes near a tornado, asked for by Aleksei on 2026-12-26: a flash behind it shows its outline. `share` of the strikes while there is
+   * Strikes near a tornado, asked for by the author on 2026-12-26: a flash behind it shows its outline. `share` of the strikes while there is
    * a tornado; `away` in m from it; `angle` in degrees to the left of the direction of the heaviest rain, so on the side of the rain, which
    * is behind the tornado for a viewer in the inflow.
    */

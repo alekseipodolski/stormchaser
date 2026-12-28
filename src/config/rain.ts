@@ -21,7 +21,7 @@ export const rainOptics = {
 /** The curtains: rain that a ray through the cloud meets on its way. */
 export const rainDrawing = {
   /**
-   * Share of the extinction that is drawn, agreed with Aleksei on 2026-12-25. With all of it a gray wall closes the horizon under
+   * Share of the extinction that is drawn, agreed with the author on 2026-12-25. With all of it a gray wall closes the horizon under
    * the storm, and the bright strip of sky there is what makes the base and the tornado stand out. The radar, the maps and the
    * drops near the camera do not change, and the rain shades itself as much as before.
    */

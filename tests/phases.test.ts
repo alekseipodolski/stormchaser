@@ -389,7 +389,7 @@ describe('tornado', () => {
     expect(ropes).toBeGreaterThan(5);
   });
 
-  // The rule for the wind is the decision of Aleksei of 2026-12-25 after the research, in place of a rope as strong as before.
+  // The rule for the wind is the decision of the author of 2026-12-25 after the research, in place of a rope as strong as before.
   it('gets thin and weaker in the rope phase, keeps the wind of a thin rope, and only then dies', () => {
     const { speed, of } = tornadoLife.ropeSpeed;
     let ropes = 0;

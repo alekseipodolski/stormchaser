@@ -39,7 +39,7 @@ export const cloudLight = {
 } as const;
 
 /**
- * An artistic light, agreed with Aleksei on 2026-12-25: when the sun is low, more of its light comes in under the storm from its
+ * An artistic light, agreed with the author on 2026-12-25: when the sun is low, more of its light comes in under the storm from its
  * side than the cloud would let through. Its strength and color are in mood.ts. It has the direction of the sun, and the cloud still throws shadows in it.
  */
 export const lowSun = {

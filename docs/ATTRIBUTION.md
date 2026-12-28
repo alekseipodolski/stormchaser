@@ -24,7 +24,7 @@ Text for the game:
 > Moon, planets and Sun: fitted by us to NASA/JPL Solar System Dynamics, Horizons, https://ssd.jpl.nasa.gov, retrieved 2026-12-28.
 
 - **Stars, what:** names, numbers in Wikidata, places, magnitudes and colors of 240 stars, `src/atmosphere/star-table.ts`, queried on 2026-12-28.
-- **Source:** [Wikidata](https://www.wikidata.org/). **Terms:** ["All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero"](https://www.wikidata.org/wiki/Wikidata:Licensing). Aleksei agreed to this source on 2026-12-28.
+- **Source:** [Wikidata](https://www.wikidata.org/). **Terms:** ["All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero"](https://www.wikidata.org/wiki/Wikidata:Licensing). The author agreed to this source on 2026-12-28.
 - **Changed by us:** the magnitude of Dschubba is our own estimate. Mizar, Albireo and Cor Caroli are the sum of two stars. Mintaka and Meissa are left out.
 - **Checked against** Hipparcos and the Bright Star Catalogue, read through [HEASARC](https://heasarc.gsfc.nasa.gov/). Nothing of them is in the table. The Bright Star Catalogue was not used as the source, because its terms name scientific research only.
 - **Query again** at https://query.wikidata.org/sparql. To find the stars, then their values, with the numbers of the table for `ids`:

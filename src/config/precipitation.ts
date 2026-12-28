@@ -69,7 +69,7 @@ export const sources = {
 /**
  * The hook and the dry zone under the updraft on a day when the tornado is wrapped in rain (an HP supercell): more rain, thrown closer around
  * the mesocyclone, and a smaller dry zone that lies farther toward the inflow. The bands
- * below hide the tornado and in their gaps it keeps nearly its whole contrast, which Aleksei asked for on 2026-12-26.
+ * below hide the tornado and in their gaps it keeps nearly its whole contrast, which the author asked for on 2026-12-26.
  */
 export const wrappedHook = { ...sources.hook, ahead: -1200, left: 1200, radius: 2000, amount: 8e5 } as const; // TUNE
 export const wrappedWeakEcho = { radius: 1300, ahead: 1500, edge: 900 } as const; // TUNE, m

@@ -1,4 +1,4 @@
-// The colors of the picture over the day, docs/SPEC.md section 10, task 2.4d. Chosen by Aleksei on 2026-12-25 from drawn variants:
+// The colors of the picture over the day, docs/SPEC.md section 10, task 2.4d. Chosen by the author on 2026-12-25 from drawn variants:
 // teal shadows by day, and toward sunset gold light with violet shadows. Everything here is style and not physics.
 
 export interface Mood {
@@ -99,7 +99,7 @@ export interface DayLook {
 }
 /**
  * By day these replace the colors of the shadow in `moods`, whose brightness stays: teal for a strong day, gray-blue for a weak one.
- * Aleksei chose them on 2026-12-25 over the brighter teal of `moods`, which is left only on the way to the evening.
+ * The author chose them on 2026-12-25 over the brighter teal of `moods`, which is left only on the way to the evening.
  */
 export const dayColors = {
   strong: { color: [0.68, 1.08, 1.17], pale: 1.35, shadows: [0.86, 1.03, 1.11] } satisfies DayLook, // TUNE
