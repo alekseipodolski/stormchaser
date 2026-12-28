@@ -1,5 +1,5 @@
 import { camera } from '../config/view';
-import { element } from './element';
+import { element } from '../game/element';
 
 const { maxPixelRatio, highPixelRatio } = camera;
 
@@ -15,7 +15,7 @@ export function withPixelRatio(href: string, ratio: number): string {
   return url.href;
 }
 
-/** The part of the debug panel for the sharpness: a switch between the two pixel ratios, which it also keeps in the address. */
+/** The settings of the player for the sharpness: a switch between the two pixel ratios, which it also keeps in the address. */
 export function pixelFields(chosen: number, onChange: (ratio: number) => void): HTMLElement[] {
   const inputs = [maxPixelRatio, highPixelRatio].map((ratio) => {
     const input = element('input', { type: 'radio', name: 'pixel-ratio', value: String(ratio), checked: ratio === chosen });
@@ -25,8 +25,8 @@ export function pixelFields(chosen: number, onChange: (ratio: number) => void): 
     });
     return input;
   });
-  const group = element('div', { className: 'choices', role: 'radiogroup', ariaLabel: 'Pixel ratio' },
-    element('span', {}, 'Pixel ratio'), ...inputs.map((input) => element('label', {}, input, input.value)));
+  const group = element('div', { className: 'choices', role: 'radiogroup', ariaLabel: 'Sharpness' },
+    element('span', {}, 'Sharpness'), ...inputs.map((input) => element('label', {}, input, input.value === String(highPixelRatio) ? 'High' : 'Usual')));
   const note = element('p', { className: 'note' });
   /** Again after every change of the screen: the window can go to another one. */
   const followScreen = () => {
@@ -37,6 +37,6 @@ export function pixelFields(chosen: number, onChange: (ratio: number) => void): 
     matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', followScreen, { once: true });
   };
   followScreen();
-  const rows = element('p', { className: 'note' }, 'Matters only with full rows, as in the clean picture, see Look.');
-  return [element('h2', {}, 'Sharpness'), group, rows, note];
+  const rows = element('p', { className: 'note' }, 'Matters only with full lines, as in the clean picture.');
+  return [group, rows, note];
 }

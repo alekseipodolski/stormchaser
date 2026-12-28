@@ -8,6 +8,7 @@ import type { StormState } from '../storm/types';
 
 /** What has arrived since a jump. Nothing in it is from before the jump. */
 interface Stretch {
+  jump: number;
   run: StormRun | null;
   clock: number;                // the present time, steps, with a fraction
   first: number;                // step of the first state
@@ -30,12 +31,16 @@ export class StormClient {
   #until = 0;                   // the last step that the worker was asked for
   #newest: Stretch | null = null;
   #shown: Stretch | null = null;
+  #failed = false;
+  #waited = 0;                  // s without an answer, while something is being calculated
+  readonly #onError: (message: string) => void;
 
   /** `onError` is called if the storm cannot be calculated, for example on a sounding that ends too low. */
   constructor(onError: (message: string) => void) {
+    this.#onError = onError;
     this.#worker = new Worker(new URL('./storm-worker.ts', import.meta.url), { type: 'module' });
     this.#worker.addEventListener('message', ({ data }: MessageEvent<StormAnswer>) => this.#receive(data));
-    this.#worker.addEventListener('error', ({ message }) => onError(message));
+    this.#worker.addEventListener('error', ({ message }) => this.#fail(message || 'its thread did not start'));
   }
 
   /** Begins a new run at `time`, s. `RunSettings` can be passed as they are. */
@@ -61,8 +66,23 @@ export class StormClient {
     return this.#newest !== this.#shown;
   }
 
+  /** The chosen time could not be calculated. The moment before it stays. Another jump or another run tries again. */
+  get failed(): boolean {
+    return this.#failed && this.seeking;
+  }
+
+  /** The number of the last jump. Every `start` and `seek` is one. */
+  get jump(): number {
+    return this.#jump;
+  }
+  /** The jump that the moment of `update` belongs to. */
+  get shownJump(): number {
+    return this.#shown?.jump ?? 0;
+  }
+
   /** Moves the time on by `dt`, s, if the storm plays, and gives the moment to draw. null until the first run has arrived. */
   update(dt: number): StormMoment | null {
+    if (this.seeking && !this.#failed && (this.#waited += dt) > config.patience) this.#fail('it takes too long');
     const stretch = this.#shown;
     if (!stretch?.run) return null;
     const { states } = stretch;
@@ -93,6 +113,11 @@ export class StormClient {
     this.#worker.terminate();
   }
 
+  #fail(message: string): void {
+    this.#failed = true;
+    this.#onError(message);
+  }
+
   #lead(): number {
     return Math.max(Math.ceil(config.lead * this.speed * stepsPerSecond), config.leastLead);
   }
@@ -100,7 +125,9 @@ export class StormClient {
   #jumpTo(time: number, start?: RunStart): void {
     const clock = Math.max(time, 0) * stepsPerSecond;
     this.#jump++;
-    this.#newest = { run: this.#run, clock, first: Math.floor(clock), states: [], maps: [] };
+    this.#failed = false;
+    this.#waited = 0;
+    this.#newest = { jump: this.#jump, run: this.#run, clock, first: Math.floor(clock), states: [], maps: [] };
     this.#ask(clock, this.#lead(), start);
   }
 
@@ -111,6 +138,7 @@ export class StormClient {
   }
 
   #receive(answer: StormAnswer): void {
+    this.#waited = 0;
     // A run belongs also to the jumps after its start.
     if ('run' in answer) {
       if (answer.jump < this.#startedAt || !this.#newest) return;

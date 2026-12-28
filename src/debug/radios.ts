@@ -1,4 +1,4 @@
-import { element } from './element';
+import { element } from '../game/element';
 
 /** The same address with another value, or without it. */
 export function withValue(href: string, name: string, value: number | string | null): string {

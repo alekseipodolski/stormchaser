@@ -89,6 +89,10 @@ async function measure(
   });
 
   view.onFrame((_, time) => {
+    if (!view.isReady) {
+      fly(0); // the shaders of the cloud are built for a moment of the storm
+      return;
+    }
     warmUpStart ??= time;
     if (start === null && time - warmUpStart < warmUp) {
       fly((time - warmUpStart) / warmUp);

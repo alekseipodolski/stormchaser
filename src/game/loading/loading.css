@@ -1,0 +1,40 @@
+/* The loading screen, src/game/loading. Its values come from src/config/loading.ts through early.ts. */
+
+#loading { --side: 28px; --low: 26px; position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+#loading.small { --side: 20px; --low: 20px; }
+#loading > * { position: absolute; }
+#loading canvas { display: block; }
+#loading .ground { inset: 0; background: var(--ground); pointer-events: auto; }
+#loading.open .ground { visibility: hidden; }
+#loading .blocks { inset: 0; width: 100%; height: 100%; }
+
+#loading :is(.play, .date, .progress) { bottom: calc(var(--low) + env(safe-area-inset-bottom, 0px)); opacity: var(--opacity); }
+#loading .play { left: var(--side); margin-bottom: calc(-1 * var(--half)); animation: away 1s linear infinite; }
+/* The triangle blinks. Only `transform` moves it out of the picture, because that goes on while the page is busy. */
+@keyframes away {
+  0%, 61.9% { transform: none; }
+  62%, 100% { transform: translateX(-200px); }
+}
+#loading.open .play { animation: none; }
+#loading .progress { position: absolute; left: calc(var(--side) + var(--beside)); }
+#loading.clean .progress { left: var(--side); }
+#loading .date { right: var(--side); display: grid; gap: 6px; justify-items: end; }
+#loading.small .date { gap: 4px; }
+
+/* Under the signs while they lie over the storm. */
+#loading .shade {
+  inset: auto 0 0;
+  height: 130px;
+  background: linear-gradient(to top, rgb(0 0 0 / var(--shade-edge)), rgb(0 0 0 / var(--shade-middle)) 50%, transparent);
+  opacity: 0;
+}
+#loading.small .shade { height: 100px; }
+#loading.open .shade { opacity: 1; transition: opacity 0.25s; }
+#loading.played .shade { opacity: 0; transition: opacity 0.1s; }
+#loading.played :is(.play, .date) { visibility: hidden; }
+
+#loading.clean.open .ground { visibility: visible; opacity: 0; transition: opacity var(--fade) ease-in-out; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  #loading .play { animation: none; }
+  #loading.open .ground { visibility: visible; opacity: 0; transition: opacity var(--fade) ease-in-out; pointer-events: none; }
+}

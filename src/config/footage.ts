@@ -68,6 +68,6 @@ export const footage = {
    * 0.76 would be the most. Nearly all of this comes from `gain`, so at night there can be more.
    */
   flashes: { day: 0.75, night: 0.95 }, // TUNE
-  /** Sliders of the debug panel: from 0 to this many times the values above. */
+  /** Sliders of the settings: from 0 to this many times the values above. */
   most: 2, // TUNE
 } as const;

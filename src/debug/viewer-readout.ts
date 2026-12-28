@@ -3,12 +3,12 @@ import { tornadoChance } from '../config/storm';
 import { tornadoProbability } from '../storm/phases';
 import type { StormSim, StormState } from '../storm/types';
 import { funnelRadius, touchdownSpeed } from '../storm/vortex';
-import { element } from './element';
+import { element } from '../game/element';
 import { radialVelocity, sampleWind } from './layers';
 import type { Sampling } from './layers';
 import { reflectivity } from '../storm/reflectivity';
-import { formatTime } from './timeline';
-import type { Timeline } from './timeline';
+import { formatTime } from '../storm/timeline';
+import type { Timeline } from '../storm/timeline';
 
 export type Facts = Record<string, string>;
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { openTab } from '../helpers/player-page';
 
 // Seed 1 on the moderate day has tornadoes, and the page opens at the strongest moment of the first one.
 
@@ -34,8 +35,8 @@ async function snapshot(page: Page) {
 const time = (page: Page) => page.getByRole('slider', { name: 'Time' });
 
 test('opens from the scene', async ({ page }) => {
-  await page.goto('./?renderer=webgl&panel=off&cloud=0');
-  await page.getByRole('link', { name: 'Storm viewer' }).click();
+  await page.goto('./?renderer=webgl&cloud=0');
+  await (await openTab(page, 'Dev')).getByRole('link', { name: 'Storm viewer' }).click();
   await finished(page);
   await expect(page.getByRole('heading', { name: 'Storm viewer' })).toBeVisible();
   await expect(page.locator('.viewer-side')).toContainText('Phasetornado');

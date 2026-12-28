@@ -1,8 +1,8 @@
 import { phaseColors } from '../config/viewer';
 import type { ColorScale } from '../config/viewer';
-import { element } from './element';
-import { formatTime, stepsPerSecond } from './timeline';
-import type { Timeline } from './timeline';
+import { element } from '../game/element';
+import { formatTime, stepsPerSecond } from '../storm/timeline';
+import type { Timeline } from '../storm/timeline';
 
 // Parts of the viewer page that do not know about the storm.
 

@@ -2,7 +2,7 @@ import type { GeneratedDay } from '../atmosphere/types';
 import { moistureOfDays, startDay } from '../config/day';
 import { randomAt, streams } from '../storm/random';
 
-/** Everything that decides how a run goes. The debug panel changes it in place. */
+/** Everything that decides how a run goes. The settings change it in place. */
 export interface RunSettings {
   seed: number;
   day: GeneratedDay;
@@ -46,6 +46,11 @@ export function isOvercast(seed: number): boolean {
   return randomAt(seed, streams.day, 2, 0, 1, 0) < chance;
 }
 
+/** The day of a seed, with nothing changed by hand. */
+export function dayOf(seed: number): GeneratedDay {
+  return { qv0: moistureOf(seed), hodograph: { ...startDay.hodograph }, wrapped: isWrapped(seed), overcast: isOvercast(seed) };
+}
+
 /** The day that this run gets with another seed. What was changed by hand stays. */
 export function dayWith({ seed, day }: RunSettings, another: number): GeneratedDay {
   return {
@@ -68,8 +73,7 @@ export function createRun(search: string): RunSettings {
   return {
     seed,
     day: {
-      qv0: moistureOf(seed),
-      hodograph: { ...startDay.hodograph },
+      ...dayOf(seed),
       wrapped: rain === 'wrapped' || (rain !== 'open' && isWrapped(seed)),
       overcast: sky === 'overcast' || (sky !== 'open' && isOvercast(seed)),
     },

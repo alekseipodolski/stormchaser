@@ -53,13 +53,14 @@ src/
   radar/        delayed volume scan
   render/       three.js and TSL
   audio/
-  game/         forecast, scoring, progress, the storm's thread and its client
+  game/         forecast, scoring, progress, the storm's thread and its client, the player at the bottom of the page
   config/       all values tagged TUNE
-  debug/        panel and 2D viewer
+  debug/        settings and times for the player, benchmark and 2D viewer
 tests/
   soundings/    real soundings for the tests, see ATTRIBUTION.md
 tools/map/      map building (Python, GDAL)
 tools/soundings/  download of the real soundings, with checksums
+tools/moments/  the small pictures of the cards of the player, see 2.42
 tools/look/     pictures, sheets, trembling, shader memory and frame time of builds, see 2.37
 tools/assets/   model download and preparation, see ASSETS.md
 assets/         manifest.json: source, author, license of each model
@@ -438,14 +439,14 @@ A real vehicle is more vulnerable because of lift and gusts.
 
 Hosting for the link: GitHub Pages, deployed from CI on every push to `main`: https://alekseipodolski.github.io/stormchaser/. For now CI only builds the page. The tests run locally, see "Which tests to run" (the author's decisions of 2026-12-24 and 2026-12-25).
 
-The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (the start of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
+The scene tries WebGPU first and falls back to WebGL 2; `?renderer=webgl` forces WebGL 2. The browser tests in `tests/browser` are part of `bun run check` and need Chromium once: `bunx --bun playwright install chromium`. They draw with SwiftShader, a software renderer, and compare the pictures with `scene.png` (from 25 m over the middle of the scene) and `flyover.png` (the middle of the benchmark flight) in `tests/browser`; after an intended change run `bun run test:browser --update-snapshots` and look at the new files. They say nothing about speed or about a real GPU.
 
 **Which tests to run,** agreed with the author on 2026-12-25:
 
 | Set | When | What |
 | --- | --- | --- |
 | Critical, `bun run critical`, about half a minute | Every task, and before every push | Types, lint, the unit tests without the slow files (the list in `test:critical` in `package.json`), with `golden.json` and the rules of the storm among them, and the browser tests with the tag `@critical`: the scene on WebGPU and on WebGL 2, the cloud and the tornado in a picture, the same wind and funnel on the CPU and the GPU, the storm in the worker |
-| By topic | When the task touches it, on top of the critical ones | Sky and clouds: `cloud`, `cumulus`, `cirrus`, `exposure` and the browser files `cloud`, `sky`, `storm-nodes`. Storm and tornado: `phases`, `playback`, `precipitation`, `lightning`, `rope`, `benchmark-storm` and the browser file `storm-nodes`. Field: `waves` and the browser files `grass`, `scene`. Viewer, panel and benchmark: the browser files with these names |
+| By topic | When the task touches it, on top of the critical ones | Sky and clouds: `cloud`, `cumulus`, `cirrus`, `exposure` and the browser files `cloud`, `sky`, `storm-nodes`. Storm and tornado: `phases`, `playback`, `precipitation`, `lightning`, `rope`, `benchmark-storm` and the browser file `storm-nodes`. Field: `waves` and the browser files `grass`, `scene`. Viewer, player and benchmark: the files with these names, unit and browser |
 | All, one after the other: `bun run typecheck && bun run lint && bun run test`, about a minute, then `bun run test:browser --workers=2`, 15.7 minutes for 112 tests on 2026-12-28. `bun run check` does the same with 8 processes on the M4 Max, which is too much: two already keep it busy. The slowest test, `storm-nodes.spec.ts:179`, then took 108 to 162 s of its 180 s, so on a busy computer it can run out of time without a fault | At a milestone: the end of a stage, a decision point of the plan, a new version of three.js or another library, before other people get the game. Also now and then when the computer is free | Everything, also the copies on WebGL 2, five days of weather and rare errors |
 
 One file: `bun run test rope`, which runs every file with this in its path, `bun run test:browser cloud`, which also builds. A change of documents alone needs no tests. The price: an error in WebGL 2 or in rare weather is found later and among more changes.
@@ -456,19 +457,19 @@ Address parameters, which can be combined:
 | --- | --- |
 | `renderer=webgl` | Forces WebGL 2 |
 | `seed=42` | Seed of the run, an integer from 0 to 4294967295. Without it, or with a wrong value, the seed is 1 |
-| `panel=off` | Opens the page without the debug panel. The P key shows and hides it |
+| `panel=off` | Opens the page with nothing over the picture, also no "Show controls". The P key shows and hides the player |
 | `flyover=0.5` | Starts the camera at this point of the benchmark flight, 0 to 1 |
 | `date=2016-05-21` | Date in Kansas for the position of the sun. Without it, or with a date that does not exist, the one shown here, a day with a full moon (the author, 2026-12-27). The sounding is that of 24 May and does not change with it |
 | `time=18:30` | Civil time in Kansas, 00:00 to 23:59, with daylight saving time when it is in force. Without it 18:30 |
-| `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover` |
+| `camera=0,0,10000,270,-5` | Puts the camera at a place: east, north and up in m, heading clockwise from north and pitch in degrees. Goes before `flyover`. Without both, it stands at eye level, 1.7 m (`eyeLevel`), near the middle of the scene and looks at the storm 5 km away (the author, 2026-12-28); before that it was 25 m up |
 | `storm=1200` | Begins at this second of the storm, 0 to 28800. Without it, at 480 s, when there is noticeable wind at the start of the scene |
 | `pause` | The storm stands still, and with it the grass. The browser tests use it for pictures |
 | `wind=25` | An even wind of this speed in m/s with gusts, instead of the wind of the storm |
-| `ratio=2` | Draws at most 2 pixels for each of the page along a side instead of 1.5, for a sharper picture on a Retina screen. The debug panel changes it without a reload. Without it, or with another number, 1.5 (the author, 2026-12-27) |
-| `calm=0`, `calm=1` | All rays of the cloud in every frame, or fewer in calm parts of the picture, see "Fewer rays in calm tiles" in section 10. The debug panel changes it without a reload. Without it, as in `cloudDrawing.calm.isOn` |
+| `ratio=2` | Draws at most 2 pixels for each of the page along a side instead of 1.5, for a sharper picture on a Retina screen. The settings change it without a reload. Without it, or with another number, 1.5 (the author, 2026-12-27) |
+| `calm=0`, `calm=1` | All rays of the cloud in every frame, or fewer in calm parts of the picture, see "Fewer rays in calm tiles" in section 10. The settings change it without a reload. Without it, as in `cloudDrawing.calm.isOn` |
 | `look=clean` | The clean picture. Without it, or with `look=footage`, the picture as from a video camera, see "Look footage" in section 10 |
 | `lines=720`, `480`, `full` | Rows of the whole scene, which the browser enlarges to the window. Without it, 720, and with `look=clean` `full`, as many as `ratio` allows |
-| `noise=0` to `2`, `lens=0` to `2`, `evening=0` | Not with `look=clean`: times the chosen noise, times the chosen softness of the lens, no exposure of the evening. The debug panel changes these, `look` and `lines` without a reload |
+| `noise=0` to `2`, `lens=0` to `2`, `evening=0` | Not with `look=clean`: times the chosen noise, times the chosen softness of the lens, no exposure of the evening. The settings change these, `look` and `lines` without a reload |
 | `grass=0.5` | Share of the blades of grass, 0 to 1. The browser tests that are not about the picture use 0, because their software renderer needs most of its time for the blades |
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
@@ -478,7 +479,7 @@ Address parameters, which can be combined:
 
 Times come from `FrameTimer` in `src/render/timing.ts`, one record per frame. GPU time is measured with `timestamp-query` on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2. Without them it is `null`, never CPU time. Passes may overlap on the GPU, so their WebGPU times do not have to add up to the time of the frame.
 
-Benchmark: https://alekseipodolski.github.io/stormchaser/?benchmark, also linked from the hint at the bottom of the scene. After a click on Start it estimates the refresh rate from empty frames, flies the path once in 3 s as a warm-up, then flies it again in 30 s and measures. The camera position depends only on the time since the start. The drawing buffer is always 1920×1080 physical pixels, scaled to the window. The values are in `src/config/benchmark.ts`.
+Benchmark: https://alekseipodolski.github.io/stormchaser/?benchmark, also linked from the settings of the player, under Dev. After a click on Start it estimates the refresh rate from empty frames, flies the path once in 3 s as a warm-up, then flies it again in 30 s and measures. The camera position depends only on the time since the start. The drawing buffer is always 1920×1080 physical pixels, scaled to the window. The values are in `src/config/benchmark.ts`.
 
 The JSON report is built in `src/debug/benchmark-report.ts` and is only downloaded or copied, never sent. It contains the build commit, date, backend, adapter, browser, drawing buffer size, refresh rate, timer methods with their observed steps, and the mean, median, 95th and 99th percentile and maximum of the frame interval and of the CPU and GPU time of each pass. After these come the raw values of every frame. A pass has a budget in the report only if its name is in the frame budget table of `docs/PLAN.md`. The frame interval cannot show the cost of a frame that fits into one refresh of the display; the pass times can.
 
@@ -498,7 +499,7 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 | 1.8 | Precipitation with a hook | The forward flank is elongated downwind, it is clear under the updraft, the hook is visible on the map |
 | 1.9 | 2D viewer | Radar, wind, and the tornado path with time scrubbing |
 
-**The viewer** is at https://alekseipodolski.github.io/stormchaser/?viewer, also linked from the hint at the bottom of the scene. It shows one storm from above, north up. The code is in `src/debug/viewer.ts` and the files it imports, the values are in `src/config/viewer.ts`.
+**The viewer** is at https://alekseipodolski.github.io/stormchaser/?viewer, also linked from the settings of the player, under Dev. It shows one storm from above, north up. The code is in `src/debug/viewer.ts` and the files it imports, the values are in `src/config/viewer.ts`.
 
 - **Everything on the map belongs to one moment and one height above the ground**, which the page names. The storm does not step until a picture is complete. Jumping back plays the storm again from the start, so a moment looks the same however it was reached.
 - **Reflectivity** comes straight from the precipitation of the model, in the usual colors of the US weather service. It has no delay, no beam height, and no beam width; those belong to section 6 and stage 3. The dotted square is the edge of the precipitation map; outside it there is never an echo.
@@ -653,6 +654,26 @@ On the page `windAt(windFrame(moment.run.wind, moment.state), p, out)` gives the
 | Hail, mm | 0.1 + 1% | 0.009 | 0.036 |
 
 No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same largest differences. The run on the real GPU was made by hand; the test suite uses SwiftShader. The real GPU differs more, because its texture filter has only 256 steps between two cells.
+### 2.43 The first seconds of the page
+
+**Shaders in the background,** `src/render/shader-warm-up.ts`. A browser builds a pipeline when it is drawn for the first time, one after the other, and Chrome shows no picture of the page meanwhile, not even an animation in CSS. So `createView` first draws a frame that is only recorded: which object, camera and target each `renderer.render` gets. `compileAsync` of three.js builds the shaders for all of them at the same time, while the page goes on. This happens twice: for the field while the storm calculates, and for the cloud, the weather and everything that is hidden at first with the first moment of the storm. Until then the canvas stays empty, and `View.isReady` is false. The frames after that are the same as without it.
+
+- What is drawn only once, such as the picture of the sky, remembers the recorded frame as drawn. `startOver()` makes it forget that. A new part of the picture that keeps such a memory needs one too.
+- `compileAsync` of three.js 0.188 takes the depth buffer of the canvas also for a target without one, and then nothing it builds is used. `buildShaders` sets the right one for the time of the call. Look at this again with every new version of three.js.
+- Two things are still built when they are drawn: the last step to the canvas, and, without the look footage, the scene drawn straight to the canvas.
+- If the storm cannot be calculated, the canvas stays empty behind the message, and "Show controls" comes at once, so that one can choose another storm.
+
+**How far the loading is,** `src/game/boot-signals.ts`. `BootSignals` tells which steps are done: the scene, the first moment of the storm, the shaders built out of those known, the first picture. The number of shaders grows once, when the storm arrives, so it is no percentage. `isRunning`, and the promise `running`, say that the picture really runs: the storm is there and `boot.frames` frames in a row came no more than `boot.longest` apart. `#app[data-boot]` is `loading` and then `running`, and `?boot` writes every step into the console. The loading is over (`loadingOver`) with `running`, and at the latest `boot.slow` after the first picture, because a slow computer never draws so many frames in time.
+
+**The loading screen,** `src/game/loading`, values in `src/config/loading.ts`: a camera that begins to play. Chosen by the author on 2026-12-28 from sketches of the visual designer.
+
+- A blue ground without words, a triangle that blinks once a second, a row of 20 rectangles, and time and day of the game as in the address, without a year. All signs are drawn from square points of 3 px, 2 px in a window narrower than 760 px, each a whole number of pixels of the screen. The triangle is a table in `signs.ts`.
+- `early.ts` makes them before the code of the game is there: `vite.config.ts` writes it with its imports into `index.html`, about 4 kB. If the code cannot be loaded, it says so.
+- The row is a `progressbar` and moves only with finished steps: code 1, scene 2, storm 3, shaders 12, first picture 2. The shaders count against a fixed 37, because the real number grows when the storm arrives and the row would go back.
+- When the loading is over the blue breaks up in 0.83 s, course A6 of the sketches: bands of rows, first as squares of the picture, some lying aside, from a grid like that of a DV tape. `course.ts` has the pattern, always the same one, because its flashes were counted; a test holds it by a checksum. The squares come from one copy of the first picture, taken in the frame that draws it, and from two small ones made of it. The game runs below.
+- Triangle and date stay over the storm until 1.4 s with a soft shade under them, and at 1.5 s "Show controls" comes. A key or a click ends the effect at once, and the game gets it too.
+- With reduced motion nothing blinks and the blue fades in 0.3 s. The clean look has a dark ground and only the row. With `panel=off`, in the viewer and in the benchmark there is no loading screen. Every message about an error takes it away at once.
+
 ### 2.2 Sky and sun
 
 **Comparison of the methods.** Read: the papers of [Bruneton and Neyret (2008)](https://inria.hal.science/inria-00288758) and [Hillaire (2020)](https://sebh.github.io/publications/egsr2020.pdf), the code of [Bruneton (2017)](https://github.com/ebruneton/precomputed_atmospheric_scattering) (BSD, 3 clauses) and of [Hillaire](https://github.com/sebh/UnrealEngineSkyAtmosphere) (MIT). The numbers are theirs, on their graphics cards.
@@ -793,9 +814,9 @@ The GPU lowers its clock when it has little to do. Drawn 40 times in a row, the 
 - **Precision:** shaders never see a large coordinate. The CPU splits the place of the camera with 64 bits into whole cells and a rest (`anchor.ts`), and everything is drawn relative to the camera. So these materials have their `fog` off and add the haze by themselves.
 - **Settings** for task 2.8: `grass.density` and `grass.distance` in `src/config/field.ts`.
 
-**Passes.** A GPU can only be timed between render passes, and each pass has to store and load the whole picture. So `SceneDrawer` in `passes.ts` draws `scene` (the sky), `grass and crops` (with the wind map), `ground and roads` and `post-processing` one by one only while somebody listens to the timer: in the benchmark and with the open debug panel. Otherwise everything is one pass. The grass comes first, because it hides much of the ground.
+**Passes.** A GPU can only be timed between render passes, and each pass has to store and load the whole picture. So `SceneDrawer` in `passes.ts` draws `scene` (the sky), `grass and crops` (with the wind map), `ground and roads` and `post-processing` one by one only while somebody listens to the timer: in the benchmark and while the tab Dev of the settings is open. Otherwise everything is one pass. The grass comes first, because it hides much of the ground.
 
-**The storm on the page.** `view.show(moment)` puts a moment into the shaders. The debug panel plays the storm, stops it and jumps, and a new seed or day begins a new run at the same second. The benchmark does not use the worker: `recordFlightStorm` calculates 30 s near the strongest tornado of a fixed run before the flight, in about 0.2 s, and the moment depends only on the share of the flight.
+**The storm on the page.** `view.show(moment)` puts a moment into the shaders. The player plays the storm, stops it and jumps, see 2.42. A change of the weather begins a new run at the same second, another seed at the strongest moment of its first tornado. The benchmark does not use the worker: `recordFlightStorm` calculates 30 s near the strongest tornado of a fixed run before the flight, in about 0.2 s, and the moment depends only on the share of the flight.
 
 | Check | Limit, set before | Result |
 | --- | --- | --- |
@@ -1041,7 +1062,7 @@ Before that a ray had 110 steps of which none grew. Rays along the base, the anv
 
 **Depth.** The mesh `cloud` is drawn last, with premultiplied colors and a depth of its own in each pixel: the mean distance of what the ray saw, or before the ground where that is nearer, at 0.8 of its distance. The distance of the ground is that of the pixel itself: the ray belongs to a neighbor, and near the horizon the ground there can be several times as far. So solid things in front of the cloud hide it, and inside the cloud nothing special is needed. It writes no depth.
 
-**The picture from several frames.** A ray stands for 3×3 pixels, another one of them in each frame. On a screen with 1.5 pixels or more for each of the page along a side (Retina) it stands for 4×4 [TUNE], `raySquare`. Until 2026-12-25 it was 2×2 on a usual screen. Every pixel then gets its own ray once in 16 frames, a quarter of a second, and each frame goes to another quarter of the square. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
+**The picture from several frames.** A ray stands for 3×3 pixels, another one of them in each frame. On a screen with 1.5 pixels or more for each of the page along a side (Retina) it stands for 4×4 [TUNE], `raySquare`. Until 2026-12-25 it was 2×2 on a usual screen. Every pixel then gets its own ray once in 16 frames, a quarter of a second, and each frame goes to another quarter of the square. The old picture is read where the place in the storm was one frame ago, so the motion of the storm and of the camera are both followed. The place is as far away as the cloud, the rain or the dust that the rays met. A pixel of the ground with little of them before it (`beforeGround`) is as far away as the ground: it holds only what the shadow takes from the light of the air on the way there, and that grows quickly toward the horizon. With the distance of a thin veil of rain it took the value of a row nearer to the horizon, and a black band ran below the horizon while the camera moved. Its values are limited to those around the new rays. It is dropped after a jump of the storm by more than 20 s, a new run, another position of the sun, another size, or a jump of the camera by more than 1 km.
 
 **Fewer rays in calm tiles.** `cloudDrawing.calm`, `src/render/calm-tiles.ts`. The picture of the rays has tiles of 32×32. A tile in which every ray ends farther away than 8 km and where the tornado cannot be is calm: it gets new rays only in every other frame, in turn with its neighbors like the fields of a chessboard, and keeps the last ones in between. All tiles get rays in every frame while the view moves by more than a quarter of a pixel in a frame, while lightning is lit, for 32 frames after both, after a jump, nearer to the mesocyclone than 10 km, and on an overcast day. Frames with all rays use shaders without anything about tiles. In the others a mask in the depth keeps the rays out of the tiles that wait: a condition around the rays in their shader took 0.45 ms near the tornado, also for the rays that are followed. A ray keeps which of two frames in turn it belongs to, so the joining knows through which pixels it went. `calm=0` and `calm=1` in the address and the debug panel switch it.
 
@@ -1133,7 +1154,7 @@ passing(sunThickness)                           // share of the sunlight that ar
 - **Rain curtains:** done in task 2.7, after the loop of the cloud.
 - **Lightning** is added to `source` in `#trace`, task 2.7. The grid cannot take it, because it needs 20 frames.
 
-**Passes.** `cloud` is a pass of its own in the debug panel and in the benchmark. It contains the grid, the rays, the picture and the mesh. `cloud=0` in the address leaves out all of it with its shadows, also in the benchmark, whose report then has `cloud: false`, a warning and another file name.
+**Passes.** `cloud` is a pass of its own among the times under Dev and in the benchmark. It contains the grid, the rays, the picture and the mesh. `cloud=0` in the address leaves out all of it with its shadows, also in the benchmark, whose report then has `cloud: false`, a warning and another file name.
 
 | Check | Limit, set before | Result |
 | --- | --- | --- |
@@ -2059,3 +2080,21 @@ On the remarks of the meteorologist, accepted by the author in motion on 2026-12
 - *Fault:* at 20:45 a small cloud before the dark tower was a pale gray fleck, 35 to 39% of white against 14 to 25% beside it (storms 42 and 9, rear left).
 - *Cause*, by switching off one light at a time: the sun gives it nothing any more. The light of the sky from above makes it bright, 35% with it and 16% without. The light from the side and from the ground is drawn without color, for the time when sun and sky together make gray. The shadow of the storm is not the cause: with all of it the cloud still has 26%, and is still gray. The cloud of storm 17 is blue because its base is seen, where little light from above arrives.
 - *Repair:* with the sun from 1.2° down to -0.5° the tops lose 0.8 of the light from above, by the square of what the cloud over the place lets through, and the other light takes the color of the sky. The sunlight stays as it is. At 20:45 the two flecks have 25 to 26% and are blue. With all of the light from above gone they had 21%, but before clear sky the clouds were flat.
+
+### 2.42 The player
+
+Chosen by the author on 2026-12-28 from sketches. It replaces the debug panel on the usual page. `src/game/player`, values in `src/config/player.ts`, the cards in `src/config/moments.ts`, all words for the storm and the light in `src/game/player/texts.ts`. The settings for developers and the look stay in `src/debug`, and `src/main.ts` puts them into the tabs.
+
+- **Panel:** 54 px high, 12 px from the edge, at most 1720 px wide. On a phone (up to 760 px) 128 px, over the home indicator. A phone on its side and a tablet have the panel of a computer with bars of 40 px, 88 px high. All colors are variables at the top of `player.css`. No blur behind it. It writes into the page only what has changed; while the storm stands still that is nothing.
+- **Hidden when the page opens** (the author, 2026-12-28): over the picture is only "Show controls", also after a link. The button and P open the player. The hint and the open cards come when it is opened for the first time in this browser (`stormchaser.visited` in its storage); The button is quiet, has its full strength under the pointer and with the focus, and goes away while the pointer rests, but not before the player has been open once. M and ? do nothing while the player is hidden.
+- **Style** (the author, 2026-12-28, sketches "style 4"): a black ground of 92%. A button has no shape at rest and is filled under the pointer; what is open or on has a thin gray outline inside, also the speeds 10 and 60; the keyboard has a white frame outside. Play is a gray disc with a white sign. Yellow is only the sun, the marked card, the open tab and the sliders of the settings.
+- **Two bars** of 25 px without a gap, 40 px for the finger: the life of the storm from `buildTimeline`, and 12:00 to 21:30 or all 24 hours. That is what answers; drawn are 18 and 22 px, close to each other. A time outside of the useful hours shows all of them. The pointer catches the strongest moment of a tornado from 5 px. A drag stays with its bar and with the range it began on. Over the drawing lies a transparent slider of the browser, for the keyboard and for screen readers.
+- **Handles:** a white triangle on the black above the bar of the storm, whose point reaches 3 px into it, so it covers nothing; at 55% while the storm is calculated. On the bar of the day a round sun. Sunset and sunrise are signs there, half a sun with an arrow, and step aside for it; an hour under it goes away (`stepAside`). Their exact time comes in the bubble from 13 px, with the focus of the keyboard, and the sunset in the value for screen readers.
+- **Letters:** under the magnifier those on the orange are dark, and "tornado begins" and "ends" stand outside of it. Their contrast is at least 4.5:1, measured 7.1:1 or more on both bars, on a computer, a phone and under the magnifier. On the ground of the player the words of the buttons have at least 12:1, the small gray text 8.8:1, the gray outline of what is chosen 4.7:1 also under the pointer, the triangle 15:1, the sunset sign 14:1 on its plate, each before a white picture. The disc behind play stands out by only 1.5:1, but the white sign on it has 10:1. "Show controls" is quiet on purpose: 13:1 before a dark picture, 2.6:1 before a purely white one.
+- **The camera goes along** with every jump of the storm: next tornado, another storm or weather, the bar, the arrows. It keeps its place from the middle of the storm (`StormState.pos`, where the tornado is too), its height and its view, and comes back exactly. While the storm plays at 1 and 10 times it stands. At 60 times it goes along, because the storm is out of the picture after about 10 s otherwise. A camera in the address counts for the first picture.
+- **Sunset** on the bar is when the middle of the sun, lifted by the air, is on the horizon, 20:43 on 21 May. An almanac waits for the upper edge, about a minute more.
+- **Cards:** seed, second, time of day and camera, with the weather of the seed. They set the speed to 1. A card is marked until a setting changes, the camera leaves its place by 5 m or 15 degrees, or the storm has played on for 2 minutes. Open when the player is opened for the first time, afterwards behind Moments. The horizon of each lies above the open cards, also on a phone. `bun tools/moments/pictures.mjs <built folder>` makes the small pictures with the game; run it again after a change of the cards or of the look.
+- **While the storm is calculated** the words say so, and all of the old picture stays: air, light and camera of a card come together with its storm. If its thread reports an error or gives no answer for 30 s (`playback.patience`), the player says "Calculation failed", a notice says what to do, and the next jump tries again.
+- **Keys:** space, left and right (10 s, with Shift 1 min), comma and period (5 min of daylight), N, M, P, ? and Escape. They do not touch those of the flight. A focused bar takes the arrows for itself, a text field all keys. After a click with the mouse a button gives the focus back, so that space plays the storm.
+- **Times:** the frames are measured only while the tab Dev is open, because the measurement draws every part of the picture in a pass of its own.
+- **Speed of the calculation,** M4 Max, Chromium: at 60 times the storm keeps up exactly (1201 s in 20 s). A jump over 3:45 hours takes 0.23 s, one back to 0:23:30 0.16 s, another storm 1.2 s until it is seen.

@@ -1,7 +1,7 @@
 import type { DayIndices, Vec2 } from '../atmosphere/types';
 import { viewer as config } from '../config/viewer';
-import { createPhases, stepsPerSecond } from '../storm/phases';
-import type { Phase, StormState } from '../storm/types';
+import { createPhases, stepsPerSecond } from './phases';
+import type { Phase, StormState } from './types';
 
 // What happens during a whole run, found by playing its phases once from the start. Times are counted in steps of the
 // storm, because whole numbers do not drift.

@@ -6,7 +6,7 @@ import { dayWith } from '../game/run';
 import type { RunSettings } from '../game/run';
 import { Replay } from '../storm/replay';
 import type { StormState } from '../storm/types';
-import { element } from './element';
+import { element } from '../game/element';
 import { LayerImage, layerScales } from './layers';
 import type { Layer, Sampling } from './layers';
 import { scaleFor, toGround, zoomAt } from './map-view';
@@ -17,7 +17,7 @@ import { drawMap, formatLength } from './storm-map';
 import type { Marks } from './storm-map';
 import {
   buildTimeline, formatTime, interestingStep, nextStart, nextTornadoSeed, previousStart, stepsPerSecond,
-} from './timeline';
+} from '../storm/timeline';
 import { button, checkbox, choice, legend, timeSlider } from './viewer-controls';
 import { describeDay, describePoint, describeRun, describeStorm, factList } from './viewer-readout';
 

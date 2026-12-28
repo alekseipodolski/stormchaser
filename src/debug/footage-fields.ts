@@ -1,7 +1,7 @@
 import { footage as config } from '../config/footage';
 import { sceneLines } from '../config/view';
 import type { View } from '../render/view';
-import { element } from './element';
+import { element } from '../game/element';
 import { radios, withValue } from './radios';
 
 const looks = ['clean', 'footage'] as const;
@@ -43,8 +43,8 @@ export function linesOf({ look, lines }: Pick<FootageChoice, 'look' | 'lines'>):
   return look === 'footage' ? config.lines : null;
 }
 
-/** Sets the look, and gives the part of the debug panel for it: everything works at once and stays in the address. */
-export function footageFields(view: Pick<View, 'footage' | 'limitLines'>, chosen: FootageChoice): HTMLElement[] {
+/** Sets the look, and gives the settings of the player for it: everything works at once and stays in the address. */
+export function footageFields(view: Pick<View, 'footage' | 'limitLines'>, chosen: FootageChoice): { look: HTMLElement[]; rows: HTMLElement } {
   const { footage } = view;
   let now = chosen;
   const set = (change: Partial<FootageChoice>) => {
@@ -71,13 +71,13 @@ export function footageFields(view: Pick<View, 'footage' | 'limitLines'>, chosen
     show();
     return element('label', {}, label, input, output);
   };
-  const rowChoice = radios<Lines>('lines', 'Rows', allLines.map((value) => ({ value, text: String(value) })), 'full', (lines) => set({ lines }));
+  const rowChoice = radios<Lines>('lines', 'Lines of the picture', allLines.toReversed().map((value) => ({ value, text: value === 'full' ? 'Full' : String(value) })), 'full', (lines) => set({ lines }));
   const ofFootage = [
-    slider('noise', 'Noise'),
+    slider('noise', 'Grain'),
     slider('lens', 'Soft lens'),
-    radios('evening', 'Evening light', [{ value: 1, text: 'on' }, { value: 0, text: 'off' }], now.hasEvening ? 1 : 0, (value) => set({ hasEvening: value === 1 })),
+    radios('evening', 'Evening exposure', [{ value: 1, text: 'On' }, { value: 0, text: 'Off' }], now.hasEvening ? 1 : 0, (value) => set({ hasEvening: value === 1 })),
   ];
-  const lookChoice = radios('look', 'Picture', looks.map((value) => ({ value, text: value })), now.look, (look) => set({ look }));
+  const lookChoice = radios<Look>('look', 'Picture', [{ value: 'footage', text: 'Footage' }, { value: 'clean', text: 'Clean' }], now.look, (look) => set({ look }));
   set({});
-  return [element('h2', {}, 'Look'), lookChoice, rowChoice, ...ofFootage];
+  return { look: [lookChoice, element('p', { className: 'note' }, 'Footage looks like a video camera.'), ...ofFootage], rows: rowChoice };
 }
