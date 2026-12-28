@@ -8,7 +8,7 @@ import {
   anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, forwardFlank, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
   tower as towerConfig, unevenStorm, wallCloud,
 } from '../config/cloud';
-import { anvilVeil, cloudDrawing } from '../config/cloud-drawing';
+import { anvilVeil, cloudDrawing, lowSun } from '../config/cloud-drawing';
 import { cloudBox, cloudFrame } from '../storm/cloud';
 import type { CloudField, CloudFrame, Lowering } from '../storm/cloud';
 import { noiseSize } from '../storm/cloud-noise';
@@ -420,6 +420,13 @@ export function createCloudNodes() {
     return vec3(underside, rim, at.sub(flank.place).dot(flank.along));
   }
 
+  /** How much a place over the base with this normal is on the wall of the tower and not on an underside, 0..1, see `lowSun.wall`. */
+  function onTowerWall(place: Vector3Node, normal: Vector3Node): Float {
+    const { upright, beside, above } = lowSun.wall;
+    const outside = place.xy.sub(tower.xy).sub(lean.mul(place.z.sub(base))).length().sub(tower.z);
+    return normal.z.abs().div(upright).clamp(0, 1).oneMinus().mul(outside.smoothstep(...beside).oneMinus()).mul(place.z.sub(bottom).smoothstep(...above));
+  }
+
   /** Both noises and the slope of the lumps, -1 to 1, at a place given in tiles. */
   const sample = (place: Vector3Node): Node<'vec4'> => vec4(noise.sample(place.add(0.5 / noiseSize)).level(int(0))).mul(2).sub(1);
   /** One value of the noise, -1 to 1, at a place given in tiles. */
@@ -815,6 +822,7 @@ export function createCloudNodes() {
     shapeAt,
     anvilRimAt,
     anvilOver,
+    onTowerWall,
     surfaceAt,
     densityFrom,
     reliefAt,

@@ -648,7 +648,7 @@ export class Cloud {
                 const sunny = isBelow.max(normal.z.negate().div(lowSun.facesDown)).clamp(0, 1);
                 everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low, sunny));
               });
-              source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under)).mul(arrives)).add(everywhere.mul(open).div(PI)));
+              source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under, nodes.onTowerWall(place, normal))).mul(arrives)).add(everywhere.mul(open).div(PI)));
               if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
             });
 

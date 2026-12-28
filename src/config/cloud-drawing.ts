@@ -55,6 +55,13 @@ export const lowSun = {
    * flat under the base and make it as orange as the sky, so nothing would be in the shadow.
    */
   real: 0.2, // TUNE
+  /**
+   * A trial until the author has decided, `?wall=1`: the same share on the upright wall of the tower above the base, which the low sun really reaches. With
+   * that of the underside the foot of the tower was dark with a hard edge under the lit part. `upright`: cosine of the angle between the surface and the
+   * vertical at which it is no wall any more. `beside`: m outside of the tower between which it ends, `above`: m above the base between which it begins. `elevations`: degrees of the sun between which it
+   * begins, so the dusk stays as it is.
+   */
+  wall: { isOn: false, real: 0.38, upright: 0.35, beside: [500, 2000], above: [0, 300], elevations: [0, 5] }, // TUNE
   /** The same for the rain up there, between these shares of the height of the base. Below it glows more. */
   rainFrom: [0.2, 1.2], // TUNE
   /** Share of that loss which the rain near the ground has too, or it would be as bright as the sky and no shafts would be seen. */

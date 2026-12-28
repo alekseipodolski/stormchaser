@@ -95,6 +95,10 @@ export class CloudLight {
   readonly #sky: Sky;
   /** Strength of the light of `lowSun` for this height of the sun, 0..1. */
   readonly #low = uniform(0);
+  /** `lowSun.wall.real` for this height of the sun, or `lowSun.real` without that trial. */
+  readonly #wall = uniform(lowSun.real);
+  /** The trial `lowSun.wall`. */
+  isWallLit: boolean = lowSun.wall.isOn;
   /** Cosine and sine of the elevation of the way whose open part is `side`. */
   readonly #slant = uniform(new Vector2(1, 0));
   /** Light of the low sun on a surface that faces it, klx, where `side` is 1. The same for all rays. */
@@ -163,6 +167,9 @@ export class CloudLight {
     const [from, full, until, end] = lowSun.elevations.map((x) => x * Math.PI / 180) as [number, number, number, number];
     const lowAt = (elevation: number) => ease((elevation - from) / (full - from)) * ease((end - elevation) / (end - until));
     this.#low.value = lowAt(apparentElevation);
+    const [begins, whole] = lowSun.wall.elevations;
+    const lit = this.isWallLit ? ease((apparentElevation * 180 / Math.PI - begins) / (whole - begins)) : 0;
+    this.#wall.value = lowSun.real + lit * (lowSun.wall.real - lowSun.real);
     // Then the open side is that of the sun, also a while after sunset. In between it turns from the one to the other.
     const { holds, leaves: [stays, gone] } = lowSun.sunset;
     const degrees = apparentElevation * 180 / Math.PI;
@@ -207,9 +214,10 @@ export class CloudLight {
     return this.#strip.mul(mix(float(least), most, side)).mul(mood.field).mul(mix(mood.lift, 1, gray));
   }
 
-  /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */
-  direct(under: Float): Float {
-    return under.mul(this.#low).mul(1 - lowSun.real).oneMinus();
+  /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. `wall`: 1 on the wall of the tower. */
+  direct(under: Float, wall?: Float): Float {
+    const left = wall ? mix(float(lowSun.real), this.#wall, wall) : float(lowSun.real);
+    return under.mul(this.#low).mul(left.oneMinus()).oneMinus();
   }
 
   /** Times the light that comes up from the ground to a height in m: at dusk more near the field, see `dusk.fromLand`. Not under a closed cover of cloud. */

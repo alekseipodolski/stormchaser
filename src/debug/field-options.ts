@@ -1,3 +1,4 @@
+import { lowSun } from '../config/cloud-drawing';
 import { towerFoot } from '../config/rain';
 import { hazeDays } from '../config/sky';
 import type { HazeKind } from '../config/sky';
@@ -34,10 +35,10 @@ export function isCirrusDrawn(search: string): boolean {
   return new URLSearchParams(search).get('cirrus') !== '0';
 }
 
-/** `?foot=1`: the trial `towerFoot` of src/config/rain.ts, 0 without it. */
-export function parseTrial(search: string, name: 'foot'): boolean {
+/** `?foot=1` and `?wall=1`: the trials `towerFoot` of src/config/rain.ts and `lowSun.wall` of src/config/cloud-drawing.ts, 0 without them. */
+export function parseTrial(search: string, name: 'foot' | 'wall'): boolean {
   const chosen = new URLSearchParams(search).get(name);
-  return chosen === '0' || chosen === '1' ? chosen === '1' : towerFoot.isOn;
+  return chosen === '0' || chosen === '1' ? chosen === '1' : (name === 'foot' ? towerFoot : lowSun.wall).isOn;
 }
 
 /** `?haze=clear`, `usual` or `thick`: the air of another day, to compare the pictures. null without it or with another word. */
