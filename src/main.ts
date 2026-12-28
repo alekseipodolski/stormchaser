@@ -68,7 +68,6 @@ async function openScene(container: HTMLElement): Promise<void> {
     const { cloud } = view;
     if (cloud) {
       cloud.hasCalmTiles = parseCalm(location.search);
-      cloud.light.isWallLit = parseTrial(location.search, 'wall');
       if (cloud.rain) cloud.rain.isFootClear = parseTrial(location.search, 'foot');
     }
     const freeCamera = new FreeCamera(view.camera);
