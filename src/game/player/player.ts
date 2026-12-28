@@ -19,7 +19,7 @@ import { button, icon, setAttribute, setText } from './icons';
 import { linkTo } from './link';
 import { goAlong, isStillThere, poseOf } from './marked';
 import { pictures } from './pictures';
-import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks } from './scale';
+import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks, sunText } from './scale';
 import type { PlacedTick, Range } from './scale';
 import { Settings } from './settings';
 import type { SettingsTab } from './settings';
@@ -144,7 +144,7 @@ export class Player {
     this.#dayBar = new Bar({
       kind: 'day', name: 'Time of day', step: config.dayStep,
       choose: (value) => Math.round(value),
-      describe: (value) => `${formatHour(value / 60)}  ${lightText(value, this.#sun)}`,
+      describe: (value, unit) => this.#describeDay(value, unit),
       onInput: (value) => this.#setMinute(value),
     }, update);
 
@@ -346,7 +346,7 @@ export class Player {
       ticks: placeTicks(dayTicks(this.#sun, day, this.#dayBar.width), day, this.#dayBar.width)
         .map((tick) => ({ ...tick, className: tick.at > rise && tick.at < set ? 'light' : '' })),
     }));
-    this.#dayBar.show(this.#minute, `${clock}, ${light}`, false);
+    this.#dayBar.show(this.#minute, `${clock}, ${light}, ${sunText('sunset', set).replace('Sunset', 'sunset at')}`, false);
 
     const playName = playing ? 'Pause' : 'Play';
     if (this.#play.ariaLabel !== playName) {
@@ -357,6 +357,7 @@ export class Player {
     const speed = config.speeds[this.#speedNow] ?? 1;
     setText(this.#speed, `${speed}×`);
     setAttribute(this.#speed, 'aria-label', `Speed of the storm: ${speed} times`);
+    if (this.#speed.classList.contains('fast') !== speed > 1) this.#speed.classList.toggle('fast', speed > 1);
     setAttribute(this.#zoom, 'aria-pressed', String(this.#near !== null));
     setAttribute(this.#allDay, 'aria-pressed', String(day[0] === config.wholeDay[0]));
     setText(this.#lifeText, describeLife(life));
@@ -368,6 +369,15 @@ export class Player {
       const text = !isChosen ? `${formatHour(minute / 60)}, storm ${seed}` : this.#awaited ? calculatingText[1] : 'You are here';
       if (note.textContent !== text) note.replaceChildren(...text === 'You are here' ? [icon('check')] : [], text);
     }
+  }
+
+  /** The time under the pointer with its light, and near a sign of the sun the exact time of that. */
+  #describeDay(minute: number, unit: number): string {
+    const own = formatHour(minute / 60);
+    const near = ([['sunset', this.#sun.set], ['sunrise', this.#sun.rise]] as const).find(([, at]) => Math.abs(minute - at) < config.signReach * unit);
+    if (!near) return `${own}  ${lightText(minute, this.#sun)}`;
+    const text = sunText(near[0], near[1]);
+    return text.endsWith(own) ? text : `${own}  ${text}`;
   }
 
   /** The time for a screen reader, or null: it would read every second of a storm that plays. */

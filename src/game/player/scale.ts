@@ -52,6 +52,8 @@ export interface Tick {
   readonly isKey?: boolean;
   /** Before or after its place instead of over it. */
   readonly beside?: 'before' | 'after';
+  /** A sign is drawn, and the text comes with the focus of the keyboard. */
+  readonly sign?: 'sunset' | 'sunrise';
 }
 export interface PlacedTick extends Tick {
   /** px from the left end of the bar. */
@@ -61,7 +63,7 @@ export interface PlacedTick extends Tick {
 }
 
 /** px, a little more than the text needs, with room on both sides or, beside its place, on one. */
-export const widthOf = ({ text, beside }: Pick<Tick, 'text' | 'beside'>) => beside ? text.length * 6.6 + 6 : text.length * 7.7 + 14;
+export const widthOf = ({ text, beside, sign }: Pick<Tick, 'text' | 'beside' | 'sign'>) => sign ? 26 : beside ? text.length * 6.6 + 6 : text.length * 7.7 + 14;
 /** px. A wider bar gets longer words. */
 const wideBar = 620;
 
@@ -88,35 +90,24 @@ export interface Label {
   readonly width: number;
   /** Where it may step aside, or null if it goes away instead. */
   readonly within: Range | null;
-  /** Its width without the icon, if it has one. */
-  readonly short?: number;
-}
-/** How far to move it, px, or null to hide it. */
-export interface Step {
-  readonly shift: number | null;
-  readonly isShort: boolean;
 }
 
-/** Keeps what is written clear of the handle: a label steps to the nearer side of it, and what then lies under one goes away. */
-export function stepAside(labels: readonly Label[], handle: Range): Step[] {
+/**
+ * Keeps what is written clear of the handle: a label steps to the nearer side of it, and what then lies under one goes away.
+ * Gives how far to move each, px, or null to hide it.
+ */
+export function stepAside(labels: readonly Label[], handle: Range): (number | null)[] {
   const used: Range[] = [];
   const isFree = (left: number, width: number) => [handle, ...used].every(([from, to]) => left >= to || left + width <= from);
-  const steps = labels.map(({ left, width, within, short }): Step | null => {
+  const steps = labels.map(({ left, width, within }) => {
     if (!within) return null;
-    for (const [isShort, size] of [[false, width], ...short === undefined ? [] : [[true, short] as const]] as const) {
-      const start = left + (width - size) / 2; // it gets shorter around its middle
-      const places = [start, handle[0] - size, handle[1]].filter((place) => place >= within[0] && place + size <= within[1] && isFree(place, size));
-      const best = places.toSorted((a, b) => Math.abs(a - start) - Math.abs(b - start))[0];
-      if (best === undefined) continue;
-      used.push([best, best + size]);
-      return { shift: best - start, isShort };
-    }
-    return { shift: null, isShort: false };
+    const places = [left, handle[0] - width, handle[1]].filter((place) => place >= within[0] && place + width <= within[1] && isFree(place, width));
+    const best = places.toSorted((one, other) => Math.abs(one - left) - Math.abs(other - left))[0];
+    if (best === undefined) return null;
+    used.push([best, best + width]);
+    return best - left;
   });
-  return steps.map((step, i) => {
-    const { left, width } = labels[i] ?? { left: 0, width: 0 };
-    return step ?? { shift: isFree(left, width) ? 0 : null, isShort: false };
-  });
+  return labels.map(({ left, width, within }, i) => within ? steps[i] ?? null : isFree(left, width) ? 0 : null);
 }
 
 /** Every multiple of the first of the steps whose ticks are at least `apart` px from each other. */
@@ -141,10 +132,11 @@ export function stormTicks({ tornadoes }: StormLife, range: Range, width: number
   }))];
 }
 
-/** The hours, sunset and sunrise. */
+export const sunText = (sign: 'sunset' | 'sunrise', at: number) => `${sign === 'sunset' ? 'Sunset' : 'Sunrise'} ${formatHour(at / 60)}`;
+const sunTick = (sign: 'sunset' | 'sunrise', at: number) => ({ at, text: sunText(sign, at), isKey: true, sign });
+
+/** The hours, and signs for sunset and sunrise. */
 export function dayTicks({ rise, set }: SunTimes, range: Range, width: number): Tick[] {
-  const isWide = width > wideBar;
-  const sun = (name: string, at: number) => ({ at, text: `${isWide ? `${name} ` : ''}${formatHour(at / 60)}`, isKey: true });
-  const hours = multiples(range, width, [60, 120, 180, 360], isWide ? 74 : 62);
-  return [sun('Sunset', set), sun('Sunrise', rise), ...hours.map((at) => ({ at, text: formatHour(at / 60) }))];
+  const hours = multiples(range, width, [60, 120, 180, 360], width > wideBar ? 74 : 62);
+  return [sunTick('sunset', set), sunTick('sunrise', rise), ...hours.map((at) => ({ at, text: formatHour(at / 60) }))];
 }

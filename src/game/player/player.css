@@ -4,13 +4,19 @@
   /* All colors of the player are here. */
   --ink: #f2f5f4;
   --dim: #b9c5c9;
-  --ground: rgb(13 18 21 / 88%); /* no blur behind it: that would cost time in every frame */
+  --ground: rgb(13 18 21 / 92%); /* no blur behind it: that would cost time in every frame */
   --edge: rgb(255 255 255 / 16%);
-  --field: #232c32;
-  --hover: #303b42;
-  --card-hover: #26323a;
+  /* Buttons have a shape only under the pointer or the finger. What is open or on has a thin outline. */
+  --word: #dfe5e6;
+  --hover: rgb(255 255 255 / 13%);
+  --pressed: rgb(255 255 255 / 8%);
+  --chosen: rgb(255 255 255 / 58%);
+  --field: rgb(255 255 255 / 8%); /* buttons and fields of the settings */
+  --disc: #38434a;
+  --disc-hover: #4a5760;
+  --disc-pressed: #2b353b;
+  --card-hover: #232d33;
   --amber: #ffbd59;
-  --amber-hover: #ffce82;
   --solid: #0d1215;
   /* "Show controls", see showButton in src/config/player.ts */
   --quiet-ground: rgb(13 18 21 / var(--show-ground));
@@ -22,15 +28,15 @@
   --light: #fff; /* the handle, the bubble, the ring of the focus, and what is written on something dark */
   --dark: #10161a; /* what is written on something light */
   --thin: #ffffff55;
+  --halo: 0 0 0 5px #000a; /* around the frame of the focus, on a bright sky */
   --key: #ffffff14;
   /* The bar of the storm */
   --rail: #3a474f;
   --tornado: #ff7a55;
   --builds: #38525f;
   --quiet: #2b3a43;
-  --busy: #8a989f;
   --sun: #ffd77a;
-  --label: rgb(13 18 21 / 82%);
+  --label: rgb(13 18 21 / 85%);
   /* The bar of the day, see `dayColors` in player.ts */
   --night: #1b2744;
   --sunrise: #d58a63;
@@ -45,6 +51,7 @@
   --late-dusk: #2c365f;
   --dark-sky: #111830;
   --gap: 12px; /* the field around the panel */
+  --rail-height: 18px; /* how high a bar is drawn. What answers the pointer is higher */
   --side: max(var(--gap), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), calc((100vw - 1720px) / 2));
   --low: max(var(--gap), env(safe-area-inset-bottom, 0px)); /* room for the home indicator of a phone */
   color: var(--ink);
@@ -58,7 +65,7 @@
 .player :is(button, input) { font: inherit; color: inherit; }
 .player button { cursor: pointer; }
 .player a { color: var(--link); }
-.player :focus-visible { outline: 3px solid var(--light); outline-offset: 2px; box-shadow: 0 0 0 6px #000a; }
+.player :focus-visible { outline: 2px solid var(--light); outline-offset: 2px; box-shadow: var(--halo); }
 .player .narrow, .player .button.narrow { display: none; }
 
 .player .button {
@@ -69,17 +76,23 @@
   min-width: 32px;
   height: 32px;
   padding: 0 11px;
-  border: 1px solid var(--edge);
+  border: 0;
   border-radius: 7px;
-  background: var(--field);
+  background: none;
+  color: var(--word);
   white-space: nowrap;
 }
-.player .button:hover { background: var(--hover); }
-.player .button:is([aria-pressed='true'], [aria-expanded='true']) { border-color: var(--ink); background: var(--ink); color: var(--dark); }
+.player :is(.settings, .hint) .button { background: var(--field); }
+@media (hover: hover) { .player .button.button:hover { background: var(--hover); color: var(--light); } } /* a finger would leave it behind */
+.player .button.button:active { background: var(--pressed); }
+.player .button:is([aria-pressed='true'], [aria-expanded='true'], .fast) { box-shadow: inset 0 0 0 1.5px var(--chosen); color: var(--light); }
+.player .button:is([aria-pressed='true'], [aria-expanded='true'], .fast):focus-visible { box-shadow: inset 0 0 0 1.5px var(--chosen), var(--halo); }
+.player .button.fast { font-weight: 700; }
 .player .button.square { width: 32px; padding: 0; }
 .player .button svg { flex: none; width: 16px; height: 16px; fill: currentColor; }
-.player .button.play { width: 40px; height: 40px; border-color: var(--amber); border-radius: 50%; background: var(--amber); color: var(--dark); }
-.player .button.play:hover { background: var(--amber-hover); }
+.player .button.play { width: 40px; height: 40px; border-radius: 50%; background: var(--disc); color: var(--light); }
+@media (hover: hover) { .player .button.button.play:hover { background: var(--disc-hover); } }
+.player .button.button.play:active { background: var(--disc-pressed); }
 .player .button.play svg { width: 18px; height: 18px; }
 .player .button.speed { width: 44px; padding: 0; }
 
@@ -105,62 +118,81 @@
 .player .texts { display: flex; gap: 8px; align-items: baseline; overflow: hidden; line-height: 20px; white-space: nowrap; }
 .player .texts strong { font-size: 15px; font-weight: 600; }
 .player .texts span { color: var(--dim); font-size: 13px; }
+/* Level with the drawn bars, which touch each other. */
+.player .of-storm { translate: 0 calc(11.5px - var(--rail-height) / 2); }
+.player .of-day { translate: 0 calc(var(--rail-height) / 2 - 11.5px); }
 
-/* The two bars lie against each other: 25 px each, and the border between them is exact for the pointer. */
-.player .bar { position: relative; height: 25px; cursor: pointer; touch-action: none; user-select: none; }
+/* The two bars lie against each other: 25 px each, and the border between them is exact for the pointer. They are drawn lower, `--top` from the upper edge. */
+.player .bar { --top: 6px; position: relative; height: 25px; cursor: pointer; touch-action: none; user-select: none; }
+.player .bar.day { --top: 1px; }
+.player .bar:has(input:focus-visible) { z-index: 1; border-radius: 4px; outline: 2px solid var(--light); outline-offset: 1px; }
 .player .bar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
-.player .bar .rail { position: absolute; inset: 2px 0; overflow: hidden; border-radius: 5px; background: var(--rail); }
-.player .bar input:focus-visible + .rail { outline: 3px solid var(--light); outline-offset: 1px; }
+.player .bar .rail { position: absolute; top: var(--top); right: 0; left: 0; height: var(--rail-height); overflow: hidden; border-radius: 4px; background: var(--rail); }
 .player .bar i { position: absolute; top: 0; bottom: 0; }
 .player .bar .tornado { background: var(--tornado); }
 .player .bar .builds { background: var(--builds); }
 .player .bar .quiet { background: var(--quiet); }
 .player .bar :is(.name, .tick) {
   position: absolute;
-  top: 2px;
+  top: var(--top);
   color: var(--light);
   font-size: 12px;
-  line-height: 21px;
+  line-height: var(--rail-height);
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
 }
 .player .bar .name { display: flex; gap: 3px; align-items: center; color: var(--dark); font-weight: 600; }
 .player .bar .name svg { width: 13px; height: 13px; fill: currentColor; }
-.player .bar .name.short svg { display: none; }
 .player .bar .light { color: var(--dark); }
 .player .bar .first { margin-left: 4px; transform: none; }
 .player .bar .last { margin-left: -4px; transform: translateX(-100%); }
 .player .bar .key { padding: 0 5px; border-radius: 4px; background: var(--label); color: var(--light); font-weight: 600; }
+/* Half a sun on the horizon. Its words come with the focus of the keyboard; the pointer gets them in the bubble. */
+.player .bar .sign { width: 20px; height: var(--rail-height); padding: 0; }
+.player .bar .sign svg { display: block; width: 16px; height: 16px; margin: calc((var(--rail-height) - 16px) / 2) auto 0; }
+.player .bar .sign .half { fill: currentColor; }
+.player .bar .sign .lines { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.player .bar .tip { bottom: 62px; left: 50%; display: none; }
+.player .bar input:focus-visible ~ .marks .tip { display: block; }
+.player .bar:is(:hover, .held) input ~ .marks .tip { display: none; }
+/* The handle of the storm is a triangle on the black above its bar, only its point reaches into it. That of the day is a sun. */
 .player .bar .thumb {
   position: absolute;
-  top: 0;
+  top: calc(var(--top) - 7px);
   left: 0;
-  width: 12px;
-  height: 25px;
-  margin-left: -6px;
-  border: 2px solid var(--dark);
-  border-radius: 5px;
-  background: var(--light);
-  box-shadow: 0 0 0 1px #fff8, 0 2px 8px #000a;
+  width: 14px;
+  height: 10px;
+  margin-left: -7px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 1h12L7 9z' fill='white' stroke='%2310161a' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   pointer-events: none;
 }
-.player .bar.day .thumb { top: 1.500px; width: 22px; height: 22px; margin-left: -11px; border-width: 3px; border-radius: 50%; background: var(--sun); }
-.player .bar .busy { animation: player-busy 0.7s infinite alternate; }
-@keyframes player-busy { to { background: var(--busy); } }
-.player .bar .bubble {
+.player .bar .busy { opacity: 0.55; }
+.player .bar.day .thumb {
+  --size: 18px;
+  top: calc(var(--top) + (var(--rail-height) - var(--size)) / 2);
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  border: 2px solid var(--dark);
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 1px #fff8, 0 2px 8px #000a;
+}
+.player .bar :is(.bubble, .tip) {
   position: absolute;
-  bottom: 30px;
   padding: 4px 10px;
   border-radius: 6px;
   background: var(--light);
   color: var(--dark);
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
   white-space: pre;
-  opacity: 0;
   pointer-events: none;
   transform: translateX(-50%);
 }
+.player .bar .bubble { bottom: 30px; opacity: 0; }
 .player .bar.day .bubble { bottom: 56px; }
 .player .bar.held .bubble { opacity: 1; }
 @media (hover: hover) { .player .bar:hover .bubble { opacity: 1; } }
@@ -185,12 +217,11 @@
   border: 0;
   border-radius: 10px;
   background: var(--ground);
-  box-shadow: inset 0 0 0 1px var(--edge);
   line-height: 1.3;
   text-align: left;
   white-space: nowrap;
 }
-.player .card:hover { background: var(--card-hover); }
+@media (hover: hover) { .player .card:hover { background: var(--card-hover); } }
 .player .card img { flex: none; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .player .card span { min-width: 0; }
 .player .card b { display: block; font-weight: 600; }
@@ -198,7 +229,7 @@
 .player .card svg { width: 12px; height: 12px; fill: currentColor; }
 .player .card[aria-current='true'] { outline: 2px solid var(--amber); outline-offset: -2px; }
 .player .card[aria-current='true'] small { color: var(--amber); }
-.player .card:focus-visible { outline: 3px solid var(--light); outline-offset: 2px; }
+.player .card:focus-visible { outline: 2px solid var(--light); outline-offset: 1px; }
 
 /* The settings */
 .player .settings {
@@ -222,12 +253,12 @@
 .player .settings .note { margin: 8px 0 14px; color: var(--dim); }
 .player .settings .note:last-child { margin-bottom: 0; }
 .player .row { display: flex; gap: 8px; align-items: center; }
-.player .settings input[type='text'] { width: 64px; height: 34px; padding: 0 6px; border: 1px solid var(--thin); border-radius: 8px; background: var(--field); font-size: 16px; text-align: center; }
+.player .settings input[type='text'] { width: 64px; height: 34px; padding: 0 6px; border: 0; border-radius: 7px; background: var(--field); font-size: 16px; text-align: center; }
 .player .settings label { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; margin-bottom: 10px; font-weight: 600; }
 .player .settings label:has([type='checkbox']) { min-height: 36px; margin: 0; font-weight: 400; cursor: pointer; }
 .player .settings input[type='range'] { grid-area: 2 / 1 / 3 / 3; width: 100%; height: 26px; margin: 0; accent-color: var(--amber); cursor: pointer; }
 .player .settings input[type='checkbox'] { width: 24px; height: 24px; margin: 0; accent-color: var(--amber); }
-.player .settings output { color: var(--amber); font-weight: 400; }
+.player .settings output { color: var(--light); font-weight: 400; }
 .player .settings label:has(:disabled) { opacity: 0.5; }
 .player .settings .ends { display: flex; justify-content: space-between; margin: -8px 0 10px; color: var(--dim); font-size: 13px; }
 .player :is(.presets, .choices) { display: flex; flex-wrap: wrap; margin-bottom: 14px; }
@@ -239,19 +270,20 @@
   align-items: center;
   justify-content: center;
   height: 34px;
-  margin: 0 0 0 -1px;
+  margin: 0;
   padding: 0 4px;
-  border: 1px solid var(--edge);
+  border: 0;
   background: var(--field);
+  color: var(--word);
   font-weight: 400;
   cursor: pointer;
 }
 .player .presets button { text-transform: capitalize; }
-.player :is(.presets button:first-child, .choices > span + label) { margin-left: 0; border-radius: 8px 0 0 8px; }
-.player :is(.presets button:last-child, .choices label:last-child) { border-radius: 0 8px 8px 0; }
-.player .presets button[aria-pressed='true'], .player .settings .choices label:has(:checked) { border-color: var(--ink); background: var(--ink); color: var(--dark); }
+.player :is(.presets button:first-child, .choices > span + label) { border-radius: 7px 0 0 7px; }
+.player :is(.presets button:last-child, .choices label:last-child) { border-radius: 0 7px 7px 0; }
+.player .presets button[aria-pressed='true'], .player .settings .choices label:has(:checked) { border-radius: 7px; background: var(--word); color: var(--dark); }
 .player .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.player .choices label:has(:focus-visible) { z-index: 1; outline: 3px solid var(--light); outline-offset: 2px; }
+.player .choices label:has(:focus-visible) { z-index: 1; outline: 2px solid var(--light); outline-offset: 2px; }
 .player details { border-top: 1px solid var(--edge); }
 .player summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
 .player .keys, .player .timings dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; margin: 0; }
@@ -295,9 +327,9 @@
   text-shadow: 0 0 3px var(--quiet-shade);
   transition: background 0.12s, color 0.12s, opacity 0.4s;
 }
-.player .button.show:is(:focus-visible, :active) { background: var(--strong-ground); color: var(--light); }
+.player .button.button.show:is(:focus-visible, :active) { background: var(--strong-ground); color: var(--light); }
 @media (hover: hover) { /* else it would stay strong after a tap */
-  .player .button.show:hover { background: var(--strong-ground); color: var(--light); }
+  .player .button.button.show:hover { background: var(--strong-ground); color: var(--light); }
 }
 .player .button.show.still:not(:focus-visible) { opacity: 0; }
 
@@ -327,14 +359,17 @@
   .player .links a { padding: 11px 0; }
   .player .by-keys { display: none; }
 }
+/* Bars of 40 px for the finger. The drawn ones stay close to each other. */
+@media (max-width: 760px), (pointer: coarse) {
+  .player { --rail-height: 22px; }
+  .player .bar { --top: 14px; height: 40px; }
+  .player .bar.day { --top: 4px; }
+  .player .bar .thumb { top: calc(var(--top) - 10px); width: 18px; height: 13px; margin-left: -9px; }
+  .player .bar.day .thumb { --size: 24px; }
+}
 /* A phone on its side or a tablet: the panel of a computer with higher bars. */
 @media (min-width: 761px) and (pointer: coarse) {
   .player .panel { grid-template-rows: 40px 40px; height: 88px; }
-  .player .bar { height: 40px; }
-  .player .bar .rail { inset: 3px 0; }
-  .player .bar :is(.name, .tick) { top: 9px; }
-  .player .bar .thumb { top: 2px; width: 16px; height: 36px; margin-left: -8px; }
-  .player .bar.day .thumb { top: 6px; width: 28px; height: 28px; margin-left: -14px; }
   .player .bar .bubble { bottom: 44px; }
   .player .bar.day .bubble { bottom: 84px; }
   .player .cards { bottom: calc(var(--low) + 96px); }
@@ -344,19 +379,15 @@
 @media (max-width: 760px) {
   .player .wide { display: none; }
   .player .more .button:not(.speed) { width: 44px; }
-  .player .panel { grid-template: 46px 40px 40px / auto minmax(0, 1fr) auto; gap: 0 6px; height: 128px; padding: 0 8px; border-radius: 14px; }
+  .player .panel { grid-template: 44px 40px 40px / auto minmax(0, 1fr) auto; gap: 0 6px; height: 128px; padding: 0 8px; border-radius: 14px; }
   .player .main { grid-row: 1; }
   .player .more { grid-area: 1 / 3; }
-  .player .texts { display: block; line-height: 18px; }
+  .player .texts { display: block; line-height: 18px; translate: none; }
   .player .texts span { display: block; font-size: 12px; }
   .player strong.narrow { display: inline; margin-left: 9px; color: var(--amber); }
   .player .button.narrow { display: inline-flex; margin-top: 14px; }
   .player .of-day { display: none; }
-  .player .bar { grid-column: 1 / 4; height: 40px; }
-  .player .bar .rail { inset: 7px 0; }
-  .player .bar :is(.name, .tick) { top: 7px; line-height: 26px; }
-  .player .bar .thumb { top: 3px; width: 16px; height: 34px; margin-left: -8px; }
-  .player .bar.day .thumb { top: 6px; width: 28px; height: 28px; margin-left: -14px; }
+  .player .bar { grid-column: 1 / 4; }
   .player .bar .bubble { bottom: 42px; }
   .player .bar.day .bubble { bottom: 82px; }
   .player .cards { right: 0; bottom: calc(var(--low) + 136px); left: 0; padding: 0 8px; }
@@ -365,6 +396,5 @@
   .player .hint { top: max(60px, env(safe-area-inset-top, 0px)); right: var(--side); justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .player .bar .busy { animation: none; }
   .player :is(.toast, .button.show) { transition: none; }
 }

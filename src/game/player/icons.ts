@@ -29,6 +29,21 @@ export function icon(name: Icon): SVGSVGElement {
   return picture;
 }
 
+/** Half a sun on the horizon with an arrow below it, on a square of 16 by 16. White on a dark plate, so that nobody takes it for the handle. */
+export function sunSign(kind: 'sunset' | 'sunrise'): SVGSVGElement {
+  const picture = document.createElementNS(svg, 'svg');
+  picture.setAttribute('viewBox', '0 0 16 16');
+  picture.setAttribute('aria-hidden', 'true');
+  const arrow = kind === 'sunset' ? 'M5 11.600l3 2.800 3-2.800' : 'M5 14.400l3-2.800 3 2.800';
+  for (const [name, d] of [['half', 'M4.400 8a3.600 3.600 0 0 1 7.200 0z'], ['lines', `M1 9h14M8 1.200v1.600M2.900 3.400l1.100 1.100M13.100 3.400L12 4.500${arrow}`]] as const) {
+    const path = document.createElementNS(svg, 'path');
+    path.setAttribute('class', name);
+    path.setAttribute('d', d);
+    picture.append(path);
+  }
+  return picture;
+}
+
 export interface ButtonOptions {
   readonly icon?: Icon;
   readonly text?: string;

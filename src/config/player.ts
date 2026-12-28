@@ -18,6 +18,8 @@ export const player = {
   withoutTornado: 1200, // TUNE, s
   /** The pointer catches the strongest moment of a tornado from this far. */
   catch: 5, // TUNE, px
+  /** The bubble names sunset and sunrise with their exact time from this far. */
+  signReach: 13, // TUNE, px
   /** So long before and after its strongest moment a tornado is "at its peak". */
   peak: 45, // TUNE, s
   /** Minutes: from here to sunset the light is golden, and so long after it there is dusk. */

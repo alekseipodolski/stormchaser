@@ -1,5 +1,5 @@
 import { element } from '../element';
-import { setAttribute, setText } from './icons';
+import { setAttribute, setText, sunSign } from './icons';
 import { clamp, shareOf, stepAside, valueAt } from './scale';
 import type { Label, PlacedTick, Range } from './scale';
 
@@ -10,15 +10,15 @@ export interface BarOptions {
   readonly step: { readonly usual: number; readonly large: number };
   /** The value that the pointer chooses at this one. `unit` is what a pixel stands for. */
   readonly choose: (value: number, unit: number) => number;
-  /** The words over the pointer. */
-  readonly describe: (value: number) => string;
+  /** The words over the pointer. `unit` as above. */
+  readonly describe: (value: number, unit: number) => string;
   readonly onInput: (value: number) => void;
 }
 
 export interface BarDrawing {
   readonly background: string;
   readonly spans: readonly { readonly className: string; readonly from: number; readonly to: number }[];
-  /** Each in the middle of its stretch, which it does not leave. */
+  /** Each in the middle of its stretch. */
   readonly names: readonly { readonly from: number; readonly to: number; readonly content: readonly (Node | string)[] }[];
   readonly ticks: readonly (PlacedTick & { readonly className?: string })[];
 }
@@ -42,7 +42,7 @@ export class Bar {
   #width = 0;
   #drawn = '';
   #labels: { readonly element: HTMLElement; readonly label: Label }[] = [];
-  /** Half of the handle with a little room, px. Measured, so that it may have any shape. */
+  /** Half of the handle with a little room, px. That of the storm stands above its bar and covers nothing. */
   #handle = 0;
 
   constructor(options: BarOptions, onResize: () => void) {
@@ -103,37 +103,34 @@ export class Bar {
       return span;
     }));
     const width = this.#width;
-    const written = [
-      ...ticks.map(({ x, text, side, isKey, className = '' }) => {
-        const tick = element('span', { className: `tick ${isKey ? 'key' : ''} ${side ?? ''} ${className}` }, text);
-        tick.style.left = `${x.toFixed(1)}px`;
-        return { element: tick, within: isKey ? [0, width] as const : null };
-      }),
-      ...names.map(({ from, to, content: parts }) => {
-        const name = element('span', { className: 'name' }, ...parts);
-        name.style.left = place((from + to) / 2);
-        return { element: name, within: [shareOf(range, from) * width, shareOf(range, to) * width] as const };
-      }),
-    ];
-    this.#marks.replaceChildren(...written.map(({ element: mark }) => mark));
+    const written = ticks.map(({ x, text, side, isKey, sign, className = '' }) => {
+      const tick = element('span', { className: `tick ${isKey ? 'key' : ''} ${sign ? 'sign' : ''} ${side ?? ''} ${className}` },
+        ...sign ? [sunSign(sign), element('span', { className: 'tip' }, text)] : [text]);
+      tick.style.left = `${x.toFixed(1)}px`;
+      return { element: tick, within: isKey ? [0, width] as const : null };
+    });
+    this.#marks.replaceChildren(...written.map(({ element: tick }) => tick), ...names.map(({ from, to, content: parts }) => {
+      const name = element('span', { className: 'name' }, ...parts);
+      name.style.left = place((from + to) / 2);
+      return name;
+    }));
+    if (this.#options.kind === 'storm') return;
     const { left } = this.element.getBoundingClientRect();
     this.#handle = this.#thumb.offsetWidth / 2 + 2;
-    this.#labels = written.map(({ element: mark, within }) => {
-      const box = mark.getBoundingClientRect();
-      const sign = mark.querySelector('svg');
-      return { element: mark, label: { left: box.left - left, width: box.width, within, ...sign && { short: box.width - sign.getBoundingClientRect().width - 3 } } };
+    this.#labels = written.map(({ element: tick, within }) => {
+      const box = tick.getBoundingClientRect();
+      return { element: tick, label: { left: box.left - left, width: box.width, within } };
     });
   }
 
   /** Nothing that is written lies under the handle. */
   #clear(x: number): void {
     const steps = stepAside(this.#labels.map(({ label }) => label), [x - this.#handle, x + this.#handle]);
-    for (const [i, { element: { style, classList } }] of this.#labels.entries()) {
-      const { shift, isShort } = steps[i] ?? { shift: 0, isShort: false };
+    for (const [i, { element: { style } }] of this.#labels.entries()) {
+      const shift = steps[i] ?? null;
       const [visibility, translate] = [shift === null ? 'hidden' : '', shift ? `${shift.toFixed(1)}px` : ''];
       if (style.visibility !== visibility) style.visibility = visibility;
       if (style.translate !== translate) style.translate = translate;
-      if (classList.contains('short') !== isShort) classList.toggle('short', isShort);
     }
   }
 
@@ -156,8 +153,9 @@ export class Bar {
     // Measured here: just after the player has opened, `#width` is still that of the hidden bar, 0.
     const { left, width } = this.element.getBoundingClientRect();
     const [from, to] = this.range;
-    const value = this.#options.choose(valueAt(this.range, (clientX - left) / width), (to - from) / width);
-    setText(this.#bubble, this.#options.describe(value));
+    const unit = (to - from) / width;
+    const value = this.#options.choose(valueAt(this.range, (clientX - left) / width), unit);
+    setText(this.#bubble, this.#options.describe(value, unit));
     // Within the window also at the ends of the bar.
     const half = this.#bubble.offsetWidth / 2 + 8;
     this.#bubble.style.left = `${clamp(clientX, half, innerWidth - half) - left}px`;

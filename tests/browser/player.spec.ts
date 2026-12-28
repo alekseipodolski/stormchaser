@@ -306,12 +306,12 @@ test('says that a storm cannot be calculated, and goes on with the next one', as
 test('keeps what is written on the bars clear of the handle', async ({ page }) => {
   await open(page, 'pause&storm=1410&time=20:45');
   await page.keyboard.press('KeyM');
-  /** The marks that a handle lies on. */
+  /** The marks that a handle lies on. The point of the triangle reaches 3 px into the bar of the storm, but not to its letters. */
   const covered = () => page.evaluate(() => [...document.querySelectorAll('.player .bar')].flatMap((bar) => {
     const handle = bar.querySelector('.thumb')?.getBoundingClientRect();
     return [...bar.querySelectorAll<HTMLElement>('.name, .tick')].filter((mark) => {
-      const { left, right } = mark.getBoundingClientRect();
-      return handle && mark.style.visibility !== 'hidden' && left < handle.right && right > handle.left;
+      const { left, right, top } = mark.getBoundingClientRect();
+      return handle && mark.style.visibility !== 'hidden' && left < handle.right && right > handle.left && handle.bottom > top + 3.5;
     }).map(({ textContent }) => textContent);
   }));
   const sunset = page.locator('.bar.day .tick.key');
@@ -458,7 +458,7 @@ for (const { name, width, height, least } of [
     const page = await context.newPage();
     await open(page, 'pause&storm=1410&time=20:00');
     await expect(stormBar(page)).toHaveAttribute('aria-valuetext', '0:23:30, Tornado 1 weakening');
-    await expect(dayBar(page)).toHaveAttribute('aria-valuetext', '20:00, Golden light');
+    await expect(dayBar(page)).toHaveAttribute('aria-valuetext', '20:00, Golden light, sunset at 20:43');
     for (const button of ['Play', 'Moments', 'Settings', 'Zoom to this tornado', 'Speed of the storm: 1 times']) {
       await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible();
     }

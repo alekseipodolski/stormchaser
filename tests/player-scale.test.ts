@@ -90,43 +90,32 @@ const keyTexts = (range: Range) => placeTicks(dayTicks(sun, range, 1034), range,
 const handle = (x: number, half = 13): Range => [x - half, x + half];
 
 describe('what is written beside the handle', () => {
-  const key = { left: 900, width: 92, within: [0, 1034] } as const;
+  const sign = { left: 936, width: 20, within: [0, 1034] } as const;
   const hour = { left: 780, width: 34, within: null } as const;
-  const number = { left: 399, width: 27, short: 11, within: [391, 434] } as const;
 
   it('stays where it is while the handle is elsewhere', () => {
-    expect(stepAside([key, hour, number], handle(600))).toEqual([
-      { shift: 0, isShort: false }, { shift: 0, isShort: false }, { shift: 0, isShort: false },
-    ]);
+    expect(stepAside([sign, hour], handle(600))).toEqual([0, 0]);
   });
 
   it('steps to the nearer side, and to the other one at the end of the bar', () => {
-    expect(stepAside([key], handle(910))).toEqual([{ shift: 23, isShort: false }]);
-    expect(stepAside([key], handle(985))).toEqual([{ shift: 972 - 992, isShort: false }]);
-    expect(stepAside([key], handle(945))).toEqual([{ shift: 932 - 992, isShort: false }]); // 1050 is past the end
+    expect(stepAside([sign], handle(940))).toEqual([953 - 936]); // before the sunset it stands after the sun
+    expect(stepAside([sign], handle(950))).toEqual([937 - 956]); // and after it before
+    expect(stepAside([{ ...sign, within: [0, 960] }], handle(940))).toEqual([927 - 956]); // 973 is past the end
   });
 
   it('lets an hour go that lies under the handle or under what has stepped aside', () => {
-    expect(stepAside([hour], handle(800))).toEqual([{ shift: null, isShort: false }]);
-    expect(stepAside([key, { ...hour, left: 850 }], handle(945)).map(({ shift }) => shift)).toEqual([-60, null]);
-  });
-
-  it('keeps the number of a tornado on its own stretch, without the sign if there is no room, or lets it go', () => {
-    const [step] = stepAside([number], handle(412, 8));
-    expect(step?.isShort).toBe(true);
-    expect(407 + (step?.shift ?? NaN)).toBeGreaterThanOrEqual(420);
-    expect(stepAside([{ left: 40, width: 7, within: [36, 52] }], handle(44, 10))).toEqual([{ shift: null, isShort: false }]);
+    expect(stepAside([hour], handle(800))).toEqual([null]);
+    expect(stepAside([sign, { ...hour, left: 890 }], handle(950))).toEqual([-19, null]);
+    expect(stepAside([{ ...sign, within: [930, 960] }], handle(945))).toEqual([null]); // no room on either side
   });
 
   it('never covers the handle or another label, whatever the size of the handle', () => {
     for (const half of [3, 8, 13, 16]) {
       for (let x = 0; x <= 1034; x += 3) {
-        const labels = [key, number, hour];
-        const spans = stepAside(labels, handle(x, half)).flatMap(({ shift, isShort }, i): Range[] => {
-          const { left, width, ...rest } = labels[i] ?? key;
-          const size = isShort && 'short' in rest ? rest.short : width;
-          const start = left + (width - size) / 2 + (shift ?? 0);
-          return shift === null ? [] : [[start, start + size]];
+        const labels = [sign, hour, { ...hour, left: 890 }];
+        const spans = stepAside(labels, handle(x, half)).flatMap((shift, i): Range[] => {
+          const { left, width } = labels[i] ?? sign;
+          return shift === null ? [] : [[left + shift, left + shift + width]];
         });
         const all = [...spans, handle(x, half)].toSorted(([a], [b]) => a - b);
         for (const [i, [from]] of all.entries()) if (i > 0) expect(from).toBeGreaterThanOrEqual((all[i - 1]?.[1] ?? NaN) - 1e-9);
