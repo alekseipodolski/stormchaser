@@ -1,4 +1,4 @@
-// Values of the free camera, the placeholder scene and the debug panel. All of them are TUNE.
+// Values of the free camera, the placeholder scene and the times for developers. All of them are TUNE.
 
 const degree = Math.PI / 180;
 
@@ -14,7 +14,7 @@ export const camera = {
    * this is 0.56 times the pixels of 2. The author chose it on 2026-12-27, in motion.
    */
   maxPixelRatio: 1.5, // TUNE
-  /** Instead of it, if the debug panel or the address says so. */
+  /** Instead of it, if the settings or the address say so. */
   highPixelRatio: 2, // TUNE
   start: {
     position: [35, -20, eyeLevel], // TUNE, east, north, up, m
@@ -23,7 +23,7 @@ export const camera = {
   },
 } as const;
 
-/** Rows of pixels of the whole scene that the debug panel offers instead of those of the screen. */
+/** Rows of pixels of the whole scene that the settings offer instead of those of the screen. */
 export const sceneLines = [720, 480] as const; // TUNE
 
 export const flight = {

@@ -1,3 +1,4 @@
+import { Euler } from 'three/webgpu';
 import type { Camera, Vector3 } from 'three/webgpu';
 import type { Vec3 } from '../atmosphere/types';
 
@@ -30,4 +31,10 @@ export interface CameraPose {
 export function placeCamera(camera: Camera, { position, heading, pitch }: CameraPose): void {
   toScene(position, camera.position);
   camera.rotation.set(pitch, headingToYaw(heading), 0, 'YXZ');
+}
+
+/** The opposite of `placeCamera`. */
+export function poseOfCamera(camera: Camera): CameraPose {
+  const { x: pitch, y: yaw } = new Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  return { position: fromScene(camera.position), heading: headingToYaw(yaw), pitch };
 }

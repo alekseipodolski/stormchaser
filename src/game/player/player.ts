@@ -1,0 +1,541 @@
+import { generateSounding } from '../../atmosphere/hodograph';
+import { dayIndices } from '../../atmosphere/indices';
+import type { LocalTime } from '../../atmosphere/sun';
+import { moments } from '../../config/moments';
+import { player as config } from '../../config/player';
+import type { CameraPose } from '../../render/coordinates';
+import { nextTornadoSeed } from '../../storm/timeline';
+import { formatHour, sunTimes, withHour } from '../clock';
+import { element } from '../element';
+import { dayOf, dayWith, parseSeed, withSeed } from '../run';
+import type { RunSettings } from '../run';
+import type { StormClient } from '../storm-client';
+import { lifeOf } from '../storm-life';
+import type { StormLife } from '../storm-life';
+import { Bar } from './bar';
+import { button, icon, setAttribute, setText } from './icons';
+import { linkTo } from './link';
+import { isStillThere, poseOf } from './marked';
+import { pictures } from './pictures';
+import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks } from './scale';
+import type { Range } from './scale';
+import { Settings } from './settings';
+import type { SettingsTab } from './settings';
+import { calculatingText, describeLife, formatSeconds, lightText, phaseText } from './texts';
+
+export interface PlayerOptions {
+  readonly storm: StormClient;
+  /** The player changes it in place and then calls `onRunChange`. */
+  readonly run: RunSettings;
+  /** The seed or the day is another one. The storm has to start again at this second. */
+  readonly onRunChange: (second: number) => void;
+  /** The new storm is there, and what else belongs to its day has to come now and not before. */
+  readonly onRunShown: () => void;
+  /** At the start of the page. */
+  readonly time: LocalTime;
+  readonly onTime: (time: LocalTime) => void;
+  readonly pose: () => CameraPose;
+  readonly place: (pose: CameraPose) => void;
+  /** Between the tab of the storm and the help, and after it. */
+  readonly tabs: { readonly weather: SettingsTab; readonly look: SettingsTab; readonly dev: SettingsTab };
+}
+
+/** `?panel=off` opens the page without the player. */
+export function isPanelHidden(search: string): boolean {
+  return new URLSearchParams(search).get('panel') === 'off';
+}
+
+const visitKey = 'stormchaser.visited';
+/** Whether the browser has seen the page before. Remembers this visit. */
+function isFirstVisit(): boolean {
+  try {
+    const isFirst = localStorage.getItem(visitKey) === null;
+    localStorage.setItem(visitKey, 'yes');
+    return isFirst;
+  } catch {
+    return false; // the browser keeps nothing, and the hint would come every time
+  }
+}
+
+/** The colors of the day on its bar: minutes from sunrise, from midnight, and from sunset. */
+const dayColors = {
+  rise: [[-34, '#1b2744'], [0, '#d58a63'], [61, '#c9c08f']],
+  day: [[600, '#83b4d6'], [960, '#79add2'], [1110, '#9fbcb8']],
+  set: [[-58, '#e8bd6e'], [-13, '#ec8f47'], [0, '#c4604f'], [15, '#6a4a7c'], [32, '#2c365f'], [57, '#111830']],
+} as const;
+
+const phaseKind = { tower: 'quiet', organizing: 'builds', rfd: 'builds', tornado: 'tornado', rope: 'tornado', decay: 'quiet' } as const;
+
+/** What a card shows as soon as its storm is there. */
+interface Awaited {
+  readonly pose: CameraPose;
+  readonly minute: number;
+}
+
+/** The player at the bottom of the page with the cards and the settings, docs/SPEC.md, "The player". */
+export class Player {
+  readonly element = element('div', { className: 'player' });
+  readonly #options: PlayerOptions;
+  readonly #controls = element('div');
+  readonly #settings: Settings;
+  readonly #toast = element('p', { className: 'toast', role: 'status' });
+  readonly #narrow = matchMedia('(max-width: 760px)');
+
+  readonly #stormBar: Bar;
+  readonly #dayBar: Bar;
+  readonly #stormTime = element('strong');
+  readonly #stormText = element('span', { role: 'status' });
+  readonly #dayTime = element('strong');
+  readonly #lightText = element('span');
+  readonly #shortTime = element('strong', { className: 'narrow' });
+  readonly #play: HTMLButtonElement;
+  readonly #speed: HTMLButtonElement;
+  readonly #zoom: HTMLButtonElement;
+  readonly #momentsButton: HTMLButtonElement;
+  readonly #settingsButton: HTMLButtonElement;
+  readonly #showButton: HTMLButtonElement;
+  readonly #allDay: HTMLButtonElement;
+  readonly #seed = element('input', { type: 'text', inputMode: 'numeric' });
+  readonly #lifeText = element('p', { className: 'note' });
+  readonly #cards: readonly { readonly card: HTMLButtonElement; readonly note: HTMLElement }[];
+  readonly #cardRow = element('div', { className: 'cards', role: 'group', ariaLabel: 'Beautiful moments' });
+
+  #life: StormLife;
+  readonly #sun;
+  #minute: number;
+  #isWholeDay = false;
+  /** What the magnifier shows, null without it. */
+  #near: Range | null = null;
+  #speedNow = 0;
+  /** The card that set the view, and what of it still waits for the storm. */
+  #moment: number | null = null;
+  #awaited: Awaited | null = null;
+  #isRunNew = false;
+  #lastStorm = Infinity;
+  #spoken = { text: '', at: -Infinity };
+  #addressTimer = 0;
+  #toastTimer = 0;
+  #stillTimer = 0;
+
+  constructor(options: PlayerOptions) {
+    this.#options = options;
+    const { storm, run, time, tabs } = options;
+    this.#minute = time.hour * 60;
+    this.#sun = sunTimes(time);
+    this.#life = this.#findLife();
+    const update = () => this.update(performance.now());
+
+    this.#stormBar = new Bar({
+      kind: 'storm', name: 'Time of the storm', step: config.stormStep,
+      choose: (value, unit) => catchPeak(this.#life, value, unit * config.catch),
+      describe: (value) => `${formatSeconds(value)}  ${phaseText(this.#life, value)}`,
+      onInput: (value) => this.#seek(value),
+    }, update);
+    this.#dayBar = new Bar({
+      kind: 'day', name: 'Time of day', step: config.dayStep,
+      choose: (value) => Math.round(value),
+      describe: (value) => `${formatHour(value / 60)}  ${lightText(value, this.#sun)}`,
+      onInput: (value) => this.#setMinute(value),
+    }, update);
+
+    this.#play = button({ icon: 'play', className: 'play' }, () => this.#togglePlay());
+    const next = button({ icon: 'next', name: 'Next tornado', title: 'Next tornado (N)', className: 'wide' }, () => this.#goToTornado());
+    this.#speed = button({ text: '1×', className: 'speed', title: 'Speed of the storm' }, () => this.#changeSpeed());
+    this.#zoom = button({ icon: 'zoom', name: 'Zoom to this tornado' }, () => this.#toggleZoom());
+    this.#momentsButton = button({ icon: 'cards', text: 'Moments', name: 'Moments', title: 'Beautiful moments (M)' }, () => this.#showCards(Boolean(this.#cardRow.hidden)));
+    this.#settingsButton = button({ icon: 'menu', text: 'Settings', name: 'Settings', title: 'Storm, weather, look, help' }, () => this.#showSettings(!this.#settings.visible));
+    const hide = button({ icon: 'close', name: 'Hide all controls', title: 'Hide all controls (P)', className: 'wide' }, () => { this.visible = false; });
+    this.#showButton = button({ icon: 'eye', text: 'Show controls', className: 'show' }, () => { this.visible = true; });
+    this.#showButton.hidden = true;
+
+    this.#cards = moments.map((moment, i) => {
+      const note = element('small');
+      const picture = element('img', { alt: '', src: pictures[i] ?? '', decoding: 'async' });
+      const card = element('button', { type: 'button', className: 'card' }, picture, element('span', {}, element('b', {}, moment.name), note));
+      card.addEventListener('click', (event) => {
+        this.#goToMoment(i);
+        if (event.detail > 0) card.blur();
+      });
+      return { card, note };
+    });
+    this.#cardRow.append(...this.#cards.map(({ card }) => card));
+
+    this.#allDay = button({ text: 'Show all 24 hours of the day' }, () => {
+      this.#isWholeDay = !this.#isWholeDay;
+      update();
+    });
+    this.#settings = new Settings([
+      { name: 'Storm', content: this.#stormTab() },
+      tabs.weather,
+      tabs.look,
+      { name: 'Help', content: [help(), button({ icon: 'close', text: 'Hide all controls', className: 'narrow' }, () => { this.visible = false; })] },
+      tabs.dev,
+    ]);
+
+    this.#controls.append(
+      this.#settings.element,
+      this.#cardRow,
+      element('section', { className: 'panel', ariaLabel: 'Player' },
+        element('div', { className: 'main' }, this.#play, next),
+        texts('of-storm', this.#stormTime, this.#shortTime, this.#stormText), this.#stormBar.element,
+        element('div', { className: 'more' }, this.#speed, this.#zoom, this.#momentsButton, this.#settingsButton, hide),
+        texts('of-day', this.#dayTime, this.#lightText), this.#dayBar.element),
+    );
+    this.element.append(this.#controls, this.#toast, this.#showButton);
+
+    this.#speedNow = Math.max(config.speeds.findIndex((speed) => speed === storm.speed), 0);
+    this.#seed.value = String(run.seed);
+    this.#showCards(false);
+    if (isPanelHidden(location.search)) this.#controls.hidden = true;
+    else if (isFirstVisit()) {
+      this.#showCards(true);
+      this.#controls.append(firstHint());
+    }
+    addEventListener('keydown', (event) => this.#press(event));
+    addEventListener('pointermove', () => this.#stir());
+    this.#narrow.addEventListener('change', update);
+    update();
+  }
+
+  get visible(): boolean {
+    return !this.#controls.hidden;
+  }
+  /** What is hidden measures nothing. */
+  set visible(visible: boolean) {
+    if (visible === this.visible) return;
+    if (!visible) this.#settings.visible = false;
+    this.#controls.hidden = !visible;
+    this.#showButton.hidden = visible;
+    if (visible) this.#hush();
+    else {
+      this.#stir();
+      this.say('Press P to bring the controls back');
+    }
+    this.update(performance.now());
+  }
+
+  /** The day has been changed by hand: the same second of another storm. */
+  changeDay(): void {
+    this.#beginRun(this.#options.storm.time);
+  }
+
+  /** The address of what one sees now. */
+  get link(): string {
+    const { run, storm, pose } = this.#options;
+    return linkTo(location.href, { run, storm: storm.time, isPlaying: storm.playing, minute: this.#minute, pose: pose() });
+  }
+
+  /** Call it with every frame, after `StormClient.update`. `now` is the clock of the page, ms. */
+  update(now: number): void {
+    const { storm, pose } = this.#options;
+    const { time, seeking } = storm;
+    // Until a new storm is there, all of the picture before it stays: air, camera and light too.
+    if (this.#isRunNew && !seeking) {
+      this.#isRunNew = false;
+      this.#options.onRunShown();
+    }
+    if (this.#awaited && !seeking) {
+      const { pose: chosen, minute } = this.#awaited;
+      this.#awaited = null;
+      this.#options.place(chosen);
+      this.#light(minute);
+    }
+    // A storm that plays stops at its end. An address after the end still plays on.
+    if (storm.playing && !this.#life.isCutOff && this.#lastStorm < this.#life.end && time >= this.#life.end) storm.playing = false;
+    this.#lastStorm = time;
+    if (this.#moment !== null && !this.#awaited) {
+      const moment = moments[this.#moment];
+      if (!moment || !isStillThere(moment, { storm: time, pose: pose() })) this.#moment = null;
+    }
+    if (this.visible) this.#paint(now);
+  }
+
+  #paint(now: number): void {
+    const { storm } = this.#options;
+    const { time, playing, seeking } = storm;
+    const life = this.#life;
+    const isNarrow = this.#narrow.matches;
+    const clock = formatHour(this.#minute / 60);
+    const light = lightText(this.#minute, this.#sun);
+
+    setText(this.#stormTime, formatSeconds(time));
+    setText(this.#stormText, seeking ? calculatingText[isNarrow ? 1 : 0] : phaseText(life, time, isNarrow));
+    setText(this.#dayTime, clock);
+    setText(this.#shortTime, clock);
+    setText(this.#lightText, light);
+
+    const { width } = this.#stormBar;
+    if (this.#near && !isInside(this.#near, Math.min(time, life.end))) this.#near = nearRange(life, time);
+    const range: Range = this.#near ?? [0, life.end];
+    this.#stormBar.draw([this.#options.run.seed, life.end, life.tornadoes.length, ...range, width].join(' '), range, () => {
+      const wide = (from: number, to: number) => (shareOf(range, to) - shareOf(range, from)) * width;
+      const numbered = this.#near ? [] : life.tornadoes.map(({ start, end }, i) => ({ start, end, number: String(i + 1), px: wide(start, end) }));
+      return {
+        background: '',
+        spans: life.phases.map(({ phase, start, end }) => ({ className: phaseKind[phase], from: start, to: end })),
+        names: numbered.filter(({ px }) => px > 11).map(({ start, end, number, px }) =>
+          ({ at: (start + end) / 2, content: px > 30 ? [icon('tornado'), number] : [number] })),
+        ticks: placeTicks(stormTicks(life, range, width, this.#near !== null), range, width,
+          numbered.map(({ start, end }) => [shareOf(range, start) * width, shareOf(range, end) * width])),
+      };
+    });
+    this.#stormBar.show(time, this.#spokenTime(`${formatSeconds(time)}, ${phaseText(life, time)}`, now), seeking);
+
+    const day = dayRange(this.#isWholeDay, this.#minute);
+    const { rise, set } = this.#sun;
+    this.#dayBar.draw([...day, this.#dayBar.width].join(' '), day, () => ({
+      background: `linear-gradient(90deg, ${[
+        ...dayColors.rise.map(([at, color]) => [at + rise, color] as const), ...dayColors.day, ...dayColors.set.map(([at, color]) => [at + set, color] as const),
+      ].map(([at, color]) => `${color} ${((at - day[0]) / (day[1] - day[0]) * 100).toFixed(2)}%`).join(', ')})`,
+      spans: [],
+      names: [],
+      ticks: placeTicks(dayTicks(this.#sun, day, this.#dayBar.width), day, this.#dayBar.width)
+        .map((tick) => ({ ...tick, className: tick.at > rise && tick.at < set ? 'light' : '' })),
+    }));
+    this.#dayBar.show(this.#minute, `${clock}, ${light}`, false);
+
+    const playName = playing ? 'Pause' : 'Play';
+    if (this.#play.ariaLabel !== playName) {
+      this.#play.ariaLabel = playName;
+      this.#play.title = `${playName} (Space)`;
+      this.#play.replaceChildren(icon(playing ? 'pause' : 'play'));
+    }
+    const speed = config.speeds[this.#speedNow] ?? 1;
+    setText(this.#speed, `${speed}×`);
+    setAttribute(this.#speed, 'aria-label', `Speed of the storm: ${speed} times`);
+    setAttribute(this.#zoom, 'aria-pressed', String(this.#near !== null));
+    setAttribute(this.#allDay, 'aria-pressed', String(day[0] === config.wholeDay[0]));
+    setText(this.#lifeText, describeLife(life));
+
+    for (const [i, { card, note }] of this.#cards.entries()) {
+      const { minute, seed } = moments[i] ?? { minute: 0, seed: 0 };
+      const isChosen = i === this.#moment;
+      setAttribute(card, 'aria-current', String(isChosen && !this.#awaited));
+      const text = !isChosen ? `${formatHour(minute / 60)}, storm ${seed}` : this.#awaited ? calculatingText[1] : 'You are here';
+      if (note.textContent !== text) note.replaceChildren(...text === 'You are here' ? [icon('check')] : [], text);
+    }
+  }
+
+  /** The time for a screen reader, or null: it would read every second of a storm that plays. */
+  #spokenTime(text: string, now: number): string | null {
+    const phase = text.slice(text.indexOf(','));
+    const isDue = !this.#options.storm.playing || !this.#spoken.text.endsWith(phase) || now - this.#spoken.at > config.spokenEvery * 1000;
+    if (!isDue) return null;
+    this.#spoken = { text, at: now };
+    return text;
+  }
+
+  #findLife(): StormLife {
+    const { seed, day } = this.#options.run;
+    return lifeOf(dayIndices(generateSounding(day)), seed);
+  }
+
+  /** After a change of the run. */
+  #beginRun(second: number): void {
+    this.#moment = null;
+    this.#awaited = null;
+    this.#life = this.#findLife();
+    if (this.#near) this.#near = nearRange(this.#life, second);
+    this.#seed.value = String(this.#options.run.seed);
+    this.#lastStorm = Infinity;
+    this.#isRunNew = true;
+    this.#options.onRunChange(second);
+  }
+
+  #setSeed(seed: number): void {
+    const { run } = this.#options;
+    this.#seed.value = String(run.seed);
+    if (seed === run.seed) return;
+    Object.assign(run.day, dayWith(run, seed));
+    run.seed = seed;
+    history.replaceState(history.state, '', withSeed(location.href, seed));
+    const life = this.#findLife();
+    this.#beginRun(life.tornadoes[0]?.strongest ?? Math.min(config.withoutTornado, life.end));
+  }
+
+  #seek(second: number): void {
+    this.#moment = null;
+    this.#lastStorm = Infinity;
+    this.#options.storm.seek(Math.max(Math.min(second, this.#life.end), 0));
+    this.update(performance.now());
+  }
+
+  /** The light of this minute, now. */
+  #light(minute: number): void {
+    this.#minute = minute;
+    this.#options.onTime({ ...this.#options.time, hour: minute / 60 });
+    clearTimeout(this.#addressTimer);
+    this.#addressTimer = setTimeout(() => {
+      history.replaceState(history.state, '', withHour(location.href, this.#minute / 60));
+    }, config.addressDelay);
+  }
+
+  #setMinute(minute: number): void {
+    this.#moment = null;
+    if (this.#awaited) this.#awaited = { ...this.#awaited, minute };
+    const [first, last] = config.wholeDay;
+    this.#light(Math.max(Math.min(minute, last), first));
+    this.update(performance.now());
+  }
+
+  #togglePlay(): void {
+    const { storm } = this.#options;
+    if (!storm.playing && !this.#life.isCutOff && Math.abs(storm.time - this.#life.end) < 1) storm.seek(0);
+    storm.playing = !storm.playing;
+    this.update(performance.now());
+  }
+
+  #changeSpeed(): void {
+    this.#speedNow = (this.#speedNow + 1) % config.speeds.length;
+    this.#options.storm.speed = config.speeds[this.#speedNow] ?? 1;
+    this.update(performance.now());
+  }
+
+  #toggleZoom(): void {
+    this.#near = this.#near ? null : nearRange(this.#life, this.#options.storm.time);
+    this.update(performance.now());
+  }
+
+  #goToTornado(): void {
+    const next = nextTornado(this.#life, this.#options.storm.time);
+    if (next !== null) this.#seek(next);
+    else this.say(this.#life.tornadoes.length > 0 ? 'No later tornado in this storm' : 'This storm makes no tornado');
+  }
+
+  #goToMoment(i: number): void {
+    const moment = moments[i];
+    if (!moment) return;
+    const { run, storm } = this.#options;
+    const day = dayOf(moment.seed);
+    if (moment.seed === run.seed && JSON.stringify(run.day) === JSON.stringify(day)) storm.seek(moment.storm);
+    else {
+      Object.assign(run.day, day);
+      run.seed = moment.seed;
+      history.replaceState(history.state, '', withSeed(location.href, moment.seed));
+      this.#beginRun(moment.storm);
+    }
+    this.#moment = i;
+    this.#lastStorm = Infinity;
+    this.#awaited = { pose: poseOf(moment), minute: moment.minute };
+    this.update(performance.now());
+  }
+
+  #showCards(isOpen: boolean): void {
+    this.#cardRow.hidden = !isOpen;
+    this.element.classList.toggle('with-cards', isOpen);
+    setAttribute(this.#momentsButton, 'aria-expanded', String(isOpen));
+    if (isOpen && this.#narrow.matches) this.#showSettings(false); // there is room for one of them
+  }
+
+  #showSettings(isOpen: boolean): void {
+    this.#settings.visible = isOpen;
+    setAttribute(this.#settingsButton, 'aria-expanded', String(isOpen));
+    if (isOpen && this.#narrow.matches) this.#showCards(false);
+  }
+
+  #stormTab(): HTMLElement[] {
+    const { run } = this.#options;
+    const input = this.#seed;
+    input.addEventListener('change', () => this.#setSeed(parseSeed(input.value.trim()) ?? run.seed));
+    // Leaving the field gives the keyboard back to the camera.
+    input.addEventListener('keydown', ({ key }) => {
+      if (key === 'Escape') input.value = String(run.seed);
+      if (key === 'Escape' || key === 'Enter') input.blur();
+    });
+    const by = (step: number) => this.#setSeed((run.seed + step + 2 ** 32) % 2 ** 32);
+    const search = () => {
+      const found = nextTornadoSeed((seed) => dayIndices(generateSounding(dayWith(run, seed))), run.seed);
+      if (found === null) this.say('No storm of this weather makes a tornado');
+      else this.#setSeed(found);
+    };
+    input.ariaLabel = 'Storm number';
+    return [
+      element('h3', {}, 'Storm number'),
+      element('div', { className: 'row' },
+        button({ icon: 'left', name: 'Previous storm' }, () => by(-1)), input, button({ icon: 'right', name: 'Next storm' }, () => by(1)),
+        button({ text: 'Next with a tornado' }, search)),
+      this.#lifeText,
+      this.#allDay,
+    ];
+  }
+
+  /** Says something for a moment at the top of the page. */
+  say(text: string): void {
+    setText(this.#toast, text);
+    this.#toast.classList.add('on');
+    clearTimeout(this.#toastTimer);
+    this.#toastTimer = setTimeout(() => this.#hush(), config.toast);
+  }
+
+  #hush(): void {
+    this.#toast.classList.remove('on');
+    setText(this.#toast, '');
+  }
+
+  /** The button that brings the controls back fades while the pointer rests. */
+  #stir(): void {
+    if (this.#showButton.hidden) return;
+    this.#showButton.classList.remove('still');
+    clearTimeout(this.#stillTimer);
+    this.#stillTimer = setTimeout(() => this.#showButton.classList.add('still'), config.toast);
+  }
+
+  #press(event: KeyboardEvent): void {
+    const { target, code, key, shiftKey, repeat } = event;
+    if (event.metaKey || event.ctrlKey || event.altKey || !(target instanceof Element)) return;
+    if (target.matches('input[type=text], textarea, select')) return;
+    const minutes = config.lightStep;
+    const seconds = shiftKey ? config.stormStep.large : config.stormStep.usual;
+    const held: Record<string, () => void> = {
+      // The arrows belong to a slider and to a choice that has the focus.
+      ...target.matches('input') ? {} : {
+        ArrowLeft: () => this.#seek(this.#options.storm.time - seconds),
+        ArrowRight: () => this.#seek(this.#options.storm.time + seconds),
+      },
+      Comma: () => this.#setMinute(this.#minute - minutes),
+      Period: () => this.#setMinute(this.#minute + minutes),
+    };
+    const once: Record<string, () => void> = {
+      // Space presses the button that has the focus.
+      ...target.matches('button, summary, a, input[type=checkbox], input[type=radio]') ? {} : { Space: () => this.#togglePlay() },
+      KeyN: () => this.#goToTornado(),
+      KeyM: () => this.#showCards(Boolean(this.#cardRow.hidden)),
+      KeyP: () => { this.visible = !this.visible; },
+      Escape: () => this.#showSettings(false),
+    };
+    const run = key === '?' ? this.#openHelp : held[code] ?? (repeat ? undefined : once[code]);
+    if (!run) return;
+    event.preventDefault();
+    run();
+  }
+
+  readonly #openHelp = () => {
+    this.#settings.open('Help');
+    this.#showSettings(true);
+  };
+}
+
+const texts = (className: string, ...content: Node[]) => element('div', { className: `texts ${className}` }, ...content);
+const keys = (...names: string[]) => names.flatMap((name, i) => [...i > 0 ? [' '] : [], element('kbd', {}, name)]);
+
+function help(): HTMLElement {
+  const lines: [(Node | string)[], string][] = [
+    [['Drag'], 'look around'],
+    [keys('W', 'A', 'S', 'D'), 'fly'],
+    [keys('E', 'Q'), 'up, down'],
+    [[...keys('Shift'), ' or wheel'], 'faster, slower'],
+    [keys('Space'), 'play or pause the storm'],
+    [keys('←', '→'), 'storm by 10 s, with Shift 1 min'],
+    [keys('N'), 'next tornado'],
+    [keys(',', '.'), 'daylight by 5 min'],
+    [keys('M'), 'beautiful moments'],
+    [keys('P'), 'hide all controls'],
+  ];
+  return element('dl', { className: 'keys' }, ...lines.flatMap(([name, text]) => [element('dt', {}, ...name), element('dd', {}, text)]));
+}
+
+function firstHint(): HTMLElement {
+  const text = element('span', {}, 'Drag to look around', element('span', { className: 'by-keys' }, ', ', ...keys('W', 'A', 'S', 'D'), ' to fly, ', ...keys('P'), ' hides the controls'));
+  const hint: HTMLElement = element('div', { className: 'hint' }, text, button({ text: 'Got it' }, () => hint.remove()));
+  return hint;
+}

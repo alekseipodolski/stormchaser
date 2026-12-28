@@ -6,7 +6,7 @@ import type { BenchmarkPlan, BenchmarkReport } from './benchmark-report';
 import { runBenchmark, SpoiledRunError } from './benchmark-run';
 import { build } from './build';
 import { element } from '../game/element';
-import { describeBackend, describeStep, milliseconds } from './panel';
+import { describeBackend, describeStep, milliseconds } from './timings';
 
 const { width, height } = config.size;
 

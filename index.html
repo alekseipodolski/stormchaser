@@ -2,9 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="data:," />
     <title>Stormchaser</title>
+    <link rel="stylesheet" href="/src/game/player/player.css" />
     <link rel="stylesheet" href="/src/debug/panel.css" />
     <link rel="stylesheet" href="/src/debug/benchmark.css" />
     <link rel="stylesheet" href="/src/debug/viewer.css" />
@@ -12,15 +13,11 @@
       body { margin: 0; font: 14px/1.4 system-ui, sans-serif; }
       #app { position: fixed; inset: 0; overflow: hidden; }
       #app canvas { display: block; }
-      #hint { position: fixed; left: 12px; bottom: 12px; margin: 0; pointer-events: none; }
-      #hint a { color: inherit; pointer-events: auto; }
-      #problem { position: fixed; left: 12px; top: 12px; max-width: 400px; margin: 0; padding: 8px 12px; background: #fff; }
+      #problem { position: fixed; left: 12px; top: 12px; max-width: 400px; margin: 0; padding: 8px 12px; background: #fff; z-index: 3; }
     </style>
   </head>
   <body>
-    <div id="app">
-      <p id="hint">WASD: fly · E/Q: up/down · Shift: faster · wheel: speed · drag: look around · P: debug panel · <a href="?viewer">Storm viewer</a> · <a href="?benchmark">Benchmark</a></p>
-    </div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

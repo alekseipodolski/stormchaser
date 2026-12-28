@@ -5,17 +5,21 @@ import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHa
 import { hazeDays } from './config/sky';
 import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
-import { DebugPanel, isPanelHidden } from './debug/panel';
 import { footageFields, parseFootage } from './debug/footage-fields';
 import { parsePixelRatio, pixelFields } from './debug/pixel-fields';
 import { parseCalm, rayFields } from './debug/ray-fields';
-import { skyFields } from './debug/sky-fields';
-import { parseStorm, stormFields } from './debug/storm-fields';
+import { weatherTab } from './debug/run-fields';
+import { sunFacts } from './debug/sky-fields';
+import { parseStorm } from './debug/storm-fields';
+import { Timings } from './debug/timings';
 import { isViewer, openViewer } from './debug/viewer';
 import { parseTime } from './game/clock';
+import { element } from './game/element';
+import { button } from './game/player/icons';
+import { Player } from './game/player/player';
 import { createRun } from './game/run';
 import { StormClient } from './game/storm-client';
-import { placeCamera } from './render/coordinates';
+import { placeCamera, poseOfCamera } from './render/coordinates';
 import { FreeCamera } from './render/free-camera';
 import { isWebGLForced, NoBackendError } from './render/renderer';
 import type { GpuProblem } from './render/renderer';
@@ -78,30 +82,62 @@ async function openScene(container: HTMLElement): Promise<void> {
     const { time: stormStart, playing } = parseStorm(location.search);
     storm.playing = playing;
     storm.start(run, stormStart);
-    const { elements, update: updateStormFields } = stormFields(storm);
-    view.onFrame((dt) => {
+
+    const weather = weatherTab(run.day, () => player.changeDay());
+    const { look, rows } = footageFields(view, parseFootage(location.search));
+    const timings = new Timings({ timer: view.timer, backend: view.backend, webGLForced });
+    const sun = sunFacts(view.sky, time);
+    const copy = button({ text: 'Copy link to this view' }, () => {
+      navigator.clipboard.writeText(player.link)
+        .then(() => player.say('Link copied. It has no wind and moisture'), () => player.say('The browser did not let the link be copied'));
+    });
+    const player: Player = new Player({
+      storm,
+      run,
+      onRunChange: (second) => {
+        storm.start(run, second);
+        weather.show();
+      },
+      onRunShown: () => {
+        view.sky.setOvercast(run.day.overcast ?? false);
+        if (chosenHaze || run.day.qv0 === hazeFor) return;
+        hazeFor = run.day.qv0;
+        view.sky.setHaze(hazeOfDay(hazeFor));
+      },
+      time,
+      onTime: (chosen) => {
+        view.sky.setTime(chosen);
+        sun.show();
+      },
+      pose: () => poseOfCamera(view.camera),
+      place: (chosen) => placeCamera(view.camera, chosen),
+      tabs: {
+        weather: { name: 'Weather', content: weather.content },
+        look: {
+          name: 'Look',
+          content: [...look, element('details', {}, element('summary', {}, 'Resolution'), rows,
+            ...pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)))],
+        },
+        dev: {
+          name: 'Dev',
+          content: [
+            timings.element, sun.element,
+            ...cloud ? [rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; })] : [],
+            copy,
+            element('p', { className: 'links' }, element('a', { href: '?viewer' }, 'Storm viewer'), element('a', { href: '?benchmark' }, 'Benchmark')),
+          ],
+          onVisible: (isVisible) => { timings.visible = isVisible; },
+        },
+      },
+    });
+    container.append(player.element);
+    view.onFrame((dt, now) => {
       const moment = storm.update(dt);
-      updateStormFields();
+      player.update(now);
       if (!moment) return;
       view.show(moment);
       container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
-
-    const onRunChange = () => {
-      storm.start(run, storm.time);
-      view.sky.setOvercast(run.day.overcast ?? false);
-      if (chosenHaze || run.day.qv0 === hazeFor) return;
-      hazeFor = run.day.qv0;
-      view.sky.setHaze(hazeOfDay(hazeFor));
-    };
-    const panel = new DebugPanel({ run, onRunChange, timer: view.timer, backend: view.backend, webGLForced });
-    panel.addSection(elements);
-    panel.addSection(skyFields(view.sky, time));
-    panel.addSection(pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)));
-    if (cloud) panel.addSection(rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; }));
-    panel.addSection(footageFields(view, parseFootage(location.search)));
-    container.append(panel.element);
-    panel.visible = !isPanelHidden(location.search);
     // Set after the first frame: the browser tests wait for it.
     container.dataset['backend'] = view.backend;
   } catch (error) {

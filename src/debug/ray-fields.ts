@@ -14,9 +14,9 @@ export function withCalm(href: string, isOn: boolean): string {
   return url.href;
 }
 
-/** The part of the debug panel for the rays of the cloud: a switch that works at once, which it also keeps in the address. */
-export function rayFields(chosen: boolean, onChange: (isOn: boolean) => void): HTMLElement[] {
-  const inputs = [false, true].map((isOn) => {
+/** The switch for the rays of the cloud. It works at once and stays in the address. */
+export function rayFields(chosen: boolean, onChange: (isOn: boolean) => void): HTMLElement {
+  const inputs = [true, false].map((isOn) => {
     const input = element('input', { type: 'radio', name: 'calm-rays', value: isOn ? 'fewer' : 'all', checked: isOn === chosen });
     input.addEventListener('change', () => {
       history.replaceState(history.state, '', withCalm(location.href, isOn));
@@ -24,7 +24,6 @@ export function rayFields(chosen: boolean, onChange: (isOn: boolean) => void): H
     });
     return input;
   });
-  const group = element('div', { className: 'choices', role: 'radiogroup', ariaLabel: 'Rays of the cloud' },
-    element('span', {}, 'Rays'), ...inputs.map((input) => element('label', {}, input, input.value)));
-  return [element('h2', {}, 'Rays of the cloud'), group];
+  return element('div', { className: 'choices', role: 'radiogroup', ariaLabel: 'Rays of the cloud' },
+    element('span', {}, 'Rays of the cloud'), ...inputs.map((input) => element('label', {}, input, input.value === 'all' ? 'All' : 'Fewer')));
 }

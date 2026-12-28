@@ -1,5 +1,6 @@
+import { sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime } from '../atmosphere/sun';
-import { startTime } from '../config/sky';
+import { place, startTime } from '../config/sky';
 
 /**
  * Date and time in Kansas from `?date=2016-05-21&time=18:30`. A missing or wrong one gives that of src/config/sky.ts.
@@ -40,4 +41,26 @@ export function withHour(href: string, hour: number): string {
   // By hand, because URLSearchParams would write the colon as %3A.
   const others = query.split('&').filter((part) => part !== '' && !part.startsWith('time='));
   return `${path}?${[...others, `time=${formatHour(hour)}`].join('&')}${hash === undefined ? '' : `#${hash}`}`;
+}
+
+/** Minutes since midnight. */
+export interface SunTimes {
+  readonly rise: number;
+  readonly set: number;
+}
+
+/** When the middle of the sun, lifted by the air, crosses the horizon on this day in Kansas. An almanac waits for its upper edge, about a minute more. */
+export function sunTimes(date: Omit<LocalTime, 'hour'>): SunTimes {
+  const isUp = (minute: number) => sunPosition(toJulianDay({ ...date, hour: minute / 60 }), place).apparentElevation > 0;
+  const crossing = (from: number, to: number) => {
+    let [dark, light] = [from, to];
+    while (Math.abs(light - dark) > 0.01) {
+      const middle = (dark + light) / 2;
+      if (isUp(middle)) light = middle;
+      else dark = middle;
+    }
+    return light;
+  };
+  const noon = 13 * 60; // the sun is high then on every day of the year
+  return { rise: crossing(0, noon), set: crossing(24 * 60 - 1, noon) };
 }

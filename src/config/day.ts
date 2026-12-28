@@ -31,7 +31,7 @@ export const moistureOfDays = [
   { qv0: 0.0155, share: 1, wrapped: 0.5, overcast: 0.28 },
 ] as const;
 
-/** Limits of the sliders in the debug panel. */
+/** Limits of the sliders in the settings. */
 export const dayLimits = {
   qv0: { min: 0.008, max: 0.02, step: 0.0005 }, // TUNE, kg/kg
   u0: { min: -10, max: 10, step: 0.5 }, // TUNE, m/s
