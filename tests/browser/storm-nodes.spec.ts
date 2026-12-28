@@ -143,6 +143,15 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.toFresh).toBeLessThan(1e-3);
   });
 
+  // Every change of the time of day began the picture anew, so with a running clock only one pixel of a block had a ray: a fine mesh.
+  test(`keeps the collected picture while the clock runs, and nothing of it after a jump of the clock on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.runClock(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    expect(found.running).toBeLessThan(0.2 * found.once);
+    expect(found.jump).toBeGreaterThan(found.once);
+    expect(found.toFresh).toBeLessThan(1e-3);
+  });
+
   test(`gives calm tiles rays in every other frame, in turn, and the others always on ${backend}`, async ({ page }) => {
     const { frames, ...found } = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.chooseCalmTiles(forceWebGL), backend === 'webgl');
     expect(found.backend).toBe(backend);
