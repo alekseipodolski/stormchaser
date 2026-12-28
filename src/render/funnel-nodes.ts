@@ -306,7 +306,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
           const [cosine, sine] = [Math.cos(horizon / 2), Math.sin(horizon / 2)];
           const twice = vec2(side.x.mul(side.x).sub(side.y.mul(side.y)), side.x.mul(side.y).mul(2));
           const isOpen = openness.mean.add(side.dot(openness.one)).add(twice.dot(openness.two)).clamp(0, 1);
-          return mix(fromSky.mul(config.rainGlow / PI), sky.radiance(vec3(side.x.mul(cosine), sine, side.y.mul(-cosine))), isOpen);
+          return mix(fromSky.mul(config.rainGlow / PI), sky.seen(vec3(side.x.mul(cosine), sine, side.y.mul(-cosine))), isOpen);
         };
         /** Light of the strip of sky under the base of the storm on a surface, klx: 2 L angle if it is upright. */
         const horizonLight = (normal: Vector3Node): Vector3Node => {
@@ -566,7 +566,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               // The funnel is made of the same cloud, so in its brightness it has the color of the light that the base gets here.
               const beside = inShade.add(sunlight.mul(scatteredSun(phases, near.sunThickness, float(cloudOptics.deepCosine))).mul(light.direct(float(1))).mul(PI).mul(sky.mood.funnel)).toVar();
               const hue = beside.div(brightness(beside).max(1e-6)).toVar();
-              const everywhere = mix(hue.mul(brightness(plain)), inShade, isWall);
+              const everywhere = mix(hue.mul(brightness(plain)).mul(sky.mood.body), inShade, isWall);
               const strip = horizonLight(normal).toVar();
               const fromStrip = mix(strip, hue.mul(brightness(strip)), lit.oneMinus().mul(config.sameHue));
               // A wide funnel begins near the rim of the wall cloud, which is upright and lit on one side only. There it is the same.
@@ -581,7 +581,7 @@ export function createFunnelNodes(cloud: CloudNodes) {
               source.addAssign(sunlight.mul(scatteredSun(phases, thickness, cosine)).mul(inDust).mul(shaded).mul(shaded).mul(shaded).mul(light.direct(isWall))
                 .add(everywhere.mul(mix(vec3(...dustConfig.veil), vec3(1), inDust)).mul(shaded).add(fromStrip.mul(seenStrip).mul(turned).mul(inDust)).add(fromSide).mul(open).div(PI))
                 .add(keyLight.mul(lit).mul(own).mul(flatness).mul(mix(leastKey, 1, drawn.smoothstep(thinRope, wideFunnel))).mul(isWall.oneMinus()).mul(inDust).mul(open))
-                .add(mix(behind, hue.mul(brightness(behind)), config.glowHue).mul(glow)).add(inCloud(place).mul(open)).mul(cloudLoss));
+                .add(mix(behind, hue.mul(brightness(behind)), config.glowHue).mul(sky.mood.body).mul(glow)).add(inCloud(place).mul(open)).mul(cloudLoss));
             });
             If(dustLoss.greaterThan(0), () => {
               // Dust is lit as a matte body that is round like its cloud, darker in its creases. It lets some of the light from

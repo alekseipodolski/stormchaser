@@ -46,7 +46,7 @@ export const footage = {
    */
   evening: {
     /** Degrees of the sun: from the first to the second one it comes in, from the third to the fourth it goes, because no cloud is bright any more. By day the turquoise stays. */
-    sun: { in: [16, 9], out: [1, -3] }, // TUNE
+    sun: { in: [16, 9], out: [2, -1.5] }, // TUNE
     power: 0.4, // TUNE, the brightness is raised to 1 + this. 1.4 at the most
     white: 0.95, // TUNE, this brightness and more stay
     /** From the second brightness on it works in full, below the first one with this share of the strength, so that a dark tower keeps its volume. */

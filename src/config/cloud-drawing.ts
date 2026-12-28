@@ -46,6 +46,11 @@ export const lowSun = {
   /** Degrees above the horizon: it begins with the first, is complete from the second to the third and ends with the last. */
   elevations: [-1, 3, 27, 45], // TUNE
   /**
+   * After sunset the sky over the sun stays the brightest part of the horizon: at -0.5 degrees it is 3.6 times as bright as the other side, at -3.5
+   * degrees as well. So below the height `holds` the open side stays where it is there, and only between the two of `leaves` it turns to the inflow.
+   */
+  sunset: { holds: 2, leaves: [-5, -9] }, // TUNE, degrees of the sun
+  /**
    * Share of the real sunlight that is left on the underside of the storm when the sun is low. Near sunset all of it would come in
    * flat under the base and make it as orange as the sky, so nothing would be in the shadow.
    */

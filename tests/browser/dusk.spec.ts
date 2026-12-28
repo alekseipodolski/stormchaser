@@ -44,3 +44,13 @@ for (const { name, view, from } of [
     expect(before - after).toBeLessThan(1.5); // of 255 in 24 s. It was 2.5 to 2.9
   });
 }
+
+// It lost its light 5 to 7 times from 20:30 to 20:45, and with one ramp against that it became lighter again after sunset.
+test('lets the field under the storm get darker evenly, and it is still seen at 20:45', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('./?seed=1&storm=1430&camera=16900,6400,1.8,302,9&grass=0&time=20:30&pause&look=clean');
+  await expect(page.locator('#app')).toHaveAttribute('data-storm', 'shown', { timeout: 60_000 });
+  const means = await page.evaluate(field, [1230, 1230, 1235, 1240, 1245, 1250, 1255]).then((all) => all.slice(1));
+  for (const [i, mean] of means.entries()) if (i > 0) expect(mean - (means[i - 1] ?? NaN), `step ${i}`).toBeLessThan(0.5); // of 255
+  expect((means[3] ?? NaN) / (means[0] ?? NaN)).toBeGreaterThan(0.7); // it was about 0.2
+});

@@ -636,7 +636,7 @@ export class Cloud {
                 .mul(eye.xy.length().smoothstep(...eyeWithin).oneMinus());
               const scattered = scatteredSun(phases.mul(mix(float(1), rimShare, farRim)), thickness, cosine);
               const { above, below } = sky.ambient(place.z);
-              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
+              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
               const { lips: { hollow, lip, from: hangsFrom }, groovesSeen } = lowSun;
               const seen = direction.z.smoothstep(...groovesSeen);
@@ -687,7 +687,7 @@ export class Cloud {
         const place = eye.add(direction.mul(at)).toVar();
         const around = light.sampleInside(place);
         const { above, below } = sky.ambient(place.z);
-        const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+        const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
         const lit = sky.sunlight(place.z).mul(scatteredSun(phases.mul(anvilVeil.toSun), around.sunThickness, float(anvilVeil.cosine))).add(everywhere.div(PI));
         const passed = exp(ice.x.negate()).toVar();
         // The part before the cloud and the part beside it are one.
@@ -716,7 +716,7 @@ export class Cloud {
             const passed = exp(amounts.x.mul(share).mul(-vapor.extinction)).toVar();
             const { above, below } = sky.ambient(place.z);
             // Lit like the cloud next to it.
-            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
             const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus();
             const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases, around.sunThickness, float(1))).mul(light.direct(under));
             veilLight.assign(veilLight.mul(passed).add(sunlit.add(everywhere.div(PI)).mul(passed.oneMinus())));

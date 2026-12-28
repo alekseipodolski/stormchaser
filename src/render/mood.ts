@@ -1,7 +1,7 @@
 import { Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { ease } from '../atmosphere/numeric';
-import { dayColors, moods } from '../config/mood';
+import { ease, interpolate } from '../atmosphere/numeric';
+import { dayColors, dusk, moods } from '../config/mood';
 import type { Color, Mood } from '../config/mood';
 import { luminance } from './sky-model';
 
@@ -26,6 +26,17 @@ function listedMood(elevation: number): Mood {
     },
   };
 }
+
+/** How far the dusk is, 0..1, see `dusk`, for a height of the sun in degrees. */
+export const duskShare = (elevation: number): number => ease((dusk.sun[0] - elevation) / (dusk.sun[0] - dusk.sun[1]));
+
+const glowHeights = Float64Array.from(dusk.glow.times, ([elevation]) => elevation);
+const glowTimes = Float64Array.from(dusk.glow.times, ([, more]) => more);
+const liftHeights = Float64Array.from(dusk.field, ([elevation]) => elevation);
+const liftLogs = Float64Array.from(dusk.field, ([, times]) => Math.log(times));
+
+/** `dusk.field` for a height of the sun in degrees. Its logarithm is linear in between, because the light falls like that too. */
+export const fieldLift = (elevation: number): number => Math.exp(interpolate(elevation, liftHeights, liftLogs));
 
 /** The mood for a height of the sun, degrees, and the CAPE of the day, J/kg. It has no jumps and no corners. */
 export function moodAt(elevation: number, cape: number): Mood {
@@ -53,6 +64,13 @@ export class MoodNodes {
   readonly sun = uniform(new Vector3());
   readonly funnel = uniform(1);
   readonly field = uniform(1);
+  /** See `dusk`: times the light on the field, times the exposure, `dusk.glow`, how much more light comes up from the land to the storm, times the light in the body of the funnel, and how far `dusk.land` is. */
+  readonly lift = uniform(1);
+  exposure = 1;
+  readonly glow = uniform(0);
+  readonly fromLand = uniform(0);
+  readonly body = uniform(1);
+  readonly land = uniform(0);
   readonly contrast = uniform(1);
   readonly pale = uniform(1);
   readonly shadows = uniform(new Vector3(1, 1, 1));
@@ -77,7 +95,15 @@ export class MoodNodes {
     this.own.value = shade.own;
     this.sun.value.fromArray(sun.tint).multiplyScalar(sun.strength);
     this.funnel.value = funnel;
+    const degrees = elevation * 180 / Math.PI;
+    const [lift, sunk] = [fieldLift(degrees), duskShare(degrees)];
     this.field.value = field;
+    this.lift.value = lift;
+    this.glow.value = interpolate(degrees, glowHeights, glowTimes);
+    this.exposure = dusk.exposure ** sunk;
+    this.fromLand.value = dusk.fromLand.share * (lift - 1);
+    this.body.value = dusk.funnel ** sunk;
+    this.land.value = sunk;
     this.contrast.value = picture.contrast;
     this.pale.value = picture.pale;
     this.shadows.value.fromArray(picture.shadows);
