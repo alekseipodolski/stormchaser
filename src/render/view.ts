@@ -19,6 +19,7 @@ import { glowLimitAt, LightningLight } from './lightning';
 import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
+import { buildShaders, recordDrawings } from './shader-warm-up';
 import { Sky } from './sky';
 import { createStormNodes } from './storm-nodes';
 import type { StormNodes } from './storm-nodes';
@@ -38,6 +39,8 @@ export interface View {
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
+  /** Whether the shaders are built, so that frames are drawn. Before that the canvas stays empty. */
+  readonly isReady: boolean;
   /** The look as from a video camera. Off until somebody turns it on. */
   readonly footage: Footage;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
@@ -69,11 +72,13 @@ export interface ViewOptions {
   cumulus?: boolean;
   /** false leaves out the thin ice cloud high above. */
   cirrus?: boolean;
+  /** Called while the shaders are built, with the passes of a frame that have theirs and all that are known so far. */
+  onShaders?: (built: number, all: number) => void;
   /** Called when the GPU fails after the start. The frame loop has already stopped if the device is lost. */
   onProblem: (problem: GpuProblem) => void;
 }
 
-/** Creates the scene inside the container, draws the first frame and starts the frame loop. */
+/** Creates the scene inside the container and starts the frame loop, which begins with building the shaders. */
 export async function createView(container: HTMLElement, options: ViewOptions): Promise<View> {
   const { renderer, backend } = await createRenderer(options.forceWebGL, (problem) => {
     if (problem === 'lost') void renderer.setAnimationLoop(null);
@@ -154,9 +159,44 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     for (const object of hidden) object.visible = false;
   };
   let isReady = false;
+  let isBuilding = false;
+  let isWarm = false; // everything was drawn once, also what is hidden
+  let fieldBuilt: Promise<void> | null = null;
+  const shaders = { built: 0, all: 0 };
+  const build = (draw: () => void) => {
+    const drawings = recordDrawings(renderer, draw);
+    shaders.all += drawings.length;
+    const onBuilt = () => options.onShaders?.(++shaders.built, shaders.all);
+    // Without them the browser builds the shaders when they are drawn, so an error here must not keep the picture away.
+    return buildShaders(renderer, drawings, onBuilt).catch(console.error);
+  };
+  /**
+   * Builds the shaders in the background, first those of the field, then with the first moment of the storm all others. There is no picture
+   * until then: the browser would build the shaders when they are drawn, and the whole page would stand still for seconds.
+   */
+  const prepare = () => {
+    if (cloud && !cloud.shown) {
+      fieldBuilt ??= build(() => {
+        sky.update(renderer, camera.position.y);
+        drawer.draw(camera, timer);
+      });
+      return;
+    }
+    isBuilding = true;
+    const allBuilt = build(() => {
+      if (sky.needsUpdate(camera.position.y)) sky.update(renderer, camera.position.y);
+      drawHidden();
+      drawer.draw(camera, timer);
+    });
+    void Promise.all([fieldBuilt, allBuilt]).then(() => {
+      for (const part of [sky, cloud, weather, drawer.footage]) part?.startOver();
+      [isBuilding, isReady, previous] = [false, true, null];
+    });
+  };
   let stormTime = 0;
   let previous: number | null = null;
   const frame = (time: number) => {
+    if (isBuilding) return;
     const interval = previous === null ? null : time - previous;
     previous = time;
     timer.frame(time, interval, () => {
@@ -166,9 +206,13 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
       lightning.glowLimit = glowLimitAt(sky.sun.apparentElevation * 180 / Math.PI) * drawer.footage.flashes;
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
+      if (!isReady) {
+        prepare();
+        return;
+      }
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
-      if (!isReady && (!cloud || cloud.shown)) {
-        isReady = true;
+      if (!isWarm) {
+        isWarm = true;
         drawHidden();
       }
       drawer.draw(camera, timer);
@@ -180,12 +224,11 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   resize();
   field.update(camera, 0);
   renderer.toneMappingExposure = exposure.follow(camera.position, 0);
-  sky.update(renderer, camera.position.y);
-  drawer.draw(camera, timer);
   await renderer.setAnimationLoop(frame);
 
   return {
     renderer, backend, scene, camera, canvas, sky, storm, cloud, timer, footage: drawer.footage,
+    get isReady() { return isReady; },
     show(moment, origin) {
       sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);

@@ -197,15 +197,26 @@ export class Player {
     this.#speedNow = Math.max(config.speeds.findIndex((speed) => speed === storm.speed), 0);
     this.#seed.value = String(run.seed);
     this.#showCards(false);
-    if (isPanelHidden(location.search)) this.#controls.hidden = true;
-    else if (isFirstVisit()) {
+    this.#controls.hidden = true;
+    this.#narrow.addEventListener('change', update);
+    if (isPanelHidden(location.search)) this.#listen(); // P brings the player
+  }
+
+  /** The picture is there: shows the player, if the address does not hide it. */
+  open(): void {
+    if (isPanelHidden(location.search)) return;
+    if (isFirstVisit()) {
       this.#showCards(true);
       this.#controls.append(firstHint());
     }
+    this.#listen();
+    this.#controls.hidden = false;
+    this.update(performance.now());
+  }
+
+  #listen(): void {
     addEventListener('keydown', (event) => this.#press(event));
     addEventListener('pointermove', () => this.#stir());
-    this.#narrow.addEventListener('change', update);
-    update();
   }
 
   get visible(): boolean {

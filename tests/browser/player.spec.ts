@@ -18,6 +18,7 @@ async function open(page: Page, search = 'pause', isFirst = false): Promise<void
   if (!isFirst) await visitAgain(page);
   await page.goto(`./?grass=0&cloud=0&look=clean&renderer=webgl&${search}`);
   await page.locator('#app[data-storm]').waitFor();
+  await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
 }
 
 const stormBar = (page: Page) => page.getByRole('slider', { name: 'Time of the storm' });
@@ -43,7 +44,6 @@ test('greets with a hint and the cards on the first visit only', async ({ page }
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await page.reload();
-  await page.locator('#app[data-storm]').waitFor();
   await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
   await expect(page.getByText('Drag to look around')).toHaveCount(0);
   await expect(cards(page)).toBeHidden();
@@ -51,6 +51,47 @@ test('greets with a hint and the cards on the first visit only', async ({ page }
   await expect(cards(page)).toBeVisible();
   await page.getByRole('button', { name: 'Moments' }).click();
   await expect(cards(page)).toBeHidden();
+});
+
+/** Holds back or fails what the page asks the storm for, as `window.stormMode` says. */
+const stormSwitch = (first: 'answers' | 'silent' | 'fails') => `
+  const { postMessage } = Worker.prototype;
+  const held = [];
+  window.stormMode = '${first}';
+  Worker.prototype.postMessage = function (...message) {
+    if (window.stormMode === 'silent') held.push(() => postMessage.apply(this, message));
+    else if (window.stormMode === 'fails') this.dispatchEvent(new ErrorEvent('error', { message: 'trial' }));
+    else postMessage.apply(this, message);
+  };
+  window.releaseStorm = () => { window.stormMode = 'answers'; for (const send of held) send(); };
+`;
+
+test('has nothing over the page until the first picture', async ({ page }) => {
+  await page.addInitScript(stormSwitch('silent'));
+  await page.goto('./?grass=0&look=clean&pause'); // with the cloud, which waits for the storm
+  await expect(page.locator('#app')).toHaveAttribute('data-backend', 'webgpu');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.player :visible')).toHaveCount(0);
+  await expect(page.locator('#app')).not.toHaveAttribute('data-storm', 'shown');
+  await page.evaluate('window.releaseStorm()');
+  await expect(page.getByRole('region', { name: 'Player' })).toBeVisible();
+  await expect(page.locator('#app')).toHaveAttribute('data-storm', 'shown');
+  await expect(page.getByText('Drag to look around')).toBeVisible();
+  await expect(cards(page).getByRole('button')).toHaveCount(6);
+});
+
+test('says at once that the first storm has failed, and lets one choose another', async ({ page }) => {
+  await page.addInitScript(stormSwitch('fails'));
+  await visitAgain(page);
+  await page.goto('./?grass=0&look=clean&pause');
+  await expect(page.locator('#problem')).toHaveText('This storm cannot be calculated. Choose another one or reload the page.');
+  await expect(stormText(page)).toHaveText('Calculation failed');
+  problems.splice(0);
+  await page.evaluate(`window.stormMode = 'answers'`);
+  await (await openTab(page, 'Storm')).getByRole('button', { name: 'Next storm' }).click();
+  await expect(page.locator('#app')).toHaveAttribute('data-storm', 'shown');
+  await expect(page.locator('#problem')).toHaveCount(0);
 });
 
 test('has the settings above the hint in a low window', async ({ page }) => {
@@ -232,23 +273,16 @@ test('keeps the camera beside the storm after a jump, but not while the storm pl
 });
 
 test('says that a storm cannot be calculated, and goes on with the next one', async ({ page }) => {
-  await page.addInitScript(`
-    const { postMessage } = Worker.prototype;
-    window.failStorm = false;
-    Worker.prototype.postMessage = function (...message) {
-      if (window.failStorm) this.dispatchEvent(new ErrorEvent('error', { message: 'trial' }));
-      else postMessage.apply(this, message);
-    };
-  `);
+  await page.addInitScript(stormSwitch('answers'));
   await open(page, 'pause&storm=1410&time=18:00');
   await page.keyboard.press('KeyM');
-  await page.evaluate('window.failStorm = true');
+  await page.evaluate(`window.stormMode = 'fails'`);
   await card(page, 'Storm at sunset').click();
   await expect(stormText(page)).toHaveText('Calculation failed');
   await expect(page.locator('#problem')).toHaveText('This storm cannot be calculated. Choose another one or reload the page.');
   await expect(card(page, 'Storm at sunset')).toHaveText('Storm at sunset20:45, storm 42');
   await expect(dayTime(page)).toHaveText('18:00');
-  await page.evaluate('window.failStorm = false');
+  await page.evaluate(`window.stormMode = 'answers'`);
   await card(page, 'Tornado in gold').click();
   await expect(card(page, 'Tornado in gold')).toContainText('You are here');
   await expect(stormText(page)).toHaveText('Tornado 1 weakening');
@@ -281,20 +315,11 @@ test('keeps what is written on the bars clear of the handle', async ({ page }) =
 });
 
 test('keeps the old picture whole and says so until the new storm is there', async ({ page }) => {
-  await page.addInitScript(`
-    const { postMessage } = Worker.prototype;
-    const held = [];
-    window.holdStorm = false;
-    Worker.prototype.postMessage = function (...message) {
-      if (window.holdStorm) held.push(() => postMessage.apply(this, message));
-      else postMessage.apply(this, message);
-    };
-    window.releaseStorm = () => { window.holdStorm = false; for (const send of held) send(); };
-  `);
+  await page.addInitScript(stormSwitch('answers'));
   await open(page, 'pause&storm=1410&time=18:00');
   await page.keyboard.press('KeyM');
   const before = await picture(page);
-  await page.evaluate('window.holdStorm = true');
+  await page.evaluate(`window.stormMode = 'silent'`);
   const sunset = card(page, 'Storm at sunset');
   await sunset.click();
   await expect(stormText(page)).toHaveText('Calculating the storm…');

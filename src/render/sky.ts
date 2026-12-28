@@ -165,6 +165,11 @@ export class Sky {
     return !this.#isCurrent || Math.abs(max(height, 1) - drawn) > tables.heightStep * drawn;
   }
 
+  /** After drawings that were only recorded, see shader-warm-up.ts: what is drawn once has to be drawn again. */
+  startOver(): void {
+    this.#isCurrent = false;
+  }
+
   /** Draws the tables that depend on the camera and the sun. Call it before the scene is drawn. */
   update(renderer: WebGPURenderer, height: number): void {
     this.#state.height.value = max(height, 1);

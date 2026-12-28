@@ -132,6 +132,11 @@ export class LightningChannels {
     renderer.setRenderTarget(previous);
   }
 
+  /** As `Sky.startOver`. */
+  startOver(): void {
+    this.#isDrawn = false;
+  }
+
   #setPaths(flashes: readonly (readonly ChannelPath[])[], toScene: (place: Vec3) => Vec3): void {
     const [from, to, kind] = this.#pieces;
     if (!from || !to || !kind) return;

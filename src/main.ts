@@ -1,5 +1,6 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
+import { logBoot } from './debug/boot-log';
 import { parseCamera } from './debug/camera-pose';
 import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
@@ -14,6 +15,7 @@ import { parseStorm } from './debug/storm-fields';
 import { Timings } from './debug/timings';
 import { isViewer, openViewer } from './debug/viewer';
 import { parseTime } from './game/clock';
+import { BootSignals, controlsMayCome, pageShown } from './game/boot-signals';
 import { element } from './game/element';
 import { button } from './game/player/icons';
 import { Player } from './game/player/player';
@@ -53,6 +55,10 @@ const run = createRun(location.search);
 const webGLForced = isWebGLForced(location.search);
 
 async function openScene(container: HTMLElement): Promise<void> {
+  const boot = new BootSignals();
+  logBoot(boot, location.search);
+  boot.listen(({ isRunning }) => { container.dataset['boot'] = isRunning ? 'running' : 'loading'; });
+  await pageShown();
   try {
     const time = parseTime(location.search);
     const chosenHaze = parseHaze(location.search);
@@ -67,8 +73,10 @@ async function openScene(container: HTMLElement): Promise<void> {
       cloud: isCloudDrawn(location.search),
       cumulus: isCumulusDrawn(location.search),
       cirrus: isCirrusDrawn(location.search),
+      onShaders: (built, all) => boot.shadersBuilt(built, all),
       onProblem: showProblem,
     });
+    boot.sceneMade();
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
@@ -80,9 +88,11 @@ async function openScene(container: HTMLElement): Promise<void> {
     view.onFrame((dt) => freeCamera.update(dt));
 
     let failure: HTMLElement | null = null;
+    const stormFailed = Promise.withResolvers<void>();
     const storm = new StormClient((message) => {
       console.error(`The storm cannot be calculated: ${message}`);
       failure ??= showNotice('This storm cannot be calculated. Choose another one or reload the page.');
+      stormFailed.resolve();
     });
     const { time: stormStart, playing } = parseStorm(location.search);
     storm.playing = playing;
@@ -145,9 +155,13 @@ async function openScene(container: HTMLElement): Promise<void> {
       }
       if (!moment) return;
       view.show(moment);
-      container.dataset['storm'] = 'shown'; // the browser tests wait for it
+      boot.stormCalculated();
+      if (view.isReady) container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
-    // Set after the first frame: the browser tests wait for it.
+    view.onFrame((_, now) => { if (view.isReady) boot.frameDrawn(now); });
+    // Nothing lies over the empty page while it loads. A storm that has failed needs the controls to choose another one.
+    void Promise.race([controlsMayCome(boot), stormFailed.promise]).then(() => player.open());
+    // The browser tests wait for it.
     container.dataset['backend'] = view.backend;
   } catch (error) {
     if (!(error instanceof NoBackendError)) throw error;

@@ -145,6 +145,11 @@ export class Footage {
     this.#output.render();
   }
 
+  /** As `Sky.startOver`. */
+  startOver(): void {
+    this.#hasGrain = false;
+  }
+
   #draw(mesh: QuadMesh, target: RenderTarget): void {
     const previous = this.#renderer.getRenderTarget();
     this.#renderer.setRenderTarget(target);
