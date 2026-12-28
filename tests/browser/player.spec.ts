@@ -53,6 +53,13 @@ test('greets with a hint and the cards on the first visit only', async ({ page }
   await expect(cards(page)).toBeHidden();
 });
 
+test('has the settings above the hint in a low window', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await open(page, 'pause', true);
+  await openTab(page, 'Dev');
+  await expect(page.getByText('Drag to look around')).toBeVisible();
+});
+
 test('gives each bar what is over it, and a drag stays with its bar', async ({ page }) => {
   await open(page, 'pause&storm=1410&time=20:00');
   const [storm, day] = [await page.locator('.bar.storm').boundingBox(), await page.locator('.bar.day').boundingBox()];
