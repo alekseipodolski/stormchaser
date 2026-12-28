@@ -3,6 +3,7 @@ import type { Node, WebGPURenderer } from 'three/webgpu';
 import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
 import { cloudDetail } from '../config/cloud';
+import { dusk } from '../config/mood';
 import { overcast } from '../config/overcast';
 import { cloudDrawing, cloudLight as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
@@ -99,7 +100,7 @@ export class CloudLight {
     const angle = cloudDrawing.horizon * Math.PI / 180;
     const { x: openX, y: openY } = cloud.toOpen;
     const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
-    this.#strip = varying(sky.radiance(middle, { light: float(overcast.glow.near.light), clear: float(overcast.glow.near.clear) }).mul(2 * angle));
+    this.#strip = varying(sky.seen(middle, { light: float(overcast.glow.near.light), clear: float(overcast.glow.near.clear) }).mul(2 * angle));
     this.lowLight = varying(sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low));
     const material = new NodeMaterial();
     material.name = 'light of the cloud';
@@ -114,9 +115,12 @@ export class CloudLight {
     this.#top.value = field.top + field.overshoot + config.headroom;
     const { azimuth, apparentElevation } = this.#sky.sun;
     const [from, full, until, end] = lowSun.elevations.map((x) => x * Math.PI / 180) as [number, number, number, number];
-    const low = ease((apparentElevation - from) / (full - from)) * ease((end - apparentElevation) / (end - until));
-    this.#low.value = low;
-    // Then the open side is that of the sun. In between it turns from the one to the other.
+    const lowAt = (elevation: number) => ease((elevation - from) / (full - from)) * ease((end - elevation) / (end - until));
+    this.#low.value = lowAt(apparentElevation);
+    // Then the open side is that of the sun, also a while after sunset. In between it turns from the one to the other.
+    const { holds, leaves: [stays, gone] } = lowSun.sunset;
+    const degrees = apparentElevation * 180 / Math.PI;
+    const low = lowAt(Math.max(apparentElevation, holds * Math.PI / 180)) * ease((degrees - gone) / (stays - gone));
     const [east, north] = field.inflow;
     const inflow = Math.atan2(east, north);
     const turn = Math.atan2(Math.sin(azimuth - inflow), Math.cos(azimuth - inflow));
@@ -153,12 +157,18 @@ export class CloudLight {
 
   #stripOnField(side: Float): Vector3Node {
     const [least, most] = lowSun.stripOnField;
-    return this.#strip.mul(mix(float(least), most, side)).mul(this.#sky.mood.field);
+    const { mood, gray } = this.#sky;
+    return this.#strip.mul(mix(float(least), most, side)).mul(mood.field).mul(mix(mood.lift, 1, gray));
   }
 
   /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */
   direct(under: Float): Float {
     return under.mul(this.#low).mul(1 - lowSun.real).oneMinus();
+  }
+
+  /** Times the light that comes up from the ground to a height in m: at dusk more near the field, see `dusk.fromLand`. Not under a closed cover of cloud. */
+  fromLand(height: Float): Float {
+    return height.smoothstep(...dusk.fromLand.until).oneMinus().mul(this.#sky.mood.fromLand).mul(this.#sky.gray.oneMinus()).add(1);
   }
 
   /** The light from the sky and the ground where the cloud leaves this share of the sky, in the color of the shadow. */

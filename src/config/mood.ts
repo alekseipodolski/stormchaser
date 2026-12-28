@@ -61,6 +61,36 @@ export const moods: readonly (readonly [elevation: number, mood: Mood])[] = [
   [-1.5, night], [3, gold], [5.5, gold], [10.5, evening], [15.5, day], [28, day], [45, noon], // TUNE
 ];
 
+/**
+ * The tone mapping is so steep in the dark that half of the light looks like a fifth. So from the first height of the sun in degrees on, the places
+ * that have the least light after sunset get more of it, in full at the second one. Before that nothing changes.
+ */
+export const dusk = {
+  sun: [2, -0.5], // TUNE
+  /** Times the exposure of the whole picture. More than 1 makes the strip at the horizon and the storm lighter together; then `field` has to go down. */
+  exposure: 1, // TUNE
+  /**
+   * So much more light comes from the sky at the horizon under which the sun is, for heights of the sun in degrees. From 20:30 to 20:45 on May 21 this sky
+   * gets 3.4 to 4.5 times darker and until 21:00 21 to 35 times (Koomen et al. 1952, J. Opt. Soc. Am. 42, 353, measured 22 degrees beside the sun). The
+   * tables of the sky fall 9 and 86 times 3 degrees above the horizon. `height`: where a third of it is left, degrees; `azimuths`: cosine of the angle
+   * to the sun, from nothing to all of it.
+   */
+  glow: { times: [[-5.2, 1.2], [-3.5, 2.8], [-2.7, 2.8], [-1.7, 2.3], [-0.5, 1.5], [0.4, 0.95], [1.2, 0.35], [2, 0]], height: 9, azimuths: [-0.2, 0.95] }, // TUNE
+  /**
+   * Times `Mood.field`, the light from the horizon on the field under the storm, for heights of the sun in degrees. Chosen so that the field gets darker
+   * all the time and evenly: with one ramp it became lighter again after sunset.
+   */
+  field: [[-5.2, 21], [-3.5, 10], [-2.7, 8.5], [-1.7, 6.5], [-0.5, 5.3], [0.4, 3.5], [1.2, 2.2], [2, 1]], // TUNE
+  /** The storm gets this share of what the field gets more, as light that comes up from the land. All of it below the first height in m, none above the second one. */
+  fromLand: { share: 0.24, until: [800, 1800] }, // TUNE
+  funnel: 1.6, // TUNE, times the light in the body of the funnel
+  /**
+   * Shares of the light of plants and soil that take this color, in the shadow of the storm and in the open, where the land is lighter. The color has a
+   * brightness of 1. In the dark the eye hardly sees colors, and the tone mapping made them deep green.
+   */
+  land: { inShadow: 1, open: 0.35, color: [1.1, 0.99, 0.8] }, // TUNE
+} as const;
+
 /** A color of the shadow by day whose brightness is 1, and what goes with it in `Mood.picture`. */
 export interface DayLook {
   readonly color: Color;

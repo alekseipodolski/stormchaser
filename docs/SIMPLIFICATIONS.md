@@ -153,7 +153,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Which stars are seen follows a fitted rule: one value for the air of every day, the height of the sun, and a circle around the moon that is the same for every phase. A thin moon hides as many stars as a full one.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
 - The exposure follows the light by a formula and not the picture: that of a clear day, and under the cloud a part of what the cloud leaves around the camera, from 7 places and without the detail of the cloud. An eye would also react to where it looks, for example to the bright strip at the horizon.
-- The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white, and at dusk the field there stays nearly black.
+- The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white. At dusk the field there would be nearly black without the light that is added after sunset.
 - How far and how fast the exposure opens is tuned. While the storm is paused it changes at once.
 - The look `footage` is style. Its exposure of the evening is a curve for the height of the sun. A real camera measures the picture: it would change when the bright cloud leaves it, and would not leave the field alone. The noise is laid over the finished picture and does not depend on the light that the scene really has. In this look flashes are a quarter weaker by day and a twentieth at night.
 
@@ -205,8 +205,10 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 `src/render/cloud.ts`, `src/render/cloud-light.ts`, `src/render/cloud-nodes.ts`, `src/config/cloud-drawing.ts`
 
-- Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
+- Light from the horizon under the base comes from one direction, that of the inflow, or that of the sun while it is low and until it is 5 degrees below the horizon, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
 - After sunset the shadow of the storm near the ground is that of a sun at the horizon: the way to the sun does not go down there. Real shadows end with the sunlight, but here the light from the side on the field depends on them. Higher up the way goes down with the sun.
+- From a sun at 2 degrees on, about 20:30 in May, the field under the storm gets more light from the horizon than there is: 4 times as much at sunset, 5 times at -0.5 degrees, up to 21 times at -5 degrees. The storm gets a small share of that from the land. Otherwise the tone mapping, which is steep in the dark, makes the field black in 15 minutes. The land also loses color then, most of it in the shadow of the storm, as for an eye in the dark. An overcast day has only the loss of color.
+- After sunset the clear sky at the horizon toward the sun is up to 3.8 times as bright as the tables say, because these fall 2 to 3 times faster than measured. The factor is tuned by height above the horizon and by angle to the sun, and by those measurements at one angle only. The haze before distant things and the light from the whole sky do not get it.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
 - Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud, and the rainbow is only in the rain.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.

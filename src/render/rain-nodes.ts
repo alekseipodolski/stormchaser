@@ -348,7 +348,7 @@ export class RainNodes {
     // It fades away from the horizon as in the phase function of Henyey and Greenstein.
     const near = direction.z.div(strip.spread).pow2().add(1).pow(-1.5);
     const byDistance = (name: 'light' | 'clear') => mix(float(glow.near[name]), glow.far[name], eye.xy.length().smoothstep(...glow.from));
-    const sky = this.#sky.radiance(vec3(ahead.x, strip.elevation, ahead.y.negate()).normalize(), { light: byDistance('light'), clear: byDistance('clear') });
+    const sky = this.#sky.seen(vec3(ahead.x, strip.elevation, ahead.y.negate()).normalize(), { light: byDistance('light'), clear: byDistance('clear') });
     return sky.mul(open).mul(left).mul(near).mul(strip.strength).toVar();
   }
 

@@ -2,6 +2,7 @@ import type { Node } from 'three/webgpu';
 import { float, mix, vec3 } from 'three/tsl';
 import { lowSun } from '../config/cloud-drawing';
 import { canopy as config } from '../config/field';
+import { dusk } from '../config/mood';
 import type { Cloud } from './cloud';
 import type { Sky } from './sky';
 
@@ -47,6 +48,13 @@ export function waveInView(wave: Node<'float'>, offset: Node<'vec3'>): Node<'flo
   return wave.mul(steep).mul(strong);
 }
 
+/** The land loses its color as the light goes, `dusk.land`. By day this adds exactly 0. */
+function inDusk(sky: Sky, shadow: Node<'float'>, light: Node<'vec3'>): Node<'vec3'> {
+  const { color: gray, inShadow, open } = dusk.land;
+  const color = light.toVar();
+  return color.add(vec3(...gray).mul(color.dot(vec3(0.2126, 0.7152, 0.0722))).sub(color).mul(mix(float(open), inShadow, shadow)).mul(sky.mood.land));
+}
+
 /**
  * Light from a stand of plants, kcd/m². On average it is that of a level surface, because a stand catches as much sunlight
  * as the ground under it. The blades and the ground that stands in for them in the distance both use it, so they look alike.
@@ -68,13 +76,13 @@ export function plantLight({ sky, shares }: FieldLight, { albedo, normal, lean, 
   const height = wave.mul(against.mul(config.waveAgainstSun).add(1)).mul(config.waveLight);
   const crest = height.max(0).add(1).div(height.min(0).mul(config.troughs).oneMinus());
   const throughEars = sky.clearSunlight(ground).mul(share.sun).mul(albedo).mul(ears).mul(against.pow(4).mul(config.ears.glow).add(config.ears.lit));
-  return diffuse.add(sheen).add(throughEars).mul(crest).div(Math.PI);
+  return inDusk(sky, share.shadow, diffuse.add(sheen).add(throughEars).mul(crest).div(Math.PI));
 }
 
 /** Light from bare soil or a road, kcd/m². */
 export function soilLight({ sky, shares }: FieldLight, albedo: Node<'vec3'>, offset: Node<'vec3'>): Node<'vec3'> {
   const share = shares(offset);
-  return albedo.mul(sky.irradiance(up, ground, share.sun, share.sky).add(share.low.mul(0.5))).div(Math.PI);
+  return inDusk(sky, share.shadow, albedo.mul(sky.irradiance(up, ground, share.sun, share.sky).add(share.low.mul(0.5))).div(Math.PI));
 }
 
 /**
