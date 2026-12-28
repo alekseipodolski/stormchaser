@@ -5,7 +5,6 @@ import type { Vec3 } from '../src/atmosphere/types';
 import { hodographs } from '../src/config/day';
 import { flashLight, flashRate } from '../src/config/lightning';
 import { lightningDrawing, rainShafts } from '../src/config/rain';
-import { parseFlashStrands } from '../src/debug/flash-fields';
 import { shareOfStrand } from '../src/render/lightning';
 import { cloudAt, cloudFrame, createCloudField } from '../src/storm/cloud';
 import { createCloudNoise, noiseChannels, noiseSize, readCloudNoise } from '../src/storm/cloud-noise';
@@ -207,9 +206,4 @@ it('makes dense strands darker before a flash behind them, not lower down or bes
   expect(shafts.reduce((all, shaft) => all + shaft * shaft, 0) / sum).toBeCloseTo(densest, 1);
   const light = shafts.reduce((all, shaft) => all + shaft * shareOfStrand(shaft / densest, 1, high), 0);
   expect(light / sum).toBeCloseTo(1, 1);
-});
-
-it('reads from the address whether the strands are told apart', () => {
-  expect(parseFlashStrands('?seed=1&flashstrands=1')).toBe(true);
-  for (const other of ['', '?flashstrands=', '?flashstrands=0', '?flashstrands=yes']) expect(parseFlashStrands(other)).toBe(false);
 });

@@ -67,18 +67,6 @@ export class LightningLight implements LightningNodes {
   /** `glowLimit` of the config, or less for a look of the picture that makes contrasts stronger. */
   glowLimit: number = config.glowLimit;
 
-  /** 1 with the trial of strands that differ in the light of a flash. */
-  readonly #strands = uniform(0).setGroup(renderGroup);
-
-  /** Whether dense strands of the rain before a flash get less of its light, `strands` of the config: a trial until the author has decided. */
-  get hasStrands(): boolean {
-    return this.#strands.value === 1;
-  }
-
-  set hasStrands(isOn: boolean) {
-    this.#strands.value = isOn ? 1 : 0;
-  }
-
   /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
   #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
     const sum = float(0).toVar();
@@ -126,7 +114,7 @@ export class LightningLight implements LightningNodes {
   /** `shareOfStrand` for a strand that is seen along a unit vector. */
   #ofStrand(place: Vector3Node, direction: Vector3Node, density: Float): (toLight: Vector3Node, r: Float) => Float {
     const { behind, most, heights } = config.strands;
-    const less = density.sub(1).clamp(-most, most).mul(place.z.smoothstep(...heights)).mul(this.#strands).mul(behind).toVar();
+    const less = density.sub(1).clamp(-most, most).mul(place.z.smoothstep(...heights)).mul(behind).toVar();
     // `r` is never less than `spread`, so this goes from 0 to 1 over some km behind the strand.
     return (to, r) => to.dot(direction).div(r).max(0).mul(less).oneMinus();
   }

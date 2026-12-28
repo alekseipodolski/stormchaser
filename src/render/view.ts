@@ -39,8 +39,6 @@ export interface View {
   readonly storm: StormNodes;
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
-  /** The light of the flashes. */
-  readonly lightning: LightningLight;
   readonly timer: FrameTimer;
   /** The look as from a video camera. Off until somebody turns it on. */
   readonly footage: Footage;
@@ -191,7 +189,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   await renderer.setAnimationLoop(frame);
 
   return {
-    renderer, backend, scene, camera, canvas, sky, storm, cloud, lightning, timer, footage: drawer.footage,
+    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer, footage: drawer.footage,
     show(moment, origin) {
       sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);

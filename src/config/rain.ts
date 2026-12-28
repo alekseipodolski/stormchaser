@@ -241,8 +241,8 @@ export const lightningDrawing = {
    */
   inRain: { strength: 0.6, spread: 3800, low: 0.4, heights: [1500, 6000] }, // TUNE
   /**
-   * A trial until the author has decided, `?flashstrands=1`: how much less of that light a dense strand sends out before a flash behind it. It is added to
-   * what the rays do anyway, because rain hides the glowing cloud behind it. It fades out downward between the `heights`, m, and beside the flash.
+   * How much less of that light a dense strand sends out before a flash behind it. It is added to what the rays do anyway, because rain hides the
+   * glowing cloud behind it. Accepted by the author in motion on 2026-12-28. It fades out downward between the `heights`, m, and beside the flash.
    * `most`: a density farther from the mean than this counts as this. Behind a flash nothing is added: such rain is so thick that no strand is seen in it.
    */
   strands: { behind: 1, most: 0.6, heights: [3800, 4800] }, // TUNE
