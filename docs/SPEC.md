@@ -662,6 +662,8 @@ No point uses more than 30% of what is allowed. WebGPU and WebGL 2 give the same
 - Two things are still built when they are drawn: the last step to the canvas, and, without the look footage, the scene drawn straight to the canvas.
 - If the storm cannot be calculated, the canvas stays empty behind the message.
 
+**How far the loading is,** `src/game/boot-signals.ts`. `BootSignals` tells which steps are done: the scene, the first moment of the storm, the shaders built out of those known, the first picture. The number of shaders grows once, when the storm arrives, so it is no percentage. `isRunning`, and the promise `running`, say that the picture really runs: the storm is there and `boot.frames` frames in a row came no more than `boot.longest` apart. `#app[data-boot]` is `loading` and then `running`, and `?boot` writes every step into the console.
+
 ### 2.2 Sky and sun
 
 **Comparison of the methods.** Read: the papers of [Bruneton and Neyret (2008)](https://inria.hal.science/inria-00288758) and [Hillaire (2020)](https://sebh.github.io/publications/egsr2020.pdf), the code of [Bruneton (2017)](https://github.com/ebruneton/precomputed_atmospheric_scattering) (BSD, 3 clauses) and of [Hillaire](https://github.com/sebh/UnrealEngineSkyAtmosphere) (MIT). The numbers are theirs, on their graphics cards.

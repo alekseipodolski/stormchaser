@@ -1,5 +1,6 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
+import { logBoot } from './debug/boot-log';
 import { parseCamera } from './debug/camera-pose';
 import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
@@ -13,6 +14,7 @@ import { skyFields } from './debug/sky-fields';
 import { parseStorm, stormFields } from './debug/storm-fields';
 import { isViewer, openViewer } from './debug/viewer';
 import { parseTime } from './game/clock';
+import { BootSignals, pageShown } from './game/boot-signals';
 import { createRun } from './game/run';
 import { StormClient } from './game/storm-client';
 import { placeCamera } from './render/coordinates';
@@ -48,6 +50,10 @@ const run = createRun(location.search);
 const webGLForced = isWebGLForced(location.search);
 
 async function openScene(container: HTMLElement): Promise<void> {
+  const boot = new BootSignals();
+  logBoot(boot, location.search);
+  boot.listen(({ isRunning }) => { container.dataset['boot'] = isRunning ? 'running' : 'loading'; });
+  await pageShown();
   try {
     const time = parseTime(location.search);
     const chosenHaze = parseHaze(location.search);
@@ -62,8 +68,10 @@ async function openScene(container: HTMLElement): Promise<void> {
       cloud: isCloudDrawn(location.search),
       cumulus: isCumulusDrawn(location.search),
       cirrus: isCirrusDrawn(location.search),
+      onShaders: (built, all) => boot.shadersBuilt(built, all),
       onProblem: showProblem,
     });
+    boot.sceneMade();
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
@@ -84,8 +92,10 @@ async function openScene(container: HTMLElement): Promise<void> {
       updateStormFields();
       if (!moment) return;
       view.show(moment);
+      boot.stormCalculated();
       if (view.isReady) container.dataset['storm'] = 'shown'; // the browser tests wait for it
     });
+    view.onFrame((_, now) => { if (view.isReady) boot.frameDrawn(now); });
 
     const onRunChange = () => {
       storm.start(run, storm.time);
@@ -102,7 +112,7 @@ async function openScene(container: HTMLElement): Promise<void> {
     panel.addSection(footageFields(view, parseFootage(location.search)));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);
-    // Set after the first frame: the browser tests wait for it.
+    // The browser tests wait for it.
     container.dataset['backend'] = view.backend;
   } catch (error) {
     if (!(error instanceof NoBackendError)) throw error;
