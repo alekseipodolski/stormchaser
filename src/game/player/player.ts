@@ -216,7 +216,6 @@ export class Player {
     try {
       localStorage.setItem(visitKey, 'yes');
     } catch {} // full: the hint comes again next time
-    this.#showCards(true);
     this.#controls.append(firstHint());
   }
 
