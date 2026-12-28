@@ -405,7 +405,7 @@ const smooth = (values: number[], width: number) => {
   });
 };
 
-// The limits were set before the first run. Two of them were changed for the calm base and the torn wall cloud that Aleksei chose on 2026-12-25.
+// The limits were set before the first run. Two of them were changed for the calm base and the torn wall cloud that the author chose on 2026-12-25.
 describe('the relief of the underside', () => {
   const { field, indices: { lcl } } = strong;
   const at = (time: number) => cloudFrame(field, stateOf(strong, { time, rfd: 0 }));
@@ -420,7 +420,7 @@ describe('the relief of the underside', () => {
     const { radius } = one.wall;
     return [...range(0, 2 * Math.PI, 25 / radius)].map((angle) => bottomAt(one, 0.9 * radius * Math.cos(angle), 0.9 * radius * Math.sin(angle)));
   };
-  // One line at one moment is a single sample of the noise, so the median of many counts. Aleksei agreed on 2026-12-26.
+  // One line at one moment is a single sample of the noise, so the median of many counts. The author agreed on 2026-12-26.
   it('has lumps of about 50, 200 and 800 m on the base beside the wall cloud', () => {
     const heights = [...range(1200, 5800, 200)].map(at).flatMap((one) =>
       [-1, 1].map((side) => [...range(-2500, 2500, 10)].map((x) => bottomAt(one, one.tower.x + x, one.tower.y + side * 3200))));
@@ -620,7 +620,7 @@ describe('the mammatus and the folds of the rear', () => {
   /** The shape at places in and near the cloud, around the mesocyclone. */
   function* shapes(of: CloudFrame, step = 2000) {
     for (const [x, y] of places(60_000, step)) {
-      for (const z of range(field.base, field.top + 1500, 250)) {
+      for (const z of range(of.field.base, of.field.top + 1500, 250)) {
         const place = [of.pos[0] + x, of.pos[1] + y, z] as const;
         cloudShapeAt(of, ...place, out);
         const [distance = NaN, lumps = NaN, , , , , pouches = NaN] = out;
@@ -629,21 +629,31 @@ describe('the mammatus and the folds of the rear', () => {
     }
   }
 
-  it('hang under the anvil and on the high side of the cloud over the rain, not at the upper face or beside the tower', () => {
+  // With a neck under the anvil the side of the cloud over the rain has heads instead of the folds, on purpose: see `folds` in `cloudFrame`.
+  it.each([
+    { name: strong.name, neck: true },
+    { name: 'KOAX_2004-05-23_00', neck: false },
+  ])('hang under the anvil and on the high side of the cloud over the rain, not at the upper face or beside the tower: $name, neck $neck', ({ name, neck }) => {
+    const day = days.find((one) => one.name === name);
+    if (!day) throw new Error(`There is no day ${name}.`);
+    const storm = cloudFrame(day.field, stateOf(day));
+    if (neck) expect(storm.anvil.folds).toBe(0);
+    else expect(storm.anvil.folds).toBeGreaterThan(0.9);
     const counts = { hanging: 0, folded: 0 };
-    const { tower } = frame;
-    for (const { place: [east, north], z, pouches } of shapes(frame)) {
-      const axis = [frame.pos[0] + tower.x + field.lean[0] * (z - field.base), frame.pos[1] + tower.y + field.lean[1] * (z - field.base)] as const;
+    const { field: { lean, base, top }, pos, tower } = storm;
+    for (const { place: [east, north], z, pouches } of shapes(storm)) {
+      const axis = [pos[0] + tower.x + lean[0] * (z - base), pos[1] + tower.y + lean[1] * (z - base)] as const;
       expect(Math.abs(pouches)).toBeLessThanOrEqual(1);
       if (pouches > 0) {
         counts.hanging++;
-        expect(z).toBeLessThan(field.top - mammatus.under[0]);
-        expect(z).toBeGreaterThan(field.base + 0.05 * (field.top - field.base));
+        expect(z).toBeLessThan(top - mammatus.under[0]);
+        expect(z).toBeGreaterThan(base + 0.05 * (top - base));
         expect(Math.hypot(east - axis[0], north - axis[1]) - tower.radius).toBeGreaterThan(0);
       } else if (pouches < 0) counts.folded++;
     }
     expect(counts.hanging).toBeGreaterThan(500);
-    expect(counts.folded).toBeGreaterThan(100);
+    if (neck) expect(counts.folded).toBe(0);
+    else expect(counts.folded).toBeGreaterThan(100);
   });
 
   it('move the surface by no more than its lumps, or a ray would miss them', () => {
@@ -683,7 +693,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
       const frame = cloudFrame(field, stateOf(day, change));
       const { tower } = frame;
       const rainCloud = { ...frame, tower: { ...tower, radius: -20_000 }, line: frame.line.map((value, i) => i % 4 === 2 ? -20_000 : value) };
-      const withoutRain = { ...frame, flank: { ...frame.flank, radius: -20_000 } };
+      const withoutRain = { ...frame, flank: { ...frame.flank, radius: -20_000, columnRadius: -20_000 } };
       for (const up of range(0.1 * depth, 0.35 * depth, 0.025 * depth)) {
         if (up > depth - field.anvilThickness - 1500) break; // the look of the anvil begins 1500 m from it
         for (const angle of range(0, 2 * Math.PI, Math.PI / 360)) {
@@ -700,7 +710,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
           if (toRainCloud < 0 || toRainCloud > 1000 || Math.abs(distanceTo(withoutRain)) > 50) continue;
           near++;
           cloudShapeAt(frame, ...p, out);
-          expect(out[cloudShape.spread]).toBeLessThan(0.1);
+          expect(out[cloudShape.spread]).toBeLessThan(0.01);
         }
       }
     }

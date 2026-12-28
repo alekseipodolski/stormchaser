@@ -24,7 +24,7 @@ jobs:
         with:
           path: dist
 
-  # The tests are switched off here for now, Aleksei's decision of 2026-12-24: `bun run check` runs all of them on his Mac
+  # The tests are switched off here for now, the author's decision of 2026-12-24: `bun run check` runs all of them on his Mac
   # before every merge. To switch them on again, uncomment both jobs, delete `build` and let `deploy` need [check, browser].
   #
   # check:

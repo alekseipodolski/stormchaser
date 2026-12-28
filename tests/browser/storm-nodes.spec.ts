@@ -143,6 +143,39 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.toFresh).toBeLessThan(1e-3);
   });
 
+  // Every change of the time of day began the picture anew, so with a running clock only one pixel of a block had a ray: a fine mesh.
+  test(`keeps the collected picture while the clock runs, and nothing of it after a jump of the clock on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.runClock(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    expect(found.running).toBeLessThan(0.2 * found.once);
+    expect(found.jump).toBeGreaterThan(found.once);
+    expect(found.toFresh).toBeLessThan(1e-3);
+  });
+
+  test(`gives calm tiles rays in every other frame, in turn, and the others always on ${backend}`, async ({ page }) => {
+    const { frames, ...found } = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.chooseCalmTiles(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    // The second tile has a near ray and the third one is busy.
+    expect(frames).toEqual([[0, 1, 1, 1, 0, 1], [1, 1, 1, 0, 1, 0]]);
+  });
+
+  test(`draws the same storm with fewer rays in calm tiles on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawWithCalmTiles(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    expect(found.left).toBe(18); // frames, after the rest
+    expect(found.mean).toBeGreaterThan(0); // else no tile was calm
+    expect(found.mean / found.brightest).toBeLessThan(2e-3);
+  });
+
+  test(`gives the same light of the cloud with and without the tornado in the same pass on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawLightBesideTornado(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    // The places are in the shadow and in the light, and the tornado is in the picture.
+    for (const share of [found.dark, found.bright]) expect(share).toBeGreaterThan(0.1);
+    expect(found.hidden).toBeGreaterThan(0.01);
+    for (const most of [found.light, found.tornado]) expect(most).toBeLessThan(1e-3); // a half float has 0.0005 below 1
+  });
+
   test(`draws the shadow in the air before the ground as far as the horizon in every frame on ${backend}`, async ({ page }) => {
     for (const height of [2, 300, 3000]) {
       // oxlint-disable-next-line no-await-in-loop

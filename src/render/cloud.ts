@@ -1,13 +1,14 @@
 import {
-  BufferGeometry, CustomBlending, Float32BufferAttribute, HalfFloatType, LinearFilter, Mesh, NodeMaterial, OneFactor,
+  AlwaysDepth, BufferGeometry, CustomBlending, EqualDepth, Float32BufferAttribute, HalfFloatType, LinearFilter, Mesh, NodeMaterial, OneFactor,
   OneMinusSrcAlphaFactor, QuadMesh, RenderTarget, Vector2, Vector3,
 } from 'three/webgpu';
 import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
   Break, Fn, If, Loop, cameraProjectionMatrix, exp, float, fract, int, interleavedGradientNoise, mix, outputStruct, positionGeometry, property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
+import type { SunPosition } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
-import { cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
+import { anvilVeil, cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import { cirrusDrawing } from '../config/cirrus';
 import type { CloudFrame } from '../storm/cloud';
 import type { FunnelFrame } from '../storm/funnel';
@@ -20,14 +21,16 @@ import { CumulusNodes } from './cumulus-nodes';
 import type { LightningNodes } from './lightning';
 import { RainNodes } from './rain-nodes';
 import type { Ray } from './rain-nodes';
+import { RayBlocks } from './ray-blocks';
 import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
-import { Rainbow } from './rainbow';
 import { reliefAt, sunThroughGaps, undersideLight } from './overcast';
+import { sunJumped } from './sky';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 import { byDay, onClearDay } from './by-day';
+import { CalmFrames, CalmTiles } from './calm-tiles';
 
 // Draws the cloud, docs/SPEC.md section 10, "Drawing the cloud". Each frame sends one ray for a square of pixels and builds the
 // picture from the last frames. The result is one flat picture with a depth, which the scene draws over the ground.
@@ -77,6 +80,8 @@ export interface CloudWeather {
 /** Mean distance of what a ray has met, m. */
 const meanAt = ({ through, seenAt }: { through: Float; seenAt: Float }): Float => seenAt.div(through.oneMinus().max(0.001));
 
+/** Follow the rays of a frame: all of them, or the depth where rays are due and then only these, or up to the layer of an overcast day. */
+interface Tracers { readonly all: QuadMesh; readonly due: QuadMesh; readonly calm: QuadMesh; below: QuadMesh | null }
 /** What a ray has met: its light with the air before it, what passes, and the distance, m. Variables. */
 interface RaySoFar { readonly result: Vector3Node; readonly through: Float; readonly distance: Float }
 
@@ -102,21 +107,34 @@ export class Cloud {
   readonly #eye = createEye();
   readonly #before = createEye();       // the same in the previous frame
   readonly #offset = uniform(new Vector2());
+  readonly #offsetBefore = uniform(new Vector2()); // in the previous frame
+  readonly #turn = uniform(1);          // 1 or 2, another one in every frame. The rays keep it, which tells new ones from those of the previous frame
   readonly #frame = uniform(0);
   readonly #newOnly = uniform(1);       // 1 if the old picture must not be used
   readonly #full = uniform(new Vector2(1, 1));
   readonly #small = uniform(new Vector2(1, 1));
   readonly #clipFrom = uniform(0);      // the lowest depth that the projection gives
-  readonly #rays = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, count: 2 });
+  /** Its depth, or that of the mixed rays, tells the tiles that get new rays from those that wait. */
+  readonly #rays = new RenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, count: 2 });
+  /** The rays are followed here, if they are few, and then put into order in `#rays`. */
+  readonly #blocks = new RayBlocks(this.#small);
   #pictures = [0, 1].map(() =>
     new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }));
   readonly #old = texture(this.#pictures[0]?.texture);
   readonly #shown = texture(this.#pictures[1]?.texture);
   readonly #funnelRays: FunnelRays;
-  readonly #rainbow: Rainbow | null;
-  readonly #tracing: QuadMesh;
-  /** The rays of an overcast day, made when there is one: those up to the layer, and those to the storm above it. */
-  #tracingOvercast: { below: QuadMesh; above: QuadMesh } | null = null;
+  /** Whether calm tiles get rays only in every other frame. It can change at any time. */
+  hasCalmTiles: boolean = config.calm.isOn;
+  readonly #calm: CalmTiles;
+  readonly #calmFrames = new CalmFrames();
+  #isSavingRays = false;
+  /** The shaders of the rays, in mixed order and as they are seen. The second ones are shorter, which gives 0.2 ms with many rays. */
+  readonly #tracers = new Map<boolean, Tracers>();
+  /** For frames in which calm tiles get no rays: a joining that knows the older rays. */
+  readonly #joiningCalm: QuadMesh;
+  readonly #warm = new Set<Tracers>();
+  /** The rays to the storm above the layer of an overcast day, made when there is one. */
+  #tracingAbove: QuadMesh | null = null;
   readonly #above = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   /** The storm above the overcast layer as it is seen through the gaps, and how much of it is drawn, 0..1. */
   readonly above = { picture: texture(this.#above.texture), share: uniform(0) };
@@ -129,7 +147,7 @@ export class Cloud {
   #moment: StormMoment | null = null;
   #shape: CloudFrame | null = null;
   #vortex: FunnelFrame | null = null;
-  #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
+  #last: { time: number; run: StormMoment['run']; sun: SunPosition; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
   constructor(sky: Sky, weather?: CloudWeather) {
@@ -147,15 +165,9 @@ export class Cloud {
       const ray = this.#rayAt(pixel);
       return { ...ray, limit: (end) => this.rain?.limit(end, ray) };
     });
-    this.#rainbow = this.rain && new Rainbow(sky, this.rain, {
-      rayAt: (point) => this.#rayTo(this.#direction(point), float(0.5)),
-      metAt: (point) => {
-        const met = vec4(texture(depth, point).level(int(0))).toVar();
-        return { distance: met.x.mul(1000), hidden: vec4(texture(color, point).level(int(0))).w.oneMinus(), rain: met.y };
-      },
-    });
-    this.#tracing = quad('cloud rays', this.#trace('open'));
-    this.#joining = quad('cloud picture', this.#join());
+    this.#calm = new CalmTiles(depth, this.#small, (from, to) => this.#funnelRays.covers(from, to));
+    this.#joining = quad('cloud picture', this.#join(false));
+    this.#joiningCalm = quad('cloud picture, calm tiles', this.#join(true));
     this.object = this.#createObject();
     this.object.visible = false;
   }
@@ -180,6 +192,11 @@ export class Cloud {
     return this.#moment && this.#shape && { moment: this.#moment, frame: this.#shape, origin: this.#origin };
   }
 
+  /** Whether calm tiles were left out in the last frame. */
+  get isSavingRays(): boolean {
+    return this.#isSavingRays;
+  }
+
   /** The camera from the mesocyclone: east, north, up, m. */
   get eyePlace(): Vector3Node {
     return this.#eye.place;
@@ -192,40 +209,56 @@ export class Cloud {
     this.#resize(renderer);
     const [origin, { run, state }] = [this.#origin, moment];
     const last = this.#last;
-    const sun = this.#sky.sun.apparentElevation + 10 * this.#sky.sun.azimuth;
-    const isNewLight = !last || last.run !== run || last.sun !== sun || Math.abs(state.time - last.time) > config.jumpTime;
+    const { sun } = this.#sky;
+    const isNewLight = !last || last.run !== run || sunJumped(last.sun, sun) || Math.abs(state.time - last.time) > config.jumpTime;
     const isNew = isNewLight || last.origin[0] !== origin[0] || last.origin[1] !== origin[1]
       || last.camera.distanceTo(camera.position) > config.jumpDistance;
     if (isNew) this.#count = 0;
 
     for (const name of ['place', 'forward', 'right', 'down'] as const) this.#before[name].value.copy(this.#eye[name].value);
     this.#look(camera, [state.pos[0] - origin[0], state.pos[1] - origin[1]]);
+    if (this.#shape) this.rain?.look(this.#eye.place.value, this.#shape, run.wrapped);
     this.#newOnly.value = isNew ? 1 : 0;
     this.#frame.value = this.#count % 64;
-    this.#offset.value.set(...this.#order[this.#count % this.#order.length] ?? [0, 0]);
+    const { x, y } = this.#eye.place.value;
+    const isLit = this.#lightning !== null && this.#lightning.shown.length > 0;
+    const isCalm = this.#calmFrames.isCalm({ count: this.#count, motion: this.#motion(), isLit, away: Math.hypot(x, y) })
+      && this.hasCalmTiles && this.#sky.gray.value === 0;
+    this.#isSavingRays = isCalm;
+    this.#offsetBefore.value.copy(this.#offset.value);
+    // Every other time the order begins with its second one, so that a tile with rays in every other frame comes to all of an even number.
+    const { length } = this.#order;
+    const shift = this.hasCalmTiles && length % 2 === 0 ? Math.floor(this.#count / length) % 2 : 0;
+    this.#offset.value.set(...this.#order[(this.#count + shift) % length] ?? [0, 0]);
+    this.#turn.value = this.#count % 2 + 1;
     this.#count++;
     this.#last = { time: state.time, run, sun, camera: camera.position.clone(), pos: state.pos, origin };
     this.#clipFrom.value = !renderer.reversedDepthBuffer && !('isWebGPUBackend' in renderer.backend) ? -1 : 0;
 
-    this.light.render(renderer, isNewLight);
     const target = renderer.getRenderTarget();
     const { place, forward, right, down } = this.#eye;
-    this.#funnelRays.render(renderer, this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
-    renderer.setRenderTarget(this.#rays);
+    this.#funnelRays.aim(this.#vortex, { place: place.value, forward: forward.value, right: right.value, down: down.value }, this.#small.value);
+    this.light.render(renderer, isNewLight);
+    const tracers = this.#tracersNow();
+    if (this.#sky.gray.value === 0 && !this.#warm.has(tracers)) this.#warmUp(renderer, tracers);
+    if (isCalm) this.#calm.render(renderer, this.#count, this.#small.value);
+    renderer.setRenderTarget(this.#blocks.target ?? this.#rays);
     if (this.#sky.gray.value > 0) {
-      this.#tracingOvercast ??= { below: quad('overcast rays', this.#trace('below')), above: quad('rays above the overcast', this.#trace('above')) };
-      this.#tracingOvercast.below.render(renderer);
+      tracers.below ??= quad('overcast rays', this.#trace('below', this.#blocks.isMixed));
+      this.#tracingAbove ??= quad('rays above the overcast', this.#trace('above', false)); // never mixed, that picture is enlarged as it is
+      tracers.below.render(renderer);
       const [from, to] = overcast.top.seen;
       this.above.share.value = Math.min(Math.max((Math.hypot(place.value.x, place.value.y) - from) / (to - from), 0), 1);
-      if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingOvercast.above);
-    } else this.#tracing.render(renderer);
-    this.#rainbow?.render(renderer, this.#full.value);
+      if (this.above.share.value > 0) this.#renderAbove(renderer, this.#tracingAbove);
+    } else if (isCalm) this.#traceDue(renderer, tracers);
+    else tracers.all.render(renderer);
+    this.#blocks.putInOrder(renderer, this.#rays);
     this.#pictures = this.#pictures.toReversed();
     const [shown, old] = this.#pictures;
     if (shown && old) {
       this.#old.value = old.texture;
       renderer.setRenderTarget(shown);
-      this.#joining.render(renderer);
+      (isCalm ? this.#joiningCalm : this.#joining).render(renderer);
       this.#shown.value = shown.texture;
     }
     renderer.setRenderTarget(target);
@@ -273,6 +306,60 @@ export class Cloud {
     return mix(between, between.mul(0.5).add(0.5), this.#clipFrom.negate()).clamp(0, 1);
   }
 
+  /** Draws once with the shaders for calm tiles, so that they are ready before the first of these comes. The frame is drawn over it. */
+  #warmUp(renderer: WebGPURenderer, tracers: Tracers): void {
+    this.#warm.add(tracers);
+    this.#calm.render(renderer, 0, this.#small.value);
+    renderer.setRenderTarget(this.#blocks.target ?? this.#rays);
+    this.#traceDue(renderer, tracers);
+    const [shown, old] = this.#pictures;
+    if (!shown || !old) return;
+    this.#old.value = old.texture;
+    renderer.setRenderTarget(shown);
+    this.#joiningCalm.render(renderer);
+  }
+
+  #tracersNow(): Tracers {
+    const { isMixed } = this.#blocks;
+    const known = this.#tracers.get(isMixed);
+    if (known) return known;
+    const tracers: Tracers = {
+      all: quad('cloud rays', this.#trace('open', isMixed)), calm: quad('cloud rays, calm tiles', this.#trace('open', isMixed)),
+      due: quad('tiles with rays', vec4(0)), below: null,
+    };
+    // Not a condition in the shader of the rays, which took 0.5 ms and more also for the rays that are followed.
+    const here = this.#clipFrom.mul(-0.5); // the depth of a quad
+    Object.assign(tracers.due.material, {
+      colorWrite: false, depthTest: true, depthWrite: true, depthFunc: AlwaysDepth,
+      depthNode: this.#calm.hasRay(this.#pixelOfRay(isMixed)).select(here, here.add(0.25)),
+    });
+    Object.assign(tracers.calm.material, { depthTest: true, depthFunc: EqualDepth });
+    this.#tracers.set(isMixed, tracers);
+    return tracers;
+  }
+
+  /** The pixel of the small picture whose ray is followed here. */
+  #pixelOfRay(isMixed: boolean): Node<'vec2'> {
+    return (isMixed ? this.#blocks.rayAt(uv()) : uv().mul(this.#small).floor()).toVar();
+  }
+
+  /** Follows the rays of the tiles that have their turn. The others keep the last ones. */
+  #traceDue(renderer: WebGPURenderer, { due, calm }: Tracers): void {
+    const { autoClear } = renderer;
+    renderer.autoClear = false;
+    due.render(renderer);
+    calm.render(renderer);
+    renderer.autoClear = autoClear;
+  }
+
+  /** Pixels by which things at the distance of calm tiles move over the picture since the last frame, at most. */
+  #motion(): number {
+    const [now, before] = [this.#eye, this.#before];
+    const turned = Math.max(...(['forward', 'right', 'down'] as const).map((name) => now[name].value.distanceTo(before[name].value)));
+    const moved = now.place.value.distanceTo(before.place.value) / config.calm.from;
+    return (turned + moved) * this.#full.value.y / (2 * now.down.value.length());
+  }
+
   /** This picture is not joined with the last ones, so its rays always go through the same points. */
   #renderAbove(renderer: WebGPURenderer, tracing: QuadMesh): void {
     const { x, y } = this.#offset.value;
@@ -293,6 +380,8 @@ export class Cloud {
     this.#scale.value = scale;
     this.#order = squareOrder(scale);
     this.#small.value.set(Math.ceil(width / scale), Math.ceil(height / scale));
+    this.#blocks.resize(this.#small.value);
+    this.light.resize(this.#small.value);
     for (const target of [this.#rays, this.#above]) target.setSize(this.#small.value.x, this.#small.value.y);
     for (const picture of this.#pictures) picture.setSize(width, height);
     this.#last = null;
@@ -340,8 +429,8 @@ export class Cloud {
     return { eye: this.#eye.place, direction, last, toSun, random, phases, spacing };
   }
 
-  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, and how much the distance counts. */
-  #trace(kind: 'open' | 'below' | 'above') {
+  /** Follows a ray. The first color is the light of the cloud with the air before it, and what passes; the second has the distance, km, the share of the light that rain takes, how much the distance counts, and `#turn`. */
+  #trace(kind: 'open' | 'below' | 'above', isMixed: boolean) {
     const isOvercast = kind === 'below';
     const { nodes, light } = this;
     const sky = this.#sky;
@@ -349,7 +438,7 @@ export class Cloud {
     const depth = property('vec4', 'cloudRayDepth');
     const spans = uniformArray<'vec2'>(sunSpans.map(({ ahead, length }) => new Vector2(ahead, length)), 'vec2');
     const follow = () => {
-      const pixel = uv().mul(this.#small).floor().toVar();
+      const pixel = this.#pixelOfRay(isMixed);
       const ray = this.#rayAt(pixel);
       const { eye, direction, last, toSun, random, phases } = ray;
       const inScene = vec3(direction.x, direction.z, direction.y.negate()).toVar();
@@ -380,10 +469,15 @@ export class Cloud {
       const source = vec3(0).toVar();
       // The vapor in the gaps, up to four parts, the farthest one first: how much there is, m of the densest, and this times the distance.
       const { vapor } = config;
+      const isTowardSun = isOvercast ? float(0) : direction.dot(toSun).smoothstep(...config.towardSun.cosines).toVar();
+      const veilSeen = eye.xy.length().smoothstep(...anvilVeil.seenFrom).toVar();
       const [amounts, places, lastVapor] = [vec4(0).toVar(), vec4(0).toVar(), float(0).toVar()];
       const rising = float(0).toVar(); // the slope of the lumps of the base toward the horizon
       const climb = direction.z.max(1e-4).toVar();
+      // The thin ice around the anvil: its optical thickness so far, this times the distance, and its density and the distance at the last place.
+      const ice = vec4(0, 0, 0, start).toVar();
       const [shortest, longest] = config.surfaceShare;
+      const [back, lastStep, lastSurface] = [float(0).toVar(), float(0).toVar(), float(1e6).toVar()];
       const tired = float(0).toVar(); // steps after which the shortest one grows
       const ofDistance = mix(float(shortest), longest, fract(this.#frame.mul(0.618034))).toVar();
       if (kind !== 'above') this.rain?.limit(end, ray);
@@ -391,41 +485,71 @@ export class Cloud {
       Loop({ start: int(0), end: int(config.steps), type: 'int', condition: '<' }, ({ i: taken }) => {
         If(t.greaterThan(end), () => { Break(); });
         const place = eye.add(direction.mul(t)).toVar();
-        const shape = nodes.shapeAt(place, climb);
+        const shape = nodes.shapeAt(place, climb, isOvercast ? undefined : float(anvilVeil.reach[1] * anvilVeil.parts[1]), true); // the veil needs the most
         if (isOvercast) this.#joinLayer(place, shape, climb);
         If(taken.greaterThanEqual(config.farPatience), () => {
           tired.addAssign(taken.greaterThanEqual(config.patience).select(float(1), t.smoothstep(...config.farFrom).mul(shape.spread.oneMinus())));
         });
-        const late = tired.div(config.haste).toVar();
+        if (kind === 'open') {
+          // It changes slowly from step to step, so it takes none of its own. Behind the cloud it is not seen.
+          If(shape.distance.lessThan(anvilVeil.reach[1] * anvilVeil.parts[1]).and(shape.spread.greaterThan(0)).and(veilSeen.greaterThan(0)), () => {
+            const here = nodes.veilAt(place, shape.distance).mul(shape.spread).mul(veilSeen).toVar();
+            const amount = here.add(ice.z).mul(0.5).mul(t.sub(ice.w)).mul(through).toVar();
+            ice.assign(vec4(ice.x.add(amount), ice.y.add(amount.mul(t)), here, t));
+          }).Else(() => { ice.z.assign(0); ice.w.assign(t); });
+        }
+        const late = tired.div(config.haste);
         const least = t.mul(config.stepAngle).max(config.leastStep).mul(late.mul(late).add(1)).toVar();
-        const step = shape.clear.max(least).toVar();
+        // A ray along a surface hardly comes nearer to it, so its steps may be longer than the distance. By how much, from the last step. Not close to the
+        // surface: that would jump over the thin edge of the anvil.
+        const alongside = isOvercast ? shape.clear
+          : shape.clear.div(lastSurface.sub(shape.clear).div(lastStep.max(1)).mul(2).clamp(1 / config.alongside.longer, 1)
+            .max(float(config.alongside.from).step(t)).max(float(0).step(lastStep))); // not near the eye, and not after a step back
+        const step = alongside.max(least).toVar();
         If(shape.clear.lessThan(least), () => {
           rising.assign(0);
+          const outline = isTowardSun.mul(t.smoothstep(...config.towardSun.from)).toVar();
+          if (!isOvercast) shape.lumps.mulAssign(mix(float(1), config.towardSun.lumps, outline));
           const surface = nodes.surfaceAt(place, shape, { reach: t, rising });
           // Steps of the same length would show their ends as lines on the relief of the base.
           step.assign(surface.mul(ofDistance).max(least));
           If(surface.mul(ofDistance).lessThan(least).and(t.lessThan(config.uneven)), () => { step.mulAssign(random.mul(0.7).add(0.6)); });
+          const isTooDeep = t.greaterThan(config.goBack.from).and(through.equal(1)).and(back.lessThan(config.goBack.times)).and(taken.greaterThan(int(0)))
+            .and(surface.lessThan(shape.edge.negate())).toVar();
+          if (!isOvercast) shape.edge.assign(shape.edge.max(t.mul(config.softest).mul(mix(float(1), config.towardSun.edge, outline))));
           const density = nodes.densityFrom(surface, shape).toVar();
+          if (!isOvercast) If(isTooDeep, () => {
+            density.assign(0);
+            // Where the straight line through this depth and that of the last place comes out of the cloud. Then the steps are shorter again.
+            step.assign(surface.mul(lastStep).div(lastSurface.sub(surface)).clamp(lastStep.abs().mul(-0.95), least.mul(-0.1)));
+            back.addAssign(1);
+            tired.mulAssign(config.goBack.rested);
+          });
+          lastSurface.assign(surface);
           if (isOvercast) density.mulAssign(place.xy.length().smoothstep(...overcast.body.until).oneMinus());
           if (kind === 'open') {
           const over = place.z.sub(nodes.bottom).toVar();
-          If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])), () => {
+          If(surface.greaterThan(0).and(surface.lessThan(vapor.reach)).and(over.greaterThan(vapor.from[0])).and(over.lessThan(vapor.to[1])).and(place.xy.length().lessThan(vapor.around[1])), () => {
             const isNext = amounts.x.greaterThan(vapor.part).or(amounts.x.greaterThan(0).and(t.sub(lastVapor).greaterThan(vapor.gap)));
             If(isNext.and(amounts.w.equal(0)), () => {
               amounts.assign(vec4(0, amounts.xyz));
               places.assign(vec4(0, places.xyz));
             });
-            const amount = surface.div(vapor.reach).oneMinus().mul(over.smoothstep(...vapor.from)).mul(over.smoothstep(...vapor.to).oneMinus()).mul(step).toVar();
+            const amount = surface.div(vapor.reach).oneMinus().mul(over.smoothstep(...vapor.from)).mul(over.smoothstep(...vapor.to).oneMinus())
+              .mul(place.xy.length().smoothstep(...vapor.around).oneMinus()).mul(step).toVar();
             amounts.x.addAssign(amount);
             places.x.addAssign(amount.mul(t));
             lastVapor.assign(t);
           });
           }
           If(density.greaterThan(1e-3), () => {
-            If(through.lessThan(0.999).and(edge.through.equal(1)).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
-              edge.gathered.assign(gathered);
-              edge.through.assign(through);
-              edge.seenAt.assign(seenAt);
+            // Two crests of the low cloud, one behind the other, are one edge. Else the second one and the tower behind it had one mean distance, too near:
+            // the rain before the tower was missing, a thin light strip over the crest.
+            const isSameEdge = edge.through.equal(1).or(meanAt({ through, seenAt }).sub(meanAt(edge)).lessThan(config.sameEdge));
+            If(through.lessThan(0.999).and(isSameEdge).and(t.sub(lastCloud).greaterThan(config.apart)), () => {
+              edge.gathered.addAssign(gathered.mul(edge.through));
+              edge.seenAt.addAssign(seenAt.mul(edge.through));
+              edge.through.mulAssign(through);
               gathered.assign(vec3(0));
               through.assign(1);
               seenAt.assign(0);
@@ -469,20 +593,23 @@ export class Cloud {
               }
               // The values of the grid next to the surface are a mixture of inside and outside, so they are read further out. The grid does not know the
               // hollows between the lumps, so in a deep one its values are those inside the cloud, and `crevice` would darken it once more.
-              const { from: deepFrom, outward: farther } = config.hollows;
-              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6).add(shape.distance.negate().sub(deepFrom).max(0).mul(farther))).toVar();
-              const beyond = sunSpans.at(-1)?.to ?? 0;
+              const { from: deepFrom, outward: outOfHollow } = config.hollows;
+              const outward = normal.mul(CloudLight.cellAt(place).mul(0.6).add(shape.distance.negate().sub(deepFrom).max(0).mul(outOfHollow))).toVar();
+              // The folds on the rear of the storm are longer than the lumps elsewhere, and so are their shadows when the sun is low.
+              const folds = shape.pouches.negate().max(0).toVar();
+              const farther = folds.mul(config.folds.farther).add(1).toVar();
+              const beyond = farther.mul(sunSpans.at(-1)?.to ?? 0);
               const thickness = light.sampleInside(place.add(toSun.mul(beyond)).add(outward).toVar()).sunThickness;
               const slope = float(0).toVar();
               // Deep in the shadow the lumps on the way to the sun change next to nothing: there the surface is taken as a plane.
               const isShaded = thickness.greaterThan(mix(...config.deepShadow, under)).toVar();
               If(isShaded, () => {
                 const outside = normal.dot(toSun).toVar();
-                for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(ahead)), shape).mul(length * extinction));
+                for (const { ahead, length } of sunSpans) thickness.addAssign(nodes.densityFrom(surface.add(outside.mul(farther).mul(ahead)), shape).mul(farther).mul(length * extinction));
               }).Else(() => {
                 // A loop and not the same code three times, which makes every ray slower.
                 Loop({ start: int(0), end: int(sunSpans.length), type: 'int', condition: '<' }, ({ i }) => {
-                  const span = spans.element(i).toVar(); // its place and its length
+                  const span = spans.element(i).mul(farther).toVar(); // its place and its length
                   const there = place.add(toSun.mul(span.x)).toVar();
                   const shapeThere = nodes.shapeAt(there);
                   const surfaceThere = nodes.surfaceAt(there, shapeThere, { isRough: true }).toVar();
@@ -495,14 +622,23 @@ export class Cloud {
               // Light that comes from everywhere, also from inside the cloud, reaches the creases of the surface less.
               const hangs = shape.distance.sub(surface).div(shape.lumps.max(1)).toVar(); // out of the large shape, -1..1
               const crease = hangs.mul(config.creaseContrast).add(0.5).clamp(0, 1);
-              const open = mix(float(config.crevice), 1, crease).toVar();
-              const cosine = mix(open.mul(deepCosine), slope, exp(thickness.div(-10)));
+              const { thickness: lowAir, height: lowHeight, sun: [allBelow, noneAbove], thinner } = config.lowAir;
+              const overBase = place.z.sub(nodes.bottom);
+              const kept = overBase.smoothstep(...thinner.from).mul(overBase.smoothstep(...thinner.to).oneMinus()).mul(thinner.share).oneMinus();
+              const isLow = toSun.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
+              const arrives = exp(exp(overBase.max(0).div(-lowHeight)).mul(kept).mul(-lowAir).mul(isLow).div(toSun.z.max(0.05))).toVar();
+              const open = mix(mix(float(config.crevice), config.folds.crevice, folds), 1, crease).toVar();
+              open.assign(mix(open, config.lowEven, arrives.oneMinus().mul(under.oneMinus())));
+              // Light that went through a fold came in over the slope that the fold is on. The low sun hardly lights that one, so the shadow is dark, too.
+              const facing = normal.dot(toSun).toVar();
+              const cameIn = mix(float(deepCosine), facing.clamp(0, deepCosine).mul(config.folds.passed), facing.smoothstep(...config.folds.facing).mul(folds));
+              const cosine = mix(open.mul(cameIn), slope, exp(thickness.div(-10)));
               const { distance: rimsFrom, spread: anvilFrom, toSun: sunFrom, eye: eyeWithin, share: rimShare } = config.farRims;
               const farRim = t.smoothstep(...rimsFrom).mul(shape.spread.smoothstep(...anvilFrom).max(under)).mul(direction.dot(toSun).smoothstep(...sunFrom))
                 .mul(eye.xy.length().smoothstep(...eyeWithin).oneMinus());
               const scattered = scatteredSun(phases.mul(mix(float(1), rimShare, farRim)), thickness, cosine);
               const { above, below } = sky.ambient(place.z);
-              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
+              const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop))).toVar();
               // It comes in nearly level: what hangs down is in it and throws its shadow into the hollow behind.
               const { lips: { hollow, lip, from: hangsFrom }, groovesSeen } = lowSun;
               const seen = direction.z.smoothstep(...groovesSeen);
@@ -514,7 +650,7 @@ export class Cloud {
                 const sunny = isBelow.max(normal.z.negate().div(lowSun.facesDown)).clamp(0, 1);
                 everywhere.addAssign(light.fromHorizon(normal.xy.dot(nodes.toOpen), rising.mul(shape.lumps).negate(), low, sunny));
               });
-              source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under))).add(everywhere.mul(open).div(PI)));
+              source.assign(sky.sunlight(place.z).mul(scattered.mul(light.direct(under)).mul(arrives)).add(everywhere.mul(open).div(PI)));
               if (this.#lightning) source.addAssign(this.#lightning.inCloud(place).mul(open));
             });
 
@@ -525,8 +661,9 @@ export class Cloud {
             through.mulAssign(passed);
             If(through.mul(edge.through).lessThan(config.opaque), () => { Break(); });
           });
-        });
+        }).Else(() => { lastSurface.assign(shape.clear); });
         t.addAssign(step);
+        lastStep.assign(step);
       });
       If(through.mul(edge.through).lessThan(config.opaque), () => {
         gathered.divAssign(through.oneMinus());
@@ -546,6 +683,20 @@ export class Cloud {
         this.#addIce({ result, through, distance }, ray, inScene, () => vec3(0));
         return vec4(result, through);
       }
+
+      if (kind === 'open') If(ice.x.greaterThan(1e-3), () => {
+        const at = ice.y.div(ice.x).toVar();
+        const place = eye.add(direction.mul(at)).toVar();
+        const around = light.sampleInside(place);
+        const { above, below } = sky.ambient(place.z);
+        const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+        const lit = sky.sunlight(place.z).mul(scatteredSun(phases.mul(anvilVeil.toSun), around.sunThickness, float(anvilVeil.cosine))).add(everywhere.div(PI));
+        const passed = exp(ice.x.negate()).toVar();
+        // The part before the cloud and the part beside it are one.
+        gathered.assign(gathered.mul(passed).add(lit.mul(passed.oneMinus())));
+        seenAt.assign(seenAt.mul(passed).add(at.mul(passed.oneMinus())));
+        through.mulAssign(passed);
+      });
 
       // The vapor only covers the sky that is still seen, so for most rays it is not needed. What it lets through, its light and its distance:
       const [veil, veilLight, veilAt] = [float(1).toVar(), vec3(0).toVar(), float(0).toVar()];
@@ -567,7 +718,7 @@ export class Cloud {
             const passed = exp(amounts.x.mul(share).mul(-vapor.extinction)).toVar();
             const { above, below } = sky.ambient(place.z);
             // Lit like the cloud next to it.
-            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground)), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
+            const everywhere = light.shade(above.mul(around.sky).add(below.mul(around.ground).mul(light.fromLand(place.z))), around.sky.max(place.z.smoothstep(...lowSun.shadeTop)));
             const under = place.z.sub(nodes.bottom).div(config.horizonDepth).smoothstep(0, 1).oneMinus();
             const sunlit = sky.sunlight(place.z).mul(scatteredSun(phases, around.sunThickness, float(1))).mul(light.direct(under));
             veilLight.assign(veilLight.mul(passed).add(sunlit.add(everywhere.div(PI)).mul(passed.oneMinus())));
@@ -598,7 +749,7 @@ export class Cloud {
           through.mulAssign(edge.through);
         });
       });
-      const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases);
+      const rain = this.rain?.between({ gathered, through, seenAt }, first, isFirst, ray, phases, toSun);
       // The near rim of the wall cloud hides the top of the funnel, also from a ray that goes up.
       const covered = meanAt(vortex).sub(meanAt({ through, seenAt })).smoothstep(...config.beforeVortex).toVar();
       const cloudShare = isFirst.select(mix(first.through, 1, covered), 1).mul(rain?.beforeCloud ?? 1).toVar();
@@ -624,6 +775,8 @@ export class Cloud {
       through.mulAssign(veil);
       const hidden = through.oneMinus().toVar();
       const distance = hidden.greaterThan(0.001).select(seenAt.div(hidden.max(0.001)), last).toVar();
+      // Where the thin ice begins the distance goes over from that of the sky, or the light of the air would change there in a line.
+      if (kind === 'open') If(ice.x.greaterThan(0), () => { distance.assign(mix(last, distance, hidden.smoothstep(0, 0.4))); });
       const air = sky.hazeAlong(inScene, distance);
       const result = gathered.mul(air.transmittance).add(air.light.mul(hidden)).toVar();
 
@@ -642,7 +795,7 @@ export class Cloud {
           const { sunThickness, sky: open } = light.sample(place);
           const { share: lit, below, far: away } = config.airLit;
           const fromBelow = place.z.smoothstep(...below).oneMinus().mul(middle.smoothstep(...away)).mul(lit);
-          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)), directShare(place.z));
+          const share = mix(mix(fromBelow, 1, open), passing(sunThickness).mul(this.funnel.sunPast(place, toSun)).mul(mix(mix(float(config.underAnvil.shares[0]), config.underAnvil.shares[1], middle.smoothstep(...config.underAnvil.far)), 1, open.smoothstep(...config.underAnvil.open))), directShare(place.z));
           const until = sky.hazeAlong(inScene, mix(from, to, q.mul(q))).light.toVar();
           const lost = until.sub(before).mul(share.oneMinus()).toVar();
           result.subAssign(lost.mul(seen(middle)));
@@ -662,7 +815,7 @@ export class Cloud {
       // The cirrus is one thin layer, before the other clouds or behind them. Most rays that meet it see nothing else.
       const counts = float(1).toVar();
       if (!isOvercast) counts.assign(this.#addIce({ result, through, distance }, ray, inScene, (at) => missing.mul(at.div(reach).min(1))));
-      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, counts, 1));
+      depth.assign(vec4(distance.div(1000), rain ? rain.passed.oneMinus() : 0, counts, this.#turn));
       return vec4(result, through);
     };
     const followed = Fn(follow)();
@@ -740,13 +893,19 @@ export class Cloud {
     shape.clear.assign(shape.clear.min(layer.sub(body.lumps + merge / 4).div(climb.max(0.02))));
   }
 
-  /** Puts the new rays into the picture of the last frames. */
-  #join(): Node<'vec4'> {
+  /** Puts the new rays into the picture of the last frames. `hasCalmTiles`: some rays are those of the previous frame. */
+  #join(hasCalmTiles: boolean): Node<'vec4'> {
     const [colors, depths] = this.#rays.textures;
     const ray = (cell: Node<'vec2'>) => vec4(texture(colors, cell.add(0.5).div(this.#small)).level(int(0)));
     return Fn(() => {
       const pixel = uv().mul(this.#full).floor().toVar();
-      const inRays = pixel.sub(this.#offset).div(this.#scale).toVar();
+      const farAt = (cell: Node<'vec2'>) => vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0)));
+      const isNew = (turn: Float) => turn.sub(this.#turn).abs().lessThan(0.5);
+      const square = pixel.div(this.#scale).floor().toVar();
+      const hasRay = hasCalmTiles ? isNew(farAt(square).w).toVar() : null; // else it is in a tile without new rays
+      const isAtBorder = hasCalmTiles ? CalmTiles.isAtBorder(square).toVar() : null; // the next tile can have rays through other pixels of the squares
+      const offset = hasRay ? hasRay.select(this.#offset, this.#offsetBefore).toVar() : this.#offset;
+      const inRays = pixel.sub(offset).div(this.#scale).toVar();
       // A ray that ends at the ground before the tornado sees no dust, and the next one above it does. So around the
       // tornado the pixels on one side of this line take little from the rays on the other.
       const { place: eye, right, down } = this.#eye;
@@ -792,8 +951,11 @@ export class Cloud {
           for (const x of [-1, 0, 1]) {
             const cell = nearest.add(vec2(x, y)).clamp(vec2(0), this.#small.sub(1)).toVar();
             const value = ray(cell).toVar();
-            const toRay = off.sub(vec2(x, y).mul(this.#scale));
-            const away = cell.sub(inRays).toVar();
+            const far = farAt(cell).toVar();
+            const shift = hasCalmTiles ? vec2(0).toVar() : vec2(0);
+            if (isAtBorder) If(isAtBorder, () => { shift.assign(isNew(far.w).select(this.#offset, this.#offsetBefore).sub(offset)); });
+            const toRay = off.sub(vec2(x, y).mul(this.#scale)).sub(shift);
+            const away = cell.sub(inRays).add(shift.div(this.#scale)).toVar();
             const weight = exp(away.dot(away).mul(-2.5)).toVar();
             const isOther = overLine.sub(change.dot(toRay)).mul(side).lessThan(0);
             weight.mulAssign(isOther.select(float(1e-3), 1));
@@ -818,7 +980,6 @@ export class Cloud {
             weights.addAssign(weight);
             mean.addAssign(value.div(9));
             squares.addAssign(value.mul(value).div(9));
-            const far = vec4(texture(depths, cell.add(0.5).div(this.#small)).level(int(0))).toVar();
             const share = value.w.oneMinus().mul(far.z).add(1e-4).mul(weight).toVar();
             kilometers.addAssign(far.x.mul(share));
             wet.addAssign(far.y.div(9));
@@ -843,7 +1004,7 @@ export class Cloud {
       const old = vec4(this.#old.sample(point).level(int(0))).clamp(mean.sub(deviation).min(fresh), mean.add(deviation).max(fresh));
       const newest = mix(float(config.newest), config.newestInRain, wet.div(config.muchRain).min(1));
       const own = exp(off.dot(off).mul(-2)).mul(newest).max(0.02);
-      const share = isInside.select(own, 1).max(this.#newOnly);
+      const share = isInside.select(hasRay ? hasRay.select(own, 0) : own, 1).max(this.#newOnly);
       return mix(old, fresh, share);
     })();
   }
@@ -859,7 +1020,7 @@ export class Cloud {
     material.blendDst = OneMinusSrcAlphaFactor;
     material.vertexNode = vec4(positionGeometry.xy, 0.5, 1);
     const color = vec4(this.#shown.sample(screenUV).level(int(0))).toVar();
-    material.fragmentNode = vec4(this.#rainbow ? color.rgb.add(this.#rainbow.light()) : color.rgb, color.a.oneMinus());
+    material.fragmentNode = vec4(color.rgb, color.a.oneMinus());
     material.depthNode = Fn(() => {
       const direction = this.#direction(screenUV).toVar(); // its part along the view is 1
       const depths = this.#rays.textures[1];

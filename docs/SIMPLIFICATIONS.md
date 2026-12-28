@@ -135,7 +135,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The GPU calculates with 32 bits and reads the gusts and the rain through the texture filter. The differences from the CPU are measured in SPEC section 10, task 2.1. Only the CPU decides anything in the game.
 ## Sky and sun
 
-`src/atmosphere/sun.ts`, `src/render/sky-model.ts`, `src/render/sky-nodes.ts`, `src/render/sky.ts`
+`src/atmosphere/sun.ts`, `moon.ts`, `planets.ts` and `stars.ts` beside it, `src/render/sky-model.ts`, `src/render/sky-nodes.ts`, `src/render/sky.ts`
 
 - The whole game area has the sun of one place, 38.5° N, 98.5° W. The present rules of daylight saving time are used for every year.
 - Refraction moves only the position of the sun. Its disc is not flattened, and light goes in straight lines.
@@ -146,11 +146,16 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - Light has three colors instead of a spectrum. They were fitted for the sky and the sunlight. Sunlight within a few degrees of the horizon has too much or too little blue.
 - The planet has one ground color. The light that it sends up does not change with the fields, and with the shadow of the cloud only where it falls on the cloud.
 - The ground of the game is flat and the air is round. At a distance of 100 km the round ground would be 800 m lower.
-- After sunset the light falls until everything is black. There are no moon, stars, or lights of towns.
+- After sunset the light falls until everything is black. There are no lights of towns. Moon, planets and stars are calculated, but not drawn yet.
+- The places of the moon are good to about 0.02°, with the largest terms of its orbit and the Earth as a ball. Its brightness knows neither the changing distance of the sun nor the difference between the waxing and the waning moon.
+- Mars, Jupiter and Saturn exist only from 20 to 23 May 2016, on straight lines and with a fixed brightness. There are no other planets.
+- The stars are those of an evening in May, down to magnitude 3.7. On other dates a part of the sky has none. They do not move among each other, and variable stars have a fixed brightness; that of Dschubba is an estimate.
+- Which stars are seen follows a fitted rule: one value for the air of every day, the height of the sun, and a circle around the moon that is the same for every phase. A thin moon hides as many stars as a full one.
 - The disc of the sun is about a thousand times darker than the real one, because the numbers of the picture end earlier. There is no glare from the lens or the eye.
 - The exposure follows the light by a formula and not the picture: that of a clear day, and under the cloud a part of what the cloud leaves around the camera, from 7 places and without the detail of the cloud. An eye would also react to where it looks, for example to the bright strip at the horizon.
-- The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white, and at dusk the field there stays nearly black.
+- The whole picture has one exposure. An eye sees the bright horizon and the dark field at the same time better than this. Right under the storm the sky at the horizon becomes nearly white. At dusk the field there would be nearly black without the light that is added after sunset.
 - How far and how fast the exposure opens is tuned. While the storm is paused it changes at once.
+- The look `footage` is style. Its exposure of the evening is a curve for the height of the sun. A real camera measures the picture: it would change when the bright cloud leaves it, and would not leave the field alone. The noise is laid over the finished picture and does not depend on the light that the scene really has. In this look flashes are a quarter weaker by day and a twentieth at night.
 
 ## Ground and grass
 
@@ -201,7 +206,10 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 `src/render/cloud.ts`, `src/render/cloud-light.ts`, `src/render/cloud-nodes.ts`, `src/config/cloud-drawing.ts`
 
-- Light from the horizon under the base comes from one fixed direction, that of the inflow, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
+- Light from the horizon under the base comes from one direction, that of the inflow, or that of the sun while it is low and until it is 5 degrees below the horizon, with the color of the clear sky there. Rain that hides that side does not weaken it. The other sides give only a small even share.
+- After sunset the shadow of the storm near the ground is that of a sun at the horizon: the way to the sun does not go down there. Real shadows end with the sunlight, but here the light from the side on the field depends on them. Higher up the way goes down with the sun.
+- From a sun at 2 degrees on, about 20:30 in May, the field under the storm gets more light from the horizon than there is: 4 times as much at sunset, 5 times at -0.5 degrees, up to 21 times at -5 degrees. The storm gets a small share of that from the land. Otherwise the tone mapping, which is steep in the dark, makes the field black in 15 minutes. The land also loses color then, most of it in the shadow of the storm, as for an eye in the dark. An overcast day has only the loss of color.
+- After sunset the clear sky at the horizon toward the sun is up to 3.8 times as bright as the tables say, because these fall 2 to 3 times faster than measured. The factor is tuned by height above the horizon and by angle to the sun, and by those measurements at one angle only. The haze before distant things and the light from the whole sky do not get it.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
 - Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud. The rainbow is in the rain, see below.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
@@ -210,10 +218,11 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - The light is up to 20 frames old, so a fast playback shows it late.
 - The haze in the shadow gets darker by a tuned share. It is not computed how much of it is direct sunlight, and the shadow is read in 16 places along a ray up to 60 km.
 - The rain does not darken the light on the ground or in the cloud, and the exposure does not know it. Only the cloud does that.
-- A ray has at most 128 steps, and late ones are long. After a long way close to the cloud it can miss small pieces of cloud and thin gaps, and the ragged edge of the underside gets rough there.
+- A ray has at most 224 steps, and late ones are longer. After a long way close to the cloud it can miss small pieces of cloud and thin gaps, and the ragged edge of the underside gets rough there.
 - Every pixel has one distance to the cloud, a mean. An object inside thin cloud is therefore cut off at this distance instead of fading.
 - The darker creases of the surface follow the noise and not the real openness of a place.
 - The picture is computed at a ninth of the pixels, on Retina screens at a sixteenth, and completed over frames. Gaps narrower than about two pixels flicker and have small steps at their edges.
+- Seen from farther than 10 km, parts of the picture in which everything is farther away than 8 km get their rays only in every other frame while the view is still. A change of the storm shows there up to one frame later and settles in twice the time.
 
 ## Small cumulus
 
@@ -232,6 +241,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - They throw shadows on the field, but not on each other, on the storm, in the haze or on the rain. A cloud shades itself by the column over a place, not by its true shape toward the sun. The shadow of the storm on them is read once for each ray.
 - The droplets grow with the height by one formula for all clouds. The light that comes through is a tuned share of what two streams give.
 - They fade from 10 km on and are gone at 28 km, for a soft horizon and for speed. Real ones can be seen farther in clear air.
+- The tops of small clouds lose 0.8 of the light of the sky from above near sunset, chosen by eye. A real top keeps it and is lit by the zenith.
 
 ## Cirrus
 
@@ -251,10 +261,14 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 Agreed with the author on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
 
-- Below the base a third of the rain is drawn, except in the core, before the sky, the storm and the tornado. So one sees them farther through rain in the picture than the rain of the game would allow. The ground has all of the rain before it, so at the horizon the field fades more than the sky just above it. Radar and rain at the vehicle have all of it.
+- Below twice the height of the base a third of the rain is drawn before the sky, the storm and the tornado, and all of it from four times that height, except in the core, where all of it is drawn. So one sees them farther through rain in the picture than the rain of the game would allow. The ground has all of the rain before it, so at the horizon the field fades more than the sky just above it. Radar and rain at the vehicle have all of it.
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
 - The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
+- The thin ice around the rim of the anvil (`anvilVeil`) is only drawn too. It throws no shadow, the light of the cloud does not know it, and its light is found once for a ray, at its mean distance. An overcast day does not have it.
+- In the evening the lower part of the storm gets less of the sun than the haze of the day explains (`lowAir`). It stands for the small clouds and the humid air on the long way of the low sun, but its strength is chosen by look, about six times what the small clouds alone would take by an estimate. It has no color of its own, does not know where those clouds are, and is only on the drawn cloud: the light grid, the rain and the ground do not have it. With the sun higher than 25 degrees there is none.
+- Under the right side of the anvil a thin fall of ice weakens a low sun (`ice`), 2.5e-4 1/m next to the anvil. The storm of the model has no rain and no ice there: it was added for the look, because the sun under the overhang made the air before a viewer white. It takes sunlight from the air, the ground, the rain and the cloud behind it through the light grid. It is not drawn itself, does not dim the disc of the sun, and the exposure does not know it. With the sun higher than 25 degrees there is none.
+- On the folds at the rear of the storm the light that passes a fold is weakened by one tuned share (`folds`), not computed.
 - Contrast and saturation of the whole picture are changed after the tone mapping, and shadows and lights are tinted, all of it by the height of the sun. The brightness on the screen does not follow from the light alone.
 
 ## Funnel, dust and debris
@@ -286,7 +300,12 @@ Agreed with the author on 2026-12-25, for the style of the picture and against r
 - The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
 - The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.
-- Rain high up at the side of the cloud is drawn as rain, though it would be ice.
+- Rain high up at the side of the cloud is drawn as rain, though it would be ice. Only the rainbow knows it: it ends within 500 m below the height where the sounding of the day has 0 °C, and rain under about 0.1 mm/h has none. The rain cools the air, so real ice melts a little lower than that.
+- A thin curtain hangs from the anvil down to the rain where the map has none. It is only drawn, straight above the rain at 3 to 4.5 km and not where the wind would have brought the snow from. The radar does not show it, and it throws no shadow. How far its strands are told apart follows the distance from the mesocyclone, by an estimate and not a measurement. They lean 0.75 to 1.75 m, less than half of what the wind and a fall of 3 m/s give, and all of them come from cells at 9.5 km, which move with the wind there. The shade of the anvil on them is a share by the height below it and not computed from the cloud.
+- The heavy rain between the tower and a camera behind it is drawn much thinner than it is, or it would hide the foot of the tower. How thin depends on the place of the camera. The radar and the rain that one drives into have all of it.
+- The snow under the anvil gets at most 0.65 of the direct sunlight near sunset and keeps some of its color, chosen by eye. Real snow in the same sunlight as the anvil has no such loss.
+- The rim of the low cloud over the rain is wider than the rain below it. In the picture it dissolves there (`sheetRim`), but the light, the shadow and the cloud of the model still have all of it: it stands for the shadow of the rain, which the grid of the light does not know. So the picture lets a little of the sky through where `cloudAt` finds thick cloud, and the test "shows no sky through the cloud" fails there.
+- Above the base the own shadow of the rain is made stronger by a tuned number (`highShadow`).
 - The rain around the camera has the same density over 100 m. Its layers show faint steps in the grass. Streaks and stones do not hit anything: they fall through the ground and through objects, and nothing splashes, gets wet or turns white.
 - One streak stands for many drops and is much more visible than a single one.
 - The bands of rain around a wrapped tornado are a tuned pattern that turns as a whole. They do not come from the wind or from the drops, and the map of the rain does not know that a band has passed. They do not change the wind, the cloud or the tornado. The hail does not have them.
@@ -294,6 +313,7 @@ Agreed with the author on 2026-12-25, for the style of the picture and against r
 - On an overcast day the rain before the bright strip at the horizon is lighter than the light of single photons says: about twice from far away, more near the storm. Otherwise the tornado would be lost before it. The light of the rain changes while the camera goes from 13 to 5.5 km from the mesocyclone, which has no cause in nature.
 - More strikes than by chance fall behind the tornado as seen from the inflow side, for the look.
 - The shadow of the storm on the haze is computed for the first 60 km. The light that comes to the shaded air from all sides is one tuned share near the ground, and left out within 8 to 30 km of the camera, so that the storm stays dark.
+- The light of a flash in the cloud goes on into the rain and the snow by the distance from the flash and the height, not by the amount of rain on the way or by the shape of the cloud. So a drop also gets it where thick rain or cloud would keep it away. Only a dense strand gets less of it before a flash behind it, by its density at that place alone.
 - The rate of lightning depends only on the CAPE and the phase of the mesocyclone. There is no charge, no jump of the rate before a tornado, and no lightning in the anvil far from the tower. The light is about 100 times too strong for a picture of 1/60 s.
 - There are never two flashes in half a second, and what is on the screen is limited for people with epilepsy. A real storm flickers more.
 - A branch that comes out of the cloud where its beginning is hidden is not drawn, though one can see such branches in photographs. In rain a line gets paler, but not wider.

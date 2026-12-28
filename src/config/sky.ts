@@ -11,9 +11,9 @@ export const place = {
 
 /** Civil time in Kansas, with daylight saving time, when the address has no `date` or `time`. */
 export const startTime = {
-  year: 2016, // TUNE, May 24 is a day with several strong tornadoes near Dodge City
+  year: 2016, // TUNE. The moon is full on May 21 and rises about 20:40 in Kansas, when the sun sets. The sounding is still that of May 24
   month: 5, // TUNE
-  day: 24, // TUNE
+  day: 21, // TUNE
   hour: 18.5, // TUNE, late afternoon: the sun is 24 degrees high in the west
 } as const;
 
@@ -50,7 +50,7 @@ export interface HazeOfDay {
 /**
  * Hillaire has scattering 3.996e-6 and scale height 1200, which is very clean air with a visual range of 220 km. Before a
  * storm the air of the plains is moist, and its haze lies in the lowest 1 to 2 km. So on hazy days it is dense and low:
- * the horizon gets white, and high up the sky stays blue, as Aleksei asked on 2026-12-26.
+ * the horizon gets white, and high up the sky stays blue, as the author asked on 2026-12-26.
  *
  * The absorption of the clear day is a tenth of the extinction as in Bruneton (2017). Moist haze is mostly water: it absorbs
  * less and sends more light aside, so it is white and not gray also away from the sun. Visual ranges at the ground, by Koschmieder:
@@ -121,6 +121,12 @@ export const exposure = {
 } as const;
 
 /**
+ * Degrees that the sun moves between two frames after which its light counts as another one: the collected picture of the cloud is dropped, its light is
+ * computed at once, and the exposure does not adapt. In 60 frames a second the clock passes it at about 700 times its real speed.
+ */
+export const sunJump = 0.05; // TUNE
+
+/**
  * How much the exposure opens under the cloud, src/render/exposure.ts. It follows the share of the light of a clear day that
  * reaches the surroundings of the camera, and only in part, so it stays darker there than outside.
  */
@@ -141,7 +147,7 @@ export const opening = {
 } as const;
 
 /**
- * The style of the picture, agreed with Aleksei on 2026-12-25: what is added to the AgX tone mapping, see
+ * The style of the picture, agreed with the author on 2026-12-25: what is added to the AgX tone mapping, see
  * src/render/tone-mapping.ts. All values are for colors as the screen gets them, 0..1.
  */
 export const toneMapping = {

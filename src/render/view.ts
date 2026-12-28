@@ -14,7 +14,8 @@ import { Debris } from './debris';
 import { Exposure } from './exposure';
 import { createField } from './field';
 import type { FieldOptions } from './field';
-import { LightningLight } from './lightning';
+import type { Footage } from './footage';
+import { glowLimitAt, LightningLight } from './lightning';
 import { SceneDrawer } from './passes';
 import { createRenderer } from './renderer';
 import type { Backend, GpuProblem } from './renderer';
@@ -37,10 +38,16 @@ export interface View {
   /** null if it was turned off. */
   readonly cloud: Cloud | null;
   readonly timer: FrameTimer;
+  /** The look as from a video camera. Off until somebody turns it on. */
+  readonly footage: Footage;
   /** Draws this moment of the storm from the next frame on. `origin` as in `StormNodes.update`. */
   show(moment: StormMoment, origin?: Vec2): void;
   /** Calls the listener before every frame with the time since the previous one, s, and FrameTiming.time, ms. */
   onFrame(listener: FrameListener): void;
+  /** Draws at most this many pixels for each of the page along a side from the next frame on. */
+  limitPixelRatio(most: number): void;
+  /** Draws the whole scene with this many rows of pixels, and the browser enlarges it to the window. null: as many as `limitPixelRatio` allows. */
+  limitLines(most: number | null): void;
 }
 
 export type FrameListener = (dt: number, time: number) => void;
@@ -49,6 +56,8 @@ export interface ViewOptions {
   forceWebGL: boolean;
   /** Draws exactly this many pixels and scales the picture to the container. Without it the size follows the window. */
   size?: { readonly width: number; readonly height: number };
+  /** The most pixels for each of the page along a side. Without it, that of src/config/view.ts. Does not matter with `size`. */
+  maxPixelRatio?: number;
   /** Decides where the sun is. Without it, the time of src/config/sky.ts. */
   time?: LocalTime;
   /** The air of the day. Without it, a clear one. */
@@ -99,10 +108,13 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     camera.updateProjectionMatrix();
   };
   let size = '';
+  let maxPixelRatio = options.maxPixelRatio ?? cameraConfig.maxPixelRatio;
+  let maxLines: number | null = null;
   const fitToContainer = () => {
     // Compared every frame, because moving to a screen with another pixel ratio fires no resize event.
     const { clientWidth: width, clientHeight: height } = container;
-    const pixelRatio = Math.min(devicePixelRatio, cameraConfig.maxPixelRatio);
+    // The renderer rounds down, so it gets a little more than the whole number.
+    const pixelRatio = Math.min(devicePixelRatio, maxPixelRatio, maxLines === null ? Infinity : (maxLines + 0.01) / Math.max(height, 1));
     const newSize = `${width}x${height}@${pixelRatio}`;
     if (newSize === size || width === 0 || height === 0) return;
     size = newSize;
@@ -120,7 +132,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
 
   const listeners: FrameListener[] = [];
   const timer = new FrameTimer(renderer);
-  const drawer = new SceneDrawer(renderer, scene, [
+  const drawer = new SceneDrawer(renderer, scene, sky, [
     { name: 'grass and crops', object: field.grass, prepare: field.renderWind },
     { name: 'ground and roads', object: field.ground },
     ...cloud ? [{ name: 'cloud', object: cloud.object, prepare: () => cloud.render(renderer, camera) }] : [],
@@ -138,7 +150,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
     scene.traverse((object) => { if (!object.visible) hidden.push(object); });
     for (const object of hidden) object.visible = true;
     weather?.render(renderer);
-    renderer.render(scene, camera);
+    drawer.drawUnseen(camera);
     for (const object of hidden) object.visible = false;
   };
   let isReady = false;
@@ -152,6 +164,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       resize();
       field.update(camera, stormTime);
       renderer.toneMappingExposure = exposure.follow(camera.position, (interval ?? 0) / 1000);
+      lightning.glowLimit = glowLimitAt(sky.sun.apparentElevation * 180 / Math.PI) * drawer.footage.flashes;
       weather?.update(renderer, camera, (interval ?? 0) / 1000);
       if (sky.needsUpdate(camera.position.y)) timer.pass('sky', () => sky.update(renderer, camera.position.y));
       if (!isReady && (!cloud || cloud.shown)) {
@@ -172,7 +185,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
   await renderer.setAnimationLoop(frame);
 
   return {
-    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer,
+    renderer, backend, scene, camera, canvas, sky, storm, cloud, timer, footage: drawer.footage,
     show(moment, origin) {
       sky.mood.setDay(moment.run.indices.cape);
       storm.update(moment, origin);
@@ -181,5 +194,7 @@ export async function createView(container: HTMLElement, options: ViewOptions): 
       stormTime = moment.state.time;
     },
     onFrame: (listener) => void listeners.push(listener),
+    limitPixelRatio: (most) => { maxPixelRatio = most; },
+    limitLines: (most) => { maxLines = most; },
   };
 }

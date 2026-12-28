@@ -37,4 +37,16 @@
   font: inherit;
 }
 .debug-panel button[aria-pressed='true'] { border-color: #8fb7d4; background: #35556b; }
+.debug-panel .choices { display: grid; grid-template-columns: 96px auto auto 1fr; gap: 8px; align-items: center; }
+.debug-panel .choices label {
+  display: flex;
+  gap: 6px;
+  padding: 2px 10px 2px 6px;
+  border: 1px solid #56616a;
+  border-radius: 4px;
+  background: #262d33;
+}
+.debug-panel .choices label:nth-child(5) { grid-column: 2; } /* a fourth choice: below the first one, not below the name */
+.debug-panel .choices label:has(:checked) { border-color: #8fb7d4; background: #35556b; }
+.debug-panel .choices label:has(:disabled) { opacity: 0.5; }
 .debug-panel .presets { display: flex; gap: 4px; margin: 4px 0; }

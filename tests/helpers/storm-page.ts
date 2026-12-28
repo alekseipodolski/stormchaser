@@ -2,7 +2,8 @@ import { generateSounding } from '../../src/atmosphere/hodograph';
 import { dayIndices } from '../../src/atmosphere/indices';
 import { ease } from '../../src/atmosphere/numeric';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
-import { cloudOptics } from '../../src/config/cloud-drawing';
+import { forwardFlank } from '../../src/config/cloud';
+import { cloudDrawing, cloudLight, cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
 import { land } from '../../src/config/field';
 import { dust as dustConfig, funnel as funnelConfig, swirl, vortexRay } from '../../src/config/funnel';
@@ -34,7 +35,9 @@ import {
   float, Fn, instancedArray, instanceIndex, ivec2, positionWorld, screenCoordinate, textureLoad, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { describeAdapter } from '../../src/render/renderer';
+import { CalmTiles } from '../../src/render/calm-tiles';
 import { Cloud } from '../../src/render/cloud';
+import { passing } from '../../src/render/cloud-light';
 import { createCloudNodes } from '../../src/render/cloud-nodes';
 import { createFunnelNodes } from '../../src/render/funnel-nodes';
 import { fromScene, placeCamera } from '../../src/render/coordinates';
@@ -345,6 +348,7 @@ export async function compareRain(forceWebGL: boolean) {
   const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
+  rain.snowShare.value = 0; // it is only drawn, the map does not have it
   const eye = uniform(new Vector3());
   const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {
     const last = direction.z.lessThan(-1e-5).select(eye.z.negate().div(direction.z.min(-1e-5)), 2e5).min(2e5);
@@ -424,6 +428,7 @@ export async function compareRainBetween(forceWebGL: boolean) {
   const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
+  rain.snowShare.value = 0; // it is only drawn, the map does not have it
   const [near, far] = [3300, 7100]; // m
   const [eye, isFirst] = [uniform(new Vector3()), uniform(1)];
   const probe = createProbe(renderer, Fn(([direction]: [Node<'vec3'>]) => {
@@ -683,7 +688,8 @@ function momentAt(run: StormRun, time: number): StormMoment {
 }
 
 function createCloudScene(renderer: WebGPURenderer) {
-  const sky = new Sky(startTime);
+  // The day for which the limits of these tests were chosen, not the day of the game.
+  const sky = new Sky({ ...startTime, year: 2016, month: 5, day: 24 });
   sky.update(renderer, 2);
   const camera = new PerspectiveCamera(60, 16 / 9, 0.1, 300_000);
   const cloud = new Cloud(sky);
@@ -737,6 +743,7 @@ export async function compareCloudShadow(forceWebGL: boolean) {
 }
 
 const difference = (a: number[], b: number[]) => a.map((value, i) => Math.abs(value - (b[i] ?? NaN)));
+const mostDifference = (a: number[], b: number[]) => difference(a, b).reduce((most, value) => Math.max(most, value), 0);
 
 /**
  * Draws the cloud at one moment, jumps to another and compares the first picture after the jump with the first picture of a
@@ -770,6 +777,165 @@ export async function jumpWithCloud(forceWebGL: boolean) {
     toOld: difference(jumped, old).reduce((sum, value) => sum + value) / jumped.length,
     toFresh: difference(jumped, fresh).reduce((most, value) => Math.max(most, value), 0),
     covered: fresh.filter((value, i) => i % 4 === 3 && value > 0.5).length / (w * h),
+  };
+}
+
+const evening = (minute: number, seconds = 0) => ({ ...startTime, hour: 20 + minute / 60 + seconds / 3600 });
+
+/**
+ * Draws the cloud at sunset for 40 frames, once with the time of day standing and once with a clock that runs at its real speed and ends at the same time.
+ * Mean differences to the first picture: of the running clock, and of a single frame, which is what a picture looks like that begins anew each time. And
+ * the largest difference of the first frame after a jump of the clock from the first one of a new cloud.
+ */
+export async function runClock(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h, frames] = [160, 90, 40];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1410);
+  const draw = async ({ sky, cloud, camera }: ReturnType<typeof createCloudScene>, times: ReturnType<typeof evening>[]) => {
+    placeCamera(camera, { position: [22_000, -4000, 2], heading: -Math.PI / 4, pitch: 0.3 });
+    for (const time of times) {
+      sky.setTime(time);
+      sky.update(renderer, 2);
+      cloud.show(moment); // it reads the direction of the sun
+      cloud.render(renderer, camera);
+    }
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(cloud.object, camera);
+    renderer.setRenderTarget(null);
+    return [...await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array];
+  };
+  const scene = (minute: number, seconds = 0) => {
+    const made = createCloudScene(renderer);
+    made.sky.setTime(evening(minute, seconds));
+    return made;
+  };
+  const clock = Array.from({ length: frames }, (_, i) => evening(32, (i + 1 - frames) / 60));
+  const standing = await draw(scene(32), clock.map(() => evening(32)));
+  const once = await draw(scene(32), [evening(32)]);
+  const running = scene(32, (1 - frames) / 60);
+  const run = await draw(running, clock);
+  const jumped = await draw(running, [evening(42)]);
+  const fresh = await draw(scene(42), [evening(42)]);
+  const toStanding = (picture: number[]) => difference(picture, standing).reduce((sum, value) => sum + value, 0) / standing.length;
+  return { backend, running: toStanding(run), once: toStanding(once), toFresh: mostDifference(jumped, fresh), jump: toStanding(jumped) };
+}
+
+/**
+ * Which rays are due in two frames in a row, one value for each of 3 x 2 tiles: the share of its rays. All are 20 km long, but one ray of the second tile
+ * ends after 5 km, and something busy is in the third one.
+ */
+export async function chooseCalmTiles(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const { tile } = cloudDrawing.calm;
+  const [w, h] = [3 * tile, 2 * tile];
+  const distances = new Float32Array(w * h * 4).fill(20); // km
+  distances[(5 * w + tile + 7) * 4] = 5;
+  const map = new DataTexture(distances, w, h, RGBAFormat, FloatType);
+  map.needsUpdate = true;
+  const size = new Vector2(w, h);
+  const calm = new CalmTiles(map, uniform(size), (from, to) => from.x.lessThan(0.9).and(to.x.greaterThan(0.8)).and(from.y.lessThan(0.2)));
+  const material = new NodeMaterial();
+  material.fragmentNode = Fn(() => vec4(calm.hasRay(screenCoordinate.xy.floor()).select(float(1), 0), 0, 0, 1))();
+  const quad = new QuadMesh(material);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const frames: number[][] = [];
+  for (const count of [0, 1]) {
+    calm.render(renderer, count, size);
+    renderer.setRenderTarget(target);
+    quad.render(renderer);
+    renderer.setRenderTarget(null);
+    const pixels = await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array; // oxlint-disable-line no-await-in-loop
+    const shares = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < w * h; i++) {
+      const row = Math.floor(i / w);
+      const at = Math.floor((forceWebGL ? h - 1 - row : row) / tile) * 3 /* WebGL reads the lowest row first */ + Math.floor(i % w / tile);
+      shares[at] = (shares[at] ?? 0) + (pixels[i * 4] ?? NaN) / tile ** 2;
+    }
+    frames.push(shares);
+  }
+  return { backend, frames };
+}
+
+/** Draws the storm from 24 km as long as the pictures need to settle, with all rays and with fewer in calm tiles. The mean difference. */
+export async function drawWithCalmTiles(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h] = [192, 108];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1410);
+  const pictures: number[][] = [];
+  let left = 0;
+  for (const hasCalmTiles of [false, true]) {
+    const { cloud, camera } = createCloudScene(renderer);
+    cloud.hasCalmTiles = hasCalmTiles;
+    placeCamera(camera, { position: [22_000, -4000, 2], heading: -Math.PI / 4, pitch: 0.7 }); // no ground, which would be near in every one of the few tiles
+    cloud.show(moment);
+    for (let i = 0; i < cloudDrawing.calm.rest + 18; i++) {
+      cloud.render(renderer, camera);
+      if (cloud.isSavingRays) left++;
+    }
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(cloud.object, camera);
+    renderer.setRenderTarget(null);
+    pictures.push([...await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array]); // oxlint-disable-line no-await-in-loop
+  }
+  const [all = [], fewer = []] = pictures;
+  const differences = difference(all, fewer);
+  return { backend, left, mean: differences.reduce((sum, value) => sum + value, 0) / differences.length, brightest: all.reduce((most, value) => Math.max(most, value), 0) };
+}
+
+/**
+ * The light of the cloud when its cells were drawn without the rays through the tornado, in the first frame, and after all of them were drawn twice more
+ * with these rays in the same pass. The largest difference of its four values at places all over the storm, 0..1, and of what the tornado lets through.
+ */
+export async function drawLightBesideTornado(forceWebGL: boolean) {
+  const { renderer, backend } = await createRenderer(forceWebGL);
+  const [w, h] = [192, 108];
+  renderer.setDrawingBufferSize(w, h, 1);
+  const { cloud, camera } = createCloudScene(renderer);
+  const moment = momentAt(createStormRun(moderateSounding, dayIndices(moderateSounding), 1), 1230);
+  const { tornado } = moment.state;
+  if (!tornado) throw new Error('There is no tornado.');
+  const goTo = (away: number) => placeCamera(camera, { position: [tornado.pos[0] - away, tornado.pos[1], 2], heading: Math.PI / 2, pitch: 0.1 });
+  goTo(3000);
+  cloud.show(moment);
+  const probe = createProbe(renderer, Fn(([place]: [Node<'vec3'>]) => {
+    const { sunThickness, sky, ground, side } = cloud.light.sample(place);
+    return vec4(passing(sunThickness), sky, ground, side);
+  }));
+  const random = createRandom(11, streams.cloud);
+  const input = new Float32Array(4 * width * width);
+  for (let i = 0; i < width * width; i++) input.set([-30_000 + 90_000 * random(), -35_000 + 70_000 * random(), 14_000 * random()], 4 * i);
+  const target = new RenderTarget(w, h, { type: FloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const hiding = new NodeMaterial();
+  hiding.fragmentNode = Fn(() => vec4(cloud.throughTornado(float(1e6))))();
+  const quad = new QuadMesh(hiding);
+  const look = async () => {
+    const light = [...await probe.read(input)];
+    renderer.setRenderTarget(target);
+    quad.render(renderer);
+    renderer.setRenderTarget(null);
+    const through = await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h) as Float32Array;
+    return { light, through: [...through] };
+  };
+  cloud.render(renderer, camera);
+  const alone = await look();
+  for (let i = 0; i < 2 * cloudLight.parts; i++) cloud.render(renderer, camera);
+  // After a jump of the camera the order of the rays begins anew, so they are those of the first frame, but the light is not drawn anew.
+  for (const away of [30_000, 3000]) {
+    goTo(away);
+    cloud.render(renderer, camera);
+  }
+  const together = await look();
+  return {
+    backend, hidden: alone.through.filter((value) => value < 0.5).length / alone.through.length,
+    dark: alone.light.filter((value) => value < 0.3).length / alone.light.length,
+    bright: alone.light.filter((value) => value > 0.7).length / alone.light.length,
+    light: mostDifference(alone.light, together.light), tornado: mostDifference(alone.through, together.through),
   };
 }
 
@@ -824,8 +990,12 @@ const cloudViews = {
 /**
  * Looks for places where the picture shows the sky through a thick cloud. In the first picture after a jump a pixel comes from
  * the 3x3 rays around it, so only pixels are taken around which `cloudAt` lets nothing pass as far as these rays reach.
+ *
+ * The rim of the sheet over the rain dissolves in the picture on purpose, and `cloudAt` does not know that. Here it stays whole, so that every hole is a
+ * ray that did not reach the end of the cloud. Each test has a page of its own, so no other one gets this rim.
  */
 export async function seeThroughCloud(forceWebGL: boolean, day: keyof typeof hodographs, seed: number) {
+  Object.assign(forwardFlank.sheetRim, { fades: 1e9 });
   const { renderer, backend } = await createRenderer(forceWebGL);
   const [w, h] = [160, 90];
   renderer.setDrawingBufferSize(w, h, 1);
@@ -1072,4 +1242,4 @@ export async function measureJumps(forceWebGL: boolean) {
   return { backend, jumps, inThisThread: performance.now() - start };
 }
 
-Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareRainBetween, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });
+Object.assign(window, { stormPage: { compare, compareCloud, compareRain, compareRainBetween, compareCloudShadow, compareFunnel, drawFunnel, jumpWithCloud, runClock, chooseCalmTiles, drawWithCalmTiles, drawLightBesideTornado, hideCloudBehindGround, seeThroughCloud, compareStages, checkWorker, replaceJump, measureJumps } });

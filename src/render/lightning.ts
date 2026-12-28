@@ -1,6 +1,7 @@
 import { Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { exp, float, int, Loop, renderGroup, uniform, uniformArray, vec3, vec4 } from 'three/tsl';
+import { ease } from '../atmosphere/numeric';
 import type { Vec3 } from '../atmosphere/types';
 import { cloudOptics } from '../config/cloud-drawing';
 import { lightningDrawing as config } from '../config/rain';
@@ -18,20 +19,39 @@ type Vector3Node = Node<'vec3'>;
 /** Lights at the same time: two in the cloud and one below it for each flash. */
 const counts = { inside: 2 * config.most, below: config.most };
 
+/** `glowLimit` of the config for a height of the sun in degrees. */
+export function glowLimitAt(elevation: number): number {
+  const { glowLimit, glowAtNoon: { share, sun: [from, to] } } = config;
+  return glowLimit * (1 - (1 - share) * ease((elevation - from) / (to - from)));
+}
+
 /** Light of the flashes for shaders. A `place` is [east, north, up] in m from the mesocyclone. */
 export interface LightningNodes {
   /** Whether there is a flash now. Without one the rest is 0. */
   readonly isLit: Node<'bool'>;
+  /** The flashes that are shown now, for the CPU. */
+  readonly shown: readonly unknown[];
   /** Light that a place deep in the cloud sends out in every direction, kcd/m². */
   inCloud(place: Vector3Node): Vector3Node;
-  /** The same for a drop of rain or a bit of haze in the open air. */
+  /** The same for a drop of rain near the eye, from all sides. */
   inAir(place: Vector3Node): Vector3Node;
-  /** The same for rain that is seen along a unit vector: bright before a flash. */
-  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node;
+  /** The same for rain that is seen along a unit vector: bright before a flash. `density`: that of the strand there, 1 is the mean. */
+  inRain(place: Vector3Node, direction: Vector3Node, density: Float): Vector3Node;
   /** The same for a matte body, seen along a unit vector: bright if the light is on this side of it, dark if it is behind it. */
   onBody(place: Vector3Node, direction: Vector3Node): Vector3Node;
   /** Light on the level ground, klx, without its color. */
   onGround(place: Vector3Node): Float;
+}
+
+/**
+ * How much more or less of the light in the cloud a strand of this density sends on, 1 in the mean. `behind`: 1 if the flash is far behind it as seen
+ * from the eye, 0 and less if it is beside it or before it. The same as in `LightningLight.#ofStrand`, for the tests.
+ */
+export function shareOfStrand(density: number, behind: number, height: number): number {
+  const { behind: darker, most, heights: [low, high] } = config.strands;
+  const over = Math.min(Math.max((height - low) / (high - low), 0), 1);
+  const away = Math.min(Math.max(density - 1, -most), most);
+  return 1 - away * Math.max(behind, 0) * darker * over * over * (3 - 2 * over);
 }
 
 type Lights = ReturnType<typeof uniformArray<'vec4'>>;
@@ -50,6 +70,9 @@ export class LightningLight implements LightningNodes {
   #lightning: Lightning | null = null;
   /** What is shown now, with the light of each. */
   shown: { readonly flash: Flash; readonly channel: number; readonly first: number }[] = [];
+
+  /** `glowLimit` of the config, or less for a look of the picture that makes contrasts stronger. */
+  glowLimit: number = config.glowLimit;
 
   /** Sums over lights that are on, `each` for a flash. `share` gets the vector to the light and its power, klm. */
   #sum(lights: Lights, each: number, share: (toLight: Vector3Node, power: Float) => Float, place: Vector3Node): Float {
@@ -84,16 +107,35 @@ export class LightningLight implements LightningNodes {
       .add(this.#sum(this.#insideNode, 2, free(shareInside), place).mul(config.throughBase));
   }
 
-  inAir(place: Vector3Node): Vector3Node {
-    return this.#around(place, () => float(1)).div(4 * Math.PI).mul(tint);
+  /** The light in the cloud that comes to a drop at this place, for `#around`: what goes through the base, and what the rain itself passes on, see `inRain` of the config. */
+  #fromCloud(place: Vector3Node, ofStrand: (toLight: Vector3Node, r: Float) => Float = () => float(1)): (toLight: Vector3Node, rSquared: Float) => Float {
+    const { strength, spread, low, heights } = config.inRain;
+    const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
+    const share = place.z.smoothstep(...heights).mul(1 - low).add(low).mul(strength * 3 * s / config.throughBase);
+    return (to, rSquared) => {
+      const r = rSquared.add(spread ** 2 - config.spread.open ** 2).sqrt();
+      return rSquared.div(r).mul(exp(r.div(-config.reach))).mul(share).mul(ofStrand(to, r)).add(1);
+    };
   }
 
-  inRain(place: Vector3Node, direction: Vector3Node): Vector3Node {
+  /** `shareOfStrand` for a strand that is seen along a unit vector. */
+  #ofStrand(place: Vector3Node, direction: Vector3Node, density: Float): (toLight: Vector3Node, r: Float) => Float {
+    const { behind, most, heights } = config.strands;
+    const less = density.sub(1).clamp(-most, most).mul(place.z.smoothstep(...heights)).mul(behind).toVar();
+    // `r` is never less than `spread`, so this goes from 0 to 1 over some km behind the strand.
+    return (to, r) => to.dot(direction).div(r).max(0).mul(less).oneMinus();
+  }
+
+  inAir(place: Vector3Node): Vector3Node {
+    return this.#around(place, () => float(1), this.#fromCloud(place)).div(4 * Math.PI).mul(tint);
+  }
+
+  inRain(place: Vector3Node, direction: Vector3Node, density: Float): Vector3Node {
     const { strength, asymmetry: g, reach } = config.curtain;
     // The phase function of Henyey and Greenstein, 1 in the mean.
     const phase = (to: Vector3Node, rSquared: Float) =>
       float(1 + g * g).sub(to.dot(direction).div(rSquared.sqrt()).mul(2 * g)).pow(-1.5).mul(exp(rSquared.sqrt().div(-reach))).mul((1 - g * g) * strength);
-    return this.#around(place, phase, () => float(1)).div(4 * Math.PI).mul(tint);
+    return this.#around(place, phase, this.#fromCloud(place, this.#ofStrand(place, direction, density))).div(4 * Math.PI).mul(tint);
   }
 
   onBody(place: Vector3Node, direction: Vector3Node): Vector3Node {
@@ -124,7 +166,7 @@ export class LightningLight implements LightningNodes {
     const s = cloudOptics.extinction * (1 - cloudOptics.asymmetry);
     const { inCloud: spread } = config.spread;
     const brightest = config.power.inCloud * 3 * s / (16 * Math.PI ** 2 * spread) * Math.exp(-spread / config.reach); // kcd/m²
-    const limited = Math.min(1, config.glowLimit / (brightest * exposure));
+    const limited = Math.min(1, this.glowLimit / (brightest * exposure));
     const [east, north] = state.pos;
     const set = (light: Vector4 | undefined, place: Vec3, power: number) => light?.set(place[0] - east, place[1] - north, place[2], power * limited);
     for (const light of [...this.#inside, ...this.#below]) light.w = 0;

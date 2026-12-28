@@ -13,6 +13,7 @@ const exponent = 5 / 4; // the same for temperature and humidity
 
 const spacing = 50; // m
 const top = 15_000; // m
+const zeroCelsius = 273.15; // K, by the definition of the scale
 
 /** Potential temperature, K. The air above the tropopause has the same temperature at every height. */
 function potentialTemperature(z: number): number {
@@ -22,6 +23,15 @@ function potentialTemperature(z: number): number {
 
 function relativeHumidity(z: number): number {
   return 1 - dryingAloft * Math.min(z / tropopause.z, 1) ** exponent;
+}
+
+/** Height over the ground, m, where the air of a day first has 0 °C on the way up. 0 on a day with frost, and the top if it never does. */
+export function meltingLevel({ z, t }: Pick<Sounding, 'z' | 't'>): number {
+  const next = t.findIndex((value) => value <= zeroCelsius);
+  if (next === 0) return 0;
+  if (next === -1) return at(z, z.length - 1);
+  const [warm, cold] = [at(t, next - 1), at(t, next)];
+  return at(z, next - 1) + (at(z, next) - at(z, next - 1)) * (warm - zeroCelsius) / (warm - cold);
 }
 
 /** The profile of a generated day without wind: u and v are zero. `qv0` is the moisture near the ground, kg/kg. */

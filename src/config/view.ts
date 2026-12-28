@@ -6,13 +6,22 @@ export const camera = {
   fov: 60, // TUNE, vertical, degrees as in three.js
   near: 0.1, // TUNE, m
   far: 300_000, // TUNE, m, longer than the radius of the ground
-  maxPixelRatio: 2, // TUNE
+  /**
+   * The most pixels that are drawn for each of the page along a side. On a denser screen the browser enlarges the picture: on a Retina screen
+   * this is 0.56 times the pixels of 2. The author chose it on 2026-12-27, in motion.
+   */
+  maxPixelRatio: 1.5, // TUNE
+  /** Instead of it, if the debug panel or the address says so. */
+  highPixelRatio: 2, // TUNE
   start: {
     position: [35, -20, 25], // TUNE, east, north, up, m
     heading: 20 * degree, // TUNE, clockwise from north
     pitch: -8 * degree, // TUNE
   },
 } as const;
+
+/** Rows of pixels of the whole scene that the debug panel offers instead of those of the screen. */
+export const sceneLines = [720, 480] as const; // TUNE
 
 export const flight = {
   startSpeed: 20, // TUNE, m/s

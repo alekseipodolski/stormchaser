@@ -86,7 +86,7 @@ test('sets the atmosphere with presets and sliders', async ({ page }) => {
 });
 
 test('plays the storm, stops it, jumps and begins another run', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&storm=300&pause');
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&storm=300&pause');
   await page.locator('#app[data-storm]').waitFor();
   const time = panel.locator('label', { hasText: 'Storm time' }).locator('output');
   await expect(time).toHaveText('0:05:00');
@@ -110,7 +110,7 @@ test('plays the storm, stops it, jumps and begins another run', async ({ page })
 });
 
 test('moves the sun and keeps the time in the address', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&date=2016-05-24&time=18:00');
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&date=2016-05-24&time=18:00');
   await expect(panel).toContainText('Sky, 2016-05-24 in Kansas');
   // The Naval Observatory has 30.34° and 273.69° for this moment.
   await expect(panel).toContainText('Sun: azimuth 273.7°, elevation 30.4°');
@@ -123,6 +123,51 @@ test('moves the sun and keeps the time in the address', async ({ page }) => {
   await panel.getByLabel('Time of day').fill('1240');
   await expect(page).toHaveURL(/time=20:40$/);
   await expect.poll(picture).not.toBe(before);
+});
+
+test.describe('on a dense screen', () => {
+  test.use({ viewport: { width: 480, height: 300 }, deviceScaleFactor: 2 });
+
+  test('changes the pixel ratio at once and keeps it in the address', async ({ page }) => {
+    const panel = await openPanel(page, 'renderer=webgl');
+    const size = () => page.locator('#app canvas').evaluate(({ width, height }: HTMLCanvasElement) => [width, height]);
+    await expect.poll(size).toEqual([720, 450]);
+    const [usual, high] = [panel.getByRole('radio', { name: '1.5' }), panel.getByRole('radio', { name: '2', exact: true })];
+    await expect(usual).toBeChecked();
+    await high.check();
+    await expect(usual).not.toBeChecked();
+    await expect.poll(size).toEqual([960, 600]);
+    await expect(page).toHaveURL(/[?&]ratio=2$/);
+    await page.reload();
+    await expect.poll(size).toEqual([960, 600]);
+    await expect(high).toBeChecked();
+    await usual.check();
+    await expect.poll(size).toEqual([720, 450]);
+    await expect(page).toHaveURL(/[?&]ratio=1\.5$/);
+  });
+});
+
+test('cannot change the pixel ratio on a usual screen', async ({ page }) => {
+  const panel = await openPanel(page, 'renderer=webgl&ratio=2');
+  expect(await page.locator('#app canvas').evaluate(({ width }: HTMLCanvasElement) => width)).toBe(960);
+  const choices = await panel.getByRole('radiogroup', { name: 'Pixel ratio' }).getByRole('radio').all();
+  expect(choices.length).toBeGreaterThan(1);
+  for (const choice of choices) await expect(choice).toBeDisabled();
+  await expect(panel).toContainText('This screen has a ratio of 1, so both would look the same.');
+});
+
+test('changes the rays of the cloud at once and keeps the choice in the address', async ({ page }) => {
+  await page.goto('./?grass=0&storm=1230&pause&calm=0');
+  await page.locator('#app[data-storm]').waitFor();
+  const [all, fewer] = [page.getByLabel('all', { exact: true }), page.getByLabel('fewer', { exact: true })];
+  await expect(all).toBeChecked();
+  await fewer.check();
+  await expect(page).toHaveURL(/storm=1230&pause=?&calm=1$/);
+  await expect(page.locator('#problem')).toHaveCount(0);
+  await page.reload();
+  await expect(fewer).toBeChecked();
+  await all.check();
+  await expect(page).toHaveURL(/calm=0$/);
 });
 
 test('is hidden by the address and by P', async ({ page }) => {
@@ -151,7 +196,7 @@ async function holdForFrames(page: Page, key: string): Promise<void> {
 }
 
 test('shares the keyboard with the camera', async ({ page }) => {
-  const panel = await openPanel(page, 'renderer=webgl&pause'); // the grass has to stand still
+  const panel = await openPanel(page, 'look=clean&renderer=webgl&pause'); // the grass has to stand still
   await page.locator('#app[data-storm]').waitFor();
   const height = page.viewportSize()?.height ?? 0;
   // The corner without the panel, the hint and the numbers.

@@ -3,6 +3,7 @@ import type { Node, Texture, UniformNode } from 'three/webgpu';
 import {
   asin, atan, exp, float, Fn, If, int, Loop, max, min, mix, sin, sqrt, step, texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
+import { dusk } from '../config/mood';
 import { air, groundAlbedo, sun, tables } from '../config/sky';
 import type { SkyTables, Table } from './sky-model';
 
@@ -190,8 +191,11 @@ const elevationAt = (dip: Float, side: Float, s: Float) =>
 const fromHorizon = (dip: Float, side: Float, elevation: Float) =>
   sqrt(elevation.add(dip).div(mix(dip.sub(PI / 2), dip.add(PI / 2), side)).saturate());
 
-/** Color of the table of the sky: the light from every direction without the disc of the sun, kcd/m². */
-export function drawSkyView(read: SkyReaders, { height, muSun }: SkyState): Node<'vec4'> {
+/**
+ * Color of the table of the sky: the light from every direction without the disc of the sun, kcd/m². The fourth value is not physical: what the light
+ * is multiplied by where it is drawn, 1 or at the horizon toward the sun more by `glow`, see `dusk.glow`.
+ */
+export function drawSkyView(read: SkyReaders, { height, muSun }: SkyState, glow: Float = float(0)): Node<'vec4'> {
   const { width, height: rows, steps } = tables.view;
   return Fn(() => {
     const dip = horizonDip(height).toVar();
@@ -208,18 +212,20 @@ export function drawSkyView(read: SkyReaders, { height, muSun }: SkyState): Node
     const onGround = read.sunlight(float(0), muSunThere).mul(max(muSunThere, 0))
       .add(read.ambient(float(0), muSunThere, 'above'));
     const ground = onGround.mul(vector(groundAlbedo)).mul(solarLight).div(PI).mul(transmittance);
-    return vec4(light.add(ground.mul(isSky.oneMinus())), 1);
+    const { height: low, azimuths } = dusk.glow;
+    const more = glow.mul(exp(elevation.max(0).mul(-180 / PI / low))).mul(cosAzimuth.smoothstep(...azimuths)).mul(isSky).add(1);
+    return vec4(light.add(ground.mul(isSky.oneMinus())), more);
   })();
 }
 
-/** Reads the table of the sky. `elevation` in radians. */
-export function readSkyView(view: Texture, height: Float, elevation: Float, cosAzimuth: Float): Color3 {
+/** Reads the table of the sky, all four values. `elevation` in radians. */
+export function readSkyView(view: Texture, height: Float, elevation: Float, cosAzimuth: Float): Node<'vec4'> {
   const { width, height: rows } = tables.view;
   const dip = horizonDip(height);
   const isSky = step(dip.negate(), elevation);
   const s = fromHorizon(dip, isSky, elevation);
   const y = mix(inset(s.oneMinus(), rows / 2).mul(0.5), inset(s, rows / 2).mul(0.5).add(0.5), isSky);
-  return texture(view, vec2(inset(acrossSky(cosAzimuth), width), y)).level(int(0)).rgb;
+  return texture(view, vec2(inset(acrossSky(cosAzimuth), width), y)).level(int(0));
 }
 
 const slices = tables.haze.columns * tables.haze.rows;

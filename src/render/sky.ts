@@ -4,9 +4,9 @@ import {
 } from 'three/webgpu';
 import type { Node, NodeMaterial as Material, WebGPURenderer } from 'three/webgpu';
 import { cameraPosition, float, mix, output, positionLocal, positionWorld, uniform, vec2, vec4 } from 'three/tsl';
-import { sunPosition, toJulianDay } from '../atmosphere/sun';
+import { separation, sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
-import { directLight, exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
+import { directLight, exposure as exposureConfig, hazeDays, place, sunJump, tables } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { overcast } from '../config/overcast';
 import { MoodNodes } from './mood';
@@ -19,8 +19,15 @@ import { byDay } from './by-day';
 
 const { cos, max, PI, sin } = Math;
 
+/** Whether the time of day jumped between two frames. A clock that runs moves the sun much less. */
+export const sunJumped = (before: SunPosition, now: SunPosition): boolean => separation(before, now) > sunJump * PI / 180;
+
 type Float = Node<'float'>;
 type Color3 = Node<'vec3'>;
+
+/** The pale strip under an overcast layer: its light and the share of the clear sky in it. */
+interface PaleStrip { readonly light: Float; readonly clear: Float }
+const paleStrip = (): PaleStrip => ({ light: float(overcast.strip.light), clear: float(overcast.strip.clear) });
 
 /**
  * The clear sky, the sun and the haze for one moment, docs/SPEC.md section 10. Light falling on a surface is in
@@ -68,7 +75,7 @@ export class Sky {
     this.#time = time;
     this.toSun = this.#direction;
     this.#quads = [
-      { quad: quad('sky view', drawSkyView(this.#read, this.#state)), target: this.#view },
+      { quad: quad('sky view', drawSkyView(this.#read, this.#state, this.mood.glow)), target: this.#view },
       { quad: quad('haze', drawHaze(this.#read, this.#state)), target: this.#haze },
     ];
     this.lights.name = 'sky lights';
@@ -149,7 +156,7 @@ export class Sky {
     this.grayLight.value.set(...overcast.tint).multiplyScalar(under);
     const level = clearLevel + (under - clearLevel) * gray;
     this.#daylight = { level, sunPart: level > 0 ? fromSun * (1 - gray) / level : 0 };
-    this.#exposure = white * PI / reference * (reference / max(level, darkest)) ** adaptation;
+    this.#exposure = white * PI / reference * (reference / max(level, darkest)) ** adaptation * this.mood.exposure;
   }
 
   /** Whether the tables have to be drawn again for a camera at this height, m. */
@@ -173,18 +180,29 @@ export class Sky {
   /** The background of the scene: the sky and the disc of the sun. */
   background(): Node<'vec4'> {
     const direction = positionLocal.normalize(); // of the sphere that three.js draws around the camera
-    return vec4(this.#clear(direction).add(sunDisc(this.#read, this.#state.height, direction, this.toSun)), 1);
+    return vec4(this.#glowing(this.#clear(direction)).add(sunDisc(this.#read, this.#state.height, direction, this.toSun)), 1);
   }
 
   /** Light of the clear sky from a direction, kcd/m², without the disc of the sun. Below the horizon, that of the ground. */
-  radiance(direction: Color3, { light, clear }: { readonly light: Float; readonly clear: Float } = { light: float(overcast.strip.light), clear: float(overcast.strip.clear) }): Color3 {
-    // Under an overcast layer, that of the pale strip. Without variables: the rays of the cloud have no room for them.
-    const replaced = this.gray.mul(clear.oneMinus());
-    const sky = this.#clear(direction);
-    return byDay(sky, mix(sky, this.grayLight.mul(light).div(PI), replaced));
+  radiance(direction: Color3, strip: PaleStrip = paleStrip()): Color3 {
+    return this.#underLayer(this.#clear(direction).rgb, strip);
   }
 
-  #clear(direction: Color3): Color3 {
+  /** The same as it is drawn, with the brighter horizon after sunset, see `dusk.glow`. */
+  seen(direction: Color3, strip: PaleStrip = paleStrip()): Color3 {
+    return this.#underLayer(this.#glowing(this.#clear(direction)), strip);
+  }
+
+  // Under an overcast layer, the light is that of the pale strip. Without variables: the rays of the cloud have no room for them.
+  #underLayer(sky: Color3, { light, clear }: PaleStrip): Color3 {
+    return byDay(sky, mix(sky, this.grayLight.mul(light).div(PI), this.gray.mul(clear.oneMinus())));
+  }
+
+  #glowing(sky: Node<'vec4'>): Color3 {
+    return sky.rgb.mul(sky.a);
+  }
+
+  #clear(direction: Color3): Node<'vec4'> {
     const { elevation, cosAzimuth } = skyAngles(direction, this.#heading);
     return readSkyView(this.#view.texture, this.#state.height, elevation, cosAzimuth);
   }

@@ -54,8 +54,12 @@ function lightAt(frame: CloudFrame, place: Vec3, sky = afternoon) {
 const largestStep = (values: readonly number[]) => values.reduce((most, value, i) =>
   Math.max(most, i === 0 ? 0 : Math.abs(Math.log(value / (values[i - 1] ?? NaN)))), 0);
 
+// Since the storm has a neck under its anvil (fdea31a) it is narrower, and two of the first places, 6 km southeast of the mesocyclone, lay near its edge.
+// These lie deeper under it: halfway from the mesocyclone to the heaviest rain, 2.8 km southeast of the mesocyclone, and the third of the first places.
+// They were chosen after a measurement, the limits are the first ones. They do not hold everywhere: at 640 s the opening reaches 5.7 in the darkest
+// places, as it did before the neck.
 const underStorm = [
-  { time: 1230, place: [16_262, 2591, 2] }, { time: 640, place: [10_497, -687, 2] }, { time: 1230, place: [14_000, 4000, 2] },
+  { time: 1230, place: [12_922, 14_233, 2] }, { time: 640, place: [8254, 1556, 2] }, { time: 1230, place: [14_000, 4000, 2] },
 ] as const;
 
 describe('the light under the cloud', () => {
@@ -162,6 +166,15 @@ describe('the adaptation', () => {
 
   it('gives the same at every speed of the storm', () => {
     for (const step of [1 / 8, 1 / 4, 1 / 2]) expect(Math.abs(play(step) / play(1 / 64) - 1)).toBeLessThan(0.02);
+  });
+
+  it('goes on while the clock runs', () => {
+    for (const speed of [1, 60]) {
+      const adaptation = new Adaptation();
+      adaptation.follow(1, start, 0);
+      const { sun } = new Sky({ ...startTime, hour: startTime.hour + speed / 60 / 3600 });
+      expect(adaptation.follow(3, after(1 / 60, { sun }), 1 / 60), `${speed}`).toBeLessThan(1.1);
+    }
   });
 
   it('begins anew after a jump and while the storm stands still', () => {

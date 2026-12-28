@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { saturationMixingRatio, saturationPressure, virtualTemperature } from '../src/atmosphere/moisture';
-import { weismanKlemp } from '../src/atmosphere/profile';
+import { meltingLevel, weismanKlemp } from '../src/atmosphere/profile';
 
 describe('moisture', () => {
   it('has the saturation pressure of Bolton at the freezing point', () => {
@@ -44,5 +44,19 @@ describe('weismanKlemp', () => {
       const weight = 9.81 * 50 * ((density ?? NaN) + (densityAbove ?? NaN)) / 2;
       expect((level.p - above.p) / weight).toBeCloseTo(1, 3);
     }
+  });
+});
+
+describe('meltingLevel', () => {
+  const z = Float64Array.of(0, 1000, 2000);
+  it('finds 0 °C between two levels, also at the ends', () => {
+    expect(meltingLevel({ z, t: Float64Array.of(283.15, 275.15, 271.15) })).toBeCloseTo(1500, 6);
+    expect(meltingLevel({ z, t: Float64Array.of(270, 280, 260) })).toBe(0);
+    expect(meltingLevel({ z, t: Float64Array.of(300, 290, 280) })).toBe(2000);
+  });
+
+  it('lies about 4 km over the ground on a generated day', () => {
+    expect(meltingLevel(weismanKlemp(0.014))).toBeGreaterThan(3500);
+    expect(meltingLevel(weismanKlemp(0.014))).toBeLessThan(4500);
   });
 });

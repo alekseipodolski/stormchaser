@@ -1,16 +1,22 @@
-import { HalfFloatType, LinearFilter, NodeMaterial, QuadMesh, RenderTarget, Vector2 } from 'three/webgpu';
-import type { Node, WebGPURenderer } from 'three/webgpu';
-import { Discard, float, floor, Fn, If, int, Loop, mix, sinh, sqrt, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { HalfFloatType, LinearFilter, Mesh, NodeMaterial, OrthographicCamera, RenderTarget, Scene, Vector2 } from 'three/webgpu';
+import type { Node, TextureNode, WebGPURenderer } from 'three/webgpu';
+import { Discard, float, floor, Fn, If, int, Loop, mix, outputStruct, positionGeometry, sinh, sqrt, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
+import { cloudDetail } from '../config/cloud';
+import { dusk } from '../config/mood';
 import { overcast } from '../config/overcast';
 import { cloudDrawing, cloudLight as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import type { CloudFrame } from '../storm/cloud';
 import type { CloudNodes } from './cloud-nodes';
+import { cornerGeometry } from './corner-geometry';
 import type { Sky } from './sky';
 
 // The light in and around the cloud, computed ahead on a coarse grid that moves with the storm. The idea of keeping the
 // summed density toward the sun on a grid that is renewed over several frames: A. Schneider, "Nubis Cubed", SIGGRAPH 2023,
 // https://advances.realtimerendering.com/s2023/. Places are those of cloud-nodes.ts: [east, north, up] from the mesocyclone.
+//
+// The rays through the tornado are drawn in the same pass, into free rows below the cells: `beside`. Each of the two alone keeps only a few cores of the
+// graphics card busy, and passes that read what others have drawn wait for each other. Together they took 0.7 ms less near the tornado.
 
 type Float = Node<'float'>;
 type Vector3Node = Node<'vec3'>;
@@ -19,6 +25,8 @@ const [across, along, levels] = config.cells;
 const [lowU, lowV] = config.from.map((x) => Math.asinh(x / config.fine)) as [number, number];
 const [highU, highV] = config.to.map((x) => Math.asinh(x / config.fine)) as [number, number];
 const size = { width: across * config.columns, height: along * levels / config.columns };
+
+const sunReach = 60_000; // m, how far toward the sun the cloud is looked for
 
 /**
  * Share of the light that passes a cloud of an optical thickness and is not sent back, without absorption: 1 / (1 + this *
@@ -65,12 +73,22 @@ export interface CloudLightSample {
 export class CloudLight {
   #targets = [0, 1].map(() => {
     const target = new RenderTarget(size.width, size.height, {
-      type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false,
+      count: 2, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false,
     });
-    target.texture.name = 'light of the cloud';
+    const [light, second] = target.textures;
+    if (!light || !second) throw new Error('The light needs two textures.');
+    light.name = 'light of the cloud';
+    second.name = 'second value beside the light'; // empty at the cells
     return target;
   });
   readonly #shown = texture(this.#targets[0]?.texture);
+  /** Pixels of the textures: the cells, and below them the rows for `beside`. */
+  readonly #whole = uniform(new Vector2(size.width, size.height));
+  readonly #scene = new Scene();
+  readonly #camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  readonly #cells: Mesh;
+  #beside: Mesh | null = null;
+  readonly #drawnBeside = [0, 1].map((i) => texture(this.#targets[1]?.textures[i])) as [TextureNode<'vec4'>, TextureNode<'vec4'>];
   readonly #part = uniform(0);
   readonly #parts = uniform(1);
   readonly #top = uniform(15_000);
@@ -83,7 +101,6 @@ export class CloudLight {
   readonly lowLight: Vector3Node;
   /** Light of the strip of sky at the horizon toward `toOpen` on a surface that faces it, klx. The same for all rays. */
   readonly #strip: Vector3Node;
-  readonly #quad: QuadMesh;
   readonly #cloud: CloudNodes;
   /** Unit vector to the sun as a place. */
   readonly #toSun: Vector3Node;
@@ -96,14 +113,47 @@ export class CloudLight {
     const angle = cloudDrawing.horizon * Math.PI / 180;
     const { x: openX, y: openY } = cloud.toOpen;
     const middle = vec3(openX.mul(Math.cos(angle / 2)), Math.sin(angle / 2), openY.mul(-Math.cos(angle / 2)));
-    this.#strip = varying(sky.radiance(middle, { light: float(overcast.glow.near.light), clear: float(overcast.glow.near.clear) }).mul(2 * angle));
+    this.#strip = varying(sky.seen(middle, { light: float(overcast.glow.near.light), clear: float(overcast.glow.near.clear) }).mul(2 * angle));
     this.lowLight = varying(sky.sunlight(float(0)).mul(sky.mood.sun).mul(this.#low));
     const material = new NodeMaterial();
     material.name = 'light of the cloud';
-    material.fragmentNode = this.#draw(sky);
+    const corner = positionGeometry.xy.mul(vec2(size.width, size.height));
+    material.vertexNode = this.#clipPlace(corner);
+    material.fragmentNode = outputStruct(this.#draw(sky, varying(corner, 'lightCell')), vec4(0)) as unknown as Node<'vec4'>;
     material.depthTest = false;
     material.depthWrite = false;
-    this.#quad = new QuadMesh(material);
+    this.#cells = new Mesh(cornerGeometry(), material);
+    this.#cells.frustumCulled = false;
+    this.#scene.add(this.#cells);
+  }
+
+  #clipPlace(pixel: Node<'vec2'>): Node<'vec4'> {
+    const place = pixel.div(this.#whole);
+    return vec4(place.x.mul(2).sub(1), place.y.mul(-2).add(1), 0.5, 1);
+  }
+
+  /** `mesh` is drawn in the pass of the light while it is visible. Its material writes two values to places from `placeBeside`. */
+  addBeside(mesh: Mesh): void {
+    this.#beside = mesh;
+    this.#scene.add(mesh);
+  }
+
+  /** The place of a pixel of `beside` for `vertexNode`. */
+  placeBeside(pixel: Node<'vec2'>): Node<'vec4'> {
+    return this.#clipPlace(pixel.add(vec2(0, size.height)));
+  }
+
+  /** What `beside` has drawn in this frame at the middle of a pixel. */
+  readBeside(pixel: Node<'vec2'>): [Node<'vec4'>, Node<'vec4'>] {
+    const place = pixel.add(vec2(0.5, size.height + 0.5)).div(this.#whole);
+    const [first, second] = this.#drawnBeside;
+    return [vec4(first.sample(place).level(int(0))), vec4(second.sample(place).level(int(0)))];
+  }
+
+  /** Makes room for `beside`, pixels. If that changes something the light is lost, so all of it has to be drawn again. */
+  resize(beside: Vector2): void {
+    this.#whole.value.set(Math.max(size.width, beside.x), size.height + beside.y);
+    for (const target of this.#targets) target.setSize(this.#whole.value.x, this.#whole.value.y);
   }
 
   /** Call when the storm has a new moment. */
@@ -111,9 +161,12 @@ export class CloudLight {
     this.#top.value = field.top + field.overshoot + config.headroom;
     const { azimuth, apparentElevation } = this.#sky.sun;
     const [from, full, until, end] = lowSun.elevations.map((x) => x * Math.PI / 180) as [number, number, number, number];
-    const low = ease((apparentElevation - from) / (full - from)) * ease((end - apparentElevation) / (end - until));
-    this.#low.value = low;
-    // Then the open side is that of the sun. In between it turns from the one to the other.
+    const lowAt = (elevation: number) => ease((elevation - from) / (full - from)) * ease((end - elevation) / (end - until));
+    this.#low.value = lowAt(apparentElevation);
+    // Then the open side is that of the sun, also a while after sunset. In between it turns from the one to the other.
+    const { holds, leaves: [stays, gone] } = lowSun.sunset;
+    const degrees = apparentElevation * 180 / Math.PI;
+    const low = lowAt(Math.max(apparentElevation, holds * Math.PI / 180)) * ease((degrees - gone) / (stays - gone));
     const [east, north] = field.inflow;
     const inflow = Math.atan2(east, north);
     const turn = Math.atan2(Math.sin(azimuth - inflow), Math.cos(azimuth - inflow));
@@ -150,12 +203,18 @@ export class CloudLight {
 
   #stripOnField(side: Float): Vector3Node {
     const [least, most] = lowSun.stripOnField;
-    return this.#strip.mul(mix(float(least), most, side)).mul(this.#sky.mood.field);
+    const { mood, gray } = this.#sky;
+    return this.#strip.mul(mix(float(least), most, side)).mul(mood.field).mul(mix(mood.lift, 1, gray));
   }
 
   /** Share of the sunlight on the surface of the cloud that is drawn. `under`: 1 on the underside of the storm, 0 higher up. */
   direct(under: Float): Float {
     return under.mul(this.#low).mul(1 - lowSun.real).oneMinus();
+  }
+
+  /** Times the light that comes up from the ground to a height in m: at dusk more near the field, see `dusk.fromLand`. Not under a closed cover of cloud. */
+  fromLand(height: Float): Float {
+    return height.smoothstep(...dusk.fromLand.until).oneMinus().mul(this.#sky.mood.fromLand).mul(this.#sky.gray.oneMinus()).add(1);
   }
 
   /** The light from the sky and the ground where the cloud leaves this share of the sky, in the color of the shadow. */
@@ -164,31 +223,50 @@ export class CloudLight {
     return mix(shade.mul(light.dot(vec3(0.2126, 0.7152, 0.0722))), light, sky.div(lowSun.openSky).max(own).min(1));
   }
 
-  /** Computes a part of the cells, or all of them, for example after a jump. The picture changes when all of them are done. */
+  /**
+   * Computes a part of the cells and `beside`. `all`: all the cells before it, for example after a jump. The light changes when all of them are done.
+   */
   render(renderer: WebGPURenderer, all: boolean): void {
+    const beside = this.#beside;
+    const isSeen = beside?.visible === true;
     if (all) {
+      if (beside) beside.visible = false;
       // Twice, because the light that comes up from the ground needs the shadow on the ground.
-      for (let i = 0; i < 2; i++) this.#renderPart(renderer, 0, 1);
+      for (let i = 0; i < 2; i++) {
+        this.#drawPass(renderer, 0, 1);
+        this.#swap();
+      }
       this.#next = 0;
-    } else this.#renderPart(renderer, this.#next, config.parts);
+      if (!beside) return;
+      beside.visible = isSeen;
+      this.#cells.visible = false;
+      if (isSeen) this.#drawPass(renderer, 0, 1);
+      this.#cells.visible = true;
+      return;
+    }
+    this.#drawPass(renderer, this.#next, config.parts);
+    this.#next = (this.#next + 1) % config.parts;
+    if (this.#next === 0) this.#swap();
   }
 
-  #renderPart(renderer: WebGPURenderer, part: number, parts: number): void {
-    const [shown, hidden] = this.#targets;
-    if (!shown || !hidden) return;
+  #drawPass(renderer: WebGPURenderer, part: number, parts: number): void {
+    const hidden = this.#targets[1];
+    if (!hidden) return;
     this.#part.value = part;
     this.#parts.value = parts;
+    for (const [i, drawn] of this.#drawnBeside.entries()) drawn.value = hidden.textures[i] ?? drawn.value;
     const { autoClear } = renderer;
     const target = renderer.getRenderTarget();
     renderer.autoClear = false; // the other parts stay
     renderer.setRenderTarget(hidden);
-    this.#quad.render(renderer);
+    renderer.render(this.#scene, this.#camera);
     renderer.setRenderTarget(target);
     renderer.autoClear = autoClear;
-    this.#next = (part + 1) % parts;
-    if (this.#next !== 0) return;
+  }
+
+  #swap(): void {
     this.#targets = this.#targets.toReversed();
-    this.#shown.value = hidden.texture;
+    this.#shown.value = this.#targets[0]?.texture ?? this.#shown.value;
   }
 
   /** A place in the axes of the box: along the wind of the anvil, across it, up. */
@@ -197,11 +275,21 @@ export class CloudLight {
     return vec3(place.x.mul(x).add(place.y.mul(y)), place.y.mul(x).sub(place.x.mul(y)), place.z);
   }
 
+  /**
+   * Direction in which the sun is looked for from a place. After sunset it points down, and near the ground it would leave the box of the cloud
+   * through its bottom before it comes to the storm: the field under it lost its shadow, and with it `onField`, in one step as the sun set.
+   * Higher up it only becomes flatter when the sun has nearly set there too.
+   */
+  #sunward(place: Vector3Node): Vector3Node {
+    const lowest = this.#cloud.from.z.sub(place.z).min(0).div(sunReach);
+    return vec3(this.#toSun.xy, this.#toSun.z.max(lowest));
+  }
+
   /** The light at a place, also outside the box. Has to be called inside `Fn`. */
   sample(place: Vector3Node): CloudLightSample {
     const at = this.#turn(place).toVar();
     // There is no cloud outside the box, so the sunlight there is that of the point where the way to the sun enters the box.
-    const toSun = this.#turn(this.#toSun).toVar();
+    const toSun = this.#turn(this.#sunward(place)).toVar();
     const safe = toSun.abs().max(1e-4).mul(toSun.lessThan(0).select(vec3(-1), vec3(1))).toVar();
     const lowest = vec3(...config.from, 0).sub(at).div(safe).toVar();
     const highest = vec3(vec2(...config.to), this.#top).sub(at).div(safe).toVar();
@@ -227,8 +315,8 @@ export class CloudLight {
     return { sunThickness: thicknessOf(here.x).toVar(), sky: here.y, ground: here.z, side: here.w };
   }
 
-  /** The stored values at a place in the axes of the box. */
-  #read(at: Vector3Node): Node<'vec4'> {
+  /** The stored values at a place in the axes of the box. A function of its own in the shader, so that its variables do not count for each call. */
+  readonly #read = Fn(([at]: [Vector3Node]) => {
     const scaled = at.xy.div(config.fine).toVar();
     const angle = scaled.abs().add(sqrt(scaled.mul(scaled).add(1))).log().mul(scaled.sign());
     const cell = angle.sub(vec2(lowU, lowV)).div(vec2(highU - lowU, highV - lowV)).mul(vec2(across, along))
@@ -237,15 +325,15 @@ export class CloudLight {
     const level = height.floor().min(levels - 2).toVar();
     const read = (index: Float) => {
       const corner = vec2(index.mod(config.columns).mul(across), floor(index.div(config.columns)).mul(along));
-      return vec4(this.#shown.sample(corner.add(cell).div(vec2(size.width, size.height))).level(int(0)));
+      return vec4(this.#shown.sample(corner.add(cell).div(this.#whole)).level(int(0)));
     };
     return mix(read(level), read(level.add(1)), height.sub(level));
-  }
+  }).setLayout({ name: 'lightInCloud', type: 'vec4', inputs: [{ name: 'at', type: 'vec3' }] });
 
-  #draw(sky: Sky): Node<'vec4'> {
+  #draw(sky: Sky, inTexture: Node<'vec2'>): Node<'vec4'> {
     const cloud = this.#cloud;
     return Fn(() => {
-      const pixel = uv().mul(vec2(size.width, size.height)).floor().toVar();
+      const pixel = inTexture.floor().toVar();
       const level = floor(pixel.y.div(along)).mul(config.columns).add(floor(pixel.x.div(across))).toVar();
       const share = level.div(levels).mul(this.#parts);
       const result = vec4(1).toVar();
@@ -265,17 +353,23 @@ export class CloudLight {
           const start = near.x.max(near.y).max(near.z).max(0).toVar();
           const length = far.x.min(far.y).min(far.z).min(start.add(reach)).sub(start).toVar();
           const sum = float(0).toVar();
+          const ice = float(0).toVar();
           If(length.greaterThan(0), () => {
             Loop({ start: int(0), end: steps, type: 'int' }, ({ i }) => {
               const [p, q] = [float(i).div(float(steps)), float(i).add(1).div(float(steps))];
               const stride = q.mul(q).sub(p.mul(p)).mul(length).toVar();
               const at = from.add(direction.mul(p.mul(p).mul(length).add(stride.mul(0.5)).add(start))).toVar();
-              const shape = cloud.shapeAt(at);
+              const shape = cloud.shapeAt(at, float(1), stride.mul(0.5).add(detailed ? cloudDetail.towerLumps : 0));
               const surface = detailed ? cloud.surfaceAt(at, shape, { isRough: true }) : shape.distance;
               sum.addAssign(cloud.densityFrom(surface, shape, stride).mul(stride));
+              if (detailed) ice.addAssign(cloud.iceAt(at, shape.distance).mul(stride));
             });
           });
-          return sum.mul(cloudOptics.extinction);
+          if (!detailed) return sum.mul(cloudOptics.extinction);
+          const [allBelow, noneAbove] = cloudDrawing.ice.sun;
+          const isLow = direction.z.smoothstep(Math.sin(allBelow * Math.PI / 180), Math.sin(noneAbove * Math.PI / 180)).oneMinus();
+          // The ice only takes light. As the thickness of cloud that lets through as much as both together:
+          return sum.mul(cloudOptics.extinction).mul(reflection).add(1).mul(ice.mul(isLow).exp()).sub(1).div(reflection);
         };
 
         // A function of its own in the shader. Written out for each of the 13 ways, its variables took more than the 8192 bytes that WGSL allows
@@ -286,7 +380,7 @@ export class CloudLight {
             inputs: [{ name: 'start', type: 'vec3' }, { name: 'direction', type: 'vec3' }, { name: 'steps', type: 'int' }],
           });
 
-        const sun = passing(thickness(place, this.#toSun, int(config.sunSteps), 60_000, true)).toVar();
+        const sun = passing(thickness(place, this.#sunward(place), int(config.sunSteps), sunReach, true)).toVar();
         const above = float(0).toVar();
         const below = float(0).toVar();
         // How much of the light on the ground in clear weather comes straight from the sun.

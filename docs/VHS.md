@@ -74,7 +74,7 @@ All of them work on 480 lines, only the last one on the pixels of the screen.
 
 ## Comfort and safety
 
-- At most three flashes in a second: [WCAG 2.3.1](https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html), which counts a change of 10% of the largest brightness when the darker picture is below 0.80. The game keeps to it (`src/config/lightning.ts`, `src/render/flash-guard.ts`), and the light between the strokes of one flash changes by less than 10%. **The gain, the knee and the column make contrasts stronger, so this has to be shown again for the mode,** by calculation or a test, and limited if it does not hold.
+- At most three flashes in a second: [WCAG 2.3.1](https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html), which counts a flash where the light rises and falls by 10% of the largest brightness each and the darker picture is below 0.80. The game keeps to it (`src/config/lightning.ts`, `src/render/flash-guard.ts`), and between the strokes of one flash the light should not both fall and rise by 10%. **The gain, the knee and the column make contrasts stronger, so this has to be shown again for the mode,** by calculation or a test, and limited if it does not hold.
 - Grain and strip must not make the brightness of the whole picture pulse.
 - Noise and, later, shake need sliders of their own. Players of other games with such a look reported headaches and nausea.
 - Shake at most 0.3° while driving (estimate). No comb of the two fields in motion.

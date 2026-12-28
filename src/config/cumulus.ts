@@ -19,7 +19,7 @@
 export const cumulusField = {
   /**
    * Height of the base, in heights of the LCL. The air of the day gives the LCL, and the measured bases follow it closely, so by them this would be 1.
-   * It is raised for the look, a choice of Aleksei: at 997 m, on the usual day, the clouds seemed to hang too low. All else here still counts from the LCL itself.
+   * It is raised for the look, a choice of the author: at 997 m, on the usual day, the clouds seemed to hang too low. All else here still counts from the LCL itself.
    * For comparison: at the ARM site the mean base in the afternoon is 1.55 to 1.65 km, over all seasons and not for days with supercells. A drier
    * day of the game, with 12 g/kg of vapor near the ground, has its LCL at 1299 m.
    */
@@ -124,7 +124,7 @@ export const cumulusNearStorm = {
   distance: [6000, 15_000], // TUNE, m from the mesocyclone, where there are none and where there are all, around the 8 to 10 km above
   /**
    * m outward from the rim of the anvil, where there are none and where there are all. In between the first to go are gone at 6 km already, and
-   * the last ones at 1.8 km. Aleksei wants none there: before the dark underside a small cloud looks as if it were pasted on.
+   * the last ones at 1.8 km. The author wants none there: before the dark underside a small cloud looks as if it were pasted on.
    */
   anvil: [1800, 7500], // TUNE
   shadow: [-4000, 1500], // TUNE, the same for the rim of its shadow. In the evening that is far away, and the clouds there have the open sky behind them
@@ -193,4 +193,14 @@ export const cumulusDrawing = {
   passed: 0.3, // TUNE
   passedPower: 1.4, // TUNE
   openGround: 0.25, // TUNE, share of the light from the ground that comes from outside of the cloud's own shadow
+} as const;
+
+/**
+ * The light of small clouds when the sun has left them, accepted by the author in motion on 2026-12-28. Before, the light from above on their tops and the gray
+ * light from the side went on, so a cloud before the dark tower was a pale fleck, twice as bright as the tower.
+ */
+export const cumulusAtDusk = {
+  sun: [1.2, -0.5], // TUNE, degrees of the sun, between which this comes in. Before it their tops are pink
+  tops: 0.8, // TUNE, share of the light from above that the tops lose. The bases, which get little of it, keep theirs
+  blue: 1, // TUNE, how much of the light from the side and from the ground takes the color of the sky above
 } as const;

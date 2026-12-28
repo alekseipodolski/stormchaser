@@ -6,6 +6,9 @@ import { hazeDays } from './config/sky';
 import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
 import { DebugPanel, isPanelHidden } from './debug/panel';
+import { footageFields, parseFootage } from './debug/footage-fields';
+import { parsePixelRatio, pixelFields } from './debug/pixel-fields';
+import { parseCalm, rayFields } from './debug/ray-fields';
 import { skyFields } from './debug/sky-fields';
 import { parseStorm, stormFields } from './debug/storm-fields';
 import { isViewer, openViewer } from './debug/viewer';
@@ -48,9 +51,11 @@ async function openScene(container: HTMLElement): Promise<void> {
   try {
     const time = parseTime(location.search);
     const chosenHaze = parseHaze(location.search);
+    const maxPixelRatio = parsePixelRatio(location.search);
     let hazeFor = run.day.qv0;
     const view = await createView(container, {
       time,
+      maxPixelRatio,
       forceWebGL: webGLForced,
       haze: chosenHaze ? hazeDays[chosenHaze] : hazeOfDay(hazeFor),
       field: parseFieldOptions(location.search),
@@ -60,6 +65,8 @@ async function openScene(container: HTMLElement): Promise<void> {
       onProblem: showProblem,
     });
     view.sky.setOvercast(run.day.overcast ?? false);
+    const { cloud } = view;
+    if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
     const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));
@@ -90,6 +97,9 @@ async function openScene(container: HTMLElement): Promise<void> {
     const panel = new DebugPanel({ run, onRunChange, timer: view.timer, backend: view.backend, webGLForced });
     panel.addSection(elements);
     panel.addSection(skyFields(view.sky, time));
+    panel.addSection(pixelFields(maxPixelRatio, (most) => view.limitPixelRatio(most)));
+    if (cloud) panel.addSection(rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; }));
+    panel.addSection(footageFields(view, parseFootage(location.search)));
     container.append(panel.element);
     panel.visible = !isPanelHidden(location.search);
     // Set after the first frame: the browser tests wait for it.

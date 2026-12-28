@@ -8,7 +8,7 @@ export const funnel = {
   rim: [20, 70], // TUNE, m of lowering over which the drawn funnel gives way to the base of the cloud, which has a relief of its own
   tornRim: 0.6, // TUNE, by which share the detail changes this, so that the rim ends in scraps
   /**
-   * A tornado stands on the ground in the picture, although the pressure of most of them does not lower the cloud that far: decision of Aleksei
+   * A tornado stands on the ground in the picture, although the pressure of most of them does not lower the cloud that far: decision of the author
    * of 2026-12-25. Between these speeds `vm`, m/s, the lowering is stretched more and more until the column reaches the ground with this
    * radius, in `rm`. Part of the reason is real: air from the wet ground and the rain becomes cloud lower than the base.
    */
@@ -154,7 +154,7 @@ export const wisps = {
 } as const;
 
 /**
- * What the dust comes from. Over plants there should be little of it, gray-brown and see-through; Aleksei chose a denser, slightly warmer skirt for the picture. Bare or ploughed soil gives much more, which may
+ * What the dust comes from. Over plants there should be little of it, gray-brown and see-through; the author chose a denser, slightly warmer skirt for the picture. Bare or ploughed soil gives much more, which may
  * hide the lower funnel. There is no map with bare fields yet, so only grass is used.
  * `extinction`: 1/m, where it is densest. `higher`: its height as a share of that in `dust`. `climbs`: density of what climbs around the vortex when it is complete,
  * which it is only in the strongest wind. `gray`: how much paler its color is than that of the soil. `lightness`: airborne dust is dry and fine, so it is this much lighter than the soil.

@@ -28,7 +28,7 @@ describe('cumulus around the storm', () => {
   const days = [dry, moist, ...usualDays];
 
   it('has its base above the LCL, at about 1300 m on the usual day', () => {
-    // The measured bases are at the LCL. Aleksei chose 1300 m for the look, and the height follows the LCL of the day.
+    // The measured bases are at the LCL. The author chose 1300 m for the look, and the height follows the LCL of the day.
     for (const { indices, field } of days) expect(field.base).toBe(cumulusField.base * indices.lcl);
     expect(Math.abs(usual.field.base - 1300)).toBeLessThan(20);
   });
@@ -37,7 +37,7 @@ describe('cumulus around the storm', () => {
     expect(dry.field.cover).toBeLessThan(usual.field.cover);
     expect(usual.field.cover).toBeLessThan(moist.field.cover);
     // Oktem and Romps 2021, the mean of days with cumulus in all seasons: 0.12 at 14 h, about 0.09 at 16 h and 0.01 at 18 h, the last two by eye from
-    // their figure. The usual day lies between the first two. Aleksei found the 0.22 from before, near the values of Berg et al., too many clouds.
+    // their figure. The usual day lies between the first two. The author found the 0.22 from before, near the values of Berg et al., too many clouds.
     for (const { field: { cover } } of usualDays) {
       expect(cover).toBeGreaterThan(0.09);
       expect(cover).toBeLessThan(0.12);
@@ -55,7 +55,7 @@ describe('cumulus around the storm', () => {
       const weighted = sum(clouds.map(({ width }) => width ** 3)) / area(clouds);
       expect(weighted / lcl).toBeGreaterThan(0.75);
       expect(weighted / lcl).toBeLessThan(1.25);
-      // 5% were measured on each side. The smaller ones are left out: they were the loose crumbs that Aleksei did not want.
+      // 5% were measured on each side. The smaller ones are left out: they were the loose crumbs that the author did not want.
       expect(clouds.filter(({ width }) => width < 0.32 * lcl)).toHaveLength(0);
       expect(area(clouds.filter(({ width }) => width > 2.5 * lcl)) / area(clouds)).toBeLessThan(0.1);
     }
@@ -90,7 +90,7 @@ describe('cumulus around the storm', () => {
     }
   });
 
-  // Measured are 2.7 to 3.1 heights of the LCL from one cloud to the next (Oktem and Romps 2021). Aleksei chose banks with wide empty sky between them
+  // Measured are 2.7 to 3.1 heights of the LCL from one cloud to the next (Oktem and Romps 2021). The author chose banks with wide empty sky between them
   // instead, by photos of Kansas, so here the clouds have to be closer than by chance, where the measured ones are farther apart.
   it('gathers the clouds in banks where they run into each other, with empty sky between', () => {
     for (const { indices: { lcl }, field: { clouds, cover } } of days) {

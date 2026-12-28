@@ -2,13 +2,13 @@ import {
   Data3DTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4,
 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { atan, cos, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
+import { atan, cos, exp, float, Fn, If, int, Loop, mix, renderGroup, sin, sqrt, texture3D, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl';
 import type { Vec2 } from '../atmosphere/types';
 import {
-  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
-  tower as towerConfig, wallCloud,
+  anvil as anvilConfig, clearSlot, cloudDensity, cloudDetail, flankingLine, forwardFlank, mammatus, plates as platesConfig, rearFolds, tailCloud, tiers,
+  tower as towerConfig, unevenStorm, wallCloud,
 } from '../config/cloud';
-import { cloudDrawing } from '../config/cloud-drawing';
+import { anvilVeil, cloudDrawing } from '../config/cloud-drawing';
 import { cloudBox, cloudFrame } from '../storm/cloud';
 import type { CloudField, CloudFrame, Lowering } from '../storm/cloud';
 import { noiseSize } from '../storm/cloud-noise';
@@ -38,7 +38,7 @@ export interface CloudShapeNodes {
 
 /** What the detail is read for. Without any of it, it is that of the CPU. */
 export interface DetailUse {
-  /** Distance from the eye, m: with the finest detail that only the picture has, and without what is too small to be seen. */
+  /** Distance from the eye, m: with the finest detail that only the picture has, and without what is too small to be seen or left out by `smallSizes`. */
   readonly reach?: Float;
   /** A variable to which the slope of the lumps of the underside toward `toOpen` is added, 1/m. */
   readonly rising?: Float;
@@ -81,6 +81,8 @@ function capsule(x: Float, y: Float, radius: Float, length: Float, widening: num
 function wrap(value: number, period: number): number {
   return value - Math.floor(value / period) * period;
 }
+
+const { smallSizes } = cloudDrawing;
 
 /** Steepest slope of the lumps, 1 / texel, that the texture can hold. */
 const steepest = 0.5;
@@ -131,6 +133,7 @@ export function createCloudNodes() {
   const topHeight = number();           // the EL
   const scale = number(1);
   const steepness = number(1);
+  const stormSlope = number(1);
   const lean = pair();
   const toOpen = pair();
   const anvilWind = pair();
@@ -143,9 +146,11 @@ export function createCloudNodes() {
   const lineAlong = pair();
   const flank = {
     place: pair(), along: pair(), length: number(1), radius: number(), widening: number(), heavy: pair(), reach: number(1),
-    rise: number(), top: number(), shoulder: number(1), edge: number(1),
+    rise: number(), top: number(), shoulder: number(1), edge: number(1), behind: number(), roof: number(), lid: number(1), beyond: number(), steep: number(1), column: uniform(new Vector2()), columnRadius: number(), rounded: number(), bay: number(), neck: number(),
   };
-  const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number(), pouches: number() };
+  const anvil = { place: pair(), radius: number(), length: number(1), overRain: number(), thickness: number(), density: number(), pouches: number(), behind: number(), neck: number(1), folds: number(1), merge: number(1) };
+  /** `CloudFrame.waves`: `x`, `y` and `z` are the three waves. */
+  const rimWaves = { east: triple(), north: triple(), start: triple(), rim: number() };
   /** x and y from the mesocyclone, radius, bottom. */
   const wall = uniform(new Vector4()).setGroup(renderGroup);
   const collar = uniform(new Vector4()).setGroup(renderGroup);
@@ -224,8 +229,17 @@ export function createCloudNodes() {
   /** How much of the tiers there is at a distance from the middle. */
   const nearAt = (r: Float): Float => ease(r.div(wall.z.max(1)).sub(tiers.reach[0]).div(tiers.reach[1] - tiers.reach[0])).oneMinus();
 
-  /** `cloudShapeAt` and `cloudDistanceAt`, whose `climb` it takes. Has to be called inside `Fn`. */
-  function shapeAt(place: Vector3Node, climb: Float = float(1)): CloudShapeNodes {
+  /** `wavesAt` */
+  const wavesAt = (at: Vector2Node): Vector3Node => sin(rimWaves.east.mul(at.x).add(rimWaves.north.mul(at.y)).add(rimWaves.start));
+  /** `cutBy` */
+  const cutBy = (shares: readonly [number, number, number], at: Vector3Node): Float => at.dot(vec3(...shares)).mul(0.5).add(0.5);
+
+  /**
+   * `cloudShapeAt` and `cloudDistanceAt`, whose `climb` it takes. Has to be called inside `Fn`. Farther than `within`, m, from the surface it leaves out all but
+   * `distance`, `clear`, `tail` and nearly `spread`, which saves half of the work: there is no cloud there. `drawn`: for the picture, where the rim of the
+   * sheet over the rain dissolves, see `sheetRim`.
+   */
+  function shapeAt(place: Vector3Node, climb: Float = float(1), within?: Float, drawn = false): CloudShapeNodes {
     const { x, y, z } = place;
     const up = z.sub(base).toVar();
     const side = vec2(x, y).sub(tower.xy).sub(lean.mul(up)).length().sub(tower.z).toVar();
@@ -240,24 +254,38 @@ export function createCloudNodes() {
     }
 
     const fromFlank = vec2(x, y).sub(flank.place).toVar();
-    const core = capsule(
-      fromFlank.dot(flank.along).toVar(), fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(),
-      flank.radius, flank.length, 0,
-    );
+    const alongFlank = fromFlank.dot(flank.along).toVar();
+    const core = capsule(alongFlank, fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(), flank.radius, flank.length, 0);
     const fromHeavy = vec2(x, y).sub(flank.heavy).div(flank.reach).toVar();
     const underside = flank.rise.mul(fromHeavy.dot(fromHeavy).min(1)).add(scale.mul(cloudDetail.flankLumps)).sub(up);
-    const sides = core.sub(flank.widening.mul(up)).div(sqrt(flank.widening.mul(flank.widening).add(1))).max(underside).toVar();
+    const { bumps, ragged: rugged } = forwardFlank.sheet;
+    const column = mix(core, vec2(x, y).sub(flank.column).length().sub(flank.columnRadius), flank.rounded).sub(flank.widening.mul(up)).div(flank.steep).toVar();
+    const long = sin(x.div(2300).add(y.div(3100))).toVar();
+    const uneven = long.mul(0.6).add(sin(y.div(900).sub(x.div(1300))).mul(0.4));
+    const sheetOnly = cut(core.sub(flank.beyond).sub(long.mul(rugged)).div(1.5).toVar(), up.sub(flank.lid).sub(uneven.mul(bumps)).toVar(), 700).toVar();
+    const sides = cut(cut(join(column, sheetOnly, forwardFlank.toTower).toVar(), alongFlank.add(flank.behind).negate().toVar(), forwardFlank.corner).toVar(),
+      underside.toVar(), anvil.folds.oneMinus().mul(700).max(1)).toVar();
     const rainy = cut(sides, z.sub(flank.top), flank.shoulder).toVar();
 
     const fromAnvil = vec2(x, y).sub(anvil.place).toVar();
     const downwind = fromAnvil.dot(anvilWind).toVar();
     const across = fromAnvil.y.mul(anvilWind.x).sub(fromAnvil.x.mul(anvilWind.y)).toVar();
-    const rim = join(
-      capsule(downwind, across, anvil.radius, anvil.length, anvilConfig.widening), core.sub(anvil.overRain).toVar(), anvilConfig.edge,
-    ).toVar();
-    const inward = rim.div(-anvilConfig.edge).clamp(0, 1).toVar();
-    const thickness = anvil.thickness.mul(inward).mul(inward.negate().add(2)).div(downwind.max(0).div(anvilConfig.thinning).add(1));
-    const flat = rim.max(z.sub(topHeight)).max(topHeight.sub(thickness).sub(z)).toVar();
+    const overRain = cut(core.sub(anvil.overRain).toVar(), alongFlank.add(anvil.behind).negate().toVar(), anvilConfig.corner).toVar();
+    const smoothRim = join(capsule(downwind, across, anvil.radius, anvil.length, anvilConfig.widening), overRain, anvilConfig.edge).toVar();
+    const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
+    const inward = smoothRim.div(-anvilConfig.edge).clamp(0, 1).toVar();
+    const flatAt = (toRim: Float, inside: Float): Float => toRim.max(z.sub(topHeight)).max(
+      topHeight.sub(z).sub(anvil.thickness.mul(inside).mul(inside.negate().add(2)).div(downwind.max(0).div(anvilConfig.thinning).add(1))),
+    );
+    const flat = flatAt(smoothRim, inward).toVar();
+    const slack = float(0).toVar();
+    If(rimWaves.rim.greaterThan(0).and(flat.lessThan(anvil.neck.add(cloudDetail.towerLumps))).and(smoothRim.greaterThan(rimWaves.rim.add(anvilConfig.edge).negate())), () => {
+      const rim = rimWaves.rim.mul(farDown.oneMinus()).mul(cutBy(unevenStorm.rim.shares, wavesAt(vec2(x, y)))).add(smoothRim).toVar();
+      inward.assign(rim.div(-anvilConfig.edge).clamp(0, 1));
+      slack.assign(flat.negate());
+      flat.assign(flatAt(rim, inward));
+      slack.addAssign(flat);
+    });
 
     const forward = vec2(x, y).dot(slot.middle).toVar();
     const sideways = y.mul(slot.middle.x).sub(x.mul(slot.middle.y)).abs().toVar();
@@ -269,7 +297,7 @@ export function createCloudNodes() {
     const toWall = wallDistance(x, y, z);
     const toCollar = loweringDistance(collar, vec2(x, y).sub(collar.xy).length(), z).toVar();
 
-    const body = join(upright, rainy, flankingLine.merge).toVar();
+    const body = join(upright, rainy, anvil.merge).toVar();
     body.assign(cut(body, bottom.sub(z).toVar(), 100));
     body.assign(cut(body, gap.negate(), clearSlot.edge));
     const [middle, outer] = wallCloud.lumpsFrom;
@@ -283,47 +311,74 @@ export function createCloudNodes() {
     body.assign(join(body, join(toWall, toCollar, wallCloud.merge).toVar(), wallCloud.merge));
     body.assign(join(body, toTail, tailCloud.merge));
 
-    const { towerLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
-    const spread = upright.sub(rainy.add(blend).min(flat)).div(2 * blend).add(0.5).clamp(0, 1).toVar();
+    const { towerLumps, lowLumps, flankLumps, anvilLumps, billows, billowLumps, billowReach, billowDepth, baseDepth, flankDepth, mix: blend } = cloudDetail;
+    const flare = scale.mul(anvilConfig.flare).toVar();
+    const rounding = mix(flare, anvil.neck, ease(topHeight.sub(z).div(anvilConfig.neckFrom))).toVar();
+    const joined = join(body, flat, rounding).toVar();
+    const soft = ease(body.min(flat).sub(joined).div(anvilConfig.neckSoft)).mul(anvil.folds.oneMinus()).toVar();
+    const spread = upright.sub(rainy.add(blend).min(flat)).div(2 * blend).add(0.5).clamp(0, 1).max(soft).toVar();
     const icy = rainy.sub(flat).div(2 * blend).add(0.5).clamp(0, 1).toVar();
-    const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
-    const [rough, calmed] = cloudDetail.flankCalm;
-    const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
-    const { height: [begin, full, less, end], share: ofThem } = mammatus.overRain;
-    const upSide = up.div(flank.top.sub(base).max(1));
-    const onSide = ease(upSide.sub(begin).div(full - begin)).mul(ease(upSide.sub(less).div(end - less)).oneMinus()).mul(ofThem);
-    const [lowest, whole] = mammatus.underAnvil;
-    const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0])).mul(icy.max(ease(upSide.sub(lowest).div(whole - lowest))));
-    const hanging = onSide.max(onAnvil).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])));
-    const toRear = ease(downwind.div(anvil.radius.max(1)).sub(rearFolds.from[0]).div(rearFolds.from[1] - rearFolds.from[0])).oneMinus().mul(icy.oneMinus());
-    const folded = toRear.mul(ease(upSide.sub(rearFolds.height[0]).div(rearFolds.height[1] - rearFolds.height[0])));
-    const pouches = hanging.mul(toRear.oneMinus()).sub(folded).mul(anvil.pouches)
-      .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0]))).toVar();
-    const heads = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus()
-      .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(billows).mul(pouches.abs().oneMinus()).toVar();
-    const streaky = spread.mul(heads.oneMinus()).toVar();
-    const farDown = ease(downwind.div(anvilConfig.farDown)).toVar();
-    const frayed = icy.mul(ease(inward.div(anvilConfig.frayed)).oneMinus()).mul(anvilConfig.frays)
-      .mul(ease(topHeight.sub(z).div(anvilConfig.fraysBelow).add(0.5))).mul(farDown);
-    const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
-    const isRear = pouches.lessThan(0);
-    const sheetLumps = mix(calmLumps.max(billowLumps).sub(calmLumps).mul(heads).add(calmLumps), isRear.select(float(rearFolds.lumps), mammatus.lumps), pouches.abs());
-    const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), isRear.select(float(rearFolds.edge), mammatus.edge), pouches.abs()).toVar();
-    const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
-    const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
-    const lumps = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
-    const uprightDepth = besideTower.mul(flankingLine.lumpsFrom - baseDepth).add(baseDepth);
-    const above = ease(z.sub(bottom).div(mix(uprightDepth, flankDepth, spread))).toVar();
-    const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
-    const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
-    const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge))
-      .mul(ease(alongIt.sub(tailCloud.edge.from).div(1 - tailCloud.edge.from)).mul(inTail).mul(tailCloud.edge.share - 1).add(1)).toVar();
     const [thin, thick] = anvilConfig.rainFlareTo;
     const wide = scale.mul(anvilConfig.rainFlare).toVar();
     const close = wide.sub(sides.sub(flat).abs()).max(0).toVar();
     const filled = close.mul(close).div(wide.mul(4)).mul(ease(topHeight.sub(z).div(anvilConfig.rainFlareFrom))).mul(ease(upright.sub(sides).div(anvilConfig.rainFlareFrom)))
       .mul(ease(inward.sub(thin).div(thick - thin)).oneMinus()).mul(farDown);
-    const distance = join(body, flat, scale.mul(anvilConfig.flare)).sub(filled).toVar();
+    const distance = joined.sub(filled).toVar();
+    const [lumps, soften, density, pouches] = [float(0).toVar(), float(1).toVar(), float(1).toVar(), float(0).toVar()];
+    const nearSurface = () => {
+      const sheet = anvil.density.sub(cloudDensity.flank).mul(icy).add(cloudDensity.flank);
+      const [rough, calmed] = cloudDetail.flankCalm;
+      const smooth = icy.max(ease(up.div(flank.top.sub(base).max(1)).sub(rough).div(calmed - rough)));
+      const { height: [begin, full, less, end], share: ofThem } = mammatus.overRain;
+      const upSide = up.div(flank.top.sub(base).max(1));
+      const onSide = ease(upSide.sub(begin).div(full - begin)).mul(ease(upSide.sub(less).div(end - less)).oneMinus()).mul(anvil.folds).mul(ofThem);
+      const [lowest, whole] = mammatus.underAnvil;
+      const onAnvil = ease(inward.sub(mammatus.rim[0]).div(mammatus.rim[1] - mammatus.rim[0])).mul(icy.max(ease(upSide.sub(lowest).div(whole - lowest))));
+      const hanging = onSide.max(onAnvil).mul(ease(topHeight.sub(z).sub(mammatus.under[0]).div(mammatus.under[1] - mammatus.under[0])));
+      const toRear = ease(downwind.div(anvil.radius.max(1)).sub(rearFolds.from[0]).div(rearFolds.from[1] - rearFolds.from[0])).oneMinus().mul(icy.oneMinus()).mul(anvil.folds);
+      const folded = toRear.mul(ease(upSide.sub(rearFolds.height[0]).div(rearFolds.height[1] - rearFolds.height[0])));
+      const hung = hanging.mul(toRear.oneMinus()).sub(folded).mul(anvil.pouches)
+        .mul(ease(upright.sub(mammatus.besides[0]).div(mammatus.besides[1] - mammatus.besides[0]))).toVar();
+      const [none, many] = cloudDetail.lowHeads;
+      const onLow = ease(upSide.sub(none).div(many - none)).mul(icy.oneMinus()).mul(anvil.folds.oneMinus()).toVar();
+      const nearTower = ease(upright.sub(billowReach[0]).div(billowReach[1] - billowReach[0])).oneMinus().mul(billows);
+      const heads = mix(nearTower, 1, onLow).mul(soft.oneMinus())
+        .mul(ease(topHeight.sub(z).sub(billowDepth[0]).div(billowDepth[1] - billowDepth[0]))).mul(hung.abs().oneMinus()).toVar();
+      const streaky = spread.mul(heads.oneMinus()).toVar();
+      const frayed = icy.mul(ease(inward.div(anvilConfig.frayed)).oneMinus()).mul(anvilConfig.frays)
+        .mul(ease(topHeight.sub(z).div(anvilConfig.fraysBelow).add(0.5))).mul(farDown);
+      const calmLumps = smooth.mul(anvilLumps - flankLumps).add(flankLumps).add(frayed).toVar();
+      const isRear = hung.lessThan(0);
+      const sheetLumps = mix(calmLumps.max(mix(float(billowLumps), lowLumps, onLow)).sub(calmLumps).mul(heads).add(calmLumps), isRear.select(float(rearFolds.lumps), mammatus.lumps), hung.abs());
+      const sheetEdge = mix(scale.mul(cloudDensity.anvilEdge).max(edge).sub(flank.edge).mul(icy).add(flank.edge), isRear.select(float(rearFolds.edge), mammatus.edge), hung.abs()).toVar();
+      const fromLid = up.div(flank.lid.max(1)).toVar();
+      sheetEdge.addAssign(onLow.mul(forwardFlank.sheet.soft).mul(ease(fromLid.sub(0.3).div(0.6)).mul(ease(fromLid.sub(1.1).div(0.6)).oneMinus()).max(ease(core.div(forwardFlank.sheet.wide)))));
+      const besideTower = ease(main.sub(upright).div(flankingLine.merge).sub(0.25)).toVar();
+      const heaps = besideTower.mul(flankingLine.lumps - 1).add(1).mul(towerLumps).toVar();
+      const sized = sheetLumps.sub(heaps).mul(spread).add(heaps).mul(scale);
+      const uprightDepth = besideTower.mul(flankingLine.lumpsFrom - baseDepth).add(baseDepth);
+      const above = ease(z.sub(bottom).div(mix(uprightDepth, flankDepth, spread))).toVar();
+      const opened = slot.top.sub(bottom).add(clearSlot.edge).div(2 * clearSlot.edge).clamp(0, 1);
+      const calm = ease(gap.div(-clearSlot.calmWithin).add(1)).mul(ease(bottom.sub(z).div(clearSlot.calmDepth).add(1))).mul(opened).mul(clearSlot.calm);
+      const uprightEdge = edge.mul(above.mul(1 - cloudDensity.baseEdge).add(cloudDensity.baseEdge))
+        .mul(ease(alongIt.sub(tailCloud.edge.from).div(1 - tailCloud.edge.from)).mul(inTail).mul(tailCloud.edge.share - 1).add(1)).toVar();
+      lumps.assign(least.add(sized.max(least).sub(least).mul(above).mul(calm.oneMinus())));
+      soften.assign(uprightEdge.add(sheetEdge.sub(uprightEdge).mul(streaky)));
+      density.assign(sheet.sub(1).mul(streaky).add(1).mul(present));
+      if (drawn) {
+        const { sheetRim } = forwardFlank;
+        const [touching, apart] = sheetRim.besideTower;
+        const outward = alongFlank.max(alongFlank.mul(-sheetRim.behind)).div(flank.length).clamp(0, 1);
+        const toBorder = core.sub(outward.oneMinus().mul(flank.beyond)).add(uneven.mul(sheetRim.torn));
+        const where = ease(column.min(main).sub(touching).div(apart - touching)).mul(ease(fromLid.sub(1.4).div(0.6)).oneMinus()).mul(anvil.folds.oneMinus());
+        density.mulAssign(exp(toBorder.sub(sheetRim.from).max(0).div(-sheetRim.fades).mul(where)));
+      }
+      spread.assign(streaky);
+      pouches.assign(hung);
+    };
+    if (within) If(distance.lessThan(within), nearSurface);
+    else nearSurface();
+    const free = joined.sub(slack.mul(body.sub(flat.sub(slack)).div(rounding.mul(2)).add(0.5).clamp(0, 1))).sub(towerLumps).toVar();
     const below = bottom.sub(z).min(distance).toVar();
     const toTiers = below.sub(tierLumps).div(climb).max(vec2(x, y).length().sub(wall.z.mul(tiers.reach[1])));
     const toBase = below.sub(ragged).div(climb).min(toTiers);
@@ -331,24 +386,38 @@ export function createCloudNodes() {
       .min(toTail.sub(wallLumps.max(tail.lumps)).sub(tailCloud.merge / 2)).div(steepness);
     return {
       distance,
-      lumps: least.add(lumps.max(least).sub(least).mul(above).mul(calm.oneMinus())).toVar(),
-      edge: uprightEdge.add(sheetEdge.sub(uprightEdge).mul(streaky)).toVar(),
-      density: sheet.sub(1).mul(streaky).add(1).mul(present).toVar(),
-      spread: streaky,
+      lumps,
+      edge: soften,
+      density,
+      spread,
       tail: inTail,
       pouches,
-      clear: distance.sub(towerLumps).div(steepness).max(toBase.min(toLowerings)).toVar(),
+      clear: free.sub(wide.div(4)).max(free.min(downwind.mul(stormSlope).negate())).div(stormSlope).max(toBase).min(toLowerings).toVar(),
     };
   }
 
   /** Distance to the rim of the anvil seen from above, m, negative inside. As in `shapeAt`. */
   function anvilRimAt(at: Vector2Node): Float {
     const [fromFlank, fromAnvil] = [at.sub(flank.place).toVar(), at.sub(anvil.place).toVar()];
-    const core = capsule(
-      fromFlank.dot(flank.along).toVar(), fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(), flank.radius, flank.length, 0,
-    );
+    const along = fromFlank.dot(flank.along).toVar();
+    const core = capsule(along, fromFlank.y.mul(flank.along.x).sub(fromFlank.x.mul(flank.along.y)).toVar(), flank.radius, flank.length, 0);
+    const overRain = cut(core.sub(anvil.overRain).toVar(), along.add(anvil.behind).negate().toVar(), anvilConfig.corner);
     const across = fromAnvil.y.mul(anvilWind.x).sub(fromAnvil.x.mul(anvilWind.y)).toVar();
-    return capsule(fromAnvil.dot(anvilWind).toVar(), across, anvil.radius, anvil.length, anvilConfig.widening).min(core.sub(anvil.overRain));
+    const downwind = fromAnvil.dot(anvilWind).toVar();
+    return capsule(downwind, across, anvil.radius, anvil.length, anvilConfig.widening).min(overRain)
+      .add(rimWaves.rim.mul(ease(downwind.div(anvilConfig.farDown)).oneMinus()).mul(cutBy(unevenStorm.rim.shares, wavesAt(at))));
+  }
+
+  /**
+   * Height of the smooth underside of the anvil over a place, m, `anvilRimAt`, and how far the place is from the rear end of the rain along its axis, m. Only
+   * for a function of its own in the shader, because it takes much memory.
+   */
+  function anvilOver(at: Vector2Node): Vector3Node {
+    const rim = anvilRimAt(at).toVar();
+    const inside = rim.div(-anvilConfig.edge).clamp(0, 1).toVar();
+    const downwind = at.sub(anvil.place).dot(anvilWind).max(0);
+    const underside = topHeight.sub(anvil.thickness.mul(inside).mul(inside.negate().add(2)).div(downwind.div(anvilConfig.thinning).add(1)));
+    return vec3(underside, rim, at.sub(flank.place).dot(flank.along));
   }
 
   /** Both noises and the slope of the lumps, -1 to 1, at a place given in tiles. */
@@ -463,16 +532,16 @@ export function createCloudNodes() {
     }
     const scraps = mix(float(cloudDetail.scraps[0]), cloudDetail.scraps[1], wild).mul(calm).mul(smallest).sub(left.mul(tiers.scraps[1])).mul(bands);
     const addSmallest = (weight: Float) => add(bandPlace(1, turns, r, z, both), weight, sideOf(1), cloudDrawing.fineRelief);
-    if (reach) {
+    if (reach && smallSizes > 0) {
       If(reach.lessThan(smallestReach[1]), () => addSmallest(reach.smoothstep(...smallestReach).oneMinus().mul(scraps).toVar()));
-    } else addSmallest(scraps.toVar());
+    } else if (!reach) addSmallest(scraps.toVar());
 
     // The steps.
     const waves = 2 * PI * platesConfig.baseSteps;
     const depth = plates.mul(platesConfig.baseShare).toVar();
     slope.mulAssign(depth.mul(cos(lumps.mul(waves))).add(1));
     lumps.addAssign(depth.mul(sin(lumps.mul(waves))).div(waves));
-    if (reach) {
+    if (reach && smallSizes > 1) {
       If(reach.lessThan(finestReach[1]), () => {
         // Only inward, so that nothing gets out of the bound.
         const weight = reach.smoothstep(...finestReach).oneMinus().mul(finestShare / 2).mul(mix(float(cloudDetail.finestCalm), 1, torn)).toVar();
@@ -517,18 +586,38 @@ export function createCloudNodes() {
   }
 
   /** The heads of the tower and its plates, and of the flanking line. */
-  function headsAt(turn: Vector2Node, at: Vector2Node, z: Float, spread: Float, share: Float, wildness?: Float): Float {
+  function headsAt(turn: Vector2Node, at: Vector2Node, z: Float, spread: Float, share: Float, { wildness, reach }: DetailUse): Float {
     const alone = aloneAt(at, z).toVar();
     const { fineShares: [calm, most], warp } = cloudDetail;
     const seen = turnedBy(turn, at);
     const large = sample(vec3(seen, z.sub(rises[0])).div(tiles[0]).toVar()).xy.toVar();
     const wild = wildAt(large.y).toVar();
-    const small = read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar());
-    const heads = mix(large.x, small, mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())).toVar();
+    const [fewer, gone] = platesConfig.within;
+    const inRadii = at.length().div(tower.z.max(1)).toVar();
+    const beyond = ease(inRadii.sub(fewer).div(gone - fewer)).toVar();
+    const { smallHeads, smallHeadsReach } = cloudDetail;
+    const fewerHeads = beyond.mul(alone.oneMinus()).toVar();
+    if (reach) fewerHeads.assign(fewerHeads.max(reach.smoothstep(...smallHeadsReach)));
+    const fineShare = mix(mix(float(calm), most, wild), flankingLine.fineShare, alone).mul(spread.oneMinus())
+      .mul(fewerHeads.mul(wild.mul(smallHeads).sub(1)).add(1)).toVar();
+    const { height: [quiet, lively], round } = cloudDetail.lowCalm;
+    const low = beyond.mul(alone.oneMinus()).mul(anvil.folds.oneMinus()).toVar();
+    const lowest = low.mul(ease(z.sub(bottom).sub(quiet).div(lively - quiet)).oneMinus()).toVar();
+    fineShare.mulAssign(lowest.oneMinus());
+    const heads = mix(large.x, large.y, low.mul(round).add(lowest.mul(1 - round))).toVar();
+    // From here on `lowest` is the share of the round column: the shader has no room for one more variable. `z.sub(base)` is written twice for the same reason.
+    const toColumn = at.add(lean.mul(z.sub(base))).sub(flank.column).length().sub(flank.columnRadius).sub(flank.widening.mul(z.sub(base)));
+    const [calmTo, freeFrom] = cloudDetail.calmColumn;
+    lowest.assign(ease(toColumn.sub(calmTo).div(freeFrom - calmTo)).oneMinus().mul(flank.rounded).mul(alone.oneMinus()));
+    fineShare.mulAssign(lowest.oneMinus());
+    heads.divAssign(heads.abs().mul(low.max(lowest)).mul(cloudDetail.lowEven).add(1));
+    If(fineShare.greaterThan(0.004), () => {
+      heads.assign(mix(heads, read('x', vec3(seen, z.sub(rises[1])).add(large.yxy.mul(warp)).div(tiles[1]).toVar()), fineShare));
+    });
     wildness?.addAssign(wild.mul(share));
     const [full, none] = platesConfig.height;
     const [inner, outer] = platesConfig.outside;
-    const outside = ease(at.length().div(tower.z.max(1)).sub(inner).div(outer - inner));
+    const outside = ease(inRadii.sub(inner).div(outer - inner)).mul(beyond.oneMinus());
     const layered = outside.mul(alone.oneMinus()).mul(plates).mul(ease(z.sub(bottom).sub(full).div(none - full)).oneMinus()).mul(mix(float(platesConfig.share), platesConfig.wild, wild)).toVar();
     If(layered.greaterThan(0), () => {
       const { spacing, threads, uneven, underside, size } = platesConfig;
@@ -543,17 +632,21 @@ export function createCloudNodes() {
     const { longer, finer, large, small: [nearest, farthest] } = tailCloud.detail;
     const at = alongTail(x, y);
     const place = vec3(at.x.add(tail.comesIn).div(longer), at.y, z.sub(baseRises[0])).div(baseTiles[0]).toVar();
+    /** How the place, in tiles, changes toward the open side, for every m. */
+    const tailSide = () => vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
     const first = sample(place).toVar();
     wildness?.addAssign(wildAt(first.y).mul(share).mul(cloudDensity.baseWild));
-    if (isRough) return first.x.mul(-large);
+    if (isRough || (reach && smallSizes < 1)) {
+      rising?.subAssign(first.zw.mul(large).dot(tailSide()).mul(steepest * noiseSize).mul(share));
+      return first.x.mul(-large);
+    }
     const small = mix(float(nearest), farthest, at.x.div(tail.length).clamp(0, 1)).toVar();
     const second = sample(place.mul(vec3(finer[0], finer[1], finer[1]))).toVar();
     if (rising) {
-      const side = vec2(toOpen.dot(tail.along).div(longer), toOpen.y.mul(tail.along.x).sub(toOpen.x.mul(tail.along.y))).div(baseTiles[0]);
-      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small.mul(cloudDrawing.fineRelief))).dot(side).mul(steepest * noiseSize).mul(share));
+      rising.subAssign(first.zw.mul(large).add(second.zw.mul(vec2(...finer)).mul(small.mul(cloudDrawing.fineRelief))).dot(tailSide()).mul(steepest * noiseSize).mul(share));
     }
     const lumps = first.x.mul(-large).sub(second.x.mul(small)).toVar();
-    if (reach) {
+    if (reach && smallSizes > 1) {
       const { finestReach } = cloudDetail;
       If(reach.lessThan(finestReach[1]), () => {
         const { finer: times, share: finest } = tailCloud.finest;
@@ -584,12 +677,35 @@ export function createCloudNodes() {
       const { finer, shares, below, soft, flat } = rearFolds;
       const at = vec3(vec2(along, across).add(areaDrift), z.mul(flat)).div(areas.tile).toVar();
       const patch = ease(area.sub(mammatus.areas[0]).div(mammatus.areas[1] - mammatus.areas[0])).oneMinus().mul(ease(topHeight.sub(z).sub(below[0]).div(below[1] - below[0])));
-      const round = read('y', at.mul(finer[1])).toVar();
+      const round = read('y', at.mul(vec3(finer[1][0], finer[1][1], finer[1][1]))).toVar();
       round.assign(round.mul(round).mul(1 + soft).div(round.abs().add(soft)));
-      sheet.assign(mix(sheet, read('y', at.mul(finer[0])).mul(shares.folds).add(round.mul(patch).mul(shares.pouches)).add(wisps.mul(shares.streaks)), pouches.negate()));
+      sheet.assign(mix(sheet, read('y', at.mul(vec3(finer[0][0], finer[0][1], finer[0][1]))).mul(shares.folds).add(round.mul(patch).mul(shares.pouches)).add(wisps.mul(shares.streaks)), pouches.negate()));
     });
     return sheet;
   }).setLayout({ name: 'sheetOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'pouches', type: 'float' }] });
+
+  /**
+   * How much light the thin ice around the anvil takes, 1/m, at a place this far outside the large shape, m. It is only drawn: `cloudAt` does not have
+   * it. Its fibers are drawn out along the wind and drift with it. A function of its own, as `sheetAt`.
+   */
+  const veilAt = Fn(([place, distance]: [Vector3Node, Float]) => {
+    const { extinction, reach: [upwind, downwind], parts, heights: [begin, full], above, within, beforeBox, fibers } = anvilVeil;
+    const [along, across] = [place.xy.dot(anvilWind).toVar(), place.y.mul(anvilWind.x).sub(place.x.mul(anvilWind.y)).toVar()];
+    const at = vec2(along, across).add(areaDrift).toVar();
+    const coarse = read('y', vec3(at.div(vec2(fibers.tiles[0] * fibers.longer[0], fibers.tiles[0])), 0.3)).toVar();
+    const fine = read('y', vec3(at.div(vec2(fibers.tiles[1] * fibers.longer[1], fibers.tiles[1])).add(vec2(0, coarse.mul(fibers.bent))), 0.7));
+    const down = ease(along.sub(anvil.place.dot(anvilWind)).div(anvilConfig.farDown).add(0.5)).toVar();
+    const strands = coarse.mul(1 - fibers.fine).add(fine.mul(fibers.fine)).mul(fibers.contrast).mul(mix(float(fibers.upwind), 1, down)).add(0.5).clamp(0, 1).toVar();
+    // In some parts it is wide and in others the cloud ends crisply, or it would be an even fur around all of the anvil.
+    const part = mix(float(parts[0]), parts[1], ease(read('y', vec3(at.div(cloudDetail.areas.tile), 0.5)).mul(0.9).add(0.5)));
+    const reach = mix(float(upwind), downwind, down).mul(part).mul(mix(float(fibers.least), 1, strands));
+    const left = distance.max(0).div(reach).oneMinus().max(0).toVar();
+    const below = topHeight.sub(place.z).toVar();
+    // The rays begin at the box of the cloud, and a side of it would be seen as a line in the sky.
+    const toSide = place.xy.sub(from.xy).min(to.xy.sub(place.xy)).toVar();
+    return left.mul(left).mul(mix(float(fibers.between), 1, strands)).mul(ease(below.sub(begin).div(full - begin)).oneMinus()).mul(ease(below.div(above).add(1)))
+      .mul(ease(anvilRimAt(place.xy).div(within).add(1))).mul(ease(toSide.x.min(toSide.y).div(beforeBox))).mul(extinction);
+  }).setLayout({ name: 'veilOfAnvil', type: 'float', inputs: [{ name: 'place', type: 'vec3' }, { name: 'distance', type: 'float' }] });
 
   /** `detailAt`. Has to be called inside `Fn`. */
   function detailAt(place: Vector3Node, spread: Float, use: DetailUse = {}): Float {
@@ -628,7 +744,7 @@ export function createCloudNodes() {
       });
       Loop({ start: int(0), end: int(2), type: 'int', condition: '<' }, ({ i }) => {
         const share = i.equal(0).select(outside.oneMinus(), outside).mul(high).toVar();
-        If(share.greaterThan(0), () => { lumps.addAssign(headsAt(i.equal(0).select(towerTurn, vec2(1, 0)).toVar(), turned, z, spread, share, wildness).mul(share)); });
+        If(share.greaterThan(0), () => { lumps.addAssign(headsAt(i.equal(0).select(towerTurn, vec2(1, 0)).toVar(), turned, z, spread, share, use).mul(share)); });
       });
       detail.addAssign(lumps.mul(spread.oneMinus()));
     });
@@ -675,6 +791,7 @@ export function createCloudNodes() {
     topHeight.value = field.top;
     scale.value = field.scale;
     steepness.value = field.steepness;
+    stormSlope.value = field.slope;
     lean.value.set(...field.lean);
     toOpen.value.set(...field.inflow);
     anvilWind.value.set(...field.anvilWind);
@@ -697,10 +814,19 @@ export function createCloudNodes() {
     placeOf,
     shapeAt,
     anvilRimAt,
+    anvilOver,
     surfaceAt,
     densityFrom,
     reliefAt,
+    /** Optical thickness of 1 m of the ice that falls from the anvil, `cloudDrawing.ice`, at a place this far from the cloud, m. */
+    iceAt: (place: Vector3Node, distance: Float): Float => {
+      const { extinction, below, beside, heights } = cloudDrawing.ice;
+      const away = place.xy.sub(flank.place).toVar();
+      const toRight = away.x.mul(flank.along.y).sub(away.y.mul(flank.along.x));
+      return distance.max(0).div(-below).exp().mul(extinction).mul(toRight.smoothstep(...beside)).mul(place.z.smoothstep(...heights));
+    },
     detailAt,
+    veilAt,
     /** The noise of the run, -1 to 1, at a place given in tiles: round heads in `x`, smooth in `y`. For the funnel too. */
     noiseAt: read,
 
@@ -722,11 +848,17 @@ export function createCloudNodes() {
       edge.value = frame.edge;
       tower.value.set(frame.tower.x, frame.tower.y, frame.tower.radius, frame.tower.top);
       for (const [i, value] of lineValues.entries()) value.fromArray(frame.line, 4 * i);
-      const { x, y, along, heavyX, heavyY, ...flankNumbers } = frame.flank;
+      const { x, y, along, heavyX, heavyY, columnX, columnY, ...flankNumbers } = frame.flank;
       flank.place.value.set(x, y);
       flank.along.value.set(...along);
       flank.heavy.value.set(heavyX, heavyY);
+      flank.column.value.set(columnX, columnY);
       for (const [name, value] of Object.entries(flankNumbers)) flank[name as keyof typeof flankNumbers].value = value;
+      const { each: [first, second, third] } = frame.waves;
+      rimWaves.east.value.set(first[0], second[0], third[0]);
+      rimWaves.north.value.set(first[1], second[1], third[1]);
+      rimWaves.start.value.set(first[2], second[2], third[2]);
+      rimWaves.rim.value = frame.waves.rim;
       const { x: anvilX, y: anvilY, ...anvilNumbers } = frame.anvil;
       anvil.place.value.set(anvilX, anvilY);
       for (const [name, value] of Object.entries(anvilNumbers)) anvil[name as keyof typeof anvilNumbers].value = value;

@@ -21,13 +21,14 @@ export const rainOptics = {
 /** The curtains: rain that a ray through the cloud meets on its way. */
 export const rainDrawing = {
   /**
-   * Share of the extinction that is drawn, agreed with Aleksei on 2026-12-25. With all of it a gray wall closes the horizon under
+   * Share of the extinction that is drawn, agreed with the author on 2026-12-25. With all of it a gray wall closes the horizon under
    * the storm, and the bright strip of sky there is what makes the base and the tornado stand out. The radar, the maps and the
    * drops near the camera do not change, and the rain shades itself as much as before.
    */
   veil: 1 / 3, // TUNE
   /** Shares of the height of the base between which it becomes all of it: above, the rain hides the far side of the storm. */
-  veilTop: [0.55, 1.1], // TUNE
+  veilTop: [2, 4], // TUNE
+  shadowTop: [1, 1.4], // TUNE, times the height of the base, between which `highShadow` begins
   /** 1/m, the same for the extinction: the core of about 40 mm/h and more stays a wall. */
   veilCore: [2e-3, 3.5e-3], // TUNE
   soft: 0.7, // TUNE, how the rain is smoothed between the cells of the map, 0..1, see `smoothRainAround`
@@ -58,6 +59,7 @@ export const rainDrawing = {
   hiding: 1.5e-3, // TUNE, 1/m at the camera, about 10 mm/h, from which on the rain soon hides the cloud
   wet: 0.02, // mm/h, where there is less in both maps nothing is looked for
   /** Rain and hail around a place take light from it. This is the way through them that stands for all directions, m. */
+  highShadow: 4, // TUNE, times `ownShadow` above the base: there the sun comes to it only from the side, through more of it
   ownShadow: 1800, // TUNE
   fieldShadow: 300, // TUNE, m, the way through the rain at the camera that weakens the light from the horizon on the field
   ambient: 0.6, // TUNE, share of the light of the sky and the ground; 0.5 is the mean over all directions
@@ -87,6 +89,88 @@ export const openStrip = {
   toStorm: [0.2, 0.8], // TUNE
 } as const;
 
+/**
+ * Snow over the rain, which is only drawn. Particles of the map start within 4.5 km of the core and sink while the wind carries them away, so far from the core
+ * the map ends some km under the anvil, and there was sky between the two. The snow is thinner and paler than rain and goes into the cloud without an edge, in
+ * uneven strands. The bands far from the core fall from cells in the anvil that drift with its wind. Below it the wind is weaker, so their lower ends lag
+ * behind, toward the tower: as the fallstreaks of cirrus, R. M. Worthington (2002), Ann. Geophys. 20, 711 (only an excerpt was read). They bend, the lower the more.
+ * It never replaces the rain of the map: thinner rain high in the core laid bare the bright far rim of the anvil, a line across the picture.
+ */
+export const rainSnow = {
+  from: 3000, // TUNE, m over the ground, below it the map is drawn as it is
+  lifted: 0.2, // TUNE, above that the map is read only so much higher for every m
+  /** m along the axis of the rain from its rear end, between which the snow begins: behind the tower it hung beside its lit side as a haze, and nearer it brightened the dark corner under the anvil. */
+  behind: [2500, 9000], // TUNE
+  rim: 3000, // TUNE, m from the rim of the anvil inward, over which all rain above `from` begins: without cloud above there is none
+  into: 700, // TUNE, m above the smooth underside, over which it ends in the cloud
+  thick: 1.5e-4, // TUNE, 1/m, the most extinction of the snow in the mean of its strands, the same from the anvil down to where it passes into the rain
+  /** Shares of the way from `from` to the anvil, over which that limit comes in. */
+  passes: [0.1, 0.85], // TUNE
+  uneven: 0.32, // TUNE, the same, how much higher or lower that is in single strands
+  /** m over the height where the air has 0 °C, over which the snow comes in: there it begins to melt, and some hundred meters below it is rain. */
+  melted: [-500, 0], // TUNE
+  tiles: [19_000, 5300], // TUNE, m, after which the wide and the narrow strands repeat; the widest are an eighth of it
+  shares: [0.5, 0.5], // TUNE
+  stretch: 4, // TUNE, how much longer they are along their fall
+  /** Values of the noise between which a strand goes from its least to its most, and these two as shares of the mean. */
+  edges: [-0.03, 0.24], // TUNE
+  between: [0.3, 3], // TUNE
+  densest: 2.27, // of all the snow, the mean of these shares: most of the light comes from there. Computed from the noise
+  /**
+   * How far the strands are told apart, for `uneven` too, near the mesocyclone and from the second distance on, m. Near the core it is an even veil, in which
+   * no lean is seen. Estimates of a meteorologist: that up to 10 to 15 km, single bands beyond 25 km.
+   */
+  apart: [0.05, 1], // TUNE
+  over: [11_000, 24_000], // TUNE
+  speed: 3, // m/s, fall of the ice of the rain of 1 mm in the thin air at 6 km, as in src/storm/precipitation.ts
+  /** m over the ground: the cells, and the two places below them where the wind is read. */
+  heights: [9500, 6500, 4000], // TUNE
+  /** m sideways for every m of the fall, at most, at the cells and at the last height. By wind and fall it would be 0.8 to 2 and 3 to 5. */
+  leansMost: [0.75, 1.75], // TUNE
+  /** The light of snow is whiter than that of rain: how much of its color it loses, and what is left is multiplied by this. */
+  pale: 0.9, // TUNE
+  tint: [1.02, 1.03, 1.08], // TUNE
+  whitens: [6000, 14_000], // TUNE, m from the mesocyclone between which this begins: the rain at the tower keeps its color
+  /** m under the smooth underside of the anvil, over which the snow comes out of its shade, and how much of the sunlight it has right under it: with all of it the tops of the strands were a light row of teeth. */
+  shade: 3500, // TUNE
+  lit: 0.25, // TUNE
+} as const;
+
+/**
+ * The sunlight on that snow near sunset, accepted by the author on 2026-12-28. The loss of `lowSun.real` ends there, for the rain and the snow
+ * within 20 minutes, and the anvil never has it. So white snow became brighter than the anvil and stood before it as a pale patch. With less than this
+ * the patch sinks into the anvil from the rear altogether, but from the front left the lit strands of the snow are lost.
+ */
+export const snowAtSunset = {
+  most: 0.65, // TUNE, share of the sunlight that the snow has at most, when the sun is lower than the second of `lowSun.elevations`
+  pale: 0.6, // TUNE, `rainSnow.pale` for the sunlight then: it is warm
+  warms: [5, 0.5], // TUNE, degrees of the sun, between which that comes in
+} as const;
+
+/**
+ * Rain that is drawn thinner before the foot of the tower, accepted by the author in motion on 2026-12-28. Seen from the rear, a band of heavy rain 2 to 4 km
+ * wide stands before it, with an optical thickness of 3 to 5 for every km although `veil` is taken off, and nothing of the tower was seen under 4 to 5 km.
+ * Only the drawing: the map, the radar and the drops near the camera do not change. On a day with a tornado wrapped in rain all of the rain stays.
+ */
+export const towerFoot = {
+  /**
+   * 1/m, the extinctions that the heaviest rain comes near to there, in the gaps between the shafts and in the shafts: curtains and not one veil. A
+   * meteorologist estimates 1e-4 to 3e-4 and 1e-3 to 2e-3 behind a classic storm, 4e-4 to 8e-4 in the mean.
+   */
+  most: { gaps: 2e-4, shafts: 2e-3 }, // TUNE
+  /** Shares of the rain of the map that the shafts make, see `rainShafts`, between which the first becomes the second. */
+  between: [0.7, 1.7], // TUNE
+  /** m from the middle of the tower toward the camera, between which this begins. Rain behind the tower stays as it is. */
+  before: [-1000, 2000], // TUNE
+  aside: [6000, 10_800], // TUNE, m to the side of the line from the tower to the camera, between which it ends
+  heights: [6000, 9600], // TUNE, m over the ground, the same
+  /** Cosines of the angle between the way to the camera and the rear end of the rain, between which it comes in: from the front and the left all rain stays. */
+  fromRear: [0.1, 0.5], // TUNE
+  away: [4000, 8000], // TUNE, m from the tower to the camera, the same: the curtains around the tornado stay
+  /** 1/m, the extinction of the rain at the camera, between which it goes: all of the rain is there for one who drives into it, and one who is still outside sees no wall grow. */
+  atCamera: [5e-5, 2.5e-4], // TUNE
+} as const;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
@@ -99,6 +183,7 @@ export const rainShafts = {
    */
   balance: 0.105, // TUNE
   least: 0.12, // TUNE, share of the rain that is left between two shafts
+  densest: 1.54, // of all the rain, the mean of what the noise makes of its share: most of the light comes from there. Computed from the noise
   speed: 8, // m/s, fall of a drop of 3 mm: D. Atlas et al. (1973), as in src/storm/precipitation.ts
   windHeight: 900, // TUNE, m, the wind of this height makes them lean
   leanTop: 1600, // TUNE, m, above this height they do not lean any further
@@ -157,12 +242,30 @@ export const lightningDrawing = {
    */
   curtain: { strength: 150, asymmetry: 0.6, reach: 1100 }, // TUNE, `strength` in units of light spread evenly; `reach` in m, the rain takes the light
   throughBase: 0.12, // TUNE, share of the light in the cloud that comes out below
+  /**
+   * The light in the cloud goes on into the rain and the snow that fall out of it, because drops scatter it and hardly take any. It spreads there as in
+   * the cloud, but is weaker: `spread` in m as above, which also keeps this light below that of the surface of the cloud, see `glowLimit`. Farther
+   * down the cloud fills less of the sky of a drop: a share of `low` is left below the lower one of the `heights`, m, and all above the higher one.
+   * `strength`: with all of it the shafts and the edge of the cloud at the tornado were washed out.
+   */
+  inRain: { strength: 0.6, spread: 3800, low: 0.4, heights: [1500, 6000] }, // TUNE
+  /**
+   * How much less of that light a dense strand sends out before a flash behind it. It is added to what the rays do anyway, because rain hides the
+   * glowing cloud behind it. Accepted by the author in motion on 2026-12-28. It fades out downward between the `heights`, m, and beside the flash.
+   * `most`: a density farther from the mean than this counts as this. Behind a flash nothing is added: such rain is so thick that no strand is seen in it.
+   */
+  strands: { behind: 1, most: 0.6, heights: [3800, 4800] }, // TUNE
   color: [0.86, 0.95, 1.25], // TUNE, bluish white
   /**
    * The highest light in the cloud, right at the flash, in units of the light that the exposure shows as white. The surface that
    * is seen from below is 3 km and more away from it and gets up to a third of that. See `flashLight.ripple`.
    */
   glowLimit: 0.8, // TUNE
+  /**
+   * With a high sun the picture has more contrast (`noon` in mood.ts), and the ripple of a flash was 10.15% of white. This share of `glowLimit`
+   * is left there, from the second height of the sun in degrees on: 9.9%.
+   */
+  glowAtNoon: { share: 0.95, sun: [28, 45] }, // TUNE
   /** The bright line itself. Pixels are those of a picture with 1080 rows. */
   channel: {
     /**

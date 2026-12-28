@@ -143,7 +143,7 @@ function drawFlash(indices: DayIndices, seed: number, cloud: CloudField, slot: n
   return {
     slot, kind,
     time: (slot + draw(draws.moment) * flashTiming.jitter) * flashTiming.slot,
-    ...drawPlaces(frame, kind, state.tornado !== null, draw),
+    ...intoCloud(frame, kind, drawPlaces(frame, kind, state.tornado !== null, draw)),
     strokes: drawStrokes(draw(draws.count), sequence(seed, slot, draws.strokes)),
     strength: 0.6 + 0.9 * draw(draws.strength),
   };
@@ -152,6 +152,24 @@ function drawFlash(indices: DayIndices, seed: number, cloud: CloudField, slot: n
 /** A place in a circle. Shares from 0 to 1 spread evenly over it. */
 function around([x, y]: Vec2, radius: number, away: number, angle: number): Vec2 {
   return [x + radius * Math.sqrt(away) * Math.cos(2 * Math.PI * angle), y + radius * Math.sqrt(away) * Math.sin(2 * Math.PI * angle)];
+}
+
+/**
+ * Between the low cloud over the rain and the anvil there is open air. A flash that would begin there begins nearer to the tower at the same height, a bit
+ * inside the cloud. Its strike to the ground stays where it is, a flash in the cloud moves as a whole.
+ */
+function intoCloud(frame: CloudFrame, kind: FlashKind, places: { start: Vec3; end: Vec3 }): { start: Vec3; end: Vec3 } {
+  const { start, end } = places;
+  if (cloudAt(frame, start) > 0) return places;
+  const { pos, tower, field } = frame;
+  const up = start[2] - field.base;
+  const [dx, dy] = [pos[0] + tower.x + field.lean[0] * up - start[0], pos[1] + tower.y + field.lean[1] * up - start[1]];
+  const far = Math.hypot(dx, dy);
+  const after = ([x, y, z]: Vec3, way: number): Vec3 => [x + dx * way / far, y + dy * way / far, z];
+  let way = 0;
+  while (way < far && cloudAt(frame, after(start, way)) === 0) way += 100;
+  way = Math.min(way + 300, far);
+  return { start: after(start, way), end: kind === 'toGround' ? end : after(end, way) };
 }
 
 function drawPlaces(frame: CloudFrame, kind: FlashKind, hasTornado: boolean, draw: (what: number) => number): { start: Vec3; end: Vec3 } {
