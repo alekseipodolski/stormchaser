@@ -64,7 +64,7 @@ export const footage = {
   },
   /**
    * Share of `glowLimit` in rain.ts. The gain and the curves make contrasts stronger: with all of it the light between two strokes of a flash
-   * would change by up to 12% of white and count as another flash for WCAG 2.3.1, see `flashLight.ripple` in lightning.ts. At noon
+   * would change by up to 12% of white. Where it falls and rises again by 10%, WCAG 2.3.1 counts another flash, see `flashLight.ripple` in lightning.ts. At noon
    * 0.76 would be the most. Nearly all of this comes from `gain`, so at night there can be more.
    */
   flashes: { day: 0.75, night: 0.95 }, // TUNE

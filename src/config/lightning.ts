@@ -69,8 +69,9 @@ export const flashLight = {
   rise: 0.035, // TUNE, s, of the light on the cloud, the rain and the ground
   fade: 0.14, // TUNE, s, the same after the last stroke
   /**
-   * How far that light sinks between two strokes. It fills the screen, and with the limit of `glowLimit` in rain.ts
-   * these changes stay below the 10% that WCAG 2.3.1 begins to count.
+   * How far that light sinks between two strokes. It fills the screen, and with the limit of `glowLimit` in rain.ts it should not count as another
+   * flash. WCAG 2.3.1 counts one where the light both falls and rises by 10% of white, and so does the game, a decision of the author of 2026-12-28:
+   * one of the two may be more. See "Flashes and epilepsy" in docs/SPEC.md for what was measured.
    */
   ripple: 0.3, // TUNE
   after: 0.85, // s after the last stroke when nothing is left: 6 times `fade`
