@@ -293,10 +293,12 @@
   background: var(--quiet-ground);
   color: var(--quiet-ink);
   text-shadow: 0 0 3px var(--quiet-shade);
-  transition: background 0.8s, color 0.8s, opacity 0.4s;
+  transition: background 0.12s, color 0.12s, opacity 0.4s;
 }
-.player .button.show:is(:hover, :focus-visible, :active) { background: var(--strong-ground); color: var(--light); }
-.player .button.show:is(:hover, :focus-visible) { transition-duration: 0.12s; }
+.player .button.show:is(:focus-visible, :active) { background: var(--strong-ground); color: var(--light); }
+@media (hover: hover) { /* else it would stay strong after a tap */
+  .player .button.show:hover { background: var(--strong-ground); color: var(--light); }
+}
 .player .button.show.still:not(:focus-visible) { opacity: 0; }
 
 @media (max-width: 1400px) {

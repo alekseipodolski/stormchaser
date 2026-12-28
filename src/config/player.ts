@@ -33,7 +33,7 @@ export const player = {
   toast: 2600, // TUNE, ms
   showButton: {
     /** Opacity of its ground, of its text and of a shadow around the text, while it is quiet. */
-    ground: 0.68, text: 0.76, shade: 0, // TUNE
+    ground: 0.45, text: 0.82, shade: 0, // TUNE
     /** It goes away when the pointer has rested so long, but not before the player has been open once. */
     rest: 2500, // TUNE, ms
   },
