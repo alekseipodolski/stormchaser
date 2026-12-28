@@ -1,7 +1,7 @@
 import { openBenchmark } from './debug/benchmark';
 import { isBenchmark } from './debug/benchmark-report';
 import { parseCamera } from './debug/camera-pose';
-import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze, parseTrial } from './debug/field-options';
+import { isCirrusDrawn, isCloudDrawn, isCumulusDrawn, parseFieldOptions, parseHaze } from './debug/field-options';
 import { hazeDays } from './config/sky';
 import { hazeOfDay } from './render/haze-of-day';
 import { flyover, parseFlyover } from './debug/flyover';
@@ -67,7 +67,6 @@ async function openScene(container: HTMLElement): Promise<void> {
     view.sky.setOvercast(run.day.overcast ?? false);
     const { cloud } = view;
     if (cloud) cloud.hasCalmTiles = parseCalm(location.search);
-    if (cloud?.rain) cloud.rain.isSnowWarm = parseTrial(location.search);
     const freeCamera = new FreeCamera(view.camera);
     const stop = parseFlyover(location.search);
     const pose = parseCamera(location.search) ?? (stop === null ? null : flyover(stop));

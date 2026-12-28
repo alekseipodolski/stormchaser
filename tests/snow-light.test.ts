@@ -8,7 +8,7 @@ describe('the sunlight on the snow near sunset', () => {
     for (const degrees of [5, 7.2, 18.4, 30, 45, 70]) expect(snowSunlight(degrees)).toEqual({ left: 1, pale: rainSnow.pale });
   });
 
-  it('is never more than the most of the trial from the last height with all of the loss on', () => {
+  it('is never more than `most` from the last height with all of the loss on', () => {
     const [ends, full] = lowSun.elevations;
     for (let degrees = full; degrees > ends - 8; degrees -= 0.1) {
       const x = Math.min(1, Math.max(0, (degrees - ends) / (full - ends)));

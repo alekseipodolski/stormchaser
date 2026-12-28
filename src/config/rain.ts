@@ -137,12 +137,11 @@ export const rainSnow = {
 } as const;
 
 /**
- * A trial until the author has decided, `?snow=1`: the sunlight on that snow near sunset. The loss of `lowSun.real` ends there, for the rain and the snow
+ * The sunlight on that snow near sunset, accepted by the author on 2026-12-28. The loss of `lowSun.real` ends there, for the rain and the snow
  * within 20 minutes, and the anvil never has it. So white snow became brighter than the anvil and stood before it as a pale patch. With less than this
  * the patch sinks into the anvil from the rear altogether, but from the front left the lit strands of the snow are lost.
  */
 export const snowAtSunset = {
-  isOn: false,
   most: 0.65, // TUNE, share of the sunlight that the snow has at most, when the sun is lower than the second of `lowSun.elevations`
   pale: 0.6, // TUNE, `rainSnow.pale` for the sunlight then: it is warm
   warms: [5, 0.5], // TUNE, degrees of the sun, between which that comes in

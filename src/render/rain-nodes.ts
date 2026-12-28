@@ -4,7 +4,7 @@ import { Break, Fn, If, Loop, exp, float, int, luminance, max, mix, renderGroup,
 import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
-import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts, rainSnow as snow, snowAtSunset, towerFoot } from '../config/rain';
+import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts, rainSnow as snow, towerFoot } from '../config/rain';
 import { rainbow } from '../config/rainbow';
 import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
@@ -109,8 +109,6 @@ export class RainNodes {
   readonly #snowBend = uniform(new Vector2()).setGroup(renderGroup);  // 1/m, how fast that grows on the way down
   readonly #snowFallen = snow.tiles.map(() => uniform(0).setGroup(renderGroup));
   readonly #cells = snow.tiles.map(() => uniform(new Vector2()).setGroup(renderGroup));  // tiles, of the pattern of the snow, which drifts with the wind of the anvil
-  /** Whether the snow has the light of `snowAtSunset`. */
-  isSnowWarm: boolean = snowAtSunset.isOn;
   readonly #snowSun = uniform(new Vector2(1, snow.pale)).setGroup(renderGroup);  // `left` and `pale` of `snowSunlight`
   readonly #melting = uniform(4000).setGroup(renderGroup);  // m, see `StormRun`
   readonly #rainAt: RainAt;
@@ -154,7 +152,7 @@ export class RainNodes {
     const { toEye, share } = footSeenFrom([x, y], [tower.x, tower.y], flank.along, this.atCamera.value);
     const seen = wrapped ? 0 : share;
     this.#foot.value.set(tower.x, tower.y, toEye[0] * seen, toEye[1] * seen);
-    const { left, pale } = this.isSnowWarm ? snowSunlight(this.#sky.sun.apparentElevation * 180 / Math.PI) : { left: 1, pale: snow.pale };
+    const { left, pale } = snowSunlight(this.#sky.sun.apparentElevation * 180 / Math.PI);
     this.#snowSun.value.set(left, pale);
   }
 
