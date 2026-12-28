@@ -136,6 +136,41 @@ export const rainSnow = {
   lit: 0.25, // TUNE
 } as const;
 
+/**
+ * The sunlight on that snow near sunset, accepted by the author on 2026-12-28. The loss of `lowSun.real` ends there, for the rain and the snow
+ * within 20 minutes, and the anvil never has it. So white snow became brighter than the anvil and stood before it as a pale patch. With less than this
+ * the patch sinks into the anvil from the rear altogether, but from the front left the lit strands of the snow are lost.
+ */
+export const snowAtSunset = {
+  most: 0.65, // TUNE, share of the sunlight that the snow has at most, when the sun is lower than the second of `lowSun.elevations`
+  pale: 0.6, // TUNE, `rainSnow.pale` for the sunlight then: it is warm
+  warms: [5, 0.5], // TUNE, degrees of the sun, between which that comes in
+} as const;
+
+/**
+ * Rain that is drawn thinner before the foot of the tower, accepted by the author in motion on 2026-12-28. Seen from the rear, a band of heavy rain 2 to 4 km
+ * wide stands before it, with an optical thickness of 3 to 5 for every km although `veil` is taken off, and nothing of the tower was seen under 4 to 5 km.
+ * Only the drawing: the map, the radar and the drops near the camera do not change. On a day with a tornado wrapped in rain all of the rain stays.
+ */
+export const towerFoot = {
+  /**
+   * 1/m, the extinctions that the heaviest rain comes near to there, in the gaps between the shafts and in the shafts: curtains and not one veil. A
+   * meteorologist estimates 1e-4 to 3e-4 and 1e-3 to 2e-3 behind a classic storm, 4e-4 to 8e-4 in the mean.
+   */
+  most: { gaps: 2e-4, shafts: 2e-3 }, // TUNE
+  /** Shares of the rain of the map that the shafts make, see `rainShafts`, between which the first becomes the second. */
+  between: [0.7, 1.7], // TUNE
+  /** m from the middle of the tower toward the camera, between which this begins. Rain behind the tower stays as it is. */
+  before: [-1000, 2000], // TUNE
+  aside: [6000, 10_800], // TUNE, m to the side of the line from the tower to the camera, between which it ends
+  heights: [6000, 9600], // TUNE, m over the ground, the same
+  /** Cosines of the angle between the way to the camera and the rear end of the rain, between which it comes in: from the front and the left all rain stays. */
+  fromRear: [0.1, 0.5], // TUNE
+  away: [4000, 8000], // TUNE, m from the tower to the camera, the same: the curtains around the tornado stay
+  /** 1/m, the extinction of the rain at the camera, between which it goes: all of the rain is there for one who drives into it, and one who is still outside sees no wall grow. */
+  atCamera: [5e-5, 2.5e-4], // TUNE
+} as const;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it
