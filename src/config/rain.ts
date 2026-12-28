@@ -137,12 +137,11 @@ export const rainSnow = {
 } as const;
 
 /**
- * A trial until the author has decided, `?foot=1`: rain that is drawn thinner before the foot of the tower. Seen from the rear, a band of heavy rain 2 to 4 km
+ * Rain that is drawn thinner before the foot of the tower, accepted by the author in motion on 2026-12-28. Seen from the rear, a band of heavy rain 2 to 4 km
  * wide stands before it, with an optical thickness of 3 to 5 for every km although `veil` is taken off, and nothing of the tower was seen under 4 to 5 km.
  * Only the drawing: the map, the radar and the drops near the camera do not change. On a day with a tornado wrapped in rain all of the rain stays.
  */
 export const towerFoot = {
-  isOn: false,
   /**
    * 1/m, the extinctions that the heaviest rain comes near to there, in the gaps between the shafts and in the shafts: curtains and not one veil. A
    * meteorologist estimates 1e-4 to 3e-4 and 1e-3 to 2e-3 behind a classic storm, 4e-4 to 8e-4 in the mean.

@@ -100,9 +100,8 @@ export class RainNodes {
   readonly shaftShare = uniform(1).setGroup(renderGroup);
   /** 0 leaves out the snow of `rainSnow`, also for comparisons with the map. */
   readonly snowShare = uniform(1).setGroup(renderGroup);
-  /** Whether the rain before the foot of the tower is drawn thinner, `towerFoot`. */
-  isFootClear: boolean = towerFoot.isOn;
-  readonly #foot = uniform(new Vector4(0, 0, 0, 0)).setGroup(renderGroup);  // the middle of the tower, and the way from there to the camera, as long as the share of `towerFoot`
+  /** The middle of the tower, and the way from there to the camera, as long as the share of `towerFoot`. All of the rain stays until `look`. */
+  readonly #foot = uniform(new Vector4(0, 0, 0, 0)).setGroup(renderGroup);
   readonly #bandStep = uniform(1e7).setGroup(renderGroup);  // m, the longest step in the bands of rain-bands.ts, without them no limit
   readonly #rainbow = createRainbow();
   readonly #snowLean = uniform(new Vector2()).setGroup(renderGroup);  // as `#lean`, for the snow right under its cells
@@ -149,7 +148,7 @@ export class RainNodes {
   /** Takes the place of the camera from the mesocyclone, m. `wrapped`: the tornado is hidden in rain on this day. */
   look({ x, y }: Vector3, { tower, flank }: CloudFrame, wrapped: boolean): void {
     const { toEye, share } = footSeenFrom([x, y], [tower.x, tower.y], flank.along, this.atCamera.value);
-    const seen = this.isFootClear && !wrapped ? share : 0;
+    const seen = wrapped ? 0 : share;
     this.#foot.value.set(tower.x, tower.y, toEye[0] * seen, toEye[1] * seen);
   }
 
