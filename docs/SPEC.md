@@ -474,7 +474,7 @@ Address parameters, which can be combined:
 | `cloud=0` | No cloud and no shadow of it. The browser tests that are not about the cloud use it for the same reason. Works in the benchmark too |
 | `grid` | Draws lines every 1, 10, 100 and 1000 m on the ground |
 | `benchmark` | Opens the benchmark instead of the scene. Only `renderer` and `seconds` work together with it |
-| `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed` works together with it |
+| `viewer` | Opens the storm viewer of task 1.9 instead of the scene. Only `seed`, `rain` and two of its own work together with it, which the button of the game writes when they differ from the usual day: `moisture=14.5`, g/kg, and `wind=-2,6,8,14`, the values `u0`, `v0`, `L`, `S` of section 4 in m/s. A value past the sliders does not count |
 | `seconds=2` | With `benchmark`: flies the same path in less than 30 s, to try the page out. The report is marked `shortened` |
 
 Times come from `FrameTimer` in `src/render/timing.ts`, one record per frame. GPU time is measured with `timestamp-query` on WebGPU and `EXT_disjoint_timer_query_webgl2` on WebGL 2. Without them it is `null`, never CPU time. Passes may overlap on the GPU, so their WebGPU times do not have to add up to the time of the frame.
@@ -499,7 +499,7 @@ There is no report if the tab was hidden, the window was resized or zoomed, or t
 | 1.8 | Precipitation with a hook | The forward flank is elongated downwind, it is clear under the updraft, the hook is visible on the map |
 | 1.9 | 2D viewer | Radar, wind, and the tornado path with time scrubbing |
 
-**The viewer** is at https://alekseipodolski.github.io/stormchaser/?viewer, also linked from the settings of the player, under Dev. It shows one storm from above, north up. The code is in `src/debug/viewer.ts` and the files it imports, the values are in `src/config/viewer.ts`.
+**The viewer** is at https://alekseipodolski.github.io/stormchaser/?viewer, also behind the button "Storm viewer" in the settings of the player, at the end of the tab Storm. The button opens a new tab with the storm that the game has at that moment, not the one of the address of the game (`viewerLink` and `viewedRun` in `src/game/player/link.ts`). It shows one storm from above, north up. The code is in `src/debug/viewer.ts` and the files it imports, the values are in `src/config/viewer.ts`.
 
 - **Everything on the map belongs to one moment and one height above the ground**, which the page names. The storm does not step until a picture is complete. Jumping back plays the storm again from the start, so a moment looks the same however it was reached.
 - **Reflectivity** comes straight from the precipitation of the model, in the usual colors of the US weather service. It has no delay, no beam height, and no beam width; those belong to section 6 and stage 3. The dotted square is the edge of the precipitation map; outside it there is never an echo.

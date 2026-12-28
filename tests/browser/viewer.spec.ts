@@ -36,11 +36,12 @@ const time = (page: Page) => page.getByRole('slider', { name: 'Time' });
 
 test('opens from the scene', async ({ page }) => {
   await page.goto('./?renderer=webgl&cloud=0');
-  await (await openTab(page, 'Dev')).getByRole('link', { name: 'Storm viewer' }).click();
-  await finished(page);
-  await expect(page.getByRole('heading', { name: 'Storm viewer' })).toBeVisible();
-  await expect(page.locator('.viewer-side')).toContainText('Phasetornado');
-  await expect(page.getByText('no radar delay, no beam height')).toBeVisible();
+  const panel = await openTab(page, 'Storm');
+  const [viewer] = await Promise.all([page.waitForEvent('popup'), panel.getByRole('button', { name: 'Storm viewer' }).click()]);
+  await finished(viewer);
+  await expect(viewer.getByRole('heading', { name: 'Storm viewer' })).toBeVisible();
+  await expect(viewer.locator('.viewer-side')).toContainText('Phasetornado');
+  await expect(viewer.getByText('no radar delay, no beam height')).toBeVisible();
 });
 
 test('shows the same storm again after going back', async ({ page }) => {

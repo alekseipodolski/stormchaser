@@ -252,6 +252,7 @@
 .player .settings h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .player .settings .note { margin: 8px 0 14px; color: var(--dim); }
 .player .settings .note:last-child { margin-bottom: 0; }
+.player .settings .apart { margin-top: 14px; }
 .player .row { display: flex; gap: 8px; align-items: center; }
 .player .settings input[type='text'] { width: 64px; height: 34px; padding: 0 6px; border: 0; border-radius: 7px; background: var(--field); font-size: 16px; text-align: center; }
 .player .settings label { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; margin-bottom: 10px; font-weight: 600; }

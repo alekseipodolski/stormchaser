@@ -19,6 +19,7 @@ import { BootSignals, loadingOver, pageShown } from './game/boot-signals';
 import { element } from './game/element';
 import { LoadingScreen } from './game/loading/screen';
 import { button } from './game/player/icons';
+import { viewedRun } from './game/player/link';
 import { Player } from './game/player/player';
 import { createRun } from './game/run';
 import { StormClient } from './game/storm-client';
@@ -145,7 +146,7 @@ async function openScene(container: HTMLElement): Promise<void> {
             timings.element, sun.element,
             ...cloud ? [rayFields(cloud.hasCalmTiles, (isOn) => { cloud.hasCalmTiles = isOn; })] : [],
             copy,
-            element('p', { className: 'links' }, element('a', { href: '?viewer' }, 'Storm viewer'), element('a', { href: '?benchmark' }, 'Benchmark')),
+            element('p', { className: 'links' }, element('a', { href: '?benchmark' }, 'Benchmark')),
           ],
           onVisible: (isVisible) => { timings.visible = isVisible; },
         },
@@ -186,5 +187,5 @@ async function openScene(container: HTMLElement): Promise<void> {
 }
 
 if (isBenchmark(location.search)) openBenchmark(app, location.search);
-else if (isViewer(location.search)) openViewer(app, run);
+else if (isViewer(location.search)) openViewer(app, viewedRun(location.search));
 else await openScene(app);
