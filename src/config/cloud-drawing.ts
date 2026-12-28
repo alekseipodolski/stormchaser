@@ -136,6 +136,8 @@ export const cloudDrawing = {
    */
   scale: { usual: 3, dense: 4 }, // TUNE
   denseFrom: 1.5, // TUNE
+  /** If there are at most `most` rays, they are followed in mixed order, in blocks of `block` along a side, see src/render/ray-blocks.ts. */
+  mixedBlocks: { block: 8, most: 150_000 }, // TUNE
   steps: 224, // TUNE, the most steps of a ray. The mean is 31 to 62, by the view, about as with 128 before the longer steps `alongside` the cloud
   // A ray along the surface of the cloud would need more, and without them it would show the sky behind. So
   // after `patience` steps the shortest step grows by (steps since then / `haste`)² times its length.

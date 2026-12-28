@@ -158,6 +158,15 @@ for (const backend of ['webgl', 'webgpu']) {
     expect(found.mean / found.brightest).toBeLessThan(2e-3);
   });
 
+  test(`gives the same light of the cloud with and without the tornado in the same pass on ${backend}`, async ({ page }) => {
+    const found = await page.evaluate((forceWebGL) => (window as unknown as Exposed).stormPage.drawLightBesideTornado(forceWebGL), backend === 'webgl');
+    expect(found.backend).toBe(backend);
+    // The places are in the shadow and in the light, and the tornado is in the picture.
+    for (const share of [found.dark, found.bright]) expect(share).toBeGreaterThan(0.1);
+    expect(found.hidden).toBeGreaterThan(0.01);
+    for (const most of [found.light, found.tornado]) expect(most).toBeLessThan(1e-3); // a half float has 0.0005 below 1
+  });
+
   test(`draws the shadow in the air before the ground as far as the horizon in every frame on ${backend}`, async ({ page }) => {
     for (const height of [2, 300, 3000]) {
       // oxlint-disable-next-line no-await-in-loop
