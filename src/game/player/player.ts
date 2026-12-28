@@ -16,7 +16,7 @@ import { lifeOf } from '../storm-life';
 import type { StormLife } from '../storm-life';
 import { Bar } from './bar';
 import { button, icon, setAttribute, setText } from './icons';
-import { linkTo } from './link';
+import { linkTo, viewerLink } from './link';
 import { goAlong, isStillThere, poseOf } from './marked';
 import { pictures } from './pictures';
 import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks, sunText } from './scale';
@@ -526,6 +526,10 @@ export class Player {
         button({ text: 'Next with a tornado' }, search)),
       this.#lifeText,
       this.#allDay,
+      element('div', { className: 'apart' },
+        // The game stays where it is. The address is made at the click, because the run changes in place.
+        button({ text: 'Storm viewer', title: 'Opens in a new tab' }, () => { window.open(viewerLink(run), '_blank', 'noopener'); }),
+        element('p', { className: 'note' }, 'This storm from above: rain, wind, tornadoes')),
     ];
   }
 

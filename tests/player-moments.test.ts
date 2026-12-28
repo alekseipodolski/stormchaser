@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { hodographs } from '../src/config/day';
 import { moments } from '../src/config/moments';
 import { eyeLevel } from '../src/config/view';
 import { parseCamera } from '../src/debug/camera-pose';
 import { parseStorm } from '../src/debug/storm-fields';
 import { parseTime } from '../src/game/clock';
-import { linkTo } from '../src/game/player/link';
+import { linkTo, viewedRun, viewerLink } from '../src/game/player/link';
 import { goAlong, isStillThere, poseOf } from '../src/game/player/marked';
 import { createRun, dayOf } from '../src/game/run';
 import { PerspectiveCamera } from 'three/webgpu';
@@ -89,5 +90,27 @@ describe('a link to the view', () => {
     expect(search).toContain('rain=wrapped&sky=overcast');
     expect(search).not.toContain('pause');
     expect(createRun(search)).toEqual(run);
+  });
+});
+
+describe('the address of the storm viewer', () => {
+  it('has only the seed on the day of the seed', () => {
+    for (const seed of [1, 2, 7, 42]) {
+      const run = { seed, day: dayOf(seed) };
+      expect(viewerLink(run)).toBe(`?viewer&seed=${seed}`);
+      expect(viewedRun(viewerLink(run))).toEqual(run);
+    }
+  });
+
+  it('brings along what was changed by hand', () => {
+    const run = { seed: 1, day: { ...dayOf(1), wrapped: true, qv0: 0.0165, hodograph: { ...hodographs.moderate, u0: -2.5 } } };
+    expect(viewerLink(run)).toBe('?viewer&seed=1&rain=wrapped&moisture=16.5&wind=-2.5,6,8,14');
+    expect(viewedRun(viewerLink(run))).toEqual(run);
+  });
+
+  it('keeps the usual day when a value is wrong', () => {
+    for (const wrong of ['moisture=', 'moisture=wet', 'moisture=40', 'wind=', 'wind=1,2,3', 'wind=1,2,,4', 'wind=1,2,3,400', 'wind=1,2,3,4,5']) {
+      expect(viewedRun(`?viewer&seed=1&${wrong}`)).toEqual({ seed: 1, day: dayOf(1) });
+    }
   });
 });

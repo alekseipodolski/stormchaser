@@ -80,6 +80,31 @@ test('keeps an edited seed in the address', async ({ page }) => {
   await expect(seed).toHaveValue('7');
 });
 
+test('opens the viewer with the storm of the game in a tab of its own', async ({ page }) => {
+  await open(page, 'renderer=webgl&seed=42&pause');
+  const panel = await openTab(page, 'Storm');
+  const viewer = panel.getByRole('button', { name: 'Storm viewer' });
+  await expect(panel.getByRole('button').last()).toHaveText('Storm viewer'); // at the end of the tab
+  await expect(panel).toContainText(/This storm from above: rain, wind, tornadoes$/);
+
+  await panel.getByLabel('Storm number').fill('7'); // the click leaves the field
+  const [first] = await Promise.all([page.waitForEvent('popup'), viewer.click()]);
+  await expect(first).toHaveURL(/\/\?viewer&seed=7$/);
+  await expect(page).toHaveURL(/renderer=webgl&seed=7&pause/); // the game is still there
+
+  const weather = await openTab(page, 'Weather');
+  await weather.getByRole('button', { name: 'extreme' }).click();
+  await weather.getByLabel('Air moisture').fill('16');
+  await openTab(page, 'Storm');
+  await viewer.focus();
+  const [second] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+  await expect(second).toHaveURL(/\/\?viewer&seed=7&moisture=16&wind=-4,8,15,17$/);
+  await expect(second.getByLabel('qv0, g/kg')).toHaveValue('16');
+  await expect(second.getByRole('button', { name: 'extreme' })).toHaveAttribute('aria-pressed', 'true');
+
+  await expect((await openTab(page, 'Dev')).getByRole('link')).toHaveText(['Benchmark']);
+});
+
 test('sets the atmosphere with presets and sliders', async ({ page }) => {
   await open(page, 'renderer=webgl');
   const panel = await openTab(page, 'Weather');
