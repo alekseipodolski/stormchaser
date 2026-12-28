@@ -458,6 +458,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
     - A jump of the light at sunset (20:43), which would have spoiled the passage from sun to moon, is repaired on `draft/footage`: the field under the storm lost its shadow when the direction to the sun pointed below the horizon
   - **Night, moon and stars** have a stage of their own since 2026-12-28 (the author), see "Stage 4a. Night". The day of the game stays 21 May 2016, the day of the full moon
   - **State at the end of 2026-12-28:** the footage look, the curtain of snow, the light of flashes in the rain and the calculations of the night sky are joined on `draft/evening`. Next steps begin there. Since 2026-12-28 it also holds the faster rays (checked in still pictures, in motion near, under and far, shader memory), and only one curtain of snow is left. The time of a frame on the joined version is still to be measured
+  - **Foot of the tower and shelf,** on trial on `draft/tower-foot`. From the rear a band of heavy rain 5 to 10 km before the tower hides the foot; the shelf is drawn up to 3.5 km wider than the rain. Decided by the author on 2026-12-28: a second trial in the picture only, with thin gaps and denser strands instead of thin rain everywhere, and a shorter shelf that keeps its bright crown. The tornado may be a faint hint from behind at 12 to 18 km and vanishes when one enters the rain
   - **Rays of the low sun: not made,** agreed with the author on 2026-12-28. The storm throws one wide soft shadow, which the game draws; a fan of rays would be invented
   - **Bands of cloud toward the storm: put off by the author on 2026-12-28** after two sketches. Near sunset they are short, hardly seen from afar and dark near the storm; below the anvil they look pasted on. Price by a guess 0.2 to 0.6 ms, up to 1 ms with a band overhead. If they come back: one band by day first, seen from the south, without a shadow
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
@@ -473,6 +474,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 
 ### Stage 3. Chase prototype
 
+- [ ] To decide at the beginning: is the rain behind the tower too heavy for a classic storm? The meteorologist estimates 3 to 10 mm/h, in strands 15 to 25, instead of 30 to 105. A change touches radar, rain and the way from behind, so it was left out of the look on 2026-12-28 (the author). Notes: `.scratch/meteorology/assessment-rear-foot.md`, `.scratch/chasing/review-rear-view.md`
 - [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
 - [ ] Vehicle on Rapier: traction, crosswind, rollover
   - Try Rapier in a worker of its own, and measure what it saves and how much later the vehicle answers
