@@ -2,7 +2,7 @@ import type { GeneratedDay } from '../atmosphere/types';
 import { dayLimits, hodographs } from '../config/day';
 import { dayWith, parseSeed, withSeed } from '../game/run';
 import type { RunSettings } from '../game/run';
-import { element } from './element';
+import { element } from '../game/element';
 
 // The fields that edit the settings of a run in place. The debug panel and the storm viewer share them.
 

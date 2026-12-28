@@ -1,7 +1,7 @@
 import { playback } from '../config/playback';
 import { viewer } from '../config/viewer';
 import type { StormClient } from '../game/storm-client';
-import { element } from './element';
+import { element } from '../game/element';
 
 const longest = viewer.longestRun * 3600; // s
 

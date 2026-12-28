@@ -1,5 +1,5 @@
 import { cloudDrawing } from '../config/cloud-drawing';
-import { element } from './element';
+import { element } from '../game/element';
 
 /** `?calm=1`: calm tiles of the cloud get rays only in every other frame; `calm=0`: all of them in every frame. Without it, as in the config. */
 export function parseCalm(search: string): boolean {

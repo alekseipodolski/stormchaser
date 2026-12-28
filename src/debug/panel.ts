@@ -3,7 +3,7 @@ import type { RunSettings } from '../game/run';
 import type { Backend } from '../render/renderer';
 import type { FrameTimer, FrameTiming } from '../render/timing';
 import { observedStep, summarize } from '../render/timing-summary';
-import { element } from './element';
+import { element } from '../game/element';
 import { dayFields, seedField } from './run-fields';
 
 export interface DebugPanelOptions {

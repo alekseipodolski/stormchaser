@@ -8,7 +8,7 @@ import { sampleWind } from './layers';
 import type { Sampling } from './layers';
 import { multiples, roundStep, toGround, toScreen } from './map-view';
 import type { MapView } from './map-view';
-import type { Timeline } from './timeline';
+import type { Timeline } from '../storm/timeline';
 
 export interface Marks {
   arrows: boolean;

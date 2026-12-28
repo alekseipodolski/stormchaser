@@ -5,7 +5,7 @@ import { hodographs } from '../src/config/day';
 import { viewer as config } from '../src/config/viewer';
 import {
   buildTimeline, formatTime, interestingStep, nextStart, nextTornadoSeed, previousStart, stepLength,
-} from '../src/debug/timeline';
+} from '../src/storm/timeline';
 import { createPhases } from '../src/storm/phases';
 import type { StormState } from '../src/storm/types';
 

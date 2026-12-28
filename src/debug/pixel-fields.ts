@@ -1,5 +1,5 @@
 import { camera } from '../config/view';
-import { element } from './element';
+import { element } from '../game/element';
 
 const { maxPixelRatio, highPixelRatio } = camera;
 

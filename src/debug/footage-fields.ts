@@ -1,7 +1,7 @@
 import { footage as config } from '../config/footage';
 import { sceneLines } from '../config/view';
 import type { View } from '../render/view';
-import { element } from './element';
+import { element } from '../game/element';
 import { radios, withValue } from './radios';
 
 const looks = ['clean', 'footage'] as const;

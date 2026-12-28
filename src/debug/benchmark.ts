@@ -5,7 +5,7 @@ import { buildReport, formatReport, planBenchmark, reportFileName } from './benc
 import type { BenchmarkPlan, BenchmarkReport } from './benchmark-report';
 import { runBenchmark, SpoiledRunError } from './benchmark-run';
 import { build } from './build';
-import { element } from './element';
+import { element } from '../game/element';
 import { describeBackend, describeStep, milliseconds } from './panel';
 
 const { width, height } = config.size;

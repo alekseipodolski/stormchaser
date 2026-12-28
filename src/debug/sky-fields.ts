@@ -1,7 +1,7 @@
 import type { LocalTime } from '../atmosphere/sun';
 import { formatHour, withHour } from '../game/clock';
 import type { Sky } from '../render/sky';
-import { element } from './element';
+import { element } from '../game/element';
 
 const degrees = (angle: number) => `${(angle * 180 / Math.PI).toFixed(1)}°`;
 
