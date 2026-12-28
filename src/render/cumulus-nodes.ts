@@ -74,9 +74,7 @@ export class CumulusNodes {
   readonly #anvil = uniform(0).setGroup(renderGroup);
   /** From a place in the shadow of the anvil to the anvil, m, east and north. */
   readonly #toAnvil = uniform(new Vector2()).setGroup(renderGroup);
-  /** Whether they have the light of `cumulusAtDusk`. */
-  isDim: boolean = cumulusAtDusk.isOn;
-  readonly #dusk = uniform(0).setGroup(renderGroup);
+  readonly #dusk = uniform(0).setGroup(renderGroup);                    // `cumulusDusk`
   readonly #sky: Sky;
   readonly #cloud: CloudNodes;
   readonly #light: CloudLight;
@@ -108,7 +106,7 @@ export class CumulusNodes {
     const { azimuth, apparentElevation } = this.#sky.sun;
     const way = apparentElevation > 0 ? Math.min(cloud.top / Math.tan(apparentElevation), cumulusNearStorm.farthestShadow) : 0;
     this.#toAnvil.value.set(Math.sin(azimuth) * way, Math.cos(azimuth) * way);
-    this.#dusk.value = this.isDim ? cumulusDusk(apparentElevation * 180 / Math.PI) : 0;
+    this.#dusk.value = cumulusDusk(apparentElevation * 180 / Math.PI);
     this.#storm.value = cumulusHeldBack(cloud, state);
     this.#anvil.value = cloud.develops ? 1 : 0;
   }

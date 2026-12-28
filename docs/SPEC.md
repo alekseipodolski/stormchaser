@@ -1959,10 +1959,10 @@ On the remarks of the meteorologist, accepted by the author in motion on 2026-12
 - *Repair:* when the sun is under 3°, the snow has at most 0.65 of the sunlight, and between 5° and 0.5° the sunlight on it loses 0.6 of its color instead of 0.9. The light of the sky and of flashes on the snow stays as it is, so does all rain below the melting level and near the tower. At 20:45 the patch has a brightness of 47% and a chroma of 30.
 - *Between two views:* with 0.35 and 0.45 the patch goes down to 36%, but from the front left the strands of the snow are no longer lit against the anvil.
 
-### 2.41 Small clouds at dusk, a trial
+### 2.41 Small clouds at dusk
 
-A trial of 2026-12-28, `?small=1` (`cumulusAtDusk` in `src/config/cumulus.ts`), off until the author has decided. Only the drawing.
+`cumulusAtDusk` in `src/config/cumulus.ts`. Accepted by the author in motion on 2026-12-28. Only the drawing.
 
 - *Fault:* at 20:45 a small cloud before the dark tower was a pale gray fleck, 35 to 39% of white against 14 to 25% beside it (storms 42 and 9, rear left).
 - *Cause*, by switching off one light at a time: the sun gives it nothing any more. The light of the sky from above makes it bright, 35% with it and 16% without. The light from the side and from the ground is drawn without color, for the time when sun and sky together make gray. The shadow of the storm is not the cause: with all of it the cloud still has 26%, and is still gray. The cloud of storm 17 is blue because its base is seen, where little light from above arrives.
-- *Trial:* with the sun from 1.2° down to -0.5° the tops lose 0.7 of the light from above, by the square of what the cloud over the place lets through, and the other light takes the color of the sky. The sunlight stays as it is.
+- *Repair:* with the sun from 1.2° down to -0.5° the tops lose 0.8 of the light from above, by the square of what the cloud over the place lets through, and the other light takes the color of the sky. The sunlight stays as it is. At 20:45 the two flecks have 25 to 26% and are blue. With all of the light from above gone they had 21%, but before clear sky the clouds were flat.

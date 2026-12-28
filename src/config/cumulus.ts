@@ -196,12 +196,11 @@ export const cumulusDrawing = {
 } as const;
 
 /**
- * A trial until the author has decided, `?small=1`: the light of small clouds when the sun has left them. The light from above on their tops and the gray
- * light from the side went on as before, so a cloud before the dark tower was a pale fleck, twice as bright as the tower.
+ * The light of small clouds when the sun has left them, accepted by the author in motion on 2026-12-28. Before, the light from above on their tops and the gray
+ * light from the side went on, so a cloud before the dark tower was a pale fleck, twice as bright as the tower.
  */
 export const cumulusAtDusk = {
-  isOn: false,
   sun: [1.2, -0.5], // TUNE, degrees of the sun, between which this comes in. Before it their tops are pink
-  tops: 0.7, // TUNE, share of the light from above that the tops lose. The bases, which get little of it, keep theirs
+  tops: 0.8, // TUNE, share of the light from above that the tops lose. The bases, which get little of it, keep theirs
   blue: 1, // TUNE, how much of the light from the side and from the ground takes the color of the sky above
 } as const;
