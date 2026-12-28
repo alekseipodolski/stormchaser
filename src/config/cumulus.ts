@@ -202,6 +202,6 @@ export const cumulusDrawing = {
 export const cumulusAtDusk = {
   isOn: false,
   sun: [1.2, -0.5], // TUNE, degrees of the sun, between which this comes in. Before it their tops are pink
-  tops: 1, // TUNE, share of the light from above that the tops lose. The bases, which get little of it, keep theirs
+  tops: 0.7, // TUNE, share of the light from above that the tops lose. The bases, which get little of it, keep theirs
   blue: 1, // TUNE, how much of the light from the side and from the ground takes the color of the sky above
 } as const;

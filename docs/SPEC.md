@@ -1965,4 +1965,4 @@ A trial of 2026-12-28, `?small=1` (`cumulusAtDusk` in `src/config/cumulus.ts`), 
 
 - *Fault:* at 20:45 a small cloud before the dark tower was a pale gray fleck, 35 to 39% of white against 14 to 25% beside it (storms 42 and 9, rear left).
 - *Cause*, by switching off one light at a time: the sun gives it nothing any more. The light of the sky from above makes it bright, 35% with it and 16% without. The light from the side and from the ground is drawn without color, for the time when sun and sky together make gray. The shadow of the storm is not the cause: with all of it the cloud still has 26%, and is still gray. The cloud of storm 17 is blue because its base is seen, where little light from above arrives.
-- *Trial:* with the sun from 1.2° down to -0.5° the tops lose the light from above, by the square of what the cloud over the place lets through, and the other light takes the color of the sky. The sunlight stays as it is.
+- *Trial:* with the sun from 1.2° down to -0.5° the tops lose 0.7 of the light from above, by the square of what the cloud over the place lets through, and the other light takes the color of the sky. The sunlight stays as it is.
