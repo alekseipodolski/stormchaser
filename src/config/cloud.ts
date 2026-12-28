@@ -81,9 +81,9 @@ export const forwardFlank = {
   /**
    * A trial until the author has decided, `?shelf=1`: these instead of those of `sheetRim`. The sheet stuck out of the rain as a tongue of 3 to 4 km. It ends
    * earlier by ending more steeply: where it is thin it is a veil without light, and that is the part which goes. Ending 2.5 km earlier with the same
-   * `fades` took the light from its crown in the evening sun.
+   * `fades` took the light from its crown in the evening sun, and with 150 m its top had a hard dark line from the left behind.
    */
-  sheetShorter: { isOn: false, from: -1900, fades: 150 }, // TUNE
+  sheetShorter: { isOn: false, from: -2200, fades: 300 }, // TUNE
   /**
    * Under the anvil the tower and the core of the heavy rain are one round column: its middle lies `toRain` m from that of the tower toward the heaviest
    * rain, its radius is `radius` m at the base and grows by `widening` for every m up. That gives 13 km at a height of 6 km, an estimate of the research.
