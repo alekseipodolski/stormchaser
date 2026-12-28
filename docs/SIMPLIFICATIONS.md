@@ -241,6 +241,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - They throw shadows on the field, but not on each other, on the storm, in the haze or on the rain. A cloud shades itself by the column over a place, not by its true shape toward the sun. The shadow of the storm on them is read once for each ray.
 - The droplets grow with the height by one formula for all clouds. The light that comes through is a tuned share of what two streams give.
 - They fade from 10 km on and are gone at 28 km, for a soft horizon and for speed. Real ones can be seen farther in clear air.
+- The tops of small clouds lose 0.8 of the light of the sky from above near sunset, chosen by eye. A real top keeps it and is lit by the zenith.
 
 ## Cirrus
 
