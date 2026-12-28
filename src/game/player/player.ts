@@ -18,7 +18,7 @@ import { linkTo } from './link';
 import { isStillThere, poseOf } from './marked';
 import { pictures } from './pictures';
 import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks } from './scale';
-import type { Range } from './scale';
+import type { PlacedTick, Range } from './scale';
 import { Settings } from './settings';
 import type { SettingsTab } from './settings';
 import { calculatingText, describeLife, formatSeconds, lightText, phaseText } from './texts';
@@ -57,14 +57,16 @@ function isFirstVisit(): boolean {
   }
 }
 
-/** The colors of the day on its bar: minutes from sunrise, from midnight, and from sunset. */
+/** The light of the day on its bar: minutes from sunrise, from midnight, and from sunset. The colors are in player.css. */
 const dayColors = {
-  rise: [[-34, '#1b2744'], [0, '#d58a63'], [61, '#c9c08f']],
-  day: [[600, '#83b4d6'], [960, '#79add2'], [1110, '#9fbcb8']],
-  set: [[-58, '#e8bd6e'], [-13, '#ec8f47'], [0, '#c4604f'], [15, '#6a4a7c'], [32, '#2c365f'], [57, '#111830']],
+  rise: [[-34, 'night'], [0, 'sunrise'], [61, 'morning']],
+  day: [[600, 'forenoon'], [960, 'afternoon'], [1110, 'evening']],
+  set: [[-58, 'gold'], [-13, 'low-sun'], [0, 'sunset'], [15, 'dusk'], [32, 'late-dusk'], [57, 'dark-sky']],
 } as const;
 
 const phaseKind = { tower: 'quiet', organizing: 'builds', rfd: 'builds', tornado: 'tornado', rope: 'tornado', decay: 'quiet' } as const;
+
+const isOnTornado = ({ tornadoes }: StormLife, { at, beside }: PlacedTick) => !beside && tornadoes.some(({ start, end }) => at > start && at < end);
 
 /** What a card shows as soon as its storm is there. */
 interface Awaited {
@@ -84,6 +86,8 @@ export class Player {
   readonly #stormBar: Bar;
   readonly #dayBar: Bar;
   readonly #stormTime = element('strong');
+  /** There is room for the cards or for the settings, not for both. */
+  readonly #small = matchMedia('(max-width: 760px), (max-height: 500px)');
   readonly #stormText = element('span', { role: 'status' });
   readonly #dayTime = element('strong');
   readonly #lightText = element('span');
@@ -274,9 +278,12 @@ export class Player {
         background: '',
         spans: life.phases.map(({ phase, start, end }) => ({ className: phaseKind[phase], from: start, to: end })),
         names: numbered.filter(({ px }) => px > 11).map(({ start, end, number, px }) =>
-          ({ at: (start + end) / 2, content: px > 30 ? [icon('tornado'), number] : [number] })),
-        ticks: placeTicks(stormTicks(life, range, width, this.#near !== null), range, width,
-          numbered.map(({ start, end }) => [shareOf(range, start) * width, shareOf(range, end) * width])),
+          ({ from: start, to: end, content: px > 30 ? [icon('tornado'), number] : [number] })),
+        // Under the magnifier the hours lie also on a tornado, but not over its ends: the letters are dark there and light beside it.
+        ticks: placeTicks(stormTicks(life, range, width, this.#near !== null), range, width, life.tornadoes.flatMap(({ start, end }): Range[] => {
+          const [from, to] = [shareOf(range, start) * width, shareOf(range, end) * width];
+          return this.#near ? [[from, from], [to, to]] : [[from, to]];
+        })).map((tick) => ({ ...tick, className: isOnTornado(life, tick) ? 'light' : '' })),
       };
     });
     this.#stormBar.show(time, this.#spokenTime(`${formatSeconds(time)}, ${phaseText(life, time)}`, now), seeking);
@@ -285,8 +292,8 @@ export class Player {
     const { rise, set } = this.#sun;
     this.#dayBar.draw([...day, this.#dayBar.width].join(' '), day, () => ({
       background: `linear-gradient(90deg, ${[
-        ...dayColors.rise.map(([at, color]) => [at + rise, color] as const), ...dayColors.day, ...dayColors.set.map(([at, color]) => [at + set, color] as const),
-      ].map(([at, color]) => `${color} ${((at - day[0]) / (day[1] - day[0]) * 100).toFixed(2)}%`).join(', ')})`,
+        ...dayColors.rise.map(([at, color]) => [at + rise, color] as const), ...dayColors.day.filter(([at]) => at > rise + 61 && at < set - 58), ...dayColors.set.map(([at, color]) => [at + set, color] as const),
+      ].map(([at, color]) => `var(--${color}) ${((at - day[0]) / (day[1] - day[0]) * 100).toFixed(2)}%`).join(', ')})`,
       spans: [],
       names: [],
       ticks: placeTicks(dayTicks(this.#sun, day, this.#dayBar.width), day, this.#dayBar.width)
@@ -424,13 +431,13 @@ export class Player {
     this.#cardRow.hidden = !isOpen;
     this.element.classList.toggle('with-cards', isOpen);
     setAttribute(this.#momentsButton, 'aria-expanded', String(isOpen));
-    if (isOpen && this.#narrow.matches) this.#showSettings(false); // there is room for one of them
+    if (isOpen && this.#small.matches) this.#showSettings(false);
   }
 
   #showSettings(isOpen: boolean): void {
     this.#settings.visible = isOpen;
     setAttribute(this.#settingsButton, 'aria-expanded', String(isOpen));
-    if (isOpen && this.#narrow.matches) this.#showCards(false);
+    if (isOpen && this.#small.matches) this.#showCards(false);
   }
 
   #stormTab(): HTMLElement[] {

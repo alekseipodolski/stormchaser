@@ -1,7 +1,7 @@
 import { element } from '../element';
 import { setAttribute, setText } from './icons';
-import { clamp, shareOf, valueAt } from './scale';
-import type { PlacedTick, Range } from './scale';
+import { clamp, shareOf, stepAside, valueAt } from './scale';
+import type { Label, PlacedTick, Range } from './scale';
 
 export interface BarOptions {
   readonly kind: 'storm' | 'day';
@@ -18,7 +18,8 @@ export interface BarOptions {
 export interface BarDrawing {
   readonly background: string;
   readonly spans: readonly { readonly className: string; readonly from: number; readonly to: number }[];
-  readonly names: readonly { readonly at: number; readonly content: readonly (Node | string)[] }[];
+  /** Each in the middle of its stretch, which it does not leave. */
+  readonly names: readonly { readonly from: number; readonly to: number; readonly content: readonly (Node | string)[] }[];
   readonly ticks: readonly (PlacedTick & { readonly className?: string })[];
 }
 
@@ -40,6 +41,9 @@ export class Bar {
   #value = 0;
   #width = 0;
   #drawn = '';
+  #labels: { readonly element: HTMLElement; readonly label: Label }[] = [];
+  /** Half of the handle with a little room, px. Measured, so that it may have any shape. */
+  #handle = 0;
 
   constructor(options: BarOptions, onResize: () => void) {
     this.#options = options;
@@ -98,18 +102,39 @@ export class Bar {
       span.style.right = `${(100 - shareOf(range, to) * 100).toFixed(3)}%`;
       return span;
     }));
-    this.#marks.replaceChildren(
-      ...names.map(({ at, content: parts }) => {
-        const name = element('span', { className: 'name' }, ...parts);
-        name.style.left = place(at);
-        return name;
-      }),
+    const width = this.#width;
+    const written = [
       ...ticks.map(({ x, text, side, isKey, className = '' }) => {
         const tick = element('span', { className: `tick ${isKey ? 'key' : ''} ${side ?? ''} ${className}` }, text);
         tick.style.left = `${x.toFixed(1)}px`;
-        return tick;
+        return { element: tick, within: isKey ? [0, width] as const : null };
       }),
-    );
+      ...names.map(({ from, to, content: parts }) => {
+        const name = element('span', { className: 'name' }, ...parts);
+        name.style.left = place((from + to) / 2);
+        return { element: name, within: [shareOf(range, from) * width, shareOf(range, to) * width] as const };
+      }),
+    ];
+    this.#marks.replaceChildren(...written.map(({ element: mark }) => mark));
+    const { left } = this.element.getBoundingClientRect();
+    this.#handle = this.#thumb.offsetWidth / 2 + 2;
+    this.#labels = written.map(({ element: mark, within }) => {
+      const box = mark.getBoundingClientRect();
+      const sign = mark.querySelector('svg');
+      return { element: mark, label: { left: box.left - left, width: box.width, within, ...sign && { short: box.width - sign.getBoundingClientRect().width - 3 } } };
+    });
+  }
+
+  /** Nothing that is written lies under the handle. */
+  #clear(x: number): void {
+    const steps = stepAside(this.#labels.map(({ label }) => label), [x - this.#handle, x + this.#handle]);
+    for (const [i, { element: { style, classList } }] of this.#labels.entries()) {
+      const { shift, isShort } = steps[i] ?? { shift: 0, isShort: false };
+      const [visibility, translate] = [shift === null ? 'hidden' : '', shift ? `${shift.toFixed(1)}px` : ''];
+      if (style.visibility !== visibility) style.visibility = visibility;
+      if (style.translate !== translate) style.translate = translate;
+      if (classList.contains('short') !== isShort) classList.toggle('short', isShort);
+    }
   }
 
   /** `spoken` is what a screen reader says for the value, null to leave it. */
@@ -118,6 +143,7 @@ export class Bar {
     const x = shareOf(this.range, value) * this.#width;
     const place = `translateX(${x.toFixed(1)}px)`;
     if (this.#thumb.style.transform !== place) this.#thumb.style.transform = place;
+    this.#clear(x);
     if (this.#thumb.classList.contains('busy') !== isBusy) this.#thumb.classList.toggle('busy', isBusy);
     if (spoken === null) return;
     // The slider refuses what is outside, so it is compared with what it would take.

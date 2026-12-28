@@ -3,7 +3,7 @@ import { player as config } from '../src/config/player';
 import { lifeOf } from '../src/game/storm-life';
 import type { StormLife } from '../src/game/storm-life';
 import { sunTimes } from '../src/game/clock';
-import { catchPeak, dayRange, dayTicks, nearRange, nextTornado, placeTicks, shareOf, stormTicks, valueAt } from '../src/game/player/scale';
+import { catchPeak, dayRange, dayTicks, nearRange, nextTornado, placeTicks, shareOf, stepAside, stormTicks, valueAt, widthOf } from '../src/game/player/scale';
 import type { Range } from '../src/game/player/scale';
 import { place, startTime } from '../src/config/sky';
 import { sunPosition, toJulianDay } from '../src/atmosphere/sun';
@@ -80,12 +80,60 @@ describe('strongest moments', () => {
 });
 
 /** From where to where each tick reaches, px, from left to right. */
-const spaces = (ticks: ReturnType<typeof placeTicks>) => ticks.map(({ x, text, side }) => {
-  const width = text.length * 7.7 + 14;
+const spaces = (ticks: ReturnType<typeof placeTicks>) => ticks.map(({ x, side, ...tick }) => {
+  const width = widthOf(tick);
   const left = side === 'first' ? x : side === 'last' ? x - width : x - width / 2;
   return [left, left + width] as const;
 }).toSorted(([a], [b]) => a - b);
 const keyTexts = (range: Range) => placeTicks(dayTicks(sun, range, 1034), range, 1034).filter(({ isKey }) => isKey).map(({ text }) => text);
+
+const handle = (x: number, half = 13): Range => [x - half, x + half];
+
+describe('what is written beside the handle', () => {
+  const key = { left: 900, width: 92, within: [0, 1034] } as const;
+  const hour = { left: 780, width: 34, within: null } as const;
+  const number = { left: 399, width: 27, short: 11, within: [391, 434] } as const;
+
+  it('stays where it is while the handle is elsewhere', () => {
+    expect(stepAside([key, hour, number], handle(600))).toEqual([
+      { shift: 0, isShort: false }, { shift: 0, isShort: false }, { shift: 0, isShort: false },
+    ]);
+  });
+
+  it('steps to the nearer side, and to the other one at the end of the bar', () => {
+    expect(stepAside([key], handle(910))).toEqual([{ shift: 23, isShort: false }]);
+    expect(stepAside([key], handle(985))).toEqual([{ shift: 972 - 992, isShort: false }]);
+    expect(stepAside([key], handle(945))).toEqual([{ shift: 932 - 992, isShort: false }]); // 1050 is past the end
+  });
+
+  it('lets an hour go that lies under the handle or under what has stepped aside', () => {
+    expect(stepAside([hour], handle(800))).toEqual([{ shift: null, isShort: false }]);
+    expect(stepAside([key, { ...hour, left: 850 }], handle(945)).map(({ shift }) => shift)).toEqual([-60, null]);
+  });
+
+  it('keeps the number of a tornado on its own stretch, without the sign if there is no room, or lets it go', () => {
+    const [step] = stepAside([number], handle(412, 8));
+    expect(step?.isShort).toBe(true);
+    expect(407 + (step?.shift ?? NaN)).toBeGreaterThanOrEqual(420);
+    expect(stepAside([{ left: 40, width: 7, within: [36, 52] }], handle(44, 10))).toEqual([{ shift: null, isShort: false }]);
+  });
+
+  it('never covers the handle or another label, whatever the size of the handle', () => {
+    for (const half of [3, 8, 13, 16]) {
+      for (let x = 0; x <= 1034; x += 3) {
+        const labels = [key, number, hour];
+        const spans = stepAside(labels, handle(x, half)).flatMap(({ shift, isShort }, i): Range[] => {
+          const { left, width, ...rest } = labels[i] ?? key;
+          const size = isShort && 'short' in rest ? rest.short : width;
+          const start = left + (width - size) / 2 + (shift ?? 0);
+          return shift === null ? [] : [[start, start + size]];
+        });
+        const all = [...spans, handle(x, half)].toSorted(([a], [b]) => a - b);
+        for (const [i, [from]] of all.entries()) if (i > 0) expect(from).toBeGreaterThanOrEqual((all[i - 1]?.[1] ?? NaN) - 1e-9);
+      }
+    }
+  });
+});
 
 describe('ticks', () => {
   it.each([1034, 358])('never lie over each other or outside of a bar of %i px', (width) => {
@@ -120,6 +168,17 @@ describe('ticks', () => {
       const elevation = (minute: number) => sunPosition(toJulianDay({ ...date, hour: minute / 60 }), place).apparentElevation * 180 / Math.PI;
       for (const minute of [rise, set]) expect(Math.abs(elevation(minute))).toBeLessThan(0.02);
       expect([elevation(rise + 5) > 0, elevation(rise - 5) < 0, elevation(set - 5) > 0, elevation(set + 5) < 0]).toEqual([true, true, true, true]);
+    }
+  });
+
+  it.each([1034, 358])('leave the ends of a tornado free under the magnifier, on a bar of %i px', (width) => {
+    for (const { start, strongest, end } of life.tornadoes) {
+      const range = nearRange(life, strongest);
+      const [from, to] = [shareOf(range, start) * width, shareOf(range, end) * width];
+      const placed = placeTicks(stormTicks(life, range, width, true), range, width, [[from, from], [to, to]]);
+      for (const [left, right] of spaces(placed)) for (const edge of [from, to]) expect(left >= edge - 0.02 || right <= edge + 0.02).toBe(true);
+      expect(placed.find(({ text }) => text.endsWith('begins'))?.side).toBe('last');
+      expect(placed.find(({ text }) => text === 'ends')?.side).toBe('first');
     }
   });
 
