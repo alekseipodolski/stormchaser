@@ -345,7 +345,8 @@ Beautiful and · fun? · no: change the concept · yes\
 4\. Complete run · relief, creeks, towns on the map\
 Holds · 60 FPS? · no: simplify the sky · yes\
 5\. Full game · several storms, days\
-6\. Release · tutorial, quality
+6\. Release · tutorial, quality\
+N\. Night · moon, stars, lights; its place is open
 
 ### Stage 0. Skeleton
 
@@ -450,16 +451,11 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - **Rain under the tower is too dark,** noticed by the author on 2026-12-27 and confirmed by the meteorologist. Two repairs, decided the same day, on trial until the author has seen them:
     - **Accepted in motion by the author on 2026-12-28:** the light of a flash reaches the rain and the snow under the tower and fades smoothly downward (0.6 of the first try), and dense strands before a flash are told apart from the gaps. Branch `draft/flash-in-rain`. No place on the screen has three flashes in a second (WCAG 2.3.1). Known: the brightest single gap is 1.6 times as light as its neighbors, the meteorologist would allow 1.35
     - **Accepted in motion by the author on 2026-12-28:** the evening exposure of the footage look spares warm middle tones, so the rain under the tower keeps its light (33 instead of 24% of white) and the hollow stays dark. Toward sunset the threshold of warmth moves with the sun, so that the whole storm does not get lighter; this part is calculated, pictures follow
-  - **Put off by the author on 2026-12-28: night, moon and stars.** For now the chase is by day and in the evening. The decisions, sketches, calculations and steps below stay valid for later.
-  - **A moon at night,** wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 13° high at 22:00, 29° at 24:00 (JPL Horizons for the place of the viewer; the center of the Earth gives 1° more). The change goes into `src/config/sky.ts` on `draft/footage`. Decided by the author on 2026-12-28 from a sketch:
-    - Color of the night "a little bluer": sky and cloud with a mean chroma of about 11 in CIELAB (silver has 6, at 16 it looks like the blue night of films). The field stays gray
-    - The moon has its true size. Contrast after the corrections of the meteorologist, relative luminance with white = 100%: rim of the anvil 21 to 28 at the moon, 12 to 15 at 10° from it, 7 to 9 at 20 to 30°, 2 to 5° wide and uneven; sky 5, at the horizon 7.5; glow beside the disc 12 to 15; dark storm 1.3 to 1.5, funnel 1.0 to 1.5. The rim is about half as bright as in nature, on purpose: lightning stays the brightest thing at night
-    - Answer of the graphics engineer of 2026-12-28, from the code and by calculation: at night the moon can take the place of the sun in the light of cloud, field and shadows, unseen while neither gives direct light; a frame should cost about the same, to be measured. Twilight and moon together need a second sky table. A flash on the cloud can rise from 14 to 28 to 33% of white if the light between its strokes drops less (`flashLight.ripple` from 0.30 to about 0.20), because the drop must stay under 10% of white (WCAG 2.3.1). To be counted again over the picture with the moon in it
-    - Stars and planets of that night belong to it, wish of the author of 2026-12-28. Calculated by the astronomer on 2026-12-28 from the author's research: Mars stands 6° from the moon, Saturn and Antares about 10°, Jupiter in the southwest; no Milky Way. Proposed: stars down to magnitude 3.5, about 75 in the whole sky, more than a usual camera of 2016 shows. The storm hides them. Source of the stars: a small table from Wikidata (CC0), agreed by the author on 2026-12-28, each star checked against a second source. The Yale catalog was left out, because its archive allows only scientific use. The limit, magnitude 3.5 or 3.0 (about 40 stars), is chosen in the game. Table, formulas for moon and planets, the rule which stars are seen, and values for tests are ready in `.scratch/astronomy/` (`sky-data.md`, `data/stars.csv`)
-    - **State at the end of 2026-12-28:** the footage look, the curtain of snow, the light of flashes in the rain and the calculations of the night sky are joined on `draft/evening`. Next steps begin there. The faster rays stay on `draft/soft-cloud` (7ac51a6) until the comparison in motion under the storm and from far away, the shader memory and the critical tests have been done on it
+  - **Evening up to sunset:**
     - **Open: dusk is too dark,** found by the author at the tornado at 20:45. The field falls to 0.2 to 0.3% of white, which is darker than the moonlit night after it (2 to 3%), and at 21:00 nearly everything is black. Proposal of the visual designer: field 1 to 1.5% and nearly gray, dark places of the cloud about 1.7 times as light together with their relief, funnel dark before the bright strip, and a passage into the moonlit night without a black gap. The author has not decided on the sketch yet. The passage into the moonlit night is put off together with the night; whether the evening up to about 20:45 gets lighter now is open
-    - It is drawn after the light of flashes in the rain and the speed work are joined, because they change the same code. Its calculations and data are ready on `draft/night-sky` (moon for 2000 to 2050, planets only for 20 to 23 May 2016, 240 stars of an evening in May). Proposed steps of the drawing, each looked at by the author: 1 height of the sun apart from the direction of the light, 2 night sky and dusk, 3 light of the moon on storm and field, 4 disc and glow, 5 stars and planets, 6 brighter flashes
     - A jump of the light at sunset (20:43), which would have spoiled the passage from sun to moon, is repaired on `draft/footage`: the field under the storm lost its shadow when the direction to the sun pointed below the horizon
+  - **Night, moon and stars** have a stage of their own since 2026-12-28 (the author), see "Stage N. Night". The day of the game stays 21 May 2016, the day of the full moon
+  - **State at the end of 2026-12-28:** the footage look, the curtain of snow, the light of flashes in the rain and the calculations of the night sky are joined on `draft/evening`. Next steps begin there. The faster rays stay on `draft/soft-cloud` (7ac51a6) until the comparison in motion under the storm and from far away, the shader memory and the critical tests have been done on it
   - Left: rays of the low sun, bands of cloud toward the storm
 - [x] 2.35 Wheat near the horizon without the trembling dots: single blades end at 120 m and have the color of the field
 - [x] 2.37 One tool for looking at the picture, agreed with the author on 2026-12-27: `bun run look help`, section 2.37 of `SPEC.md`
@@ -470,7 +466,7 @@ Decided by the author on 2026-12-26, after his research of the sky around tornad
   - Measure the frame at the full and at half the scale. It shows how much a lower sharpness can save at all
   - Try the lighter color format `rg11b10ufloat` (`outputBufferType`) instead of `rgba16float`: half the data per pixel. Compare the smooth sky for bands, and measure
 
-Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: night, dust, smoke. The first drafts are on the branch `draft/sky-kinds`.
+Proposed shares, no statistics were found: about half usual days with haze, a quarter with a tornado in rain, the rest clear and overcast in equal parts. Put off: dust, smoke; night has a stage of its own. The first drafts are on the branch `draft/sky-kinds`.
 
 ### Stage 3. Chase prototype
 
@@ -528,6 +524,22 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 - [ ] Easter egg: flying cow, see `docs/ASSETS.md`, section 8
 
 **Done when** five runs in a row require different decisions and memory does not grow from run to run.
+
+### Stage N. Night
+
+Taken out of stage 2 by the author on 2026-12-28: for now the chase is by day and in the evening. The stage has no number yet, because its place is open. Proposal: after stage 4, when the car, the roads and the towns are there, since at night their lights matter as much as the sky. It begins only after the author's word.
+
+- [x] Calculations and data of moon, planets and stars, with tests, joined on `draft/evening`. Nothing is drawn, the picture does not change
+- [ ] **Moon,** a wish of the author of 2026-12-27. Today everything falls to black after dusk. The author moved the day of the game from 24 to 21 May 2016, a full moon: it rises at about 20:40 in the southeast and stands 13° high at 22:00, 29° at 24:00 (JPL Horizons for the place of the viewer; the center of the Earth gives 1° more). The change goes into `src/config/sky.ts` on `draft/footage`. Decided by the author on 2026-12-28 from a sketch:
+  - Color of the night "a little bluer": sky and cloud with a mean chroma of about 11 in CIELAB (silver has 6, at 16 it looks like the blue night of films). The field stays gray
+  - The moon has its true size. Contrast after the corrections of the meteorologist, relative luminance with white = 100%: rim of the anvil 21 to 28 at the moon, 12 to 15 at 10° from it, 7 to 9 at 20 to 30°, 2 to 5° wide and uneven; sky 5, at the horizon 7.5; glow beside the disc 12 to 15; dark storm 1.3 to 1.5, funnel 1.0 to 1.5. The rim is about half as bright as in nature, on purpose: lightning stays the brightest thing at night
+  - Answer of the graphics engineer of 2026-12-28, from the code and by calculation: at night the moon can take the place of the sun in the light of cloud, field and shadows, unseen while neither gives direct light; a frame should cost about the same, to be measured. Twilight and moon together need a second sky table. A flash on the cloud can rise from 14 to 28 to 33% of white if the light between its strokes drops less (`flashLight.ripple` from 0.30 to about 0.20), because the drop must stay under 10% of white (WCAG 2.3.1). To be counted again over the picture with the moon in it
+- [ ] Stars and planets of that night are a wish of the author of 2026-12-28. Calculated by the astronomer on 2026-12-28 from the author's research: Mars stands 6° from the moon, Saturn and Antares about 10°, Jupiter in the southwest; no Milky Way. Proposed: stars down to magnitude 3.5, about 75 in the whole sky, more than a usual camera of 2016 shows. The storm hides them. Source of the stars: a small table from Wikidata (CC0), agreed by the author on 2026-12-28, each star checked against a second source. The Yale catalog was left out, because its archive allows only scientific use. The limit, magnitude 3.5 or 3.0 (about 40 stars), is chosen in the game. Table, formulas for moon and planets, the rule which stars are seen, and values for tests are ready in `.scratch/astronomy/` (`sky-data.md`, `data/stars.csv`)
+- [ ] Drawing in steps, each looked at by the author (proposed, not agreed yet): 1 height of the sun apart from the direction of the light, 2 night sky and passage from dusk without a black gap, 3 light of the moon on storm and field, 4 disc and glow, 5 stars and planets, 6 brighter flashes. Moon for 2000 to 2050, planets only for 20 to 23 May 2016, 240 stars of an evening in May
+- [ ] First of all: does the light of the moon fit into the private memory of the cloud shader? About 600 of 8192 bytes are free
+- [ ] To propose before the stage begins: headlights and lights of farms and towns, how roads and danger are seen at night, whether a run may begin at night
+
+**Done when** the author has accepted the evening running into the night in motion, flashes stay within the limits of WCAG 2.3.1, and the night does not take more time for a frame than the day.
 
 ### Stage 6. Release
 
