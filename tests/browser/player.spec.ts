@@ -159,8 +159,12 @@ test('marks a card while the view is the one it set', async ({ page }) => {
   const gold = card(page, 'Tornado in gold');
   const marked = cards(page).locator('[aria-current=true]');
   await expect(gold).toHaveText('Tornado in gold20:00, storm 1');
+  const speed = page.getByRole('button', { name: /^Speed of the storm/ });
+  await speed.click();
+  await expect(speed).toHaveText('10×');
   await gold.click();
   await expect(gold).toHaveText('Tornado in goldYou are here');
+  await expect(speed).toHaveText('1×');
   await expect(marked).toHaveCount(1);
   await expect(stormTime(page)).toHaveText('0:23:30');
   await expect(dayTime(page)).toHaveText('20:00');
@@ -182,6 +186,98 @@ test('marks a card while the view is the one it set', async ({ page }) => {
   await card(page, 'Tornado by day').click();
   await expect(card(page, 'Tornado by day')).toContainText('You are here');
   await expect(page.getByRole('button', { name: 'moderate' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps the camera beside the storm after a jump, but not while the storm plays', async ({ page }) => {
+  const start = [16_609, 6244, 1.7, 293, 10];
+  await open(page, `pause&storm=1410&time=20:00&camera=${start.join(',')}`);
+  await page.addScriptTag({ content: 'navigator.clipboard.writeText = async (link) => { window.link = link; };' });
+  await openTab(page, 'Dev');
+  const camera = async () => {
+    await expect(stormText(page)).not.toHaveText('Calculating the storm…');
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    const link = await page.evaluate<string>('window.link');
+    return (new URL(link).searchParams.get('camera') ?? '').split(',').map(Number);
+  };
+  expect(await camera()).toEqual(start); // the address counts
+  await page.keyboard.press('KeyN');
+  await expect(stormTime(page)).toHaveText('1:01:36');
+  const [east = NaN, north = NaN, ...view] = await camera();
+  expect(view).toEqual([1.7, 293, 10]);
+  // The storm goes 5.6 m/s to the north, and to the east faster than that, for 2286 s.
+  expect(north - 6244).toBeGreaterThan(12_600);
+  expect(north - 6244).toBeLessThan(12_800);
+  expect(east - 16_609).toBeGreaterThan(20_000);
+  // Back to the same second, and it stands where it stood.
+  await stormBar(page).fill('1410');
+  await expect(stormTime(page)).toHaveText('0:23:30');
+  expect(await camera()).toEqual(start);
+  // Another storm at another place, and back again.
+  await page.keyboard.press('ArrowRight');
+  await expect(stormTime(page)).toHaveText('0:23:40');
+  expect((await camera())[1]).toBeCloseTo(6244 + 55.6, 0);
+
+  const before = await camera();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Space');
+  expect(await camera()).toEqual(before); // the storm goes on alone
+  const speed = page.getByRole('button', { name: /^Speed of the storm/ });
+  await speed.click();
+  await speed.click();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Space');
+  expect((await camera())[1]).toBeGreaterThan((before[1] ?? NaN) + 100); // at 60 times it takes the camera along
+});
+
+test('says that a storm cannot be calculated, and goes on with the next one', async ({ page }) => {
+  await page.addInitScript(`
+    const { postMessage } = Worker.prototype;
+    window.failStorm = false;
+    Worker.prototype.postMessage = function (...message) {
+      if (window.failStorm) this.dispatchEvent(new ErrorEvent('error', { message: 'trial' }));
+      else postMessage.apply(this, message);
+    };
+  `);
+  await open(page, 'pause&storm=1410&time=18:00');
+  await page.keyboard.press('KeyM');
+  await page.evaluate('window.failStorm = true');
+  await card(page, 'Storm at sunset').click();
+  await expect(stormText(page)).toHaveText('Calculation failed');
+  await expect(page.locator('#problem')).toHaveText('This storm cannot be calculated. Choose another one or reload the page.');
+  await expect(card(page, 'Storm at sunset')).toHaveText('Storm at sunset20:45, storm 42');
+  await expect(dayTime(page)).toHaveText('18:00');
+  await page.evaluate('window.failStorm = false');
+  await card(page, 'Tornado in gold').click();
+  await expect(card(page, 'Tornado in gold')).toContainText('You are here');
+  await expect(stormText(page)).toHaveText('Tornado 1 weakening');
+  await expect(page.locator('#problem')).toHaveCount(0);
+  expect(problems.splice(0)).toEqual(['The storm cannot be calculated: trial']);
+});
+
+test('keeps what is written on the bars clear of the handle', async ({ page }) => {
+  await open(page, 'pause&storm=1410&time=20:45');
+  await page.keyboard.press('KeyM');
+  /** The marks that a handle lies on. */
+  const covered = () => page.evaluate(() => [...document.querySelectorAll('.player .bar')].flatMap((bar) => {
+    const handle = bar.querySelector('.thumb')?.getBoundingClientRect();
+    return [...bar.querySelectorAll<HTMLElement>('.name, .tick')].filter((mark) => {
+      const { left, right } = mark.getBoundingClientRect();
+      return handle && mark.style.visibility !== 'hidden' && left < handle.right && right > handle.left;
+    }).map(({ textContent }) => textContent);
+  }));
+  const sunset = page.locator('.bar.day .tick.key');
+  for (const name of ['Last light', 'Storm at sunset', 'The whole storm']) {
+    await card(page, name).click();
+    await expect(card(page, name)).toContainText('You are here');
+    expect(await covered(), name).toEqual([]);
+    await expect(sunset).toBeVisible();
+  }
+  for (const second of ['0', '1410', '1800', '3700']) {
+    await stormBar(page).fill(second);
+    await expect.poll(covered, second).toEqual([]);
+  }
 });
 
 test('keeps the old picture whole and says so until the new storm is there', async ({ page }) => {
@@ -315,9 +411,11 @@ const tooSmall = (least: number) => {
 
 for (const { name, width, height, least } of [
   { name: 'a computer', width: 1280, height: 720, least: 24 }, { name: 'a phone', width: 390, height: 844, least: 40 },
+  { name: 'a phone on its side', width: 844, height: 390, least: 40 },
 ]) {
-  test(`has names, values in words and large enough targets on ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
+  test(`has names, values in words and large enough targets on ${name}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: least > 24, hasTouch: least > 24, ...baseURL && { baseURL } });
+    const page = await context.newPage();
     await open(page, 'pause&storm=1410&time=20:00');
     await expect(stormBar(page)).toHaveAttribute('aria-valuetext', '0:23:30, Tornado 1 weakening');
     await expect(dayBar(page)).toHaveAttribute('aria-valuetext', '20:00, Golden light');
@@ -339,5 +437,6 @@ for (const { name, width, height, least } of [
     await expect(page.getByRole('tab', { name: 'Storm', exact: true })).toBeFocused();
     await expect(page.getByRole('tabpanel', { name: 'Storm' })).toBeVisible();
     await expect(stormTime(page)).toHaveText('0:23:30');
+    await context.close();
   });
 }

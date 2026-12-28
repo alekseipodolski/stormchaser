@@ -1,9 +1,11 @@
 import { generateSounding } from '../../atmosphere/hodograph';
 import { dayIndices } from '../../atmosphere/indices';
 import type { LocalTime } from '../../atmosphere/sun';
+import type { Vec2 } from '../../atmosphere/types';
 import { moments } from '../../config/moments';
 import { player as config } from '../../config/player';
 import type { CameraPose } from '../../render/coordinates';
+import type { StormMoment } from '../../storm/moment';
 import { nextTornadoSeed } from '../../storm/timeline';
 import { formatHour, sunTimes, withHour } from '../clock';
 import { element } from '../element';
@@ -15,13 +17,13 @@ import type { StormLife } from '../storm-life';
 import { Bar } from './bar';
 import { button, icon, setAttribute, setText } from './icons';
 import { linkTo } from './link';
-import { isStillThere, poseOf } from './marked';
+import { goAlong, isStillThere, poseOf } from './marked';
 import { pictures } from './pictures';
 import { catchPeak, dayRange, dayTicks, isInside, nearRange, nextTornado, placeTicks, shareOf, stormTicks } from './scale';
 import type { PlacedTick, Range } from './scale';
 import { Settings } from './settings';
 import type { SettingsTab } from './settings';
-import { calculatingText, describeLife, formatSeconds, lightText, phaseText } from './texts';
+import { calculatingText, describeLife, failedText, formatSeconds, lightText, phaseText } from './texts';
 
 export interface PlayerOptions {
   readonly storm: StormClient;
@@ -64,12 +66,14 @@ const dayColors = {
   set: [[-58, 'gold'], [-13, 'low-sun'], [0, 'sunset'], [15, 'dusk'], [32, 'late-dusk'], [57, 'dark-sky']],
 } as const;
 
-const phaseKind = { tower: 'quiet', organizing: 'builds', rfd: 'builds', tornado: 'tornado', rope: 'tornado', decay: 'quiet' } as const;
-
 const isOnTornado = ({ tornadoes }: StormLife, { at, beside }: PlacedTick) => !beside && tornadoes.some(({ start, end }) => at > start && at < end);
+
+const phaseKind = { tower: 'quiet', organizing: 'builds', rfd: 'builds', tornado: 'tornado', rope: 'tornado', decay: 'quiet' } as const;
 
 /** What a card shows as soon as its storm is there. */
 interface Awaited {
+  /** Of the storm, see `StormClient.jump`. */
+  readonly jump: number;
   readonly pose: CameraPose;
   readonly minute: number;
 }
@@ -82,12 +86,12 @@ export class Player {
   readonly #settings: Settings;
   readonly #toast = element('p', { className: 'toast', role: 'status' });
   readonly #narrow = matchMedia('(max-width: 760px)');
+  /** There is room for the cards or for the settings, not for both. */
+  readonly #small = matchMedia('(max-width: 760px), (max-height: 500px)');
 
   readonly #stormBar: Bar;
   readonly #dayBar: Bar;
   readonly #stormTime = element('strong');
-  /** There is room for the cards or for the settings, not for both. */
-  readonly #small = matchMedia('(max-width: 760px), (max-height: 500px)');
   readonly #stormText = element('span', { role: 'status' });
   readonly #dayTime = element('strong');
   readonly #lightText = element('span');
@@ -114,7 +118,10 @@ export class Player {
   /** The card that set the view, and what of it still waits for the storm. */
   #moment: number | null = null;
   #awaited: Awaited | null = null;
-  #isRunNew = false;
+  /** The jump to a new run that is not shown yet. */
+  #newRun: number | null = null;
+  /** Where the storm was in the last picture, and the jump that brought it there. */
+  #stormAt: { readonly pos: Vec2; readonly jump: number } | null = null;
   #lastStorm = Infinity;
   #spoken = { text: '', at: -Infinity };
   #addressTimer = 0;
@@ -229,16 +236,36 @@ export class Player {
     return linkTo(location.href, { run, storm: storm.time, isPlaying: storm.playing, minute: this.#minute, pose: pose() });
   }
 
-  /** Call it with every frame, after `StormClient.update`. `now` is the clock of the page, ms. */
+  /** Call it with every frame. `moment` is what `StormClient.update` gave for it, `now` the clock of the page, ms. */
+  show(moment: StormMoment | null, now: number): void {
+    if (moment) this.#follow(moment.state.pos);
+    this.update(now);
+  }
+
+  /**
+   * After a jump the storm is kilometers away. The camera goes along, so that it has the same view of the storm. It also goes along with a
+   * storm that plays very fast.
+   */
+  #follow(pos: Vec2): void {
+    const { storm, pose, place } = this.#options;
+    const last = this.#stormAt;
+    this.#stormAt = { pos, jump: storm.shownJump };
+    if (last && (last.jump !== storm.shownJump || storm.speed >= config.followFrom)) place(goAlong(pose(), last.pos, pos));
+  }
+
   update(now: number): void {
     const { storm, pose } = this.#options;
-    const { time, seeking } = storm;
+    const { time, shownJump } = storm;
     // Until a new storm is there, all of the picture before it stays: air, camera and light too.
-    if (this.#isRunNew && !seeking) {
-      this.#isRunNew = false;
+    if (this.#newRun !== null && shownJump >= this.#newRun) {
+      this.#newRun = null;
       this.#options.onRunShown();
     }
-    if (this.#awaited && !seeking) {
+    if (storm.failed) {
+      this.#awaited = null;
+      this.#moment = null;
+    }
+    if (this.#awaited && shownJump >= this.#awaited.jump) {
       const { pose: chosen, minute } = this.#awaited;
       this.#awaited = null;
       this.#options.place(chosen);
@@ -256,14 +283,15 @@ export class Player {
 
   #paint(now: number): void {
     const { storm } = this.#options;
-    const { time, playing, seeking } = storm;
+    const { time, playing, seeking, failed } = storm;
     const life = this.#life;
     const isNarrow = this.#narrow.matches;
     const clock = formatHour(this.#minute / 60);
     const light = lightText(this.#minute, this.#sun);
 
     setText(this.#stormTime, formatSeconds(time));
-    setText(this.#stormText, seeking ? calculatingText[isNarrow ? 1 : 0] : phaseText(life, time, isNarrow));
+    const form = isNarrow ? 1 : 0;
+    setText(this.#stormText, failed ? failedText[form] : seeking ? calculatingText[form] : phaseText(life, time, isNarrow));
     setText(this.#dayTime, clock);
     setText(this.#shortTime, clock);
     setText(this.#lightText, light);
@@ -286,7 +314,7 @@ export class Player {
         })).map((tick) => ({ ...tick, className: isOnTornado(life, tick) ? 'light' : '' })),
       };
     });
-    this.#stormBar.show(time, this.#spokenTime(`${formatSeconds(time)}, ${phaseText(life, time)}`, now), seeking);
+    this.#stormBar.show(time, this.#spokenTime(`${formatSeconds(time)}, ${phaseText(life, time)}`, now), seeking && !failed);
 
     const day = dayRange(this.#isWholeDay, this.#minute);
     const { rise, set } = this.#sun;
@@ -345,8 +373,8 @@ export class Player {
     if (this.#near) this.#near = nearRange(this.#life, second);
     this.#seed.value = String(this.#options.run.seed);
     this.#lastStorm = Infinity;
-    this.#isRunNew = true;
     this.#options.onRunChange(second);
+    this.#newRun = this.#options.storm.jump;
   }
 
   #setSeed(seed: number): void {
@@ -393,9 +421,14 @@ export class Player {
   }
 
   #changeSpeed(): void {
-    this.#speedNow = (this.#speedNow + 1) % config.speeds.length;
-    this.#options.storm.speed = config.speeds[this.#speedNow] ?? 1;
+    this.#setSpeed((this.#speedNow + 1) % config.speeds.length);
     this.update(performance.now());
+  }
+
+  /** `index` in `config.speeds` */
+  #setSpeed(index: number): void {
+    this.#speedNow = index;
+    this.#options.storm.speed = config.speeds[index] ?? 1;
   }
 
   #toggleZoom(): void {
@@ -423,7 +456,8 @@ export class Player {
     }
     this.#moment = i;
     this.#lastStorm = Infinity;
-    this.#awaited = { pose: poseOf(moment), minute: moment.minute };
+    this.#awaited = { jump: storm.jump, pose: poseOf(moment), minute: moment.minute };
+    this.#setSpeed(0); // else the moment is over at once
     this.update(performance.now());
   }
 

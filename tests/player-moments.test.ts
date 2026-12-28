@@ -5,7 +5,7 @@ import { parseCamera } from '../src/debug/camera-pose';
 import { parseStorm } from '../src/debug/storm-fields';
 import { parseTime } from '../src/game/clock';
 import { linkTo } from '../src/game/player/link';
-import { isStillThere, poseOf } from '../src/game/player/marked';
+import { goAlong, isStillThere, poseOf } from '../src/game/player/marked';
 import { createRun, dayOf } from '../src/game/run';
 import { PerspectiveCamera } from 'three/webgpu';
 import { placeCamera, poseOfCamera } from '../src/render/coordinates';
@@ -44,6 +44,15 @@ describe('the card that is marked', () => {
       placeCamera(camera, poseOf(moment));
       expect(isStillThere(moment, { storm: moment.storm, pose: poseOfCamera(camera) })).toBe(true);
     }
+  });
+});
+
+describe('a camera that goes along with the storm', () => {
+  it('keeps its place beside it, its height and its view, and comes back exactly', () => {
+    const pose = { position: [16_609, 6244, 1.7], heading: 5.1, pitch: 0.17 } as const;
+    const there = goAlong(pose, [13_781, 7_834], [34_290, 16_668]);
+    expect(there).toEqual({ position: [16_609 + 20_509, 6244 + 8834, 1.7], heading: 5.1, pitch: 0.17 });
+    expect(goAlong(there, [34_290, 16_668], [13_781, 7_834])).toEqual(pose);
   });
 });
 

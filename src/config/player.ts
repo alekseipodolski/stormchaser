@@ -2,6 +2,8 @@
 
 export const player = {
   speeds: [1, 10, 60], // TUNE, seconds of the storm per second
+  /** From this speed on the camera goes with the storm. Else it leaves the picture within a minute: at 60 it makes 600 m to 1.4 km per second. */
+  followFrom: 60, // TUNE
   /** Minutes since midnight that the bar of the day shows, and all of them. */
   usefulDay: [12 * 60, 21 * 60 + 30], // TUNE, the author, 2026-12-28
   wholeDay: [0, 24 * 60 - 1],

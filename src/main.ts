@@ -40,12 +40,13 @@ const showProblem = (problem: GpuProblem) => {
 };
 
 /** The first one stays. */
-function showNotice(text: string): void {
-  if (document.querySelector('#problem')) return;
+function showNotice(text: string): HTMLElement | null {
+  if (document.querySelector('#problem')) return null;
   const notice = document.createElement('p');
   notice.id = 'problem';
   notice.textContent = text;
   app?.append(notice);
+  return notice;
 }
 
 const run = createRun(location.search);
@@ -78,7 +79,11 @@ async function openScene(container: HTMLElement): Promise<void> {
     freeCamera.connect(view.canvas);
     view.onFrame((dt) => freeCamera.update(dt));
 
-    const storm = new StormClient((message) => showNotice(`The storm cannot be calculated: ${message}`));
+    let failure: HTMLElement | null = null;
+    const storm = new StormClient((message) => {
+      console.error(`The storm cannot be calculated: ${message}`);
+      failure ??= showNotice('This storm cannot be calculated. Choose another one or reload the page.');
+    });
     const { time: stormStart, playing } = parseStorm(location.search);
     storm.playing = playing;
     storm.start(run, stormStart);
@@ -133,7 +138,11 @@ async function openScene(container: HTMLElement): Promise<void> {
     container.append(player.element);
     view.onFrame((dt, now) => {
       const moment = storm.update(dt);
-      player.update(now);
+      player.show(moment, now);
+      if (failure && !storm.seeking) {
+        failure.remove();
+        failure = null;
+      }
       if (!moment) return;
       view.show(moment);
       container.dataset['storm'] = 'shown'; // the browser tests wait for it

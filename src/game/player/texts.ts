@@ -24,6 +24,8 @@ const tornadoTexts = {
 } as const;
 
 export const calculatingText = ['Calculating the storm…', 'Calculating…'] as const;
+/** When that has failed. */
+export const failedText = ['Calculation failed', 'Failed'] as const;
 
 /** What the storm does at this second. */
 export function phaseText({ phases, tornadoes, end, isCutOff }: StormLife, second: number, isShort = false): string {
