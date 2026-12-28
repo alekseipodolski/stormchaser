@@ -11,6 +11,7 @@ import type { StormRun } from '../storm/moment';
 import type { Cloud } from './cloud';
 import { directions, reflection } from './cloud-light';
 import { fromScene } from './coordinates';
+import { sunJumped } from './sky';
 import type { Sky } from './sky';
 
 // The exposure under the cloud, docs/SPEC.md section 10. It is computed from the light that falls around the camera and never
@@ -86,7 +87,7 @@ export interface Surroundings {
   readonly run: StormRun;
   readonly time: number;            // of the storm, s
   readonly place: Vec3;             // of the camera
-  readonly sun: SunPosition;        // `Sky.setTime` makes a new object
+  readonly sun: SunPosition;
 }
 
 /** Follows the light with a delay, in steps of the logarithm like the eye. */
@@ -103,7 +104,7 @@ export class Adaptation {
     const last = this.#last;
     this.#last = now;
     const passed = last ? now.time - last.time : 0;
-    const isNew = !last || last.run !== now.run || last.sun !== now.sun || passed <= 0 || passed > config.jumpTime
+    const isNew = !last || last.run !== now.run || sunJumped(last.sun, now.sun) || passed <= 0 || passed > config.jumpTime
       || hypot(...now.place.map((x, i) => x - (last.place[i] ?? NaN))) > config.jumpDistance;
     if (isNew) this.#opening = target;
     else {

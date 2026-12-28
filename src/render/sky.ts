@@ -4,9 +4,9 @@ import {
 } from 'three/webgpu';
 import type { Node, NodeMaterial as Material, WebGPURenderer } from 'three/webgpu';
 import { cameraPosition, float, mix, output, positionLocal, positionWorld, uniform, vec2, vec4 } from 'three/tsl';
-import { sunPosition, toJulianDay } from '../atmosphere/sun';
+import { separation, sunPosition, toJulianDay } from '../atmosphere/sun';
 import type { LocalTime, SunPosition } from '../atmosphere/sun';
-import { directLight, exposure as exposureConfig, hazeDays, place, tables } from '../config/sky';
+import { directLight, exposure as exposureConfig, hazeDays, place, sunJump, tables } from '../config/sky';
 import type { HazeOfDay } from '../config/sky';
 import { overcast } from '../config/overcast';
 import { MoodNodes } from './mood';
@@ -18,6 +18,9 @@ import type { Haze, SkyReaders } from './sky-nodes';
 import { byDay } from './by-day';
 
 const { cos, max, PI, sin } = Math;
+
+/** Whether the time of day jumped between two frames. A clock that runs moves the sun much less. */
+export const sunJumped = (before: SunPosition, now: SunPosition): boolean => separation(before, now) > sunJump * PI / 180;
 
 type Float = Node<'float'>;
 type Color3 = Node<'vec3'>;

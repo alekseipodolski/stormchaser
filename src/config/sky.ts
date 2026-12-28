@@ -121,6 +121,12 @@ export const exposure = {
 } as const;
 
 /**
+ * Degrees that the sun moves between two frames after which its light counts as another one: the collected picture of the cloud is dropped, its light is
+ * computed at once, and the exposure does not adapt. In 60 frames a second the clock passes it at about 700 times its real speed.
+ */
+export const sunJump = 0.05; // TUNE
+
+/**
  * How much the exposure opens under the cloud, src/render/exposure.ts. It follows the share of the light of a clear day that
  * reaches the surroundings of the camera, and only in part, so it stays darker there than outside.
  */

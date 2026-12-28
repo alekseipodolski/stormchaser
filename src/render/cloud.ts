@@ -6,6 +6,7 @@ import type { Node, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 import {
   Break, Fn, If, Loop, cameraProjectionMatrix, exp, float, fract, int, interleavedGradientNoise, mix, outputStruct, positionGeometry, property, screenUV, texture, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
+import type { SunPosition } from '../atmosphere/sun';
 import type { Vec2 } from '../atmosphere/types';
 import { anvilVeil, cloudDrawing as config, cloudOptics, lowSun } from '../config/cloud-drawing';
 import { cirrusDrawing } from '../config/cirrus';
@@ -25,6 +26,7 @@ import { createFunnelNodes } from './funnel-nodes';
 import type { VortexRay } from './funnel-nodes';
 import { FunnelRays } from './funnel-rays';
 import { reliefAt, sunThroughGaps, undersideLight } from './overcast';
+import { sunJumped } from './sky';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 import { byDay, onClearDay } from './by-day';
@@ -145,7 +147,7 @@ export class Cloud {
   #moment: StormMoment | null = null;
   #shape: CloudFrame | null = null;
   #vortex: FunnelFrame | null = null;
-  #last: { time: number; run: StormMoment['run']; sun: number; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
+  #last: { time: number; run: StormMoment['run']; sun: SunPosition; camera: Vector3; pos: Vec2; origin: Vec2 } | null = null;
   #count = 0;
 
   constructor(sky: Sky, weather?: CloudWeather) {
@@ -207,8 +209,8 @@ export class Cloud {
     this.#resize(renderer);
     const [origin, { run, state }] = [this.#origin, moment];
     const last = this.#last;
-    const sun = this.#sky.sun.apparentElevation + 10 * this.#sky.sun.azimuth;
-    const isNewLight = !last || last.run !== run || last.sun !== sun || Math.abs(state.time - last.time) > config.jumpTime;
+    const { sun } = this.#sky;
+    const isNewLight = !last || last.run !== run || sunJumped(last.sun, sun) || Math.abs(state.time - last.time) > config.jumpTime;
     const isNew = isNewLight || last.origin[0] !== origin[0] || last.origin[1] !== origin[1]
       || last.camera.distanceTo(camera.position) > config.jumpDistance;
     if (isNew) this.#count = 0;

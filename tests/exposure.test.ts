@@ -164,6 +164,15 @@ describe('the adaptation', () => {
     for (const step of [1 / 8, 1 / 4, 1 / 2]) expect(Math.abs(play(step) / play(1 / 64) - 1)).toBeLessThan(0.02);
   });
 
+  it('goes on while the clock runs', () => {
+    for (const speed of [1, 60]) {
+      const adaptation = new Adaptation();
+      adaptation.follow(1, start, 0);
+      const { sun } = new Sky({ ...startTime, hour: startTime.hour + speed / 60 / 3600 });
+      expect(adaptation.follow(3, after(1 / 60, { sun }), 1 / 60), `${speed}`).toBeLessThan(1.1);
+    }
+  });
+
   it('begins anew after a jump and while the storm stands still', () => {
     for (const now of [
       after(config.jumpTime + 1), after(-1), after(0), after(1, { run: { ...run } }), after(1, { sun: night.sun }),
