@@ -138,12 +138,14 @@ export class NearRain {
 
   /** Light of the rain at the camera in a direction, kcd/m². The place is the same everywhere, so the vertices are enough. */
   #light(direction: Vector3Node): Vector3Node {
-    const parts = (name: 'once' | 'again' | 'even') => varying(Fn(() =>
-      this.#rain.lightParts(this.#cloud.nodes.placeOf(cameraPosition).toVar(), this.#rain.atCamera)[name])());
+    const parts = (...names: ('once' | 'again' | 'deep' | 'even')[]) => varying(Fn(() => {
+      const light = this.#rain.lightParts(this.#cloud.nodes.placeOf(cameraPosition).toVar(), this.#rain.atCamera);
+      return names.map((name) => light[name]).reduce((sum, part) => sum.add(part));
+    })());
     const cosine = direction.dot(this.#sky.toSun).toVar();
     const { asymmetry, second } = cloudOptics;
     return parts('once').mul(henyeyGreenstein(cosine, asymmetry))
-      .add(parts('again').mul(henyeyGreenstein(cosine, asymmetry * second.asymmetry))).add(parts('even'));
+      .add(parts('again').mul(henyeyGreenstein(cosine, asymmetry * second.asymmetry))).add(parts('deep', 'even'));
   }
 
   /** The rain between two distances from the camera, m, as one picture in front of what is behind it. */

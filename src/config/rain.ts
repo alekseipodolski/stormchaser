@@ -137,6 +137,18 @@ export const rainSnow = {
 } as const;
 
 /**
+ * A trial until the author has decided, `?snow=1`: the sunlight on that snow near sunset. The loss of `lowSun.real` ends there, for the rain and the snow
+ * within 20 minutes, and the anvil never has it. So white snow became brighter than the anvil and stood before it as a pale patch. With less than this
+ * the patch sinks into the anvil from the rear altogether, but from the front left the lit strands of the snow are lost.
+ */
+export const snowAtSunset = {
+  isOn: false,
+  most: 0.65, // TUNE, share of the sunlight that the snow has at most, when the sun is lower than the second of `lowSun.elevations`
+  pale: 0.6, // TUNE, `rainSnow.pale` for the sunlight then: it is warm
+  warms: [5, 0.5], // TUNE, degrees of the sun, between which that comes in
+} as const;
+
+/**
  * Rain that is drawn thinner before the foot of the tower, accepted by the author in motion on 2026-12-28. Seen from the rear, a band of heavy rain 2 to 4 km
  * wide stands before it, with an optical thickness of 3 to 5 for every km although `veil` is taken off, and nothing of the tower was seen under 4 to 5 km.
  * Only the drawing: the map, the radar and the drops near the camera do not change. On a day with a tornado wrapped in rain all of the rain stays.

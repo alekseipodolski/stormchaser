@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { playback } from '../src/config/playback';
-import { isCloudDrawn, parseFieldOptions } from '../src/debug/field-options';
+import { isCloudDrawn, parseFieldOptions, parseTrial } from '../src/debug/field-options';
 import { parseStorm } from '../src/debug/storm-fields';
 
 it('reads the options of the field from the address', () => {
@@ -18,6 +18,11 @@ it('reads the share of the blades from the address', () => {
 it('leaves out the cloud only if the address says so', () => {
   expect(isCloudDrawn('?cloud=0')).toBe(false);
   for (const search of ['', '?cloud', '?cloud=1', '?grass=0']) expect(isCloudDrawn(search)).toBe(true);
+});
+
+it('has the trial of the snow only if the address says so', () => {
+  expect(parseTrial('?snow=1')).toBe(true);
+  for (const search of ['', '?snow=0', '?snow', '?snow=yes']) expect(parseTrial(search)).toBe(false);
 });
 
 it('reads the moment of the storm from the address', () => {
