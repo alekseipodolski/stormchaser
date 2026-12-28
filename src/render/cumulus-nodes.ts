@@ -1,9 +1,10 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { Break, If, Loop, exp, float, int, mix, renderGroup, texture, uniform, vec3, vec4 } from 'three/tsl';
+import { ease } from '../atmosphere/numeric';
 import type { Vec2 } from '../atmosphere/types';
 import { cloudDrawing } from '../config/cloud-drawing';
-import { cumulusDrawing as config, cumulusField, cumulusNearStorm, cumulusOptics } from '../config/cumulus';
+import { cumulusAtDusk, cumulusDrawing as config, cumulusField, cumulusNearStorm, cumulusOptics } from '../config/cumulus';
 import { sun } from '../config/sky';
 import { cumulusHeldBack } from '../storm/cumulus';
 import type { CumulusField } from '../storm/cumulus';
@@ -30,6 +31,9 @@ function mapTexture(data: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, si
 }
 
 const wrap = (value: number, period: number) => value - Math.floor(value / period) * period;
+
+/** How far `cumulusAtDusk` is, 0..1, for a height of the sun in degrees. */
+export const cumulusDusk = (degrees: number): number => ease((degrees - cumulusAtDusk.sun[0]) / (cumulusAtDusk.sun[1] - cumulusAtDusk.sun[0]));
 
 /** Extinction, 1/m, at a height over the base, m. */
 const extinctionAt = (over: Float): Float => over.max(0).div(100).pow(cumulusOptics.power).mul(cumulusOptics.at100);
@@ -70,6 +74,9 @@ export class CumulusNodes {
   readonly #anvil = uniform(0).setGroup(renderGroup);
   /** From a place in the shadow of the anvil to the anvil, m, east and north. */
   readonly #toAnvil = uniform(new Vector2()).setGroup(renderGroup);
+  /** Whether they have the light of `cumulusAtDusk`. */
+  isDim: boolean = cumulusAtDusk.isOn;
+  readonly #dusk = uniform(0).setGroup(renderGroup);
   readonly #sky: Sky;
   readonly #cloud: CloudNodes;
   readonly #light: CloudLight;
@@ -101,6 +108,7 @@ export class CumulusNodes {
     const { azimuth, apparentElevation } = this.#sky.sun;
     const way = apparentElevation > 0 ? Math.min(cloud.top / Math.tan(apparentElevation), cumulusNearStorm.farthestShadow) : 0;
     this.#toAnvil.value.set(Math.sin(azimuth) * way, Math.cos(azimuth) * way);
+    this.#dusk.value = this.isDim ? cumulusDusk(apparentElevation * 180 / Math.PI) : 0;
     this.#storm.value = cumulusHeldBack(cloud, state);
     this.#anvil.value = cloud.develops ? 1 : 0;
   }
@@ -284,8 +292,13 @@ export class CumulusNodes {
             const shadow = passing(around.sunThickness).oneMinus().toVar();
             const part = mix(float(1), config.inShadow, shadow).toVar();
             const besides = around.sky.oneMinus().mul(config.beside).add(share.mul(config.besides));
-            const fromSky = ambient.above.mul(around.sky).mul(mix(part, 1, share)).add(ambient.above.dot(brightness).mul(besides)).mul(passing(column));
-            const fromGround = mix(ambient.below, vec3(ambient.below.dot(brightness)), config.neutral);
+            // Without the sun nothing is warm, and the white from it and the blue from the sky no longer add up to gray, see `cumulusAtDusk`.
+            const skyLight = ambient.above.dot(brightness).toVar();
+            const dyed = (gray: Vector3Node) => mix(gray, ambient.above.mul(gray.dot(brightness).div(skyLight.max(1e-6))), this.#dusk.mul(cumulusAtDusk.blue));
+            const toTop = passing(column).toVar();
+            const fromAbove = ambient.above.mul(around.sky).mul(mix(part, 1, share)).mul(toTop.mul(toTop).mul(this.#dusk.mul(cumulusAtDusk.tops)).oneMinus());
+            const fromSky = fromAbove.add(dyed(vec3(skyLight)).mul(besides)).mul(toTop);
+            const fromGround = dyed(mix(ambient.below, vec3(ambient.below.dot(brightness)), config.neutral));
             // It takes the color of the shadow as the storm beside it does. In the sun it keeps its own.
             const everywhere = this.#light.shade(fromSky.add(fromGround.mul(below).mul(around.ground).mul(part)), mix(float(1), around.sky, shadow));
             const left = exp(loss.mul(step).negate()).toVar();
