@@ -8,18 +8,19 @@ export interface Drawing {
   readonly isLit: (x: number, y: number) => boolean;
 }
 
-/** The triangle of the camera that plays, in the points of the letters. */
+/** The triangle of the camera that plays, in the points of the letters. One point higher than they are, see `half` in early.ts. */
 const play = [
-  '##.....',
-  '####...',
-  '######.',
-  '#######',
-  '######.',
-  '####...',
-  '##.....',
+  '##......',
+  '####....',
+  '######..',
+  '########',
+  '########',
+  '######..',
+  '####....',
+  '##......',
 ];
 
-export const playSign: Drawing = { width: 7, height: play.length, isLit: (x, y) => play[y]?.[x] === '#' };
+export const playSign: Drawing = { width: 8, height: play.length, isLit: (x, y) => play[y]?.[x] === '#' };
 
 /** Letters of 5 x 7 points. A word is a line from point to point, each written as x and y. */
 const strokes: Record<string, string> = {

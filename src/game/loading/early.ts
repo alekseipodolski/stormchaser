@@ -36,7 +36,9 @@ function show(): void {
   const values = {
     ground: isClean ? config.ground.clean : config.ground.blue, point: `${point}px`, opacity: config.opacity, fade: `${config.fade}ms`,
     'shade-edge': config.shade[0], 'shade-middle': config.shade[1],
-    beside: `${Math.round(12 * point / 4) * 4}px`, // from the triangle to the row, whole pixels as in `draw`
+    beside: `${Math.round(13 * point / 4) * 4}px`, // from the triangle to the row, whole pixels as in `draw`
+    // The triangle stands half a point lower, in the middle of the line. Only where that is a whole pixel.
+    half: `${Number.isInteger(devicePixelRatio) ? Math.round(point * devicePixelRatio / 2) / devicePixelRatio : 0}px`,
   };
   for (const [name, value] of Object.entries(values)) root.style.setProperty(`--${name}`, String(value));
   document.body.append(root);

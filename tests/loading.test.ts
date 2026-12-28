@@ -50,9 +50,9 @@ describe('the signs', () => {
     expect(picture(write('P1'))).toEqual(['####....#..', '#...#..##..', '#...#...#..', '####....#..', '#.......#..', '#.......#..', '#......###.']);
   });
 
-  it('have a triangle as high as a letter', () => {
+  it('have a triangle one point higher than a letter', () => {
     expect(picture(playSign).every((line) => line.length === playSign.width)).toBe(true);
-    expect(playSign.height).toBe(write('8').height);
+    expect(playSign.height).toBe(write('8').height + 1);
   });
 });
 
