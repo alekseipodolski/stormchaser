@@ -491,6 +491,7 @@ Proposed shares, no statistics were found: about half usual days with haze, a qu
 ### Stage 3. Chase prototype
 
 - [ ] **Before the stage begins** (the author, 2026-12-28): a new design of the control panel. It is not clear how to use it, and the sliders for the time of the storm and of the day are too small. The visual designer draws several sketches after best practice, the author chooses, then a developer builds it
+  - Chosen by the author on 2026-12-28 from four sketches: the player (A), two wide bars at the bottom for the time of the storm and of the day, together with the cards of beautiful moments (from C). The player has to be lower and its controls smaller; the designer draws this next
 
 - [ ] To decide at the beginning: is the rain behind the tower too heavy for a classic storm? The meteorologist estimates 3 to 10 mm/h, in strands 15 to 25, instead of 30 to 105. A change touches radar, rain and the way from behind, so it was left out of the look on 2026-12-28 (the author). Notes: `.scratch/meteorology/assessment-rear-foot.md`, `.scratch/chasing/review-rear-view.md`
 - [ ] Generated flat map of 64×64 km, new for every run, with a one-mile road grid and three surface types
