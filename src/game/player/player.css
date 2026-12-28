@@ -370,6 +370,8 @@
 /* A phone on its side or a tablet: the panel of a computer with higher bars. */
 @media (min-width: 761px) and (pointer: coarse) {
   .player .panel { grid-template-rows: 40px 40px; height: 88px; }
+  .player .of-storm { translate: 0 5px; }
+  .player .of-day { translate: 0 -5px; }
   .player .bar .bubble { bottom: 44px; }
   .player .bar.day .bubble { bottom: 84px; }
   .player .cards { bottom: calc(var(--low) + 96px); }
