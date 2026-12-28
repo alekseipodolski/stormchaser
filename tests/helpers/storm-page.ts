@@ -343,7 +343,7 @@ export async function compareRain(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
   const eye = uniform(new Vector3());
@@ -422,7 +422,7 @@ export async function compareRainBetween(forceWebGL: boolean) {
   const { renderer, backend } = await createRenderer(forceWebGL);
   const { sky } = createCloudScene(renderer);
   const storm = createStormNodes();
-  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() });
+  const cloud = new Cloud(sky, { storm, lightning: new LightningLight() }, 0); // the rain of the map, without the curtain that is only drawn
   const { rain } = cloud;
   if (!rain) throw new Error('There is no rain.');
   const [near, far] = [3300, 7100]; // m
