@@ -1819,7 +1819,7 @@ On a way from 3.5 km outward in steps of 100 m no jump of the light was found wh
 
 **The field under the storm.**
 
-- *The shadow of the storm* was lost at some places: plants got at least 0.35 of the light of the strip of sky at the horizon even where the storm hides all of it. Now it is 0.12, `lowSun.stripOnField`. In the open it stays 0.9.
+- *The shadow of the storm* was lost at some places: plants got at least 0.35 of the light of the strip of sky at the horizon even where the storm hides all of it. With 0.12, `lowSun.stripOnField`, the shadow came back, but near the tornado the field was up to a quarter darker, and at 20:45 it had only 0.55 of its brightness of 20:30. Since 2026-12-28 it is 0.35 again: with it the author accepted the picture in motion and the lighter dusk, and `tests/browser/dusk.spec.ts` holds it. So the shadow of the storm on the field is weaker at these places. In the open it stays 0.9.
 - *The feet of the stalks* were darker than the ground between them, so the stalks stood out from it, most of all where the wind lays them down: it made the ground brighter and not the feet. Now the ground close by has 0.45 of the light of the whole stand, `canopy.floorShade`, and the feet 0.5, whatever the wind does. By the law of Beer 8 to 22% of the light would reach the soil under wheat with a leaf area of 3 to 5; it is more here, because the drawn stand is thinner. Under plants lower than 0.3 m, corn and stubble, the ground is lighter than that. They are not on the map now.
 
 **Private memory.** The largest shader, "cloud rays" of a clear day, now has 8124 of the 8192 bytes that WGSL allows. The detail of the anvil is a function of its own in the shader (`sheetOfAnvil`), so its variables do not count there.
