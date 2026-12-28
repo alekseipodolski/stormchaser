@@ -137,8 +137,10 @@ test('gives each bar what is over it, and a drag stays with its bar', async ({ p
   await page.mouse.move(at(0.4), border + 10);
   await expect(bubble).toHaveText(/^15:4\d  Afternoon$/);
   await page.mouse.down();
-  await page.mouse.move(at(0.9), border - 15, { steps: 5 });
-  await expect(bubble).toHaveText(/^20:3\d  Golden light$/);
+  await page.mouse.move(at(0.85), border - 15, { steps: 5 });
+  await expect(bubble).toHaveText(/^20:0\d  Golden light$/);
+  await page.mouse.move(at(0.9), border - 15);
+  await expect(bubble).toHaveText(/^20:3\d  Sunset 20:43$/); // within 13 px of the sign
   await expect(dayTime(page)).toHaveText(/^20:3\d$/);
   await expect(stormTime(page)).toHaveText(chosen);
   await page.mouse.move(at(1) + 300, border - 100);
