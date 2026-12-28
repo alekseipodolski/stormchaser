@@ -1,14 +1,15 @@
-import { Vector2, Vector3 } from 'three/webgpu';
+import { Vector2, Vector3, Vector4 } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { Break, Fn, If, Loop, exp, float, int, luminance, max, mix, renderGroup, uniform, vec2, vec3 } from 'three/tsl';
 import { ease } from '../atmosphere/numeric';
 import { overcast } from '../config/overcast';
 import { cloudOptics, lowSun } from '../config/cloud-drawing';
-import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts, rainSnow as snow } from '../config/rain';
+import { nearRain, openStrip as strip, rainDrawing as config, rainOptics, rainShafts as shafts, rainSnow as snow, towerFoot } from '../config/rain';
 import { rainbow } from '../config/rainbow';
 import { rainBands } from '../config/precipitation';
 import { noiseSize } from '../storm/cloud-noise';
 import type { MapPair, StormMoment } from '../storm/moment';
+import type { CloudFrame } from '../storm/cloud';
 import { bandsAt } from '../storm/rain-bands';
 import { hailFactor, hailSlope, rainExtinction, rainFactor, rainPower, wetBox } from '../storm/rain-optics';
 import { angularShare } from '../storm/vortex';
@@ -20,6 +21,7 @@ import { passing } from './cloud-light';
 import type { CloudLight } from './cloud-light';
 import type { CloudNodes } from './cloud-nodes';
 import type { LightningNodes } from './lightning';
+import { footSeenFrom } from './tower-foot';
 import type { Sky } from './sky';
 import type { StormNodes } from './storm-nodes';
 import { byDay } from './by-day';
@@ -98,6 +100,9 @@ export class RainNodes {
   readonly shaftShare = uniform(1).setGroup(renderGroup);
   /** 0 leaves out the snow of `rainSnow`, also for comparisons with the map. */
   readonly snowShare = uniform(1).setGroup(renderGroup);
+  /** Whether the rain before the foot of the tower is drawn thinner, `towerFoot`. */
+  isFootClear: boolean = towerFoot.isOn;
+  readonly #foot = uniform(new Vector4(0, 0, 0, 0)).setGroup(renderGroup);  // the middle of the tower, and the way from there to the camera, as long as the share of `towerFoot`
   readonly #bandStep = uniform(1e7).setGroup(renderGroup);  // m, the longest step in the bands of rain-bands.ts, without them no limit
   readonly #rainbow = createRainbow();
   readonly #snowLean = uniform(new Vector2()).setGroup(renderGroup);  // as `#lean`, for the snow right under its cells
@@ -139,6 +144,13 @@ export class RainNodes {
       if (fallen) fallen.value = state.time * speed / (tile * stretch) % 1;
     }
     this.#updateSnow(field, state);
+  }
+
+  /** Takes the place of the camera from the mesocyclone, m. `wrapped`: the tornado is hidden in rain on this day. */
+  look({ x, y }: Vector3, { tower, flank }: CloudFrame, wrapped: boolean): void {
+    const { toEye, share } = footSeenFrom([x, y], [tower.x, tower.y], flank.along);
+    const seen = this.isFootClear && !wrapped ? share : 0;
+    this.#foot.value.set(tower.x, tower.y, toEye[0] * seen, toEye[1] * seen);
   }
 
   #updateSnow({ backgroundU, backgroundV }: WindField, { pos, time }: StormState): void {
@@ -238,6 +250,7 @@ export class RainNodes {
         density.assign(mix(float(1), strand.div(snow.densest), apart.mul(isSnow)));
       });
       water.mulAssign(this.#veilAt(place.z, water));
+      this.#clearFoot(place, water);
       If(water.greaterThan(1e-6), () => {
         const shaft = this.#shaft(place).toVar();
         water.mulAssign(mix(shaft, 1, isSnow));
@@ -245,6 +258,18 @@ export class RainNodes {
       });
       return vec2(water, density);
     }).setLayout({ name: 'rainAndSnow', type: 'vec2', inputs: [{ name: 'place', type: 'vec3' }] }) as RainAt;
+  }
+
+  /** Makes an extinction that is drawn, a variable, less before the foot of the tower. */
+  #clearFoot(place: Vector3Node, water: Float): void {
+    const share = this.#foot.zw.length().toVar();
+    If(share.greaterThan(0), () => {
+      const away = place.xy.sub(this.#foot.xy).toVar();
+      const toEye = this.#foot.zw.div(share).toVar();
+      const aside = away.x.mul(toEye.y).sub(away.y.mul(toEye.x)).abs();
+      const where = away.dot(toEye).smoothstep(...towerFoot.before).mul(aside.smoothstep(...towerFoot.aside).oneMinus()).mul(place.z.smoothstep(...towerFoot.heights).oneMinus());
+      water.divAssign(water.div(towerFoot.most).mul(where).mul(share).add(1));
+    });
   }
 
   /** Light of rain at a place, whiter where snow falls: that of the sun, and the rest. Also a function of its own. */

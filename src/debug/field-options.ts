@@ -1,3 +1,5 @@
+import { forwardFlank } from '../config/cloud';
+import { towerFoot } from '../config/rain';
 import { hazeDays } from '../config/sky';
 import type { HazeKind } from '../config/sky';
 import type { FieldOptions } from '../render/field';
@@ -31,6 +33,13 @@ export function isCumulusDrawn(search: string): boolean {
 /** `?cirrus=0` leaves out the thin ice cloud high above, to compare the pictures. */
 export function isCirrusDrawn(search: string): boolean {
   return new URLSearchParams(search).get('cirrus') !== '0';
+}
+
+/** `?foot=1` and `?shelf=1`: the trials `towerFoot` of src/config/rain.ts and `sheetShorter` of src/config/cloud.ts, 0 without them. */
+export function parseTrial(search: string, name: 'foot' | 'shelf'): boolean {
+  const chosen = new URLSearchParams(search).get(name);
+  const isOn = name === 'foot' ? towerFoot.isOn : forwardFlank.sheetShorter.isOn;
+  return chosen === '0' || chosen === '1' ? chosen === '1' : isOn;
 }
 
 /** `?haze=clear`, `usual` or `thick`: the air of another day, to compare the pictures. null without it or with another word. */

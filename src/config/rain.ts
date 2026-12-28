@@ -136,6 +136,23 @@ export const rainSnow = {
   lit: 0.25, // TUNE
 } as const;
 
+/**
+ * A trial until the author has decided, `?foot=1`: rain that is drawn thinner before the foot of the tower. Seen from the rear, a band of heavy rain 2 to 4 km
+ * wide stands before it, with an optical thickness of 3 to 5 for every km although `veil` is taken off, and nothing of the tower was seen under 4 to 5 km.
+ * Only the drawing: the map, the radar and the drops near the camera do not change. On a day with a tornado wrapped in rain all of the rain stays.
+ */
+export const towerFoot = {
+  isOn: false,
+  most: 1.5e-4, // TUNE, 1/m, the extinction that the heaviest rain comes near to there
+  /** m from the middle of the tower toward the camera, between which this begins. Rain behind the tower stays as it is. */
+  before: [-1000, 2000], // TUNE
+  aside: [6000, 10_800], // TUNE, m to the side of the line from the tower to the camera, between which it ends
+  heights: [6000, 9600], // TUNE, m over the ground, the same
+  /** Cosines of the angle between the way to the camera and the rear end of the rain, between which it comes in: from the front and the left all rain stays. */
+  fromRear: [0.1, 0.5], // TUNE
+  away: [8000, 14_000], // TUNE, m from the tower to the camera, the same: near it one drives into this rain, and the curtains around the tornado stay
+} as const;
+
 /** Shafts in the curtains. They are only drawn: the map of the rain, and with it the radar, is smooth. */
 export const rainShafts = {
   tiles: [7000, 1700], // TUNE, m, after which the large and the small ones repeat; the widest are an eighth of it

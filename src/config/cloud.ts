@@ -78,6 +78,8 @@ export const forwardFlank = {
    * `besideTower`, m. Only in the picture: for the light it is whole and stands there for the light rain, whose shadow the grid of the light does not have.
    */
   sheetRim: { from: -2500, fades: 600, torn: 1500, behind: 3, besideTower: [300, 2300] }, // TUNE
+  /** A trial until the author has decided, `?shelf=1`: by so many m it dissolves earlier, or it stuck out of the rain as a tongue of 3 to 4 km. */
+  sheetShorter: { isOn: false, by: 2500 }, // TUNE
   /**
    * Under the anvil the tower and the core of the heavy rain are one round column: its middle lies `toRain` m from that of the tower toward the heaviest
    * rain, its radius is `radius` m at the base and grows by `widening` for every m up. That gives 13 km at a height of 6 km, an estimate of the research.

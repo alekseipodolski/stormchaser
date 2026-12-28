@@ -219,6 +219,7 @@ export class Cloud {
 
     for (const name of ['place', 'forward', 'right', 'down'] as const) this.#before[name].value.copy(this.#eye[name].value);
     this.#look(camera, [state.pos[0] - origin[0], state.pos[1] - origin[1]]);
+    if (this.#shape) this.rain?.look(this.#eye.place.value, this.#shape, run.wrapped);
     this.#newOnly.value = isNew ? 1 : 0;
     this.#frame.value = this.#count % 64;
     const { x, y } = this.#eye.place.value;
