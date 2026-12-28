@@ -2,6 +2,7 @@ import { generateSounding } from '../../src/atmosphere/hodograph';
 import { dayIndices } from '../../src/atmosphere/indices';
 import { ease } from '../../src/atmosphere/numeric';
 import type { Vec2, Vec3 } from '../../src/atmosphere/types';
+import { forwardFlank } from '../../src/config/cloud';
 import { cloudDrawing, cloudLight, cloudOptics } from '../../src/config/cloud-drawing';
 import { hodographs } from '../../src/config/day';
 import { land } from '../../src/config/field';
@@ -989,8 +990,12 @@ const cloudViews = {
 /**
  * Looks for places where the picture shows the sky through a thick cloud. In the first picture after a jump a pixel comes from
  * the 3x3 rays around it, so only pixels are taken around which `cloudAt` lets nothing pass as far as these rays reach.
+ *
+ * The rim of the sheet over the rain dissolves in the picture on purpose, and `cloudAt` does not know that. Here it stays whole, so that every hole is a
+ * ray that did not reach the end of the cloud. Each test has a page of its own, so no other one gets this rim.
  */
 export async function seeThroughCloud(forceWebGL: boolean, day: keyof typeof hodographs, seed: number) {
+  Object.assign(forwardFlank.sheetRim, { fades: 1e9 });
   const { renderer, backend } = await createRenderer(forceWebGL);
   const [w, h] = [160, 90];
   renderer.setDrawingBufferSize(w, h, 1);
