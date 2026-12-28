@@ -153,9 +153,10 @@ export class Bar {
   }
 
   #point({ clientX, type }: PointerEvent): void {
-    const { left } = this.element.getBoundingClientRect();
+    // Measured here: just after the player has opened, `#width` is still that of the hidden bar, 0.
+    const { left, width } = this.element.getBoundingClientRect();
     const [from, to] = this.range;
-    const value = this.#options.choose(valueAt(this.range, (clientX - left) / this.#width), (to - from) / this.#width);
+    const value = this.#options.choose(valueAt(this.range, (clientX - left) / width), (to - from) / width);
     setText(this.#bubble, this.#options.describe(value));
     // Within the window also at the ends of the bar.
     const half = this.#bubble.offsetWidth / 2 + 8;
