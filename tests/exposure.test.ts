@@ -1,5 +1,5 @@
 import { Vector3 } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { generateSounding } from '../src/atmosphere/hodograph';
 import { dayIndices } from '../src/atmosphere/indices';
 import type { Vec2, Vec3 } from '../src/atmosphere/types';

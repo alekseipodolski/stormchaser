@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import golden from '../reference/golden.json';
 import { deficitShare, funnelRadius, pressureDeficit, tangentialShare, touchdownSpeed } from '../src/storm/vortex';
 import { expectShare } from './helpers/soundings';

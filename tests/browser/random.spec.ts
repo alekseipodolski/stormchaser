@@ -20,7 +20,7 @@ async function bundleRandom(): Promise<string> {
 }
 
 // The built page does not give access to the generator, so it runs on an empty page.
-test('gives the same random numbers as in Node', async ({ page }) => {
+test('gives the same random numbers as in the unit tests', async ({ page }) => {
   await page.addScriptTag({ content: await bundleRandom() });
   const values = await page.evaluate(({ count, points, runSeed }) => {
     const { createRandom, randomAt, streams } = (window as unknown as { stormRandom: typeof Random }).stormRandom;

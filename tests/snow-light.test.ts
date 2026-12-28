@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { lowSun } from '../src/config/cloud-drawing';
 import { rainSnow, snowAtSunset } from '../src/config/rain';
 import { snowSunlight } from '../src/render/snow-light';

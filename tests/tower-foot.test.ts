@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { towerFoot } from '../src/config/rain';
 import { footSeenFrom } from '../src/render/tower-foot';
 

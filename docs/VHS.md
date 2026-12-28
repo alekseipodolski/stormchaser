@@ -1,6 +1,6 @@
 # The VHS mode
 
-Specification of a mode that shows the game as if filmed with a camcorder of the nineties. **Put off by Aleksei on 2026-12-26**, so as not to get lost in details. Everything that is needed to begin is here.
+Specification of a mode that shows the game as if filmed with a camcorder of the nineties. **Put off by the author on 2026-12-26**, so as not to get lost in details. Everything that is needed to begin is here.
 
 ## What is decided
 
@@ -13,7 +13,7 @@ Specification of a mode that shows the game as if filmed with a camcorder of the
 
 ## What makes the look
 
-Numbers from Aleksei's research of 2026-12-26. "Read" was read at its source, "summary" is known only from a search result, "estimate" has no source. Studies that rank these features were not found, so the order is an estimate too.
+Numbers from the author's research of 2026-12-26. "Read" was read at its source, "summary" is known only from a search result, "estimate" has no source. Studies that rank these features were not found, so the order is an estimate too.
 
 | Feature | Why | Value |
 | --- | --- | --- |
@@ -97,14 +97,14 @@ For Web Audio, estimates unless marked: 100 Hz to 10 kHz (summary), hiss 42 dB b
 
 ## Done when
 
-- the look equals the accepted draft with less noise, on WebGPU and WebGL 2, by day, at sunset, in the dark and with lightning, and Aleksei accepts it in motion and not only in pictures;
+- the look equals the accepted draft with less noise, on WebGPU and WebGL 2, by day, at sunset, in the dark and with lightning, and the author accepts it in motion and not only in pictures;
 - the clean picture and its speed are unchanged;
 - the limit of flashes is shown to hold;
 - the cost of the passes and the gain of the size are measured on the M4 Max and a weak Mac.
 
 ## Films to compare with
 
-Only to look at, never to copy or publish. Aleksei's research did not check them frame by frame.
+Only to look at, never to copy or publish. The author's research did not check them frame by frame.
 
 - Andover, Kansas, 26 April 1991: [Duke Evans](https://www.ksn.com/video/andover-tornado-april-26-1991-courtesy-duke-evans/6568152/), and the [camera of a police car](https://commons.wikimedia.org/wiki/File:1991_Andover_Tornado_Police_Dashcam_footage.webm), the view from a car
 - Hesston, Kansas, 13 March 1990: [one](https://www.youtube.com/watch?v=LU4Nd4s-iiA), [two](https://www.youtube.com/watch?v=ZZo35lH24IQ)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import golden from '../reference/golden.json';
 import { liftParcel } from '../src/atmosphere/parcel';
 import { weismanKlemp } from '../src/atmosphere/profile';

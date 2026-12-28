@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { flightStorm } from '../src/config/benchmark';
 import { recordFlightStorm } from '../src/debug/benchmark-storm';
 

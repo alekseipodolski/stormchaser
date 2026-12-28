@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { createRandom, randomAt, streams, threefry4x32 } from '../src/storm/random';
 import { lattice, seed, sequence } from './helpers/random-values';
 

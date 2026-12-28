@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { mixedOrder } from '../src/render/ray-blocks';
 
 it('stores every block of rays in a place of its own and finds it again', () => {

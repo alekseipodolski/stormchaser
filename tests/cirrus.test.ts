@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { generateSounding } from '../src/atmosphere/hodograph';
 import { cirrusField } from '../src/config/cirrus';
 import { hodographs } from '../src/config/day';

@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import type { Vec3 } from '../src/atmosphere/types';
 import { fromScene, headingToYaw, toScene } from '../src/render/coordinates';
 

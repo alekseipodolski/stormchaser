@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { air, groundAlbedo, hazeDays, sun } from '../src/config/sky';
 import {
   ambientLight, angleCosine, buildSkyTables, distanceToGround, distanceToTop, horizonSine, lightAlong, luminance, skyLight,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { g } from '../src/atmosphere/constants';
 import type { Vec3 } from '../src/atmosphere/types';
 import { dust as dustConfig, funnel as funnelConfig } from '../src/config/funnel';

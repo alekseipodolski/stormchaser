@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { hazeDays, hazeMoisture } from '../src/config/sky';
 import type { HazeKind } from '../src/config/sky';
 import { hazeOfDay } from '../src/render/haze-of-day';

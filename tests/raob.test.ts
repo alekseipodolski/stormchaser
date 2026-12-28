@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import reference from '../reference/soundings.json';
 import { dayIndices } from '../src/atmosphere/indices';
 import { saturationMixingRatio } from '../src/atmosphere/moisture';

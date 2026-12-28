@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { dayColors, dusk, moods } from '../src/config/mood';
 import { duskShare, fieldLift, moodAt, MoodNodes } from '../src/render/mood';
 import { luminance } from '../src/render/sky-model';

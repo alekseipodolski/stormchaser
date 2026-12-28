@@ -182,7 +182,8 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 `src/storm/cloud.ts`, `src/storm/cloud-noise.ts`
 
 - The cloud is put together from simple bodies with fixed rules. It is not computed from the moisture or the vertical wind, and it does not act on them. The wind of `src/storm/wind.ts` does not carry it.
-- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There are no mammatus, shelf cloud, or scud apart from the shreds of the tail cloud.
+- The parts keep their form: the tower is round, the wall cloud is a cone with a lopsided rim that turns like a solid body, and the clear slot is an arc cut out of the cloud, open upward for at most 3 km. There is no shelf cloud, and no scud apart from the shreds of the tail cloud.
+- The mammatus are noise. It decides where they hang, not the sinking air or the falling ice that make real ones, and the time after which they form is tuned. Single pouches do not grow and dissolve: the pattern moves with the anvil. The folds and pouches on the rear of the storm are another noise, chosen for the look from there.
 - Every storm of a day has the same large shape. The seed changes only the detail, the sizes in the flanking line, the size and the bend of the tail cloud, and what follows from the state.
 - The tower grows by the clock of the phase `tower`, 5 to 10 minutes from an empty sky to the EL. Real ones need longer.
 - The cloud over the rain follows the rain maps, which show a storm that has always been in its present state. So it has its full length after a few minutes, and it changes everywhere at once. The maps are computed for a `mesoR` of 2.5 km and without the hook.
@@ -210,7 +211,7 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 - From a sun at 2 degrees on, about 20:30 in May, the field under the storm gets more light from the horizon than there is: 4 times as much at sunset, 5 times at -0.5 degrees, up to 21 times at -5 degrees. The storm gets a small share of that from the land. Otherwise the tone mapping, which is steep in the dark, makes the field black in 15 minutes. The land also loses color then, most of it in the shadow of the storm, as for an eye in the dark. An overcast day has only the loss of color.
 - After sunset the clear sky at the horizon toward the sun is up to 3.8 times as bright as the tables say, because these fall 2 to 3 times faster than measured. The factor is tuned by height above the horizon and by angle to the sun, and by those measurements at one angle only. The haze before distant things and the light from the whole sky do not get it.
 - Lumps smaller than 70 m are in the picture only, not in the shadows and not on the CPU.
-- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud, and the rainbow is only in the rain.
+- Droplets and ice scatter alike: one extinction for the density 1, one phase function with a single peak, no absorption, no color. There are no glory, halo or green light in the cloud. The rainbow is in the rain, see below.
 - Light that was scattered many times follows a formula fitted to flat clouds. It knows only the way to the sun, not the shape around a point. Thin parts with an optical thickness around 5 are too bright.
 - The parts of the cloud do not light each other, and the ground gets only what the sky and the sun send through the cloud. Light that the cloud scatters down to the ground from its sides is missing.
 - The light more than 400 m from a point comes from cells of 0.4 km near the storm and up to 4 km far from it. The edge of the shadow on the ground is blurred, mostly outward, and small gaps in the cloud make no rays of light.
@@ -227,13 +228,14 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 `src/storm/cumulus.ts`, `src/render/cumulus-nodes.ts`, `src/config/cumulus.ts`
 
-- Their base is at 1.3 heights of the LCL, a choice of Aleksei for the look. The air of the day gives the LCL, and measured bases follow it closely. The storm keeps its base at the LCL, so on the usual day it is 300 m lower than theirs.
+- Their base is at 1.3 heights of the LCL, a choice of the author for the look. The air of the day gives the LCL, and measured bases follow it closely. The storm keeps its base at the LCL, so on the usual day it is 300 m lower than theirs.
 - They stand in banks, much closer to each other than measured (2.7 to 3.1 heights of the LCL from one to the next), with more empty sky between. This too was chosen for the look. The measured widths hold for the parts of a bank and not for a whole bank.
 - The smallest clouds, below 0.36 heights of the LCL, are left out. Measured, those below about a third have 5% of the cover.
 - The cover follows only the height of the LCL, with a tuned line. The time of day, the inversion and the moisture above the ground do not change it.
 - They do not live: each keeps its age, size and shape for the whole run and only drifts. All of them move with one wind, and the lumps climb at a constant rate. The field repeats after 41 km.
 - Every cloud has one flat base at the same height and one surface over each place from above, so nothing hangs over. Dissolving ones are thin and torn by tuned numbers.
-- The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. They get thinner there. The air that sinks is not computed.
+- The storm holds them down by the distance from the mesocyclone and by the edge of the anvil and its shadow, with tuned distances. Near the anvil there are none, which is a choice for the look. They get thinner there. The air that sinks is not computed.
+- In the shadow of the storm they get tuned shares of the light of the sky, of the ground and of the horizon, `beside` and `inShadow`. The shadow of a small cloud on the field under the storm gets half of the light of the strip of sky at the horizon, also a tuned share.
 - They do not act on the storm, the wind or the rain, and no thermals belong to them.
 - Lightning does not light them.
 - They throw shadows on the field, but not on each other, on the storm, in the haze or on the rain. A cloud shades itself by the column over a place, not by its true shape toward the sun. The shadow of the storm on them is read once for each ray.
@@ -256,9 +258,9 @@ Where the calculation knowingly differs from the real atmosphere. The formulas a
 
 ## Contrast, color and light
 
-Agreed with Aleksei on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
+Agreed with the author on 2026-12-25, for the style of the picture and against realism. `src/config/cloud-drawing.ts` (`lowSun`, `vapor`), `src/config/rain.ts`, `src/config/sky.ts`
 
-- Below twice the height of the base a third of the rain is drawn, and all of it from four times that height, except in the core, where all of it is drawn. So one sees farther through rain in the picture than the rain of the game would allow. Radar and rain at the vehicle have all of it.
+- Below twice the height of the base a third of the rain is drawn before the sky, the storm and the tornado, and all of it from four times that height, except in the core, where all of it is drawn. So one sees them farther through rain in the picture than the rain of the game would allow. The ground has all of the rain before it, so at the horizon the field fades more than the sky just above it. Radar and rain at the vehicle have all of it.
 - When the sun is low, light comes in under the storm that the cloud would stop, and on the underside most of the real sunlight is left out. Its strength, color and slope are tuned. The rain between the sun and the storm does not weaken it; only the rain at the camera does, and only on the field.
 - The shadow of the storm is teal by day, gray-blue if the CAPE of the day is low, blue in the evening, violet toward sunset and slate blue at night. This follows only the height of the sun and the CAPE and is painted: the color does not come from the light or from what is in the cloud. Plants in the shadow have the color of straw, whatever grows there.
 - Thin vapor beside the walls of the cloud hides narrow gaps. It is not in the density of the cloud that the CPU knows.
@@ -280,7 +282,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 - The small vortices inside a wide tornado are in its wind and its pressure, but the picture does not show them. So the player cannot see where the strongest wind is, only that the tornado is wide.
 - Around a wide tornado the wall cloud is made wider and level, so that the funnel fits under it, and the clear slot narrower. The mesocyclone keeps its size.
 - The dust follows the wind of this moment. It does not drift away, settle, or stay in the air when the tornado gets weaker.
-- Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and a little warmer than the gray-brown that the research says for plants, because Aleksei chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
+- Dust is that of a grass field everywhere: there is no map with bare fields yet. It is denser and a little warmer than the gray-brown that the research says for plants, because the author chose this look. The still thicker dust of bare soil exists in the code and is not used. There is one threshold of the wind for all fields, and rain does not hold the dust down.
 - The way the detail moves is not a flow: two patterns turn with the wind and fade into each other every 4 s.
 - The funnel and the dust throw no shadow on the ground, on the cloud or on each other. The funnel shades only itself, as a cylinder.
 - The light of the sky at the horizon is added with one tuned height of the strip, also where rain or the cloud hides it. Light that goes through the dust is a tuned share of it.
@@ -293,6 +295,7 @@ Agreed with Aleksei on 2026-12-25, for the style of the picture and against real
 ## Rain, hail and lightning in the picture
 
 - The rain is lit by the cloud's formulas. Its own shadow is not followed: every place gets the light that comes through 1.8 km of rain as dense as there. Only the light of the open sky behind the storm knows all of the rain along the ray, by one tuned curve, the same for all places on it; near the sun thick rain is still 2 to 3 times too bright. There is no green light in hail.
+- The rainbow is that of round drops, without waves. Real large drops are flat, which changes the bow from place to place, and small ones make supernumerary bows inside it; both are missing. All drops have one tuned blur, and hail counts as rain. The bow is 1.7 times as bright as the formula says. The light of the rain itself knows nothing of the bow. The streaks of rain near the camera do not show it.
 - The shafts are noise and do not come from the model. The radar and the rain at the vehicle do not have them. The curtains have about a tenth more rain than the map, so that they let through as much light as the smooth rain would.
 - The curtains read the map of the rain along a smooth curve between its cells, the radar and the rain at the vehicle along straight lines. So single peaks of the rain are a little lower in the picture.
 - The shafts lean by one wind and the rotation of the mesocyclone. They do not follow gusts, the tornado or the downdraft.

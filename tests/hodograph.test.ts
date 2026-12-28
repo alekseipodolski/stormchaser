@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { generateSounding, hodographWind } from '../src/atmosphere/hodograph';
 import { weismanKlemp } from '../src/atmosphere/profile';
 

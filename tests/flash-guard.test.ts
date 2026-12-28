@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { FlashGuard } from '../src/render/flash-guard';
 
 /** Plays flashes with a storm that runs `speed` times as fast, and gives the real times at which new ones appear, s. */

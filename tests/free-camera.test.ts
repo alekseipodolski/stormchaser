@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { flight } from '../src/config/view';
 import { fromScene } from '../src/render/coordinates';
 import { FreeCamera } from '../src/render/free-camera';

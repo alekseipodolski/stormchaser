@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { bend, crops } from '../src/config/field';
 import { bendBlade, bendShare, bladePoint } from '../src/render/grass-bend';
 

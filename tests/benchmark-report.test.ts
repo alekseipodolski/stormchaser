@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { benchmark as config, passBudget } from '../src/config/benchmark';
 import { buildReport, formatReport, isBenchmark, planBenchmark, reportFileName } from '../src/debug/benchmark-report';
 import type { BenchmarkResult } from '../src/debug/benchmark-report';

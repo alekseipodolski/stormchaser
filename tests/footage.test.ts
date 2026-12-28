@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { ease } from '../src/atmosphere/numeric';
 import { flashLight } from '../src/config/lightning';
 import { footage } from '../src/config/footage';

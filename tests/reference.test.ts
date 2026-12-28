@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import golden from '../reference/golden.json';
 
 // Stage 1 compares the simulation with these blocks, so a regenerated file must keep the cases from SPEC §4 and §5.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { raySquare, squareOrder } from '../src/render/cloud';
 
 describe('the rays of the cloud', () => {

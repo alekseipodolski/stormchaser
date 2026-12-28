@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { radialScale, reflectivityScale, windScale } from '../src/config/viewer';
 import { bandChannels, bandOf } from '../src/debug/color-scale';
 

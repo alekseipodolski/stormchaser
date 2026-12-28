@@ -93,7 +93,12 @@ export const canopy = {
   waveSpread: 0.35, // TUNE
   /** Ears stand upright, so a low sun shines on them from the side with all its strength. Shares of its light: everywhere, and more against it. */
   ears: { lit: 0.06, glow: 0.7 }, // TUNE, the second is for the light that shines through the awns
-  rootShade: 0.5, // TUNE, brightness at the foot of a blade relative to its tip
+  rootShade: 0.5, // TUNE, brightness at the foot of a blade relative to the whole stand
+  /**
+   * The same for the ground between the feet close by, whatever the wind does. By the law of Beer, exp(-0.5 LAI) with a leaf area of 3 to 5 for headed
+   * wheat, 8 to 22% of the light reach the soil. It is more here, because the drawn stand is thinner than a real one.
+   */
+  floorShade: 0.45, // TUNE
 } as const;
 
 export const bend = {

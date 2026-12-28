@@ -13,7 +13,7 @@ Candidate models, licenses, and preparation. Terms were checked on 2026-12-24 ag
 
 ## 2. Who downloads
 
-Sketchfab serves files only to signed-in users. Aleksei downloads them and puts them in `assets-src/sketchfab/<uid>/`, preferably as glTF. The agent does not create accounts or enter passwords.
+Sketchfab serves files only to signed-in users. The project author downloads them and puts them in `assets-src/sketchfab/<uid>/`, preferably as glTF. The agent does not create accounts or enter passwords.
 
 Poly Haven and the NVIDIA dataset are available without signing in. The script `tools/assets/fetch.ts`, run with Bun, downloads them from a list. Do not download the whole NVIDIA dataset: it is 506 GB.
 
@@ -87,12 +87,12 @@ The interior parts were made for different cars and will not fit the pickup as t
 - wheat, corn, grass, and hay bales;
 - small debris: splinters, roofing sheets, straw.
 
-**Water tower** (chosen by Aleksei on 2026-12-25):
+**Water tower** (chosen by the project author on 2026-12-25):
 
 - A ball on a thin stem with a flared foot (spheroid), like the one in Hays, Kansas, pale blue-green with dark letters. 500,000 gallons: tank 17.0 m wide, water 11.4 m deep ([CB&I](https://www.cbi.com/wp-content/uploads/2025/05/Waterspheroid_2025_digital.pdf)). Estimated from a photo of the tower in Hays, if its tank is 17 m wide: about 39 m high in all, stem 3 m, foot 6.5 m wide and 8 m high.
 - The tank is a body of revolution with 48 sides, with a walkway, a ladder and the name of an invented town. Estimate: 2,000 to 2,500 faces near and 60 far away.
 
-Put off by Aleksei on the same day, both with a wide flat tank and from the same description:
+Put off by the project author on the same day, both with a wide flat tank and from the same description:
 
 - On legs, for the main town. By the table of a maker, 500,000 gallons: tank 17.1 m wide, water 9.1 m deep, 6 legs ([Caldwell](https://caldwelltanks.com/tank_types/multi-column-elevated-storage-tank-leg)). Far away, where a leg is thinner than a pixel, the legs become one pale strip, or the tank seems to float.
 - On a folded column, for a town on the horizon. 500,000 gallons: tank 17.4 m wide, water 9.8 m deep, column 9.1 m ([CB&I](https://www.cbi.com/wp-content/uploads/2025/02/Hydropillar_water_2021_v1.pdf)).
@@ -125,7 +125,7 @@ Buildings stand 200 m or more from the roads (`PLAN.md`, decisions), so the leve
 
 ## 5. Preparation
 
-Tool: `@gltf-transform/cli` 4.5.1 (MIT). The `optimize` command below was tested on a synthetic mesh, not on real models yet. Converting USD also needs Blender. Neither tool is part of the project yet: ask Aleksei for consent in task M.1.
+Tool: `@gltf-transform/cli` 4.5.1 (MIT). The `optimize` command below was tested on a synthetic mesh, not on real models yet. Converting USD also needs Blender. Neither tool is part of the project yet: ask the project author for consent in task M.1.
 
 ```bash
 bunx @gltf-transform/cli@4.5.1 inspect in.gltf
@@ -162,7 +162,7 @@ Only `render` loads the models. `vehicle` gets the collision shapes and wheel po
 }
 ```
 
-Source files live in `assets-src/` and do not go into regular git. Aleksei decides where to keep them: Git LFS or separate storage.
+Source files live in `assets-src/` and do not go into regular git. The project author decides where to keep them: Git LFS or separate storage.
 
 Finished files in `public/models/` go into regular git, not LFS. The GitHub Pages build would otherwise need an LFS checkout, or it would publish pointer files instead of models. Build model URLs from the Vite base path, because the site is served from `/stormchaser/`.
 
@@ -170,10 +170,10 @@ Finished files in `public/models/` go into regular git, not LFS. The GitHub Page
 
 | No. | Task | When | Done when |
 | --- | --- | --- | --- |
-| M.1 | Trial of the USD → glTF path on `misc_boards_wooden_a01` | Before stage 4 | The model in three.js matches the source thumbnail and is no larger than 0.3 MB. If the path does not work, ask Aleksei |
+| M.1 | Trial of the USD → glTF path on `misc_boards_wooden_a01` | Before stage 4 | The model in three.js matches the source thumbnail and is no larger than 0.3 MB. If the path does not work, ask the project author |
 | M.2 | `manifest.json`, its check, and the Credits screen | Stage 4 | `bun run check` fails if a model has no entry or its license is not allowed |
 | M.3 | Pickup: nodes, glass, collisions | Stage 4 | The wheels turn, the cab view has no holes, the budget is met |
-| M.4 | Buildings, poles, signs, trees | Stage 4 | The 10×10 km scene stays within the frame budget in the benchmark report from Aleksei's machine |
+| M.4 | Buildings, poles, signs, trees | Stage 4 | The 10×10 km scene stays within the frame budget in the benchmark report from the project author's machine |
 | M.5 | Debris and rare objects | Stage 5 | 200 large pieces of debris at once stay within the budget |
 | M.6 | Flying cow, section 8 | Stage 5; the debug button may come earlier | The debug button plays the fly-by, the cow never touches the vehicle, and the storm is identical with the cow on and off for the same seed |
 
@@ -204,7 +204,7 @@ pos(t) = S + v0 * t,   then  pos.up -= g' * t² / 2
 
 ### Animation
 
-1. **Rig.** The main model has no skeleton. Build a small one in Blender: spine, neck, head, two bones per leg, tail. Aleksei checks how it bends.
+1. **Rig.** The main model has no skeleton. Build a small one in Blender: spine, neck, head, two bones per leg, tail. The project author checks how it bends.
 2. **Body.** Rotate the whole model at 0.4–0.7 turns per second around one tilted axis, with a slow wobble. Fast random tumbling is hard to read.
 3. **Legs, head, and tail.** Drive each bone in code with a damped spring: about 1.2 Hz, damping ratio 0.25, limit ±50°. The input is the body's angular velocity and the relative wind.
 4. **The joke.** Blend in slow running legs at about half strength. The face stays calm.

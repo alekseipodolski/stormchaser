@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { multiples, roundStep, scaleFor, toGround, toScreen, zoomAt } from '../src/debug/map-view';
 
 const view = { center: [1000, 2000], scale: 10, width: 800, height: 600 } as const;

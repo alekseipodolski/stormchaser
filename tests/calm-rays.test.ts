@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { cloudDrawing } from '../src/config/cloud-drawing';
 import { parseCalm, withCalm } from '../src/debug/ray-fields';
 import { CalmFrames } from '../src/render/calm-tiles';

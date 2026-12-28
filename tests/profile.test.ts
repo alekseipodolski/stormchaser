@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { saturationMixingRatio, saturationPressure, virtualTemperature } from '../src/atmosphere/moisture';
 import { meltingLevel, weismanKlemp } from '../src/atmosphere/profile';
 

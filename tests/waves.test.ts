@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { waves } from '../src/config/field';
 import { waveAt, waveIn } from './helpers/waves';
 import type { Wind } from './helpers/waves';

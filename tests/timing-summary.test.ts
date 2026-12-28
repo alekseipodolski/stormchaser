@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import type { FrameTiming } from '../src/render/timing';
 import { describeDistribution, estimateRefresh, observedStep, summarize } from '../src/render/timing-summary';
 

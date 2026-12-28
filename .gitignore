@@ -11,3 +11,5 @@ __pycache__/
 /assets-src/
 # Drafts and notes that stay on this computer
 /.scratch/
+# Agents and settings of Claude Code that stay on this computer
+/.claude/

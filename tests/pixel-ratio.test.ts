@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it } from 'bun:test';
 import { parsePixelRatio, withPixelRatio } from '../src/debug/pixel-fields';
 import { raySquare } from '../src/render/cloud';
 

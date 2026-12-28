@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { moonPosition } from '../src/atmosphere/moon';
 import { planetPositions } from '../src/atmosphere/planets';
 import { starTable } from '../src/atmosphere/star-table';
