@@ -1,5 +1,6 @@
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { openTab } from '../helpers/player-page';
 
 // The tests mostly wait for the clock, so they run side by side.
 test.describe.configure({ mode: 'parallel' });
@@ -121,7 +122,7 @@ test('explains that neither WebGPU nor WebGL 2 works', async ({ page }) => {
 
 test('is linked from the scene and lets choose the renderer', async ({ page }) => {
   await page.goto('./?grass=0&cloud=0&renderer=webgl');
-  await page.getByRole('link', { name: 'Benchmark' }).click();
+  await (await openTab(page, 'Dev')).getByRole('link', { name: 'Benchmark' }).click();
   await expect(page.getByText('Renderer: WebGPU')).toBeVisible();
   await page.getByRole('link', { name: 'Use WebGL 2' }).click();
   await expect(page.getByText('Renderer: WebGL 2')).toBeVisible();

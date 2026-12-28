@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** The mean brightness of the lowest third of the picture, 0..255, at these minutes of the day. */
 const field = (minutes: number[]) => new Promise<number[]>((resolve) => {
-  const slider = [...document.querySelectorAll('label')].find((label) => label.textContent.startsWith('Time of day'))?.querySelector('input');
+  const slider = document.querySelector<HTMLInputElement>('input[aria-label="Time of day"]');
   const canvas = document.querySelector<HTMLCanvasElement>('#app canvas');
   const copy = new OffscreenCanvas(64, 12);
   const context = copy.getContext('2d', { willReadFrequently: true });
