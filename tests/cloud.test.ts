@@ -624,7 +624,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
       const frame = cloudFrame(field, stateOf(day, change));
       const { tower } = frame;
       const rainCloud = { ...frame, tower: { ...tower, radius: -20_000 }, line: frame.line.map((value, i) => i % 4 === 2 ? -20_000 : value) };
-      const withoutRain = { ...frame, flank: { ...frame.flank, radius: -20_000 } };
+      const withoutRain = { ...frame, flank: { ...frame.flank, radius: -20_000, columnRadius: -20_000 } };
       for (const up of range(0.1 * depth, 0.35 * depth, 0.025 * depth)) {
         if (up > depth - field.anvilThickness - 1500) break; // the look of the anvil begins 1500 m from it
         for (const angle of range(0, 2 * Math.PI, Math.PI / 360)) {
@@ -641,7 +641,7 @@ describe('the joint between the tower and the cloud over the rain', () => {
           if (toRainCloud < 0 || toRainCloud > 1000 || Math.abs(distanceTo(withoutRain)) > 50) continue;
           near++;
           cloudShapeAt(frame, ...p, out);
-          expect(out[cloudShape.spread]).toBeLessThan(0.1);
+          expect(out[cloudShape.spread]).toBeLessThan(0.01);
         }
       }
     }
