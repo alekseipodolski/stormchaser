@@ -5,13 +5,13 @@ import { fromScene } from '../src/render/coordinates';
 import { FreeCamera } from '../src/render/free-camera';
 
 /** Flies with the held keys for a second and returns the shift as east, north, up. */
-function fly(keys: string[], { frames = 60, speed = 20, height = 1000, lookDown = 0 } = {}) {
+function fly(keys: string[], { frames = 60, speed = 20, height = 1000, lookRight = 0, lookDown = 0 } = {}) {
   const camera = new PerspectiveCamera(); // looks north
   const start = new Vector3(0, height, 0);
   camera.position.copy(start);
   const freeCamera = new FreeCamera(camera);
   freeCamera.speed = speed;
-  freeCamera.look(0, lookDown);
+  freeCamera.look(lookRight, lookDown);
   for (const key of keys) freeCamera.keys.add(key);
   for (let i = 0; i < frames; i++) freeCamera.update(1 / frames);
   return fromScene(camera.position.clone().sub(start));
@@ -47,10 +47,31 @@ describe('free camera', () => {
     expect(fly(['KeyW', 'KeyS'])).toEqual(near([0, 0, 0]));
   });
 
-  it('does not turn over when looking down', () => {
-    const [, north, up] = fly(['KeyW'], { lookDown: 100_000 });
-    expect(north).toBeGreaterThan(0);
-    expect(up).toBeLessThan(-19);
+  // So far that only the limit of the pitch stops it: the camera must not turn over either.
+  describe.each([['down', 100_000], ['up', -100_000]])('looking far %s', (_, lookDown) => {
+    it.each([
+      ['KeyW', [0, 20, 0]],
+      ['KeyS', [0, -20, 0]],
+      ['KeyD', [20, 0, 0]],
+      ['KeyA', [-20, 0, 0]],
+      ['KeyE', [0, 0, 20]],
+      ['KeyQ', [0, 0, -20]],
+    ])('%s moves as with a level view', (key, shift) => {
+      expect(fly([key], { lookDown })).toEqual(near(shift));
+    });
+
+    it('is not faster on a diagonal', () => {
+      const part = 20 / Math.sqrt(3);
+      expect(fly(['KeyW', 'KeyD', 'KeyE'], { lookDown })).toEqual(near([part, part, part]));
+    });
+
+    it('moves along the heading', () => {
+      const heading = 2; // radians clockwise from north
+      const [sin, cos] = [20 * Math.sin(heading), 20 * Math.cos(heading)];
+      const view = { lookDown, lookRight: heading / flight.lookRate };
+      expect(fly(['KeyW'], view)).toEqual(near([sin, cos, 0]));
+      expect(fly(['KeyD'], view)).toEqual(near([cos, -sin, 0]));
+    });
   });
 
   it('does not go below eye level', () => {

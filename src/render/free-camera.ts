@@ -5,15 +5,16 @@ import { flight } from '../config/view';
 const { exp, max, min } = Math;
 const clamp = (value: number, low: number, high: number) => max(low, min(high, value));
 
-/** Direction of flight for the held keys (KeyboardEvent.code): zero or a unit vector in scene axes. */
+const up = new Vector3(0, 1, 0);
+
+/** Direction of flight for the held keys (KeyboardEvent.code): zero or a unit vector in scene axes. The pitch has no part in it. */
 export function flightDirection(keys: ReadonlySet<string>, orientation: Quaternion): Vector3 {
   const axis = (positive: string, negative: string) => Number(keys.has(positive)) - Number(keys.has(negative));
-  const direction = new Vector3(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW')).applyQuaternion(orientation);
-  direction.y += axis('KeyE', 'KeyQ');
-  return direction.normalize();
+  const { y: yaw } = new Euler().setFromQuaternion(orientation, 'YXZ');
+  return new Vector3(axis('KeyD', 'KeyA'), axis('KeyE', 'KeyQ'), axis('KeyS', 'KeyW')).applyAxisAngle(up, yaw).normalize();
 }
 
-/** W/S and A/D fly along the view, E/Q go up and down, Shift is faster, the wheel sets the speed, dragging looks around. */
+/** W/S and A/D keep the height and follow the heading, E/Q go up and down, Shift is faster, the wheel sets the speed, dragging looks around. */
 export class FreeCamera {
   /** m/s */
   speed: number = flight.startSpeed;
