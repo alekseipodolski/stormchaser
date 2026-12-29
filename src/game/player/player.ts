@@ -595,7 +595,7 @@ const keys = (...names: string[]) => names.flatMap((name, i) => [...i > 0 ? [' '
 function help(): HTMLElement {
   const lines: [(Node | string)[], string][] = [
     [['Drag'], 'look around'],
-    [keys('W', 'A', 'S', 'D'), 'fly'],
+    [keys('W', 'A', 'S', 'D'), 'move'],
     [keys('E', 'Q'), 'up, down'],
     [[...keys('Shift'), ' or wheel'], 'faster, slower'],
     [keys('Space'), 'play or pause the storm'],
@@ -609,7 +609,7 @@ function help(): HTMLElement {
 }
 
 function firstHint(): HTMLElement {
-  const text = element('span', {}, 'Drag to look around', element('span', { className: 'by-keys' }, ', ', ...keys('W', 'A', 'S', 'D'), ' to fly, ', ...keys('P'), ' hides the controls'));
+  const text = element('span', {}, 'Drag to look around', element('span', { className: 'by-keys' }, ', ', ...keys('W', 'A', 'S', 'D'), ' to move, ', ...keys('P'), ' hides the controls'));
   const hint: HTMLElement = element('div', { className: 'hint' }, text, button({ text: 'Got it' }, () => hint.remove()));
   return hint;
 }
